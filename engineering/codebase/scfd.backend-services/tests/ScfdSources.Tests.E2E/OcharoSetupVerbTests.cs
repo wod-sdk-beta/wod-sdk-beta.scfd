@@ -118,7 +118,7 @@ public sealed class OcharoSetupVerbTests
             .Should().OnlyContain(schedule => !schedule.IsEnabled);
 
         var contentSourceRows = Assert.IsType<Result<IReadOnlyList<ContentSourceModel>>.Success>(
-            await registry.ListContentSourcesAsync()).Value;
+            await registry.GetAllContentSourcesAsync()).Value;
 
         contentSourceRows.Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off,
             "setup takes no model option, so each source keeps the declared mode");
@@ -183,7 +183,7 @@ public sealed class OcharoSetupVerbTests
     {
         await using var scope = services.CreateAsyncScope();
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
-        (await delivery.PullAsync((await delivery.ListSubscriptionsAsync()).ValueOrThrow()[0].Id)).ValueOrThrow();
+        (await delivery.PullAsync((await delivery.GetAllSubscriptionsAsync()).ValueOrThrow()[0].Id)).ValueOrThrow();
     }
 
     [Fact]
@@ -445,9 +445,9 @@ public sealed class OcharoSetupVerbTests
     {
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
+        var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.GetAllTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
         var subscriptions = Assert.IsType<Result<IReadOnlyList<SubscriptionModel>>.Success>(
-            await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().ListSubscriptionsAsync(tenant.Id)).Value;
+            await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().GetAllSubscriptionsAsync(tenant.Id)).Value;
 
         return [.. subscriptions.Where(subscription => subscription.Type == SubscriptionType.Selector)];
     }
@@ -456,8 +456,8 @@ public sealed class OcharoSetupVerbTests
     {
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
-        var publishers = Assert.IsType<Result<IReadOnlyList<ContentPublisherDto>>.Success>(await registry.ListContentPublishersAsync()).Value;
+        var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.GetAllTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
+        var publishers = Assert.IsType<Result<IReadOnlyList<ContentPublisherDto>>.Success>(await registry.GetAllContentPublishersAsync()).Value;
 
         return [.. ids.Select(id => publishers.Single(publisher => publisher.Id == id).Name)];
     }
@@ -471,9 +471,9 @@ public sealed class OcharoSetupVerbTests
 
     private static async Task<List<ContentSourceModel>> ContentSourcesAsync(IRegistrationBroker registry)
     {
-        var tenants = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value;
+        var tenants = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.GetAllTenantsAsync()).Value;
         var sources = new List<ContentSourceModel>();
-                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<ContentSourceModel>>.Success>(await registry.ListContentSourcesAsync()).Value);
+                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<ContentSourceModel>>.Success>(await registry.GetAllContentSourcesAsync()).Value);
 
         return sources;
     }

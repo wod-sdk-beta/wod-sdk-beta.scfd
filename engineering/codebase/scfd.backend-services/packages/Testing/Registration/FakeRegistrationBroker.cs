@@ -92,7 +92,7 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<TenantModel>>> ListTenantsAsync(CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<TenantModel>>> GetAllTenantsAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
             return Ok<IReadOnlyList<TenantModel>>([.. tenants.OrderBy(tenant => tenant.Slug, StringComparer.Ordinal)]);
@@ -143,7 +143,7 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ApiKeyModel>>> ListApiKeysAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<ApiKeyModel>>> GetAllApiKeysAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
@@ -226,7 +226,7 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<ContentSourceModel>>> GetAllContentSourcesAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
@@ -296,7 +296,7 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContentPublisherDto>>> ListContentPublishersAsync(CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<ContentPublisherDto>>> GetAllContentPublishersAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
@@ -444,7 +444,7 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<PipelineModel>>> GetAllPipelinesAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {

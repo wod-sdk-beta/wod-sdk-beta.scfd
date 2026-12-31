@@ -27,7 +27,7 @@ public sealed class PipelineStageBacklogTests
             ("captured", false), ("gone", false));
         await SeedAsync(host, elsewhere, ("pending", false));
 
-        var stages = await scope.ServiceProvider.GetRequiredService<PipelineStages>().ListAsync(pipeline, source, CancellationToken.None);
+        var stages = await scope.ServiceProvider.GetRequiredService<PipelineStages>().GetAllAsync(pipeline, source, CancellationToken.None);
 
         stages.Single(stage => stage.Type == WorkType.PostFollowUpCapture).Should()
             .Match<PipelineStageModel>(stage => stage.Pending == 3 && stage.Failed == 2);

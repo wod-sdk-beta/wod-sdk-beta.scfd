@@ -32,7 +32,7 @@ internal static class StoreLevelVerbExtensions
             problem = report.State == MigrationLevelState.Behind
                 ? $"the store is behind this image ({report.Set}, pending migrations: {report.Pending.Count}); run `migrate apply` first."
                 : $"the store does not fit this image ({report.Describe().TrimEnd('.')}); run `migrate check`.";
-        else if (await services.ListScfdStoreFailuresAsync(ct) is { Count: > 0 } failures)
+        else if (await services.GetScfdStoreFailuresAsync(ct) is { Count: > 0 } failures)
             problem = $"SCFD cannot use this database: {string.Join("; ", failures)}.";
         else
             return true;

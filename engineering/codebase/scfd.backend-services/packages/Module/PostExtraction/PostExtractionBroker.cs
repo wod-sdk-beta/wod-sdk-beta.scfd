@@ -226,7 +226,7 @@ internal sealed partial class PostExtractionBroker(
         PostTagsSubject subject,
         PostWorkClaim claim,
         CancellationToken ct) =>
-        InvalidAnswerLimit.ListOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models,
+        InvalidAnswerLimit.GetOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models,
             options.Value.PromptVersions.TryGetValue(claim.Kind, out var pinned) ? pinned : null, options.Value.MaxInvalidAnswers,
             output => IsReadable(claim.Kind, output), ct);
 

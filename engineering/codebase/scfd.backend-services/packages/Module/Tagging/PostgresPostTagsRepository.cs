@@ -143,7 +143,7 @@ internal static class PostgresPostTagsRepository
         CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        var bases = await connection.ListAsync(null, """
+        var bases = await connection.ReadAllAsync(null, """
             SELECT (payload->'base')::text FROM scfd.subscription_event
             WHERE post_id=@post AND revision=@revision AND payload->'base' IS NOT NULL ORDER BY id LIMIT 1
             """, reader => StoreJson.Deserialize<PostEnvelope>(reader, 0, JsonOptionsConstants.Default), ct, ("post", postId), ("revision", revision));
@@ -163,7 +163,7 @@ internal static class PostgresPostTagsRepository
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");
 
-        var untagged = await connection.ListAsync(null, $"""
+        var untagged = await connection.ReadAllAsync(null, $"""
             SELECT p.id,p.revision,{hash} FROM scfd.posts p
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
@@ -316,9 +316,9 @@ internal static class PostgresPostTagsRepository
         return await HasDoneAnswerAsync(connection, null, postId, contentHash, ct);
     }
 
-    /// <summary>Lists the post's revisions, newest first, that hold the same title and text as the given one.</summary>
+    /// <summary>Gets the post's revisions, newest first, that hold the same title and text as the given one.</summary>
     /// <remarks><paramref name="isPriced"/> also asks for its prices, since a new price asks for a listing again.</remarks>
-    internal static async Task<IReadOnlyList<int>> ListSameContentRevisionsAsync(
+    internal static async Task<IReadOnlyList<int>> GetSameContentRevisionsAsync(
         NpgsqlDataSource dataSource,
         Guid postId,
         int revision,
@@ -327,7 +327,7 @@ internal static class PostgresPostTagsRepository
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
-        return await connection.ListAsync(null, """
+        return await connection.ReadAllAsync(null, """
             SELECT CAST(@revision AS integer) UNION
             SELECT r.revision FROM scfd.post_revisions r
             JOIN scfd.post_revisions asked ON asked.post_id=r.post_id AND asked.revision=@revision

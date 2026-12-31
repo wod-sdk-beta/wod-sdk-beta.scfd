@@ -47,7 +47,7 @@ public sealed class ScfdClientIdentityTests : IDisposable
     {
         await using var provider = Provider(options => options.Identity = Identity());
 
-        await provider.GetRequiredService<IRegistrationBroker>().ListTenantsAsync();
+        await provider.GetRequiredService<IRegistrationBroker>().GetAllTenantsAsync();
         await provider.GetRequiredService<IRunBroker>().GetAsync(Guid.NewGuid());
         await provider.GetRequiredService<IDeliveryBroker>().PullAsync(Guid.NewGuid());
 
@@ -75,7 +75,7 @@ public sealed class ScfdClientIdentityTests : IDisposable
             AddClient();
         await using var provider = WithFakes(services);
 
-        await provider.GetRequiredService<IRegistrationBroker>().ListTenantsAsync();
+        await provider.GetRequiredService<IRegistrationBroker>().GetAllTenantsAsync();
         await provider.GetRequiredService<IRunBroker>().GetAsync(Guid.NewGuid());
         await provider.GetRequiredService<IDeliveryBroker>().PullAsync(Guid.NewGuid());
 

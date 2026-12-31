@@ -14,7 +14,7 @@ public sealed class StoredMemberNameTests
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("stored_member_names");
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
-        var columns = await connection.ListAsync(null, """
+        var columns = await connection.ReadAllAsync(null, """
             SELECT c.relname || '.' || a.attname FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
             WHERE c.relnamespace = 'scfd'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition
                 AND a.atttypid IN ('json'::regtype, 'jsonb'::regtype) AND NOT a.attisdropped

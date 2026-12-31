@@ -44,7 +44,7 @@ public sealed class PlannedSetupTests
             var pipelines = await PipelinesAsync(host);
             pipelines.Should().HaveCount(7).And.OnlyContain(row => row.Limits == OlxPipelinePlan.Declaration.Targets[0].Limits
                 && row.Schedules.All(schedule => schedule.IsEnabled));
-            var subscriptions = await host.ValueAsync<IDeliveryBroker, IReadOnlyList<SubscriptionModel>>(delivery => delivery.ListSubscriptionsAsync());
+            var subscriptions = await host.ValueAsync<IDeliveryBroker, IReadOnlyList<SubscriptionModel>>(delivery => delivery.GetAllSubscriptionsAsync());
             var rent = pipelines.Where(row => row.TargetKey is OlxPipelinePlan.ApartmentsRent or OlxPipelinePlan.HousesRent or OlxPipelinePlan.DailyRent).Select(row => row.Id);
             subscriptions.GroupBy(row => row.TenantId).Select(tenant => tenant.Select(row => row.PipelineId!.Value).ToHashSet())
                 .Should().HaveCount(2).And.OnlyContain(tenant => tenant.IsSupersetOf(rent), "both products share the three rent searches");
@@ -282,7 +282,7 @@ public sealed class PlannedSetupTests
     public async Task Setup_ShouldKeepWhatAnOperatorSaves_WhileItRuns(bool isMarketplace)
     {
         await using var host = await StartAsync(await SetupHost.NewDatabaseAsync());
-        var planned = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.ListPipelinesAsync()))
+        var planned = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.GetAllPipelinesAsync()))
             .First(row => isMarketplace ? row.TargetKey == OlxPipelinePlan.ApartmentsRent : row.Scope.Url!.Contains("afisha.uz", StringComparison.Ordinal));
         Task SaveAsync(
             string name,
@@ -386,7 +386,7 @@ public sealed class PlannedSetupTests
         var haven = await SetupAsync(host, MarketplaceProfiles.Haven, schedules: false);
         var ocharo = await OcharoAsync(host, schedules: false, selector: true);
         haven.Searches.Should().OnlyContain(search => search.SubscriptionStatus == SubscriptionStatus.Active);
-        foreach (var subscription in await host.ValueAsync<IDeliveryBroker, IReadOnlyList<SubscriptionModel>>(delivery => delivery.ListSubscriptionsAsync()))
+        foreach (var subscription in await host.ValueAsync<IDeliveryBroker, IReadOnlyList<SubscriptionModel>>(delivery => delivery.GetAllSubscriptionsAsync()))
             await host.ValueAsync<IDeliveryBroker, SubscriptionModel>(delivery => delivery.SetStateAsync(subscription.Id, status));
         var stored = await host.ScalarAsync<string>(rows);
         host.Clock.Advance(TimeSpan.FromHours(6));
@@ -517,11 +517,11 @@ public sealed class PlannedSetupTests
     /// <summary>Reads each tenant's events per search as one line: type, ad and price, in log order.</summary>
     private static async Task<string[]> EventLinesAsync(SetupHost host)
     {
-        var tenants = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<TenantModel>>(registry => registry.ListTenantsAsync()))
+        var tenants = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<TenantModel>>(registry => registry.GetAllTenantsAsync()))
             .ToDictionary(row => row.Id, row => row.Slug);
         var targets = (await PipelinesAsync(host)).ToDictionary(row => row.Id, row => row.TargetKey);
         var lines = new List<string>();
-        foreach (var row in await host.ValueAsync<IDeliveryBroker, IReadOnlyList<SubscriptionModel>>(delivery => delivery.ListSubscriptionsAsync()))
+        foreach (var row in await host.ValueAsync<IDeliveryBroker, IReadOnlyList<SubscriptionModel>>(delivery => delivery.GetAllSubscriptionsAsync()))
         {
             var events = (await host.EventsAsync(row.Id)).Select(item =>
             {
@@ -537,7 +537,7 @@ public sealed class PlannedSetupTests
 
     private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SetupHost host) =>
         host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(async registry =>
-            Result<IReadOnlyList<PipelineModel>>.Ok([.. ((Result<IReadOnlyList<PipelineModel>>.Success)await registry.ListPipelinesAsync()).Value
+            Result<IReadOnlyList<PipelineModel>>.Ok([.. ((Result<IReadOnlyList<PipelineModel>>.Success)await registry.GetAllPipelinesAsync()).Value
                 .Where(row => OlxPipelinePlan.Declaration.Targets.Any(target => target.Key == row.TargetKey))]));
 
     private static async Task<PipelineModel> PipelineAsync(SetupHost host, string targetKey) => (await PipelinesAsync(host)).Single(row => row.TargetKey == targetKey);

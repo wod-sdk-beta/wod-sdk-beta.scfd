@@ -37,7 +37,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker
     {
         ArgumentNullException.ThrowIfNull(query);
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
+            || await registry.GetAllPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourceProcessedPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         if (processedValidator.Check(query) is { } invalid)

@@ -125,9 +125,9 @@ public sealed partial class ContentSourcesVerbTests
         using var scope = services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(
-            await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
+            await registry.GetAllTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
         var sources = new List<ContentSourceModel>();
-                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<ContentSourceModel>>.Success>(await registry.ListContentSourcesAsync()).Value);
+                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<ContentSourceModel>>.Success>(await registry.GetAllContentSourcesAsync()).Value);
 
         return sources;
     }

@@ -52,7 +52,7 @@ public sealed class TelegramPipelineTests
         run.Pages.Should().Be(3);
         run.CompletionReasonType.Should().Be(RunReasonType.PageLimit, "older posts exist beyond the third page");
 
-        var posts = (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow();
+        var posts = (await fixture.Posts.GetAllPostsAsync(100)).ValueOrThrow();
 
         posts.Should().HaveCount(9);
         posts.SelectMany(post => post.Links).Select(link => link.Url).Should().BeEquivalentTo(
@@ -73,7 +73,7 @@ public sealed class TelegramPipelineTests
         run.Status.Should().Be(RunStatus.Completed);
         fixture.Fetcher.Requests.Should().ContainSingle();
         (run.Captured, run.Unchanged, run.Pages).Should().Be((0, 0, 1));
-        (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow().Should().BeEmpty();
+        (await fixture.Posts.GetAllPostsAsync(100)).ValueOrThrow().Should().BeEmpty();
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class TelegramPipelineTests
         fixture.Fetcher.Pages[Newest] = Page([1, 2, 3]);
         fixture.Fetcher.Pages[Newest + "?before=1"] = Page([]);
         await fixture.RunAsync();
-        var first = (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow();
+        var first = (await fixture.Posts.GetAllPostsAsync(100)).ValueOrThrow();
 
         first.Should().OnlyContain(post => post.Revision == 1);
 
@@ -93,7 +93,7 @@ public sealed class TelegramPipelineTests
 
         (second.NewPosts, second.Captured, second.Unchanged).Should().Be((0, 1, 2), "counters make no revision, the edit makes one");
 
-        var posts = (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow().ToDictionary(post => post.Links.Single().Url);
+        var posts = (await fixture.Posts.GetAllPostsAsync(100)).ValueOrThrow().ToDictionary(post => post.Links.Single().Url);
 
         posts["https://t.me/demo_channel/1"].Revision.Should().Be(1);
         posts["https://t.me/demo_channel/3"].Revision.Should().Be(1);
@@ -113,7 +113,7 @@ public sealed class TelegramPipelineTests
         run.Captured.Should().Be(0);
         run.FetchOutcomeType.Should().Be(FetchOutcomeType.Challenge);
         run.Status.Should().NotBe(RunStatus.Completed);
-        (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow().Should().BeEmpty();
+        (await fixture.Posts.GetAllPostsAsync(100)).ValueOrThrow().Should().BeEmpty();
     }
 
     private static string Page(

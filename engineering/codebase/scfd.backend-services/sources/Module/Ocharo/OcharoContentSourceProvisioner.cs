@@ -123,8 +123,8 @@ public sealed class OcharoContentSourceProvisioner
         try
         {
             // A source this host did not accept stops setup before it writes anything.
-            var stored = Value(await registry.ListContentSourcesAsync(cancellationToken));
-            var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
+            var stored = Value(await registry.GetAllContentSourcesAsync(cancellationToken));
+            var pipelines = Value(await registry.GetAllPipelinesAsync(cancellationToken)).ToList();
             foreach (var route in routes.Where(route => SpecOf(route) is not null))
             {
                 var accepted = Value(AcceptedContentSources.Find(stored, SpecOf(route)!.Key, eligible));
@@ -132,7 +132,7 @@ public sealed class OcharoContentSourceProvisioner
                     return Result<OcharoSetup>.Fail(SetupLookup.NotPlanned(accepted.Key, target));
             }
 
-            var tenants = Value(await registry.ListTenantsAsync(cancellationToken));
+            var tenants = Value(await registry.GetAllTenantsAsync(cancellationToken));
             TenantModel tenant = tenants.SingleOrDefault(item => item.Slug == tenantSlug) ?? Value(await registry.RegisterTenantAsync(
                 new()
                 {
@@ -140,8 +140,8 @@ public sealed class OcharoContentSourceProvisioner
                     IsPlatformCredentialsAllowed = false,
                 }, cancellationToken));
 
-            var sources = Value(await registry.ListContentSourcesAsync(cancellationToken)).ToList();
-            var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
+            var sources = Value(await registry.GetAllContentSourcesAsync(cancellationToken)).ToList();
+            var subscriptions = Value(await delivery.GetAllSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
             var rows = new List<OcharoContentSourceRegistration>();
             foreach (var (publisher, channel, profile) in routes)
             {
@@ -293,7 +293,7 @@ public sealed class OcharoContentSourceProvisioner
         CancellationToken cancellationToken)
     {
         OcharoSelector file = OcharoSelector.Current;
-        var publishers = Value(await registry.ListContentPublishersAsync(cancellationToken));
+        var publishers = Value(await registry.GetAllContentPublishersAsync(cancellationToken));
         SubscriptionSelector resolved = Value(file.Resolve(publishers));
         SubscriptionModel? existing = SetupLookup.Subscription(subscriptions, item => item.Type == SubscriptionType.Selector && item.Name == file.Name);
 
@@ -340,13 +340,13 @@ public sealed class OcharoContentSourceProvisioner
 
         try
         {
-            TenantModel? tenant = Value(await registry.ListTenantsAsync(cancellationToken)).SingleOrDefault(item => item.Slug == tenantSlug);
+            TenantModel? tenant = Value(await registry.GetAllTenantsAsync(cancellationToken)).SingleOrDefault(item => item.Slug == tenantSlug);
 
             if (tenant is null)
                 return Result<OcharoStatus>.Fail(OcharoErrorTexts.TenantMissing.ToError(AppErrorType.NotFound, [("slug", tenantSlug)]));
 
-            var sources = Value(await registry.ListContentSourcesAsync(cancellationToken));
-            var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken));
+            var sources = Value(await registry.GetAllContentSourcesAsync(cancellationToken));
+            var pipelines = Value(await registry.GetAllPipelinesAsync(cancellationToken));
             var routes = catalog.Routes(includeInstagram: true,
                 selection ?? catalog.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal));
             var channels = routes
@@ -360,7 +360,7 @@ public sealed class OcharoContentSourceProvisioner
                 .Where(row => selection is not null || row.Setup == "default" || row.Status.Pipeline is not null)
                 .Select(row => row.Status)
                 .ToList();
-            var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken));
+            var subscriptions = Value(await delivery.GetAllSubscriptionsAsync(tenant.Id, cancellationToken));
             return Result<OcharoStatus>.Ok(new(tenant.Id, channels, [.. subscriptions.Where(item => item.Status != SubscriptionStatus.Archived)]));
         }
         catch (ProvisioningFailure failure) { return Result<OcharoStatus>.Fail(failure.Error); }

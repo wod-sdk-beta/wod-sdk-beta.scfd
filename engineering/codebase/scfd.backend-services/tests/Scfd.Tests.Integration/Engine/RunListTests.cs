@@ -48,7 +48,7 @@ public sealed class RunListTests(ITestOutputHelper output)
             ANALYZE scfd.runs;
             """, ("busy", busy), ("quiet", quiet), ("newest", Newest), ("old", Newest.AddYears(-1)), ("last", RunsEach - 1));
 
-        var all = EngineHost.Data(await runs.ListAsync([], RunListConstants.DefaultLimit));
+        var all = EngineHost.Data(await runs.GetAllAsync([], RunListConstants.DefaultLimit));
 
         all.Should().HaveCount(Busy * RunListConstants.DefaultLimit + 1);
         all.GroupBy(run => run.PipelineId).Where(group => group.Key != quiet).Should()
@@ -57,7 +57,7 @@ public sealed class RunListTests(ITestOutputHelper output)
         all[^1].PipelineId.Should().Be(quiet, "its one run is the oldest, and twenty busy pipelines do not crowd it out");
         all.Zip(all.Skip(1)).Should().OnlyContain(pair => pair.First.QueuedAtUtc > pair.Second.QueuedAtUtc
             || pair.First.QueuedAtUtc == pair.Second.QueuedAtUtc && pair.First.Id.CompareTo(pair.Second.Id) > 0);
-        EngineHost.Data(await runs.ListAsync([quiet, busy[3]], RunListConstants.DefaultLimit)).Select(run => run.PipelineId)
+        EngineHost.Data(await runs.GetAllAsync([quiet, busy[3]], RunListConstants.DefaultLimit)).Select(run => run.PipelineId)
             .Should().Equal([.. Enumerable.Repeat(busy[3], RunListConstants.DefaultLimit), quiet]);
 
         foreach (var (label, named) in new (string, Guid[])[] { ("every pipeline", []), ("twenty named", busy) })

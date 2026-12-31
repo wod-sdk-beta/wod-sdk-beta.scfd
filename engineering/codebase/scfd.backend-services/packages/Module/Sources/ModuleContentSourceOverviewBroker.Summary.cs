@@ -18,7 +18,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker
     public async Task<Result<ContentSourceSummaryModel>> GetSummaryAsync(Guid contentSourceId, CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed })
+            || await registry.GetAllPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed })
             return Result<ContentSourceSummaryModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         var adapter = readers.Of(source);

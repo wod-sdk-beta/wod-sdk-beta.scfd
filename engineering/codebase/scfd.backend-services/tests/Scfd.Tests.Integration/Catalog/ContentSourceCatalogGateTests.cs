@@ -123,21 +123,21 @@ public sealed class ContentSourceCatalogGateTests
         var overview = scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>();
         var source = await ContentSourceOfAsync(scope, registration.PipelineId);
 
-        EngineHost.Data(await overview.ListOverviewAsync()).Should().ContainSingle(item => item.ContentSourceId == source && item.CatalogKey == null);
+        EngineHost.Data(await overview.GetAllOverviewsAsync()).Should().ContainSingle(item => item.ContentSourceId == source && item.CatalogKey == null);
         EngineHost.Data(await registry.GetContentSourceAsync(source)).Should().Match<ContentSourceModel>(model => model.IsTurnedOn && model.CatalogKey == null);
 
         await CatalogSql.TurnOffAsync(host.ConnectionString, source);
 
-        EngineHost.Data(await overview.ListOverviewAsync()).Should().BeEmpty("the Sources page lists turned-on sources only");
+        EngineHost.Data(await overview.GetAllOverviewsAsync()).Should().BeEmpty("the Sources page lists turned-on sources only");
         EngineHost.Data(await registry.GetContentSourceAsync(source)).Should().Match<ContentSourceModel>(model => !model.IsTurnedOn && model.CatalogKey == CatalogSql.Key);
-        EngineHost.Data(await registry.ListContentSourcesAsync()).Should().ContainSingle(model => model.Id == source && !model.IsTurnedOn);
+        EngineHost.Data(await registry.GetAllContentSourcesAsync()).Should().ContainSingle(model => model.Id == source && !model.IsTurnedOn);
 
-        var sections = EngineHost.Data(await registry.ListPipelinesAsync());
+        var sections = EngineHost.Data(await registry.GetAllPipelinesAsync());
 
         sections.Should().HaveCount(1, "the pipelines stay");
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
-        var back = EngineHost.Data(await overview.ListOverviewAsync()).Should().ContainSingle().Subject;
+        var back = EngineHost.Data(await overview.GetAllOverviewsAsync()).Should().ContainSingle().Subject;
 
         back.CatalogKey.Should().Be(CatalogSql.Key);
     }

@@ -9,9 +9,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 internal sealed class ModuleContentSourceDirectoryBroker(IRegistrationBroker registry) : IContentSourceDirectoryBroker
 {
     /// <inheritdoc />
-    public async Task<Result<PostSearchSources>> ListAvailableContentSourcesAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<PostSearchSources>> GetAvailableContentSourcesAsync(CancellationToken cancellationToken = default)
     {
-        var contentSourcesResult = await registry.ListContentSourcesAsync(cancellationToken);
+        var contentSourcesResult = await registry.GetAllContentSourcesAsync(cancellationToken);
 
         if (contentSourcesResult is Result<IReadOnlyList<ContentSourceModel>>.Failure contentSourceFailure)
             return Result<PostSearchSources>.Fail(contentSourceFailure.Error);
@@ -25,7 +25,7 @@ internal sealed class ModuleContentSourceDirectoryBroker(IRegistrationBroker reg
         if (visiblePublisherIds.Count == 0)
             return Result<PostSearchSources>.Ok(new(sources, []));
 
-        var publishers = await registry.ListContentPublishersAsync(cancellationToken);
+        var publishers = await registry.GetAllContentPublishersAsync(cancellationToken);
 
         return publishers.Match(
             value => Result<PostSearchSources>.Ok(new(sources, [.. value.Where(publisher => visiblePublisherIds.Contains(publisher.Id))

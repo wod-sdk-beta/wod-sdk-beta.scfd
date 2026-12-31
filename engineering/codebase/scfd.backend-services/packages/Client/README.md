@@ -52,7 +52,7 @@ Every other `AddScfd…Client` call takes the settings and credential of `AddScf
   `Forbidden`, 404 `NotFound`, 409 `Conflict`; an unreachable, timed-out or failing service is `ExternalUnavailable`.
   Branch on `error.MessageKey()`, such as `pipelines.not_found`, never on the message: the keys are in the contract's `*ErrorTexts`.
 - `IRunBroker` — pipeline executions, what each step of a run did, cancellation, pause controls, host health and a
-  source host's reading pace. `ListAsync` answers a read outside its bounds as `Validation` without sending it.
+  source host's reading pace. `GetAllAsync` answers a read outside its bounds as `Validation` without sending it.
 - `IContentSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.
 - `IPostBroker` — post queries and operator-only ingestion and merge controls.
 - `IDeliveryBroker` — tenant-owned subscriptions and pull cursors; replaying a cursor replays its stable event IDs.

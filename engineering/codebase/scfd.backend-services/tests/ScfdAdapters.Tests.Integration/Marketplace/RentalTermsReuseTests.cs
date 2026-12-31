@@ -79,7 +79,7 @@ public sealed class RentalTermsReuseTests
         reused.RootElement.GetProperty("fields").GetRawText().Should().Be(answered.RootElement.GetProperty("fields").GetRawText());
         reused.RootElement.GetProperty("inferences")[0].GetProperty("id").GetGuid().Should().Be(host.Runner.InferenceId);
 
-        var processed = (await services.GetRequiredService<IPostProcessingBroker>().ListAsync(second.PostId)).ValueOrThrow();
+        var processed = (await services.GetRequiredService<IPostProcessingBroker>().GetAllAsync(second.PostId)).ValueOrThrow();
         var current = processed.Single(result => result.CaptureId == second.CaptureId);
         current.IsCurrent.Should().BeTrue();
         current.Processor.Should().Be(ResultKey);

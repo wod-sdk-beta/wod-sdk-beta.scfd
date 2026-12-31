@@ -73,7 +73,7 @@ public sealed class AfishaSectionCrawlTests
             "https://www.afisha.uz/ru/fashion/2026/11/12/textile-open-call",
             "https://www.afisha.uz/ru/fashion/2026/11/11/student-collections");
 
-        var posts = (await scope.ServiceProvider.GetRequiredService<IPostBroker>().ListPostsAsync()).ValueOrThrow();
+        var posts = (await scope.ServiceProvider.GetRequiredService<IPostBroker>().GetAllPostsAsync()).ValueOrThrow();
 
         posts.Should().HaveCount(4).And.OnlyContain(post => post.Base.Title != null
             && post.Base.Title.StartsWith("Fixture ", StringComparison.Ordinal));
@@ -95,7 +95,7 @@ public sealed class AfishaSectionCrawlTests
         ShouldReadTheListingAndOnly(first, "11/14/runway-week-closing", "11/13/designer-market", "11/12/textile-open-call",
             "11/11/student-collections");
         ShouldReadTheListingAndOnly(second, "11/10/atlas-workshop", "11/08/vintage-fair", "11/06/accessories-talk", "11/04/ikat-showcase");
-        var posts = (await scope.ServiceProvider.GetRequiredService<IPostBroker>().ListPostsAsync()).ValueOrThrow();
+        var posts = (await scope.ServiceProvider.GetRequiredService<IPostBroker>().GetAllPostsAsync()).ValueOrThrow();
 
         posts.Should().HaveCount(8, "the second run reached the items the first run's four slots never did");
     }

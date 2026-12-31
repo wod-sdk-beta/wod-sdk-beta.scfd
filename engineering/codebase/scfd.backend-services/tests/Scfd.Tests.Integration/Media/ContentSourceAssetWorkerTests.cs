@@ -81,7 +81,7 @@ public sealed class ContentSourceAssetWorkerTests
             },
         }));
         await using var scope = host.Services.CreateAsyncScope();
-        var source = EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().ListPipelinesAsync())
+        var source = EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetAllPipelinesAsync())
             .Single(pipeline => pipeline.Id == pipelineId).ContentSourceId;
         const string url = "https://mstar.uz/e/1";
         EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(source, null, new Capture

@@ -12,7 +12,7 @@ public sealed class ContentSourceSettingsQueryTests
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
-    public async Task ListContentSourceIdsWithoutSettingsAsync_ShouldAnswerTheSourcesWithoutARow_InOneQuery()
+    public async Task GetContentSourceIdsWithoutSettingsAsync_ShouldAnswerTheSourcesWithoutARow_InOneQuery()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
@@ -23,21 +23,21 @@ public sealed class ContentSourceSettingsQueryTests
         host.Parts.Sql.Reset();
 
         var missing = await host.RunAsync<IContentSourceSettingsRepository, IReadOnlyList<Guid>>(
-            repository => repository.ListContentSourceIdsWithoutSettingsAsync([olx, afisha]));
+            repository => repository.GetContentSourceIdsWithoutSettingsAsync([olx, afisha]));
 
         missing.Should().Equal(olx);
         host.Parts.Sql.Statements.Should().ContainSingle();
     }
 
     [Fact]
-    public async Task ListContentSourceIdsWithoutSettingsAsync_ShouldAnswerNothingAndRunNoQuery_WhenNoSourceIsGiven()
+    public async Task GetContentSourceIdsWithoutSettingsAsync_ShouldAnswerNothingAndRunNoQuery_WhenNoSourceIsGiven()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
         host.Parts.Sql.Reset();
 
         var missing = await host.RunAsync<IContentSourceSettingsRepository, IReadOnlyList<Guid>>(
-            repository => repository.ListContentSourceIdsWithoutSettingsAsync([]));
+            repository => repository.GetContentSourceIdsWithoutSettingsAsync([]));
 
         missing.Should().BeEmpty();
         host.Parts.Sql.Statements.Should().BeEmpty();

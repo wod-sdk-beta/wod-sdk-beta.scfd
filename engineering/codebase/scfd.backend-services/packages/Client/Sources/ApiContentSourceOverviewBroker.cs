@@ -11,7 +11,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Sources;
 internal sealed class ApiContentSourceOverviewBroker(HttpClient http) : IContentSourceOverviewBroker
 {
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContentSourceOverviewModel>>> ListOverviewAsync(CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<ContentSourceOverviewModel>>> GetAllOverviewsAsync(CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<ContentSourceOverviewModel>>(http, HttpMethod.Get,
             $"{ContentSourceRouteConstants.Overview}", null, cancellationToken);
 
@@ -21,7 +21,7 @@ internal sealed class ApiContentSourceOverviewBroker(HttpClient http) : IContent
             $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}/{ContentSourceRouteConstants.Summary}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(
+    public Task<Result<IReadOnlyList<ContentSourcePostModel>>> GetAllContentSourcePostsAsync(
         Guid contentSourceId,
         int limit = PostQueryConstants.DefaultPostsLimit,
         CancellationToken cancellationToken = default) =>
@@ -57,7 +57,7 @@ internal sealed class ApiContentSourceOverviewBroker(HttpClient http) : IContent
             $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}/{ContentSourceRouteConstants.Processed}/{postId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid postId, CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<PostRevisionModel>>> GetAllPostRevisionsAsync(Guid postId, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<PostRevisionModel>>(http, HttpMethod.Get,
             $"{PostRouteConstants.Posts}/{postId}/{ContentSourceRouteConstants.Revisions}",
             null, cancellationToken);

@@ -17,14 +17,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 [ApiController]
 public sealed class ContentSourceCatalogController(ISender sender) : ControllerBase
 {
-    /// <summary>Lists every registered entry of the catalog.</summary>
+    /// <summary>Gets every registered entry of the catalog.</summary>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + ContentSourceRouteConstants.Catalog)]
     [Authorize(Policy = AccessPolicies.ManageStorage)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<CatalogContentSourceModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List(CancellationToken ct)
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
-        var result = await sender.SendAsync(new ListContentSourceCatalogQuery(), ct);
+        var result = await sender.SendAsync(new CatalogContentSourceGetAllQuery(), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<CatalogContentSourceModel>>.Ok(success.Data)),

@@ -5,4 +5,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Runs.Queries;
 
-internal sealed record ListRunHostsQuery(Caller? Caller) : IQuery<AppResult<IReadOnlyList<HostHealthModel>>>;
+internal sealed record ContentSourceRunGetAllQuery(
+    Guid ContentSourceId,
+    ContentSourceRunQuery Query,
+    Caller? Caller) : IQuery<AppResult<ContentSourceRunPage>>;

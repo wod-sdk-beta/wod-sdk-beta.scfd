@@ -22,10 +22,10 @@ internal sealed class PipelinesRequestHandler(
     IValidator<PipelineDiscoveryPage> pageValidator)
     : ICommandHandler<UpdatePipelineCommand, AppResult<PipelineModel>>,
         IQueryHandler<GetPipelineQuery, AppResult<PipelineModel>>,
-        IQueryHandler<ListPipelinesQuery, AppResult<IReadOnlyList<PipelineModel>>>,
-        IQueryHandler<ListPipelineStagesQuery, AppResult<IReadOnlyList<PipelineStageModel>>>,
+        IQueryHandler<PipelineGetAllQuery, AppResult<IReadOnlyList<PipelineModel>>>,
+        IQueryHandler<PipelineStageGetAllQuery, AppResult<IReadOnlyList<PipelineStageModel>>>,
         ICommandHandler<SavePipelineStageCommand, AppResult<bool>>,
-        IQueryHandler<ListPipelineDiscoveriesQuery, AppResult<CursorPage<PipelineDiscoveryModel>>>,
+        IQueryHandler<PipelineDiscoveryGetAllQuery, AppResult<CursorPage<PipelineDiscoveryModel>>>,
         ICommandHandler<DeclarePipelineCommand, AppResult<PipelineModel>>
 {
     /// <inheritdoc />
@@ -62,23 +62,23 @@ internal sealed class PipelinesRequestHandler(
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<PipelineModel>>> HandleAsync(ListPipelinesQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<PipelineModel>>> HandleAsync(PipelineGetAllQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
             return AppResult<IReadOnlyList<PipelineModel>>.Fail(AppErrorFactory.Unauthorized());
 
-        return (await broker.ListPipelinesAsync(ct)).ToAppResult();
+        return (await broker.GetAllPipelinesAsync(ct)).ToAppResult();
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<PipelineStageModel>>> HandleAsync(ListPipelineStagesQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<PipelineStageModel>>> HandleAsync(PipelineStageGetAllQuery message, CancellationToken ct)
     {
         var (pipelineId, resolvedCaller) = message;
 
         if (await VisibleAsync(pipelineId, ct, resolvedCaller) is not { } scope)
             return AppResult<IReadOnlyList<PipelineStageModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
-        var values = await stages.ListAsync(scope.Pipeline, scope.ContentSource, ct);
+        var values = await stages.GetAllAsync(scope.Pipeline, scope.ContentSource, ct);
 
         return AppResult<IReadOnlyList<PipelineStageModel>>.Ok(values);
     }
@@ -98,7 +98,7 @@ internal sealed class PipelinesRequestHandler(
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<CursorPage<PipelineDiscoveryModel>>> HandleAsync(ListPipelineDiscoveriesQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<CursorPage<PipelineDiscoveryModel>>> HandleAsync(PipelineDiscoveryGetAllQuery message, CancellationToken ct)
     {
         var (pipelineId, page, resolvedCaller) = message;
 

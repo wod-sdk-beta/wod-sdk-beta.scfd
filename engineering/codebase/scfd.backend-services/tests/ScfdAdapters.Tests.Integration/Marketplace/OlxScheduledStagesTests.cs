@@ -247,7 +247,7 @@ public sealed class OlxScheduledStagesTests
             // Without the plan no pipeline holds a published section, so an operator's own one can move between two.
             services.RemoveAll<PipelinePlanDeclaration>();
         });
-        var olx = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<ContentSourceModel>>(registry => registry.ListContentSourcesAsync()))
+        var olx = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<ContentSourceModel>>(registry => registry.GetAllContentSourcesAsync()))
             .Single(source => source.Url.Host == "www.olx.uz");
         var pipeline = await host.ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.DeclarePipelineAsync(new()
         {
@@ -337,7 +337,7 @@ public sealed class OlxScheduledStagesTests
         Guid pipelineId,
         WorkType type)
     {
-        var listed = await host.ValueAsync<IRunBroker, IReadOnlyList<RunModel>>(runs => runs.ListAsync([pipelineId], 50));
+        var listed = await host.ValueAsync<IRunBroker, IReadOnlyList<RunModel>>(runs => runs.GetAllAsync([pipelineId], 50));
         var newest = listed.First(run => run.Type == type);
 
         return await host.ValueAsync<IRunBroker, RunModel>(runs => runs.GetAsync(newest.Id));

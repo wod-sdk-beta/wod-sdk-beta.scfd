@@ -21,7 +21,7 @@ public sealed class RunStepTests
     private static readonly DateTimeOffset Start = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task ListSteps_ShouldCountEachState_AndSumWhatWasMeasured()
+    public async Task GetAllSteps_ShouldCountEachState_AndSumWhatWasMeasured()
     {
         await using var host = await EngineHost.StartAsync();
         using var scope = host.Services.CreateScope();
@@ -39,7 +39,7 @@ public sealed class RunStepTests
             Ended("normalize-capture", 25, 26, StepOperationStatus.Interrupted, null, null));
         await SeedAsync(host, runId, 3, null, Open("fetch", 30));
 
-        var steps = EngineHost.Data(await runs.ListStepsAsync(runId));
+        var steps = EngineHost.Data(await runs.GetAllStepsAsync(runId));
 
         steps.Should().Equal(
             new RunStepModel("fetch", 2, 0, 0, 1, 0, null, 2, Seconds(3), At(0), null),
@@ -49,7 +49,7 @@ public sealed class RunStepTests
     }
 
     [Fact]
-    public async Task ListSteps_ShouldCountEveryOperation_WhenAnAttemptRepeatsAKeyAndItsItemIsRetried()
+    public async Task GetAllSteps_ShouldCountEveryOperation_WhenAnAttemptRepeatsAKeyAndItsItemIsRetried()
     {
         await using var host = await EngineHost.StartAsync();
         using var scope = host.Services.CreateScope();
@@ -65,7 +65,7 @@ public sealed class RunStepTests
             Ended("fetch", 6, 7, StepOperationStatus.Completed, null, 1),
             Ended("fetch", 7, 9, StepOperationStatus.Completed, null, 1));
 
-        var steps = EngineHost.Data(await runs.ListStepsAsync(runId));
+        var steps = EngineHost.Data(await runs.GetAllStepsAsync(runId));
 
         steps.Should().Equal(
             new RunStepModel("paginate", 2, 0, 0, 0, 0, 2, 4, Seconds(0), At(0), At(6)),
@@ -73,7 +73,7 @@ public sealed class RunStepTests
     }
 
     [Fact]
-    public async Task ListSteps_ShouldBeEmpty_WhenTheRunHasNoAttemptAndNoneRecordedAnOperation()
+    public async Task GetAllSteps_ShouldBeEmpty_WhenTheRunHasNoAttemptAndNoneRecordedAnOperation()
     {
         await using var host = await EngineHost.StartAsync();
         using var scope = host.Services.CreateScope();
@@ -83,27 +83,27 @@ public sealed class RunStepTests
             WorkType.PostPreviewCapture)).Id;
         await SeedAsync(host, other, 1, 2, Ended("fetch", 0, 1, StepOperationStatus.Completed, null, 1));
 
-        EngineHost.Data(await runs.ListStepsAsync(runId)).Should().BeEmpty("another run's operations are not this run's");
+        EngineHost.Data(await runs.GetAllStepsAsync(runId)).Should().BeEmpty("another run's operations are not this run's");
 
         await SeedAsync(host, runId, 1, null);
 
-        EngineHost.Data(await runs.ListStepsAsync(runId)).Should().BeEmpty("an attempt that recorded nothing adds no row");
+        EngineHost.Data(await runs.GetAllStepsAsync(runId)).Should().BeEmpty("an attempt that recorded nothing adds no row");
     }
 
     [Fact]
-    public async Task ListSteps_ShouldReportAMissingRun()
+    public async Task GetAllSteps_ShouldReportAMissingRun()
     {
         await using var host = await EngineHost.StartAsync();
         using var scope = host.Services.CreateScope();
 
-        var read = await scope.ServiceProvider.GetRequiredService<IRunBroker>().ListStepsAsync(Guid.NewGuid());
+        var read = await scope.ServiceProvider.GetRequiredService<IRunBroker>().GetAllStepsAsync(Guid.NewGuid());
 
         read.Should().BeOfType<Result<IReadOnlyList<RunStepModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.NotFound);
     }
 
     /// <summary>Ties the statement to what the engine stores, so no renamed member or status passes unseen.</summary>
     [Fact]
-    public async Task ListSteps_ShouldSumWhatTheAuditShows_WhenTheEngineDrainedARun()
+    public async Task GetAllSteps_ShouldSumWhatTheAuditShows_WhenTheEngineDrainedARun()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync();
@@ -121,7 +121,7 @@ public sealed class RunStepTests
         var operations = (await scope.ServiceProvider.GetRequiredService<PipelineStages>().AuditAsync(run.Id, 0, 200,
             CancellationToken.None)).SelectMany(attempt => attempt.Operations).ToArray();
 
-        var steps = EngineHost.Data(await runs.ListStepsAsync(run.Id));
+        var steps = EngineHost.Data(await runs.GetAllStepsAsync(run.Id));
 
         operations.Select(operation => operation.Result!.Status).Should().Contain(
             [StepOperationStatus.Completed, StepOperationStatus.Failed], "one ad answers and the other has no page");
@@ -141,7 +141,7 @@ public sealed class RunStepTests
     }
 
     [Fact]
-    public async Task ListSteps_ShouldKeepTheEndedOperation_WhenTheWorkerDiesInTheNextOne()
+    public async Task GetAllSteps_ShouldKeepTheEndedOperation_WhenTheWorkerDiesInTheNextOne()
     {
         await using var host = await EngineHost.StartAsync();
         using var scope = host.Services.CreateScope();
@@ -151,7 +151,7 @@ public sealed class RunStepTests
         var claim = (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None))!;
         var trace = new StepTrace(scope.ServiceProvider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), claim.Item, claim.Owner,
             scope.ServiceProvider.GetRequiredService<IUtcClock>(), NullLogger.Instance, CancellationToken.None);
-        async Task<string> StatesAsync() => string.Join(", ", EngineHost.Data(await runs.ListStepsAsync(runId))
+        async Task<string> StatesAsync() => string.Join(", ", EngineHost.Data(await runs.GetAllStepsAsync(runId))
             .Select(step => $"{step.Key} {step.Completed}/{step.Running}/{step.Interrupted}"));
 
         await trace.RunAsync("fetch", () => Task.FromResult(1));
@@ -166,7 +166,7 @@ public sealed class RunStepTests
     }
 
     [Fact]
-    public async Task ListSteps_ShouldReadOneRunsAttemptsThroughTheirIndex()
+    public async Task GetAllSteps_ShouldReadOneRunsAttemptsThroughTheirIndex()
     {
         await using var host = await EngineHost.StartAsync();
 

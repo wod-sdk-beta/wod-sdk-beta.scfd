@@ -24,7 +24,7 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Get, $"{RunRouteConstants.Runs}/{runId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<RunModel>>> ListAsync(
+    public Task<Result<IReadOnlyList<RunModel>>> GetAllAsync(
         IReadOnlyCollection<Guid> pipelineIds,
         int limit,
         CancellationToken cancellationToken = default)
@@ -43,7 +43,7 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
     }
 
     /// <inheritdoc />
-    public Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(
+    public Task<Result<ContentSourceRunPage>> GetAllByContentSourceAsync(
         Guid contentSourceId,
         ContentSourceRunQuery query,
         CancellationToken cancellationToken = default)
@@ -72,7 +72,7 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<RunStepModel>>> ListStepsAsync(Guid runId, CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<RunStepModel>>> GetAllStepsAsync(Guid runId, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<RunStepModel>>(http, HttpMethod.Get,
             $"{RunRouteConstants.Runs}/{runId}/{RunRouteConstants.Steps}", null, cancellationToken);
 

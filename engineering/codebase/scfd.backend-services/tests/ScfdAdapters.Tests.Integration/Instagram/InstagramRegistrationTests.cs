@@ -39,7 +39,7 @@ public sealed class InstagramRegistrationTests
             ModelProcessingModeType = ModelProcessingModeType.Off,
         })).ValueOrThrow();
 
-        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().BeEmpty();
+        (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should().BeEmpty();
 
         var first = (await registry.DeclarePipelineAsync(new()
         {
@@ -61,7 +61,7 @@ public sealed class InstagramRegistrationTests
             Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(12), IsEnabled = false }],
         })).ValueOrThrow();
 
-        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().ContainSingle();
+        (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should().ContainSingle();
 
         (await registry.DeclarePipelineAsync(new()
         {
@@ -78,7 +78,7 @@ public sealed class InstagramRegistrationTests
         saved.Limits.MaxPages.Should().Be(2);
         saved.Schedules.Should().ContainSingle().Which.Every.Should().Be(TimeSpan.FromHours(12));
         saved.Schedules.Should().OnlyContain(schedule => !schedule.IsEnabled);
-        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().HaveCount(2);
+        (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should().HaveCount(2);
 
         (await registry.DeclarePipelineAsync(new()
         {
@@ -94,8 +94,8 @@ public sealed class InstagramRegistrationTests
             Scope = first.Scope, Schedules = [], Limits = new() { PageSize = 51 },
         })).IsSuccess.Should().BeFalse();
         (await registry.GetPipelineAsync(first.Id)).ValueOrThrow().Should().BeEquivalentTo(saved);
-        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().HaveCount(2);
-        (await registry.ListTenantsAsync()).ValueOrThrow().Should().ContainSingle().Which.Id.Should().Be(tenant.Id);
+        (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should().HaveCount(2);
+        (await registry.GetAllTenantsAsync()).ValueOrThrow().Should().ContainSingle().Which.Id.Should().Be(tenant.Id);
         providerCalls.Calls.Should().Be(0);
     }
 

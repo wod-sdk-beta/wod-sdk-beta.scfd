@@ -10,12 +10,12 @@ using OcharoContentSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.O
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Handlers;
 
 internal sealed class OcharoRequestHandler(OcharoContentSourceProvisioner provisioner)
-    : IQueryHandler<ListOcharoContentSourcePresetsQuery, AppResult<IReadOnlyList<OcharoContentSourcePreset>>>,
+    : IQueryHandler<OcharoContentSourcePresetGetAllQuery, AppResult<IReadOnlyList<OcharoContentSourcePreset>>>,
         IQueryHandler<ReadOcharoContentSourceRegistryQuery, AppResult<OcharoContentSourceRegistry>>,
         ICommandHandler<SetUpOcharoContentSourcesCommand, AppResult<OcharoSetup>>
 {
     /// <inheritdoc />
-    public ValueTask<AppResult<IReadOnlyList<OcharoContentSourcePreset>>> HandleAsync(ListOcharoContentSourcePresetsQuery message, CancellationToken ct)
+    public ValueTask<AppResult<IReadOnlyList<OcharoContentSourcePreset>>> HandleAsync(OcharoContentSourcePresetGetAllQuery message, CancellationToken ct)
     {
         return ValueTask.FromResult(AppResult<IReadOnlyList<OcharoContentSourcePreset>>.Ok([.. OcharoContentSourcePreset.All, OcharoContentSourcePreset.Instagram]));
     }

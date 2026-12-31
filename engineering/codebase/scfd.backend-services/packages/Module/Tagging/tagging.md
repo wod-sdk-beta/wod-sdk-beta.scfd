@@ -54,7 +54,7 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
     refuses. Eval runs stay out
   - a switch to another model gives the text its own attempts under the same prompt version; a switch back finds the first
     model's count as it was
-  - it covers every revision that holds the same title and text (`scfd.post_revisions.content_hash`, `ListSameContentRevisionsAsync`;
+  - it covers every revision that holds the same title and text (`scfd.post_revisions.content_hash`, `GetSameContentRevisionsAsync`;
     for a listing's extraction also the same prices, `prices_hash`), so a changed text has its own count and a text that comes
     back keeps the one it had
   - a row an operator asked for counts from the request: its re-run's `created_at`, or the done tags a direct `run` stored; its

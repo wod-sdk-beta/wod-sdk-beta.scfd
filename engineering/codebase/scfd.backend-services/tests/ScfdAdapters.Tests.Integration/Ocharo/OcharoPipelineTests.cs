@@ -60,7 +60,7 @@ public sealed class OcharoPipelineTests
         (festContentSource.Url.AbsolutePath.Trim('/'), festContentSource.Name).Should().Be(("teplofest", "Teplo Fest"));
         (storeContentSource.Url.AbsolutePath.Trim('/'), storeContentSource.Name).Should().Be(("teplostore_2022", "Teplo Store"));
         storeContentSource.ContentPublisherId.Should().Be(festContentSource.ContentPublisherId);
-        (await registry.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == festContentSource.ContentPublisherId)
+        (await registry.GetAllContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == festContentSource.ContentPublisherId)
             .Name.Should().Be("Teplo Store");
 
         var festPipeline = (await registry.GetPipelineAsync(fest.PipelineId)).ValueOrThrow();
@@ -116,7 +116,7 @@ public sealed class OcharoPipelineTests
         OcharoSetup setup = (await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>().EnsureAsync()).ValueOrThrow();
         OcharoContentSourceRegistration route = setup.ContentSources.First(item => item.ContentSourceKey == "afisha-uz");
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var sections = (await registry.ListPipelinesAsync()).ValueOrThrow().Where(row => row.ContentSourceId == route.ContentSourceId);
+        var sections = (await registry.GetAllPipelinesAsync()).ValueOrThrow().Where(row => row.ContentSourceId == route.ContentSourceId);
 
         sections.Select(row => row.TargetKey).Should().BeEquivalentTo("fashion", "exhibitions");
         sections.Should().OnlyContain(row => row.Scope.Url != null
@@ -132,7 +132,7 @@ public sealed class OcharoPipelineTests
             if (++iterations > 12) throw new InvalidOperationException("Fixture frontier did not drain.");
         (await runs.GetAsync(run.Id)).ValueOrThrow().Status.Should().Be(RunStatus.Completed);
 
-        var rawPosts = (await posts.ListPostsAsync()).ValueOrThrow();
+        var rawPosts = (await posts.GetAllPostsAsync()).ValueOrThrow();
 
         rawPosts.Should().HaveCount(2);
         rawPosts.Select(post => post.Base.Title).Should().Contain("Evening concert");

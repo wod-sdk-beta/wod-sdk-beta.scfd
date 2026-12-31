@@ -119,7 +119,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
 
         if (subjects.Count == 0) return new HashSet<Guid>();
 
-        return (await connection.ListAsync(transaction, $"""
+        return (await connection.ReadAllAsync(transaction, $"""
             SELECT p.id FROM unnest(@posts,@useCases,@wanted) AS s(post_id,use_case,is_wanted) JOIN scfd.posts p ON p.id=s.post_id
             WHERE NOT (s.is_wanted AND {PostgresPostTagsRepository.AutoSql})
               AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash={PostTagsContent.SqlHash("p.base")}

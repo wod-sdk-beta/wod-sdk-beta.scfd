@@ -67,11 +67,11 @@ public sealed partial class ContentSourceAssetsTests
 
         await using var scope = fixture.Host.Services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var sites = (await registry.ListContentSourcesAsync()).ValueOrThrow()
+        var sites = (await registry.GetAllContentSourcesAsync()).ValueOrThrow()
             .Where(source => source.PlatformInstanceType == PlatformInstanceType.Other
                 && source.Status == ContentSourceStatus.Active && source.IsTurnedOn)
             .Select(source => source.Id);
-        var pipelines = (await registry.ListPipelinesAsync()).ValueOrThrow();
+        var pipelines = (await registry.GetAllPipelinesAsync()).ValueOrThrow();
         var expected = sites.Intersect(pipelines.Select(pipeline => pipeline.ContentSourceId)).ToArray();
         expected.Should().NotBeEmpty("the packages' plans give sites their pipelines at startup");
 
@@ -809,7 +809,7 @@ public sealed partial class ContentSourceAssetsTests
         var rules = new ContentSourceMediaRules(fixture.Host.Services.GetRequiredService<IServiceScopeFactory>(),
             fixture.Host.Services.GetRequiredService<SourceReaders>(), new UtcClock(clock));
 
-        var found = await rules.ListAsync(default);
+        var found = await rules.GetAllAsync(default);
 
         found.Should().ContainSingle().Which.Should().BeEquivalentTo(new { ContentSourceId = Guid.Parse(shop.ContentSource), Domains = new[] { "cdn.example" }, Limit = 3, MinDelay = TimeSpan.FromSeconds(5) });
         (await rules.FindAsync(Guid.Parse(twice.ContentSource), default)).Should().BeNull("two readers are bound to it, so none serves it");
@@ -817,15 +817,15 @@ public sealed partial class ContentSourceAssetsTests
         // The answer is cached for one scan interval, then resolved again.
         var late = await fixture.ContentSourceAsync("site", "late.example.test", "ownFetch");
         clock.Advance(TimeSpan.FromSeconds(59));
-        (await rules.ListAsync(default)).Should().HaveCount(1);
+        (await rules.GetAllAsync(default)).Should().HaveCount(1);
         clock.Advance(TimeSpan.FromSeconds(2));
-        (await rules.ListAsync(default)).Select(rule => rule.ContentSourceId).Should().BeEquivalentTo([Guid.Parse(shop.ContentSource), Guid.Parse(late.ContentSource)]);
+        (await rules.GetAllAsync(default)).Select(rule => rule.ContentSourceId).Should().BeEquivalentTo([Guid.Parse(shop.ContentSource), Guid.Parse(late.ContentSource)]);
 
         // An unavailable source or a retired one holds no rule.
         await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='unavailable' WHERE content_source_id=@source", ("source", Guid.Parse(late.ContentSource)));
         await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='retired' WHERE content_source_id=@source", ("source", Guid.Parse(shop.ContentSource)));
         clock.Advance(TimeSpan.FromMinutes(2));
-        (await rules.ListAsync(default)).Should().BeEmpty();
+        (await rules.GetAllAsync(default)).Should().BeEmpty();
     }
 
     [Fact]
@@ -934,13 +934,13 @@ public sealed partial class ContentSourceAssetsTests
 
         public async Task QueueAssetsAsync()
         {
-            var rules = await Host.Services.GetRequiredService<ContentSourceMediaRules>().ListAsync(default);
+            var rules = await Host.Services.GetRequiredService<ContentSourceMediaRules>().GetAllAsync(default);
             await Host.Services.GetRequiredService<IContentSourceAssetRepository>().QueueMissingAsync(rules, Eligible.Ids, default);
         }
 
         public async Task<ContentSourceAsset?> ClaimAssetAsync()
         {
-            var rules = await Host.Services.GetRequiredService<ContentSourceMediaRules>().ListAsync(default);
+            var rules = await Host.Services.GetRequiredService<ContentSourceMediaRules>().GetAllAsync(default);
             return await Host.Services.GetRequiredService<IContentSourceAssetRepository>().ClaimAsync(rules, Eligible.Ids, default);
         }
 

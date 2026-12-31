@@ -47,8 +47,8 @@ internal sealed partial class ModuleRegistrationBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default) =>
-        Result<IReadOnlyList<ContentSourceModel>>.Ok(await ListModelsAsync(cancellationToken));
+    public async Task<Result<IReadOnlyList<ContentSourceModel>>> GetAllContentSourcesAsync(CancellationToken cancellationToken = default) =>
+        Result<IReadOnlyList<ContentSourceModel>>.Ok(await GetAllModelsAsync(cancellationToken));
 
     /// <summary>Builds a source's model with its catalog entry's on/off state.</summary>
     private async Task<ContentSourceModel> ToModelAsync(ContentSourceSettingsEntity row, CancellationToken cancellationToken)
@@ -59,7 +59,7 @@ internal sealed partial class ModuleRegistrationBroker(
     }
 
     /// <summary>Builds every source's model in key order, each with its catalog entry's on/off state.</summary>
-    private async Task<IReadOnlyList<ContentSourceModel>> ListModelsAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ContentSourceModel>> GetAllModelsAsync(CancellationToken cancellationToken)
     {
         var rows = await settings.GetAllAsync(cancellationToken);
         var offKeys = await db.CatalogRecords.Where(record => !record.IsTurnedOn).Select(record => record.Key).ToListAsync(cancellationToken);
@@ -70,7 +70,7 @@ internal sealed partial class ModuleRegistrationBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContentPublisherDto>>> ListContentPublishersAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<ContentPublisherDto>>> GetAllContentPublishersAsync(CancellationToken cancellationToken = default)
     {
         var rows = await publishers.GetAllAsync(cancellationToken);
         return Result<IReadOnlyList<ContentPublisherDto>>.Ok([.. rows

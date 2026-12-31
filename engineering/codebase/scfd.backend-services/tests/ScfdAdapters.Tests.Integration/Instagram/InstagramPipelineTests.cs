@@ -497,7 +497,7 @@ public sealed class InstagramPipelineTests
                 ModelProcessingModeType = ModelProcessingModeType.Off,
             })).ValueOrThrow();
 
-            (await registry.ListPipelinesAsync()).ValueOrThrow().Should().BeEmpty();
+            (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should().BeEmpty();
 
             var pipeline = (await registry.DeclarePipelineAsync(new()
             {
@@ -568,7 +568,7 @@ public sealed class InstagramPipelineTests
         }
 
         public async Task<IReadOnlyList<PostModel>> PostsAsync() =>
-            (await Services.GetRequiredService<IPostBroker>().ListPostsAsync()).ValueOrThrow();
+            (await Services.GetRequiredService<IPostBroker>().GetAllPostsAsync()).ValueOrThrow();
 
         public async Task AssertSanitizedAsync()
         {

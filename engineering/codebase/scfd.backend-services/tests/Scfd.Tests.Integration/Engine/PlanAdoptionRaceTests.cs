@@ -81,7 +81,7 @@ public sealed class PlanAdoptionRaceTests
         bool isRefused = isNew && !isOperatorFirst;
         (refusal?.Type).Should().Be(isRefused ? AppErrorType.Conflict : null, "the plan's own section stands at the address by then");
         (summary.PipelineTargetsAdded, summary.PipelineTargetsUpdated).Should().Be(isRefused ? (1, 0) : (0, 1));
-        var pipeline = (await ReadAsync(running, registry => registry.ListPipelinesAsync())).Should().ContainSingle().Subject;
+        var pipeline = (await ReadAsync(running, registry => registry.GetAllPipelinesAsync())).Should().ContainSingle().Subject;
         pipeline.TargetKey.Should().Be(PlanSamples.Stalls.Key);
         pipeline.Schedules.Where(row => row.IsEnabled).Select(row => (row.Type, row.Every, row.Stage?.BatchSize)).Should().Equal(written switch
         {

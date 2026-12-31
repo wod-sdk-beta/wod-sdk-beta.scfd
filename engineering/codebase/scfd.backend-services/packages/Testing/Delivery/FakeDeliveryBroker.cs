@@ -106,7 +106,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SubscriptionModel>>> ListSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<SubscriptionModel>>> GetAllSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -603,7 +603,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         IEnumerable<SubscriptionSelector> selectors,
         IReadOnlyCollection<PostModel> judged)
     {
-        var publishers = registry.ListContentSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources }
+        var publishers = registry.GetAllContentSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources }
             ? sources.ToDictionary(source => source.Id, source => source.ContentPublisherId) : [];
         var sections = new Dictionary<Guid, SelectorSection>();
         foreach (var id in selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
@@ -623,7 +623,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
         if (refs.Count == 0) return null;
 
-        var publishers = await registry.ListContentPublishersAsync(ct) is Result<IReadOnlyList<ContentPublisherDto>>.Success { Value: var listed }
+        var publishers = await registry.GetAllContentPublishersAsync(ct) is Result<IReadOnlyList<ContentPublisherDto>>.Success { Value: var listed }
             ? listed.Select(publisher => publisher.Id).ToHashSet() : [];
         foreach (var id in refs.Where(reference => reference.ContentPublisherId.HasValue).Select(reference => reference.ContentPublisherId!.Value).Distinct())
             if (!publishers.Contains(id)) return SubscriptionErrors.ContentPublisherUnknown(id);

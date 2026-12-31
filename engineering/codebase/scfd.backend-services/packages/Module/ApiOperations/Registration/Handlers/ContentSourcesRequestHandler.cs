@@ -20,22 +20,22 @@ internal sealed class ContentSourcesRequestHandler(
     IRegistrationBroker broker,
     ContentSourceCapabilitiesResolver capabilities,
     IContentPublisherTextRepository publisherTexts)
-    : IQueryHandler<ListContentPublishersQuery, AppResult<IReadOnlyList<ContentPublisherDto>>>,
+    : IQueryHandler<ContentPublisherGetAllQuery, AppResult<IReadOnlyList<ContentPublisherDto>>>,
         IQueryHandler<GetContentSourceQuery, AppResult<ContentSourceModel>>,
         IQueryHandler<GetContentSourceCapabilitiesQuery, AppResult<ContentSourceCapabilitiesModel>>,
-        IQueryHandler<ListContentSourcesQuery, AppResult<IReadOnlyList<ContentSourceModel>>>
+        IQueryHandler<ContentSourceGetAllQuery, AppResult<IReadOnlyList<ContentSourceModel>>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<ContentPublisherDto>>> HandleAsync(ListContentPublishersQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<ContentPublisherDto>>> HandleAsync(ContentPublisherGetAllQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
             return AppResult<IReadOnlyList<ContentPublisherDto>>.Fail(AppErrorFactory.Unauthorized());
 
-        var listed = await broker.ListContentPublishersAsync(ct);
+        var listed = await broker.GetAllContentPublishersAsync(ct);
         if (message.Culture is not { } culture || listed is not Result<IReadOnlyList<ContentPublisherDto>>.Success { Value: var publishers })
             return listed.ToAppResult();
 
-        var texts = (await publisherTexts.ListAsync(ct)).ToLookup(text => text.ContentPublisherId);
+        var texts = (await publisherTexts.GetAllAsync(ct)).ToLookup(text => text.ContentPublisherId);
 
         return AppResult<IReadOnlyList<ContentPublisherDto>>.Ok(
         [
@@ -72,11 +72,11 @@ internal sealed class ContentSourcesRequestHandler(
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<ContentSourceModel>>> HandleAsync(ListContentSourcesQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<ContentSourceModel>>> HandleAsync(ContentSourceGetAllQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
             return AppResult<IReadOnlyList<ContentSourceModel>>.Fail(AppErrorFactory.Unauthorized());
 
-        return (await broker.ListContentSourcesAsync(ct)).ToAppResult();
+        return (await broker.GetAllContentSourcesAsync(ct)).ToAppResult();
     }
 }

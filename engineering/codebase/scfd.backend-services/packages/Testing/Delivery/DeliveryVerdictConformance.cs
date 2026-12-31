@@ -450,7 +450,7 @@ public abstract class DeliveryVerdictConformance
 
             if (read.Pending == pending)
             {
-                (await delivery.ListSubscriptionsAsync(tenantId)).ValueOrThrow().Should().ContainSingle().Which.Pending.Should().Be(pending);
+                (await delivery.GetAllSubscriptionsAsync(tenantId)).ValueOrThrow().Should().ContainSingle().Which.Pending.Should().Be(pending);
 
                 return read;
             }

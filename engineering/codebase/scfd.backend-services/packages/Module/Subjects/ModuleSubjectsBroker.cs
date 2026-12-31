@@ -98,7 +98,7 @@ internal sealed class ModuleSubjectsBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(
+    public async Task<Result<CursorPage<SubjectPostModel>>> GetAllPostsAsync(
         Guid subjectId,
         int? year = null,
         SubjectRoleType? role = null,

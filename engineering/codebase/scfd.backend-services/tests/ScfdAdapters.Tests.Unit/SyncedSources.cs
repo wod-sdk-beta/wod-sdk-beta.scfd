@@ -128,12 +128,12 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
 
     /// <summary>Makes every stored source eligible, as a committed sync does.</summary>
     internal async Task AcceptAsync() =>
-        Eligible.Publish((await registry.ListContentSourcesAsync()).ValueOrThrow().Select(source => source.Id));
+        Eligible.Publish((await registry.GetAllContentSourcesAsync()).ValueOrThrow().Select(source => source.Id));
 
     /// <summary>Applies a source's pipeline plan when this host loads the source.</summary>
     private async Task PlanAsync(PipelinePlanDeclaration plan)
     {
-        if ((await registry.ListContentSourcesAsync()).ValueOrThrow().Any(source => source.Key == plan.ContentSourceKey.Value))
+        if ((await registry.GetAllContentSourcesAsync()).ValueOrThrow().Any(source => source.Key == plan.ContentSourceKey.Value))
             registry.ApplyPlan(plan);
     }
 

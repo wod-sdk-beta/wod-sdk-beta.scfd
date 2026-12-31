@@ -88,16 +88,16 @@ public sealed class DeclaredContentSourceGateTests
         var synced = new SyncedSources(registry);
         await synced.SyncOcharoAsync(OcharoRegisteredSources.Current);
         synced.Eligible.Publish([]);
-        var planned = (await registry.ListPipelinesAsync()).ValueOrThrow();
+        var planned = (await registry.GetAllPipelinesAsync()).ValueOrThrow();
         var spec = OcharoSpecs(includeInstagram: false, ["afisha"]).First();
 
         var failure = Error(await synced.Ocharo(OcharoDelivery(registry)).EnsureAsync(contentPublisherIds: ["afisha"]));
 
         failure.Type.Should().Be(AppErrorType.Conflict);
         failure.Message.Should().Contain($"'{spec.Key.Value}'").And.Contain("package is not loaded");
-        (await registry.ListContentSourcesAsync()).ValueOrThrow().Should().ContainSingle("the stored source is untouched");
-        (await registry.ListTenantsAsync()).ValueOrThrow().Should().BeEmpty();
-        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().BeEquivalentTo(planned, "the planned pipelines are untouched");
+        (await registry.GetAllContentSourcesAsync()).ValueOrThrow().Should().ContainSingle("the stored source is untouched");
+        (await registry.GetAllTenantsAsync()).ValueOrThrow().Should().BeEmpty();
+        (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should().BeEquivalentTo(planned, "the planned pipelines are untouched");
     }
 
     [Fact]
@@ -121,15 +121,15 @@ public sealed class DeclaredContentSourceGateTests
         var synced = new SyncedSources(registry);
         await synced.SyncMarketplaceAsync(EverySource.Marketplace);
         synced.Eligible.Publish([]);
-        var planned = (await registry.ListPipelinesAsync()).ValueOrThrow();
+        var planned = (await registry.GetAllPipelinesAsync()).ValueOrThrow();
         string key = MarketplaceProvisioner.SpecOf(MarketplaceProfiles.Haven.Searches[0].Site).Key.Value;
 
         var failure = Error(await synced.Marketplace(MarketplaceDelivery(registry), registered: EverySource.Marketplace).EnsureAsync(MarketplaceProfiles.Haven));
 
         failure.Type.Should().Be(AppErrorType.Conflict);
         failure.Message.Should().Contain($"'{key}'").And.Contain("package is not loaded");
-        (await registry.ListTenantsAsync()).ValueOrThrow().Should().BeEmpty();
-        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().BeEquivalentTo(planned, "the planned pipelines are untouched");
+        (await registry.GetAllTenantsAsync()).ValueOrThrow().Should().BeEmpty();
+        (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should().BeEquivalentTo(planned, "the planned pipelines are untouched");
     }
 
     [Fact]
@@ -148,16 +148,16 @@ public sealed class DeclaredContentSourceGateTests
         var failure = Error(await synced.Ocharo(OcharoDelivery(registry)).EnsureAsync(contentPublisherIds: ["afisha"]));
 
         failure.Message.Should().Contain($"'{spec.Key.Value}'", "an accepted source at the same address under another key is no substitute");
-        (await registry.ListTenantsAsync()).ValueOrThrow().Should().BeEmpty();
-        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().BeEmpty();
+        (await registry.GetAllTenantsAsync()).ValueOrThrow().Should().BeEmpty();
+        (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should().BeEmpty();
     }
 
     private static async Task NothingWrittenAsync(FakeRegistrationBroker registry)
     {
-        (await registry.ListContentSourcesAsync()).ValueOrThrow().Should().BeEmpty("a refused setup stores no source");
-        (await registry.ListContentPublishersAsync()).ValueOrThrow().Should().BeEmpty("a refused setup stores no publisher");
-        (await registry.ListTenantsAsync()).ValueOrThrow().Should().BeEmpty("a refused setup registers no tenant");
-        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().BeEmpty("a refused setup declares no pipeline");
+        (await registry.GetAllContentSourcesAsync()).ValueOrThrow().Should().BeEmpty("a refused setup stores no source");
+        (await registry.GetAllContentPublishersAsync()).ValueOrThrow().Should().BeEmpty("a refused setup stores no publisher");
+        (await registry.GetAllTenantsAsync()).ValueOrThrow().Should().BeEmpty("a refused setup registers no tenant");
+        (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should().BeEmpty("a refused setup declares no pipeline");
     }
 
     private static ContentSourceSpec[] OcharoSpecs(bool includeInstagram, IEnumerable<string> publisherIds)

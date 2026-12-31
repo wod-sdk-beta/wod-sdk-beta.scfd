@@ -15,12 +15,12 @@ public interface IRunBroker
         CancellationToken cancellationToken = default);
     /// <summary>Reads a run with the listings it was asked to collect.</summary>
     Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default);
-    /// <summary>Lists the newest runs of each named pipeline, or of every pipeline when none is named.</summary>
+    /// <summary>Gets the newest runs of each named pipeline, or of every pipeline when none is named.</summary>
     /// <param name="pipelineIds">At most <see cref="RunListConstants.MaxNamedPipelines"/>; empty reads all.</param>
     /// <param name="limit">How many runs of each pipeline, 1 to <see cref="RunListConstants.MaxLimit"/>.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>Newest queued first; <c>NotFound</c> for an unknown pipeline, <c>Validation</c> outside the bounds.</returns>
-    Task<Result<IReadOnlyList<RunModel>>> ListAsync(
+    Task<Result<IReadOnlyList<RunModel>>> GetAllAsync(
         IReadOnlyCollection<Guid> pipelineIds,
         int limit,
         CancellationToken cancellationToken = default);
@@ -29,7 +29,7 @@ public interface IRunBroker
     /// <param name="query">The pipeline and attention filters, the page token and the page size.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The page, <c>NotFound</c> for an unknown source or <c>Validation</c> for a bad token/range.</returns>
-    Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(
+    Task<Result<ContentSourceRunPage>> GetAllByContentSourceAsync(
         Guid contentSourceId,
         ContentSourceRunQuery query,
         CancellationToken cancellationToken = default);
@@ -37,7 +37,7 @@ public interface IRunBroker
     /// <param name="runId">The run.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>A row per operation key, none before one is recorded; <c>NotFound</c> for an unknown run.</returns>
-    Task<Result<IReadOnlyList<RunStepModel>>> ListStepsAsync(Guid runId, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<RunStepModel>>> GetAllStepsAsync(Guid runId, CancellationToken cancellationToken = default);
     /// <summary>Requests cancellation and fences outstanding work.</summary>
     Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default);
     /// <summary>Pauses or resumes a pipeline without discarding its history.</summary>

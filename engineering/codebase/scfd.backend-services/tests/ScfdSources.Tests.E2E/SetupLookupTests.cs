@@ -113,8 +113,8 @@ public sealed class SetupLookupTests
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
         var modes = scope.ServiceProvider.GetRequiredService<IContentSourceModeService>();
         // Not every pipeline a setup subscribes to has a schedule to turn off.
-        var scheduled = (await registry.ListPipelinesAsync()).ValueOrThrow().Where(item => item.Schedules.Any(row => row.IsEnabled)).ToDictionary(item => item.Id);
-        var subscription = (await delivery.ListSubscriptionsAsync(null)).ValueOrThrow().First(item => item.PipelineId is { } id && scheduled.ContainsKey(id));
+        var scheduled = (await registry.GetAllPipelinesAsync()).ValueOrThrow().Where(item => item.Schedules.Any(row => row.IsEnabled)).ToDictionary(item => item.Id);
+        var subscription = (await delivery.GetAllSubscriptionsAsync(null)).ValueOrThrow().First(item => item.PipelineId is { } id && scheduled.ContainsKey(id));
         var pipeline = scheduled[subscription.PipelineId!.Value];
 
         Assert.IsType<Result.Success>(await modes.UpdateModelProcessingModeAsync(pipeline.ContentSourceId, ModelProcessingModeType.Manual));

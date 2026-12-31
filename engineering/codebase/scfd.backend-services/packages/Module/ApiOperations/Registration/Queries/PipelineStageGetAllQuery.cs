@@ -5,4 +5,4 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 
-internal sealed record ListPipelineStagesQuery(Guid PipelineId, Caller? Caller) : IQuery<AppResult<IReadOnlyList<PipelineStageModel>>>;
+internal sealed record PipelineStageGetAllQuery(Guid PipelineId, Caller? Caller) : IQuery<AppResult<IReadOnlyList<PipelineStageModel>>>;

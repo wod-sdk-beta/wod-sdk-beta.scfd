@@ -26,23 +26,23 @@ public sealed class ContentPublisherTextsTests
     [InlineData("ru", true)]
     [InlineData("ru-RU", true)]
     [InlineData("uz", false)]
-    public async Task ListContentPublishers_ShouldAnswerTheReadersText_WhenOneIsStored(string? culture, bool isTranslated)
+    public async Task GetAllContentPublishers_ShouldAnswerTheReadersText_WhenOneIsStored(string? culture, bool isTranslated)
     {
         await registry.PublisherKeyAsync("market.example");
         await registry.PublisherKeyAsync("fair.example");
-        var english = (await registry.ListContentPublishersAsync()).ValueOrThrow();
+        var english = (await registry.GetAllContentPublishersAsync()).ValueOrThrow();
         texts.Rows.Add(new ContentPublisherTextModel(english[0].Id, "ru", "Рынок."));
 
-        var listed = await ListAsync(culture);
+        var listed = await GetAllAsync(culture);
 
         listed.Should().BeEquivalentTo([english[0] with { Description = isTranslated ? "Рынок." : english[0].Description }, english[1]],
             options => options.WithStrictOrdering());
     }
 
-    private async Task<IReadOnlyList<ContentPublisherDto>> ListAsync(string? culture)
+    private async Task<IReadOnlyList<ContentPublisherDto>> GetAllAsync(string? culture)
     {
         var handler = new ContentSourcesRequestHandler(registry, new ContentSourceCapabilitiesResolver(new SourceReaders([])), texts);
-        var query = new ListContentPublishersQuery(new Caller(IsOperator: true, TenantId: null), culture is null ? null : new CultureInfo(culture));
+        var query = new ContentPublisherGetAllQuery(new Caller(IsOperator: true, TenantId: null), culture is null ? null : new CultureInfo(culture));
 
         return (await handler.HandleAsync(query, CancellationToken.None))
             .Should().BeOfType<AppResult<IReadOnlyList<ContentPublisherDto>>.Success>().Subject.Data;

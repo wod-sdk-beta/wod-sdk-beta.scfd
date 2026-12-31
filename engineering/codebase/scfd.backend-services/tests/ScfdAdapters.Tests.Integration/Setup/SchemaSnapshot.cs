@@ -14,7 +14,7 @@ internal static class SchemaSnapshot
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        var names = tables.Length > 0 ? tables : await ListTablesAsync(connection);
+        var names = tables.Length > 0 ? tables : await GetAllTablesAsync(connection);
         var snapshot = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var name in names)
         {
@@ -49,7 +49,7 @@ internal static class SchemaSnapshot
             .Where(name => !JsonNode.DeepEquals(before[name], after[name])).Order(StringComparer.Ordinal),
     ];
 
-    private static async Task<string[]> ListTablesAsync(NpgsqlConnection connection)
+    private static async Task<string[]> GetAllTablesAsync(NpgsqlConnection connection)
     {
         await using var command = new NpgsqlCommand("""
             SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace

@@ -68,7 +68,7 @@ public sealed class ContentSourceProcessedTests
         page.Items.Should().ContainSingle().Which.Should().Match<ContentSourceProcessedPostModel>(post => post.PostId == saved.Post.Id
             && post.Type == PostType.Event && post.Status == PostStatus.Live && post.Language == "en" && post.PipelineId == null);
 
-        var source = (await overview.ListOverviewAsync()).ValueOrThrow().Single(row => row.ContentSourceId == host.ContentSourceId);
+        var source = (await overview.GetAllOverviewsAsync()).ValueOrThrow().Single(row => row.ContentSourceId == host.ContentSourceId);
 
         source.ProcessedCount.Should().Be(page.Total).And.Be(1);
         source.PostCount.Should().Be(3);

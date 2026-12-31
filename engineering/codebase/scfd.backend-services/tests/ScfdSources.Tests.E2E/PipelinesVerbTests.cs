@@ -156,7 +156,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         using (var scope = host.Services.CreateScope())
         {
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-            var olx = (await registry.ListContentSourcesAsync()).ValueOrThrow().Single(source => source.Url.IdnHost == "www.olx.uz");
+            var olx = (await registry.GetAllContentSourcesAsync()).ValueOrThrow().Single(source => source.Url.IdnHost == "www.olx.uz");
             // A search of the source that its published discovery catalog does not list.
             pipelineId = (await registry.DeclarePipelineAsync(new()
             {
@@ -1466,7 +1466,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     public async Task Run_ShouldSayItWaitsForAWorker_OnlyWhenTheRunIsStillQueued(RunStatus status, bool isWaiting)
     {
         var run = new RunModel { Id = Guid.NewGuid(), PipelineId = Guid.NewGuid(), Type = WorkType.Capture, Status = status, QueuedAtUtc = default };
-        var runs = BrokerStub.Of<IRunBroker>(method => method == "ListAsync"
+        var runs = BrokerStub.Of<IRunBroker>(method => method == "GetAllAsync"
             ? Task.FromResult(Result<IReadOnlyList<RunModel>>.Ok([])) : Task.FromResult(Result<RunModel>.Ok(run)));
         PipelinesRequest.TryParse(["run", "--pipeline", run.PipelineId.ToString("D")], out var request).Should().BeTrue();
         using var error = new StringWriter();
@@ -1751,7 +1751,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     {
         using var scope = services.CreateScope();
 
-        return (await scope.ServiceProvider.GetRequiredService<IRunBroker>().ListAsync([pipelineId], RunListConstants.DefaultLimit)).ValueOrThrow();
+        return (await scope.ServiceProvider.GetRequiredService<IRunBroker>().GetAllAsync([pipelineId], RunListConstants.DefaultLimit)).ValueOrThrow();
     }
 
     private static async Task SetStatusAsync(
@@ -1799,7 +1799,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     private static async Task<int> PaceAsync(IServiceProvider services, ContentSourceModel source)
     {
         using var scope = services.CreateScope();
-        var overview = (await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>().ListOverviewAsync()).ValueOrThrow();
+        var overview = (await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>().GetAllOverviewsAsync()).ValueOrThrow();
 
         return overview.Single(item => item.ContentSourceId == source.Id).Health.MinDelayMs;
     }
@@ -1808,9 +1808,9 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     {
         using var scope = services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var tenant = (await registry.ListTenantsAsync()).ValueOrThrow().Single(item => item.Slug == "ocharo");
+        var tenant = (await registry.GetAllTenantsAsync()).ValueOrThrow().Single(item => item.Slug == "ocharo");
         var sources = new List<ContentSourceModel>();
-                    sources.AddRange((await registry.ListContentSourcesAsync()).ValueOrThrow());
+                    sources.AddRange((await registry.GetAllContentSourcesAsync()).ValueOrThrow());
 
         return sources;
     }

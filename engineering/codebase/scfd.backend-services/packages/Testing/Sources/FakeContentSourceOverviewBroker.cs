@@ -43,15 +43,15 @@ public sealed class FakeContentSourceOverviewBroker(
     private readonly Dictionary<Guid, (long Pending, long Failed)> backlogs = [];
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContentSourceOverviewModel>>> ListOverviewAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<ContentSourceOverviewModel>>> GetAllOverviewsAsync(CancellationToken cancellationToken = default)
     {
         // The fake registry's reads never fail.
-        var sources = ((Result<IReadOnlyList<ContentSourceModel>>.Success)await registry.ListContentSourcesAsync(cancellationToken)).Value;
-        var pipelines = ((Result<IReadOnlyList<PipelineModel>>.Success)await registry.ListPipelinesAsync(cancellationToken)).Value;
+        var sources = ((Result<IReadOnlyList<ContentSourceModel>>.Success)await registry.GetAllContentSourcesAsync(cancellationToken)).Value;
+        var pipelines = ((Result<IReadOnlyList<PipelineModel>>.Success)await registry.GetAllPipelinesAsync(cancellationToken)).Value;
 
         var now = clock.UtcNow;
         var subscriptions = delivery is not null
-            && await delivery.ListSubscriptionsAsync(null, cancellationToken) is Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var all }
+            && await delivery.GetAllSubscriptionsAsync(null, cancellationToken) is Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var all }
             ? all.Where(subscription => subscription.Status == SubscriptionStatus.Active).ToList()
             : [];
         var allRuns = runs.Snapshot().ToList();
@@ -124,7 +124,7 @@ public sealed class FakeContentSourceOverviewBroker(
     public async Task<Result<ContentSourceSummaryModel>> GetSummaryAsync(Guid contentSourceId, CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
+            || await registry.GetAllPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourceSummaryModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         var now = clock.UtcNow;
@@ -133,7 +133,7 @@ public sealed class FakeContentSourceOverviewBroker(
         var contentSourceRuns = runs.Snapshot().Where(run => ids.Contains(run.PipelineId))
             .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).ToList();
         var subscriptions = delivery is not null
-            && await delivery.ListSubscriptionsAsync(null, cancellationToken) is Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var all }
+            && await delivery.GetAllSubscriptionsAsync(null, cancellationToken) is Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var all }
             ? all.Where(subscription => subscription.Status == SubscriptionStatus.Active).ToList()
             : [];
         var health = await HealthAsync(source, now, cancellationToken);
@@ -176,7 +176,7 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(
+    public async Task<Result<IReadOnlyList<ContentSourcePostModel>>> GetAllContentSourcePostsAsync(
         Guid contentSourceId,
         int limit = PostQueryConstants.DefaultPostsLimit,
         CancellationToken cancellationToken = default)
@@ -196,7 +196,7 @@ public sealed class FakeContentSourceOverviewBroker(
         CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
+            || await registry.GetAllPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourcePostPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         if (QueryRules.Check(query) is { } invalid)
@@ -224,7 +224,7 @@ public sealed class FakeContentSourceOverviewBroker(
     {
         ArgumentNullException.ThrowIfNull(query);
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
+            || await registry.GetAllPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourceProcessedPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         if (ProcessedRules.Check(query) is { } invalid)
@@ -515,7 +515,7 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid postId, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<PostRevisionModel>>> GetAllPostRevisionsAsync(Guid postId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 

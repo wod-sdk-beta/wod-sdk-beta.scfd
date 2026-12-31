@@ -82,7 +82,7 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
         CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListSubjectPostsQuery(subjectId, new(year, role, limit), cursor, resolvedCaller), ct);
+        var result = await sender.SendAsync(new SubjectPostGetAllQuery(subjectId, new(year, role, limit), cursor, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<CursorPage<SubjectPostModel>>.Ok(success.Data)),

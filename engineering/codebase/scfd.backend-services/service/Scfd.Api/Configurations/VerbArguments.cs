@@ -115,7 +115,7 @@ internal static partial class VerbArguments
     }
 
     /// <summary>Reads an optional comma-separated list of words.</summary>
-    internal static IReadOnlyList<string> List(IReadOnlyDictionary<string, string?> options, string name) =>
+    internal static IReadOnlyList<string> Words(IReadOnlyDictionary<string, string?> options, string name) =>
         options.TryGetValue(name, out var raw) ? (raw ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
 
     /// <summary>Reads a JSON prompt draft from a file or, for <c>-</c>, standard input.</summary>

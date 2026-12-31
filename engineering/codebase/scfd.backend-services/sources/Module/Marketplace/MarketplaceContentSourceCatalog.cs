@@ -59,9 +59,9 @@ public sealed class MarketplaceContentSourceCatalog(IRegistrationBroker registry
         var links = new List<CatalogContentSourceLink>();
         foreach (MarketplaceProfile profile in MarketplaceProfiles.All)
         {
-            if (await registry.ListTenantsAsync(cancellationToken) is not Result<IReadOnlyList<TenantModel>>.Success { Value: var tenants }
+            if (await registry.GetAllTenantsAsync(cancellationToken) is not Result<IReadOnlyList<TenantModel>>.Success { Value: var tenants }
                 || tenants.SingleOrDefault(item => item.Slug == profile.TenantSlug) is not { } tenant
-                || await registry.ListContentSourcesAsync(cancellationToken) is not Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources })
+                || await registry.GetAllContentSourcesAsync(cancellationToken) is not Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources })
                 continue;
 
             foreach (MarketplaceSite site in profile.Searches.Select(search => search.Site).Where(Registered.Includes).Distinct())

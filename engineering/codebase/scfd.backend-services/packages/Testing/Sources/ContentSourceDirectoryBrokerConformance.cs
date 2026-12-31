@@ -39,7 +39,7 @@ public abstract class ContentSourceDirectoryBrokerConformance
 
     /// <summary>A client finds a source before its first capture, and a saved post names the source it chose.</summary>
     [Fact]
-    public async Task ListAvailable_ShouldListTheSourcesThatAreOn_WithTheirPublishers()
+    public async Task GetAvailable_ShouldListTheSourcesThatAreOn_WithTheirPublishers()
     {
         string slug = $"post-search-{Guid.NewGuid():N}";
         var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).ValueOrThrow();
@@ -47,9 +47,9 @@ public abstract class ContentSourceDirectoryBrokerConformance
         var turnedOff = await RegisterContentSourceAsync("off");
         turnedOff.ContentPublisherId.Should().NotBe(source.ContentPublisherId, "each site files under its own publisher");
         await TurnOffCatalogEntryAsync(turnedOff);
-        var publisher = (await Registry.ListContentPublishersAsync()).ValueOrThrow().Single(item => item.Id == source.ContentPublisherId);
+        var publisher = (await Registry.GetAllContentPublishersAsync()).ValueOrThrow().Single(item => item.Id == source.ContentPublisherId);
 
-        var directory = (await Broker.ListAvailableContentSourcesAsync()).ValueOrThrow();
+        var directory = (await Broker.GetAvailableContentSourcesAsync()).ValueOrThrow();
         var selected = directory.ContentSources.Should().ContainSingle().Which;
         selected.Id.Should().Be(source.Id);
         selected.ContentPublisherId.Should().Be(publisher.Id);

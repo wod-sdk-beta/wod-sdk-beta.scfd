@@ -53,7 +53,7 @@ internal static class PostgresReprocessingRepository
     internal static async Task<IReadOnlyDictionary<string, long>> ParkedAsync(NpgsqlDataSource dataSource, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        var parked = await connection.ListAsync(null, ParkedSql, reader => (Kind: reader.GetString(0), Count: reader.GetInt64(1)), ct,
+        var parked = await connection.ReadAllAsync(null, ParkedSql, reader => (Kind: reader.GetString(0), Count: reader.GetInt64(1)), ct,
             ("kinds", PostReprocessingConstants.UseCases.ToArray()));
 
         return new SortedDictionary<string, long>(parked.ToDictionary(row => row.Kind, row => row.Count), StringComparer.Ordinal);
@@ -146,7 +146,7 @@ internal static class PostgresReprocessingRepository
             }
         }
 
-        return await connection.ListAsync(transaction, $"""
+        return await connection.ReadAllAsync(transaction, $"""
             SELECT p.id,p.revision,{hash},{PostgresPostTagsRepository.ModeSql} FROM scfd.posts p {join}
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
@@ -173,7 +173,7 @@ internal static class PostgresReprocessingRepository
         CancellationToken ct)
     {
         var eligible = found.Where(post => post.ModeType == ModelProcessingModeType.Auto || post.ModeType == ModelProcessingModeType.Manual && scope.IsExplicit).ToList();
-        var queued = await connection.ListAsync(transaction, $"""
+        var queued = await connection.ReadAllAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,is_explicit)
             SELECT p.id,@kind,CASE WHEN p.revision=f.revision THEN f.hash ELSE {PostTagsContent.SqlHash("p.base")} END,@now,@now,@run,@explicit
             FROM unnest(@posts,@revisions,@hashes) AS f(post_id,revision,hash) JOIN scfd.posts p ON p.id=f.post_id
@@ -319,7 +319,7 @@ internal static class PostgresReprocessingRepository
 
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
-        return await connection.ListAsync(null, $"""
+        return await connection.ReadAllAsync(null, $"""
             SELECT p.id,p.revision,{expected} FROM scfd.posts p {join}
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')

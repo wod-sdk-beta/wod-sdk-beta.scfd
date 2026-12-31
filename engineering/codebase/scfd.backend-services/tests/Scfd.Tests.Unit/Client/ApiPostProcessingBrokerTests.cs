@@ -13,7 +13,7 @@ namespace Scfd.Tests.Unit.Client;
 public sealed class ApiPostProcessingBrokerTests
 {
     [Fact]
-    public async Task ListAsync_ShouldAskForThePostAndReadItsResults_WithOrWithoutASource()
+    public async Task GetAllAsync_ShouldAskForThePostAndReadItsResults_WithOrWithoutASource()
     {
         var post = Guid.NewGuid();
         var source = Guid.NewGuid();
@@ -33,14 +33,14 @@ public sealed class ApiPostProcessingBrokerTests
         await using var provider = services.BuildServiceProvider();
         var broker = provider.GetRequiredService<IPostProcessingBroker>();
 
-        var result = await broker.ListAsync(post);
+        var result = await broker.GetAllAsync(post);
 
         handler.Paths[^1].Should().Be($"/api/posts/{post}/processing?limit=50");
         var row = result.ValueOrThrow().Should().ContainSingle().Which;
         (row.ContentSourceId, row.Processor, row.IsCurrent, row.RunStatus).Should().Be((source, "event@1", true, RunStatus.Completed));
         row.Output!.Value.GetProperty("title").GetString().Should().Be("Fair");
 
-        await broker.ListAsync(post, 5, source);
+        await broker.GetAllAsync(post, 5, source);
 
         handler.Paths[^1].Should().Be($"/api/posts/{post}/processing?limit=5&contentSourceId={source}");
     }

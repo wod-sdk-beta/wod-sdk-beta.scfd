@@ -116,7 +116,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(
+    public async Task<Result<IReadOnlyList<RunModel>>> GetAllAsync(
         IReadOnlyCollection<Guid> pipelineIds,
         int limit,
         CancellationToken cancellationToken = default)
@@ -146,7 +146,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(
+    public async Task<Result<ContentSourceRunPage>> GetAllByContentSourceAsync(
         Guid contentSourceId,
         ContentSourceRunQuery query,
         CancellationToken cancellationToken = default)
@@ -161,7 +161,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
         if (RunErrors.IsRangeInvalid(query))
             return Result<ContentSourceRunPage>.Fail(RunErrors.RangeInvalid().AtFields(nameof(ContentSourceRunQuery.From)));
 
-        Guid[] pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
+        Guid[] pipelines = await registry.GetAllPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
             ? [.. all.Where(pipeline => pipeline.ContentSourceId == contentSourceId).Select(pipeline => pipeline.Id).Order()]
             : [];
         RunModel[] history;
@@ -243,7 +243,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<RunStepModel>>> ListStepsAsync(Guid runId, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<RunStepModel>>> GetAllStepsAsync(Guid runId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -350,7 +350,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
+        var pipelines = await registry.GetAllPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
             ? all.Where(pipeline => pipeline.ContentSourceId == source.Id).Select(pipeline => pipeline.Id).ToHashSet()
             : [];
 

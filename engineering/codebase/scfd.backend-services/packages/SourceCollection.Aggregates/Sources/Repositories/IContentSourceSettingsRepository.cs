@@ -14,11 +14,11 @@ internal interface IContentSourceSettingsRepository : IReadRepository<ContentSou
     /// <returns>The settings, or none when the source has no settings row.</returns>
     Task<ContentSourceSettingsEntity?> GetByContentSourceIdAsync(Guid contentSourceId, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists the content sources among the given ones that have no settings row.</summary>
+    /// <summary>Gets the content sources among the given ones that have no settings row.</summary>
     /// <param name="contentSourceIds">The content sources' identifiers.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The identifiers without settings; empty when every source has a row.</returns>
-    Task<IReadOnlyList<Guid>> ListContentSourceIdsWithoutSettingsAsync(
+    Task<IReadOnlyList<Guid>> GetContentSourceIdsWithoutSettingsAsync(
         IReadOnlyCollection<Guid> contentSourceIds,
         CancellationToken cancellationToken = default);
 

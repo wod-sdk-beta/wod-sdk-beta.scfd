@@ -47,7 +47,7 @@ internal sealed class ScfdContentPackageSyncHook(
         if (rows.Length > 0 && await settings.CreateRangeAsync(rows, cancellationToken) is Result.Failure failed)
             return failed;
 
-        var missing = await settings.ListContentSourceIdsWithoutSettingsAsync(summary.AcceptedContentSourceIds, cancellationToken);
+        var missing = await settings.GetContentSourceIdsWithoutSettingsAsync(summary.AcceptedContentSourceIds, cancellationToken);
 
         return missing.Count == 0 ? Result.Ok() : Result.Fail(ContentSourceSyncErrors.SettingsMissing(missing.Count));
     }

@@ -672,7 +672,7 @@ public abstract class PostDeliveryBrokerConformance
             declaration with { Context = new Dictionary<string, string> { ["catalog"] = "one", ["search"] = "houses" } },
         })
             (await Delivery.SubscribeAsync(other)).ValueOrThrow().Id.Should().NotBe(held.Id);
-        (await Delivery.ListSubscriptionsAsync(context.Tenant)).ValueOrThrow().Should().HaveCount(4);
+        (await Delivery.GetAllSubscriptionsAsync(context.Tenant)).ValueOrThrow().Should().HaveCount(4);
 
         (await Delivery.SetStateAsync(held.Id, SubscriptionStatus.Archived)).ValueOrThrow();
         (await Delivery.SubscribeAsync(declaration)).ValueOrThrow().Id.Should().NotBe(held.Id);

@@ -12,7 +12,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Handlers;
 
 internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery, ModuleDeliveryBroker feeds)
-    : IQueryHandler<ListSubscriptionsQuery, AppResult<IReadOnlyList<SubscriptionModel>>>,
+    : IQueryHandler<SubscriptionGetAllQuery, AppResult<IReadOnlyList<SubscriptionModel>>>,
         IQueryHandler<GetSubscriptionQuery, AppResult<SubscriptionModel>>,
         IQueryHandler<PullSubscriptionEventsQuery, AppResult<CursorPage<DeliveryEvent>>>,
         ICommandHandler<SetSubscriptionSelectorCommand, AppResult<SelectorUpdateModel>>,
@@ -20,7 +20,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery, Modu
         ICommandHandler<SubscribeToPostsCommand, AppResult<SubscriptionModel>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<SubscriptionModel>>> HandleAsync(ListSubscriptionsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<SubscriptionModel>>> HandleAsync(SubscriptionGetAllQuery message, CancellationToken ct)
     {
         var (tenantId, catalog, resolvedCaller) = message;
 
@@ -33,7 +33,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery, Modu
         if (!caller.IsOperator && tenantId is not null && tenantId != caller.TenantId)
             return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(SubscriptionErrors.TenantNotFound());
 
-        var listed = await delivery.ListSubscriptionsAsync(caller.IsOperator ? tenantId : caller.TenantId, ct);
+        var listed = await delivery.GetAllSubscriptionsAsync(caller.IsOperator ? tenantId : caller.TenantId, ct);
 
         return catalog is null || listed is not Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var held } ? listed.ToAppResult()
             : AppResult<IReadOnlyList<SubscriptionModel>>.Ok([.. held.Where(item => item.Context.GetValueOrDefault("catalog") == catalog)]);

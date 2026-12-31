@@ -21,7 +21,7 @@ public sealed class ContentSourceCatalogBrokerTests
         await using var host = await EngineHost.StartAsync(services => services.AddScfdContentSources());
         using var scope = host.Services.CreateScope();
 
-        (await scope.ServiceProvider.GetRequiredService<ContentSourceCatalogBroker>().ListAsync()).Should().BeEmpty();
+        (await scope.ServiceProvider.GetRequiredService<ContentSourceCatalogBroker>().GetAllAsync()).Should().BeEmpty();
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class ContentSourceCatalogBrokerTests
         await CatalogSql.SetAsync(host.ConnectionString, Anons, false);
         var broker = scope.ServiceProvider.GetRequiredService<ContentSourceCatalogBroker>();
 
-        var list = await broker.ListAsync();
+        var list = await broker.GetAllAsync();
 
         list.Select(entry => (entry.Key, entry.Status)).Should().Equal((Afisha, CatalogStatus.On), (Anons, CatalogStatus.Off), (Caex, CatalogStatus.New));
         var afisha = list[0];
@@ -108,7 +108,7 @@ public sealed class ContentSourceCatalogBrokerTests
         failure.Message.Should().Be("Select a publisher.");
         unknown.Should().BeOfType<Result<CatalogContentSourceModel>.Failure>().Subject.Error.Type.Should().Be(AppErrorType.NotFound);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources")).Should().Be(0, "a failed set-up leaves the record as it was");
-        (await broker.ListAsync()).Should().OnlyContain(entry => entry.Status == CatalogStatus.New);
+        (await broker.GetAllAsync()).Should().OnlyContain(entry => entry.Status == CatalogStatus.New);
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public sealed class ContentSourceCatalogBrokerTests
         (await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(recorded);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NOT NULL")).Should().Be(3);
         using var again = host.Services.CreateScope();
-        var list = await again.ServiceProvider.GetRequiredService<ContentSourceCatalogBroker>().ListAsync();
+        var list = await again.ServiceProvider.GetRequiredService<ContentSourceCatalogBroker>().GetAllAsync();
 
         list.Select(entry => (entry.Key, entry.Status)).Should().Equal((Afisha, CatalogStatus.On), (Anons, CatalogStatus.Off), (Caex, CatalogStatus.On));
         byHand.PipelineId.Should().NotBeEmpty();

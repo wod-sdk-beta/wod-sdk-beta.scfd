@@ -85,7 +85,7 @@ public sealed class OlxPipelineTests
         Uri.UnescapeDataString(fetcher.Calls.Single(uri => uri.Query.Contains("page=2", StringComparison.Ordinal)).Query)
             .Should().Contain("q=desk").And.Contain("search[filter_float_price:to]=10000000");
 
-        IReadOnlyList<PostModel> captured = (await posts.ListPostsAsync()).ValueOrThrow();
+        IReadOnlyList<PostModel> captured = (await posts.GetAllPostsAsync()).ValueOrThrow();
 
         captured.Should().HaveCount(2);
         captured.Should().OnlyContain(post => post.Base.Type == PostType.Listing);
@@ -102,7 +102,7 @@ public sealed class OlxPipelineTests
         await Drain(engine, clock);
 
         (await runs.GetAsync(unknown)).ValueOrThrow().Failed.Should().Be(2);
-        (await posts.ListPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().CheckCount == 1);
+        (await posts.GetAllPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().CheckCount == 1);
 
         clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "inactive";
@@ -110,20 +110,20 @@ public sealed class OlxPipelineTests
         await Drain(engine, clock);
 
         (await runs.GetAsync(firstMissing)).ValueOrThrow().Status.Should().Be(RunStatus.Completed);
-        (await posts.ListPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Suspect);
+        (await posts.GetAllPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Suspect);
 
         clock.Advance(TimeSpan.FromHours(7));
         (await runs.StartAsync(pipeline, WorkType.Check)).ValueOrThrow();
         await Drain(engine, clock);
 
-        (await posts.ListPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Gone);
+        (await posts.GetAllPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Gone);
 
         clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "active";
         (await runs.StartAsync(pipeline, WorkType.Check)).ValueOrThrow();
         await Drain(engine, clock);
 
-        (await posts.ListPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().Status == LinkStatus.Relisted);
+        (await posts.GetAllPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().Status == LinkStatus.Relisted);
     }
 
     [Theory]

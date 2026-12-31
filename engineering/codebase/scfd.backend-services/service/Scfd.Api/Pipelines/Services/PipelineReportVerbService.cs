@@ -28,7 +28,7 @@ internal static class PipelineReportVerbService
         var pipeline = (await registry.GetPipelineAsync(pipelineId, ct)).ValueOrRefuse();
         var autoOffState = (await autoOff.ReadAsync(pipelineId, ct)).ValueOrRefuse();
         int count = request.Runs ?? DefaultRuns;
-        IReadOnlyList<RunModel> recent = count == 0 ? [] : (await runs.ListAsync([pipelineId], count, ct)).ValueOrRefuse();
+        IReadOnlyList<RunModel> recent = count == 0 ? [] : (await runs.GetAllAsync([pipelineId], count, ct)).ValueOrRefuse();
         var limits = pipeline.Limits;
         var last24h = await ReadLast24hAsync(services, pipelineId, ct);
 

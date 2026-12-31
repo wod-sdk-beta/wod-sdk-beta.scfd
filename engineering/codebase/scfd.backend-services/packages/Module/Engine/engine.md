@@ -119,7 +119,7 @@ Which reader serves a source is stated once, where the reader is registered, and
 - a run that a refusal or a limit ends blocks its other items and closes their open attempts as `interrupted`
 - an opt-in serial capture keeps the same work item and cursor on a rate limit for up to three resumptions per page
 - a resumable capture's run audit records the retry boundary, and cancellation still blocks the queued page
-- a run's steps (`IRunBroker.ListStepsAsync`) are summed from the operations of all its attempts on each read, nothing
+- a run's steps (`IRunBroker.GetAllStepsAsync`) are summed from the operations of all its attempts on each read, nothing
   stored beside them; an operation an ended attempt left open counts as interrupted and ends with it, as the audit
   reads it
 - a step's trace (`StepTrace`) is written as it works: the begin of an operation carries the end of the one before it, and an

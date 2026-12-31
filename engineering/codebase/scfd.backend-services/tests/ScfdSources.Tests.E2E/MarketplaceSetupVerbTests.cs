@@ -120,7 +120,7 @@ public sealed class MarketplaceSetupVerbTests
         lines[6].Should().Be("domtut-apartments-rent imports; events 0");
         again.Output.Should().Be(status.Output, "status reads and never queues or writes");
         await using var scope = host.Services.CreateAsyncScope();
-        (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().ListSubscriptionsAsync()).ValueOrThrow()
+        (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().GetAllSubscriptionsAsync()).ValueOrThrow()
             .Should().HaveCount(7).And.OnlyContain(subscription => subscription.LastReadAtUtc == null, "the verb's look is no consumer's read");
     }
 
@@ -205,7 +205,7 @@ public sealed class MarketplaceSetupVerbTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
 
-        return (await registry.ListContentSourcesAsync()).ValueOrThrow();
+        return (await registry.GetAllContentSourcesAsync()).ValueOrThrow();
     }
 
     private static async Task AssertClosedAsync(
@@ -215,14 +215,14 @@ public sealed class MarketplaceSetupVerbTests
     {
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var tenant = (await registry.ListTenantsAsync()).ValueOrThrow().Single(item => item.Slug == "haven");
+        var tenant = (await registry.GetAllTenantsAsync()).ValueOrThrow().Single(item => item.Slug == "haven");
         setup.GetProperty("tenantId").GetGuid().Should().Be(tenant.Id);
         var searches = setup.GetProperty("searches").EnumerateArray()
             .ToDictionary(row => row.GetProperty("key").GetString()!, row => row.GetProperty("contentSourceId").GetGuid());
         searches.Should().BeEquivalentTo(MarketplaceProfiles.Haven.Searches.ToDictionary(search => search.Key,
             search => startup[MarketplaceProvisioner.SpecOf(search.Site).Key.Value]));
 
-        var sources = (await registry.ListContentSourcesAsync()).ValueOrThrow();
+        var sources = (await registry.GetAllContentSourcesAsync()).ValueOrThrow();
         sources.ToDictionary(source => source.Key, source => source.Id).Should().BeEquivalentTo(startup);
         var ids = searches.Values.ToHashSet();
         sources.Where(source => !ids.Contains(source.Id)).Select(source => source.Key)

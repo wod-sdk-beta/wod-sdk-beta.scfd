@@ -11,8 +11,8 @@ public interface IDeliveryBroker
     Task<Result<SubscriptionModel>> SubscribeAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken = default);
     /// <summary>Reads a subscription and how far behind its reader is.</summary>
     Task<Result<SubscriptionModel>> GetSubscriptionAsync(Guid subscriptionId, CancellationToken cancellationToken = default);
-    /// <summary>Lists all subscriptions, or only a specified tenant's, and how far behind each reader is.</summary>
-    Task<Result<IReadOnlyList<SubscriptionModel>>> ListSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default);
+    /// <summary>Gets all subscriptions, or only a specified tenant's, and how far behind each reader is.</summary>
+    Task<Result<IReadOnlyList<SubscriptionModel>>> GetAllSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default);
     /// <summary>Reads committed events below the snapshot horizon; an old cursor replays the same events.</summary>
     /// <remarks>Marks the page as read by the subscriber; an operator's pull over HTTP marks nothing.</remarks>
     Task<Result<CursorPage<DeliveryEvent>>> PullAsync(

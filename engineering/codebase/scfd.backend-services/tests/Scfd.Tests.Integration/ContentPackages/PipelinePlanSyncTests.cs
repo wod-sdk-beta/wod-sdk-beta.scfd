@@ -857,7 +857,7 @@ public sealed class PipelinePlanSyncTests
         Action<IServiceCollection> configure) =>
         SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, files, configure);
 
-    private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SyncHost host) => ValueAsync(host, registry => registry.ListPipelinesAsync());
+    private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SyncHost host) => ValueAsync(host, registry => registry.GetAllPipelinesAsync());
 
     private static Task UpdateAsync(
         SyncHost host,

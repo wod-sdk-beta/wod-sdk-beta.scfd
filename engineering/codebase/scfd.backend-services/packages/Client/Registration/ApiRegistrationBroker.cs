@@ -22,7 +22,7 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         ScfdDataHttp.SendAsync<TenantModel>(http, HttpMethod.Get, $"{RegistrationRouteConstants.Tenants}/{tenantId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<TenantModel>>> ListTenantsAsync(CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<TenantModel>>> GetAllTenantsAsync(CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<TenantModel>>(http, HttpMethod.Get, RegistrationRouteConstants.Tenants, null, cancellationToken);
 
     /// <inheritdoc />
@@ -37,7 +37,7 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         ScfdDataHttp.SendAsync<ApiKeyModel>(http, HttpMethod.Get, $"{RegistrationRouteConstants.ApiKeys}/{keyId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ApiKeyModel>>> ListApiKeysAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<ApiKeyModel>>> GetAllApiKeysAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<ApiKeyModel>>(http, HttpMethod.Get, TenantKeys(tenantId), null, cancellationToken);
 
     /// <inheritdoc />
@@ -52,11 +52,11 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         ScfdDataHttp.SendAsync<ContentSourceModel>(http, HttpMethod.Get, $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<ContentSourceModel>>> GetAllContentSourcesAsync(CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<ContentSourceModel>>(http, HttpMethod.Get, RegistrationRouteConstants.ContentSources, null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContentPublisherDto>>> ListContentPublishersAsync(CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<ContentPublisherDto>>> GetAllContentPublishersAsync(CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<ContentPublisherDto>>(http, HttpMethod.Get, ContentSourceRouteConstants.ContentPublishers, null, cancellationToken);
 
     /// <inheritdoc />
@@ -75,7 +75,7 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Get, $"{RegistrationRouteConstants.Pipelines}/{pipelineId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<PipelineModel>>> GetAllPipelinesAsync(CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<PipelineModel>>(http, HttpMethod.Get, RegistrationRouteConstants.Pipelines, null, cancellationToken);
 
     private static string TenantKeys(Guid tenantId) =>

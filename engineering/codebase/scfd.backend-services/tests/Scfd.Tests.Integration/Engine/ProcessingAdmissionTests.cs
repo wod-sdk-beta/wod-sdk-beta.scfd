@@ -87,7 +87,7 @@ public sealed class ProcessingAdmissionTests
         await SetPromptAsync(services, pipeline, source, processor.Key, 9);
         pipeline = (await registry.GetPipelineAsync(pipeline.Id)).ValueOrThrow();
 
-        (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Type == WorkType.PostContentProcessing)
+        (await stages.GetAllAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Type == WorkType.PostContentProcessing)
             .ReadinessError!.Text.Should().Be("The pinned prompt is unavailable.");
         (await services.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkType.PostContentProcessing))
             .Should().BeOfType<Result<RunModel>.Failure>();
@@ -174,7 +174,7 @@ public sealed class ProcessingAdmissionTests
         var refused = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
 
         refused.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
-        (await runs.ListAsync([pipeline.Id], RunListConstants.DefaultLimit)).ValueOrThrow().Should().BeEmpty();
+        (await runs.GetAllAsync([pipeline.Id], RunListConstants.DefaultLimit)).ValueOrThrow().Should().BeEmpty();
 
         (await ContentSourceRunControls.SetAsync(services, source.Id, isAiAllowed: true)).ValueOrThrow().IsAiAllowed.Should().BeTrue();
 
@@ -187,7 +187,7 @@ public sealed class ProcessingAdmissionTests
         processor.Calls.Should().BeEmpty();
 
         var results = (await services.GetRequiredService<IPostProcessingBroker>()
-            .ListAsync(capture.Post.Id)).ValueOrThrow();
+            .GetAllAsync(capture.Post.Id)).ValueOrThrow();
 
         results.Should().ContainSingle().Which.Output.Should().BeNull();
     }
@@ -271,7 +271,7 @@ public sealed class ProcessingAdmissionTests
         processor.Calls.Should().HaveCount(2);
 
         var results = (await services.GetRequiredService<IPostProcessingBroker>()
-            .ListAsync(capture.Post.Id)).ValueOrThrow();
+            .GetAllAsync(capture.Post.Id)).ValueOrThrow();
 
         results.Should().HaveCount(2).And.OnlyContain(result => result.CaptureId == captureId && result.IsCurrent);
         results.Select(result => result.Output!.Value.GetProperty("promptVersion").GetInt32()).Should().Equal(2, 1);
@@ -298,7 +298,7 @@ public sealed class ProcessingAdmissionTests
         (await engine.QueueDueAsync()).Should().Be(1);
         (await host.DrainAsync()).Should().Be(1);
 
-        var failed = (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Single();
+        var failed = (await broker.GetAllAsync(capture.Post.Id)).ValueOrThrow().Single();
 
         failed.IsReviewRequired.Should().BeTrue();
         failed.Output.Should().BeNull();
@@ -307,7 +307,7 @@ public sealed class ProcessingAdmissionTests
         (await engine.QueueDueAsync()).Should().Be(0, "the capture waits for review, so a later slot for the same pin finds nothing due");
         (await host.DrainAsync()).Should().Be(0);
         processor.Calls.Should().Equal((captureId, (int?)1));
-        (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Single().IsReviewRequired.Should().BeTrue();
+        (await broker.GetAllAsync(capture.Post.Id)).ValueOrThrow().Single().IsReviewRequired.Should().BeTrue();
 
         await SetPromptAsync(services, pipeline, source, processor.Key, 2, every);
         host.Clock.Advance(every);
@@ -315,7 +315,7 @@ public sealed class ProcessingAdmissionTests
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().Equal((captureId, (int?)1), (captureId, (int?)2));
 
-        var history = (await broker.ListAsync(capture.Post.Id)).ValueOrThrow();
+        var history = (await broker.GetAllAsync(capture.Post.Id)).ValueOrThrow();
 
         history.Select(item => item.IsReviewRequired).Should().Equal(false, true);
         history[0].Output!.Value.GetProperty("promptVersion").GetInt32().Should().Be(2);
@@ -347,7 +347,7 @@ public sealed class ProcessingAdmissionTests
             var waiting = (await runs.GetAsync(queued.Id)).ValueOrThrow();
             (waiting.Status, waiting.Failed, waiting.Pages, waiting.CompletionReasonType, waiting.FetchOutcomeType)
                 .Should().Be((RunStatus.Running, 0, 0, null, null));
-            (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Should().NotContain(result => result.IsReviewRequired);
+            (await broker.GetAllAsync(capture.Post.Id)).ValueOrThrow().Should().NotContain(result => result.IsReviewRequired);
             host.Clock.Advance(wait - TimeSpan.FromSeconds(1));
             (await host.DrainAsync()).Should().Be(0, "its wait is not over");
             host.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -356,7 +356,7 @@ public sealed class ProcessingAdmissionTests
         (await host.DrainAsync()).Should().Be(1);
         var run = (await runs.GetAsync(queued.Id)).ValueOrThrow();
         (run.Status, run.Captured, run.Failed).Should().Be((RunStatus.Completed, 1, 0));
-        (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Should().ContainSingle().Which.Output.Should().NotBeNull();
+        (await broker.GetAllAsync(capture.Post.Id)).ValueOrThrow().Should().ContainSingle().Which.Output.Should().NotBeNull();
     }
 
     [Fact]
@@ -375,7 +375,7 @@ public sealed class ProcessingAdmissionTests
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
         (await services.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
         (await host.DrainAsync()).Should().Be(1);
-        var unlocked = JsonSerializer.Serialize((await broker.ListAsync(capture.Post.Id)).ValueOrThrow());
+        var unlocked = JsonSerializer.Serialize((await broker.GetAllAsync(capture.Post.Id)).ValueOrThrow());
 
         // Another session holds the posts lock, as a capture, tags, extraction, merge or delivery write does.
         await using var writer = new Npgsql.NpgsqlConnection(host.ConnectionString);
@@ -386,17 +386,17 @@ public sealed class ProcessingAdmissionTests
             await hold.ExecuteNonQueryAsync();
         }
 
-        var locked = await broker.ListAsync(capture.Post.Id).WaitAsync(TimeSpan.FromSeconds(10));
+        var locked = await broker.GetAllAsync(capture.Post.Id).WaitAsync(TimeSpan.FromSeconds(10));
 
         JsonSerializer.Serialize(locked.ValueOrThrow()).Should().Be(unlocked, "the read takes no lock, so a held write lock neither delays nor changes it");
         JsonSerializer.Deserialize<JsonElement>(unlocked).GetArrayLength().Should().Be(1);
-        (await broker.ListAsync(Guid.NewGuid()).WaitAsync(TimeSpan.FromSeconds(10)))
+        (await broker.GetAllAsync(Guid.NewGuid()).WaitAsync(TimeSpan.FromSeconds(10)))
             .Should().BeOfType<Result<IReadOnlyList<PostProcessingModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.NotFound);
         await write.RollbackAsync();
 
         await host.ExecuteAsync("UPDATE scfd.posts SET purged_at=@now WHERE id=@post", ("now", host.Clock.GetUtcNow()), ("post", capture.Post.Id));
 
-        (await broker.ListAsync(capture.Post.Id))
+        (await broker.GetAllAsync(capture.Post.Id))
             .Should().BeOfType<Result<IReadOnlyList<PostProcessingModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.NotFound);
     }
 

@@ -119,14 +119,14 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>Every registered source has one overview, named by its display name or else its handle.</summary>
     [Fact]
-    public async Task ListOverview_ShouldListEveryContentSourceOnce_WhenNothingCollects()
+    public async Task GetAllOverviews_ShouldListEveryContentSourceOnce_WhenNothingCollects()
     {
         var context = await ContextAsync();
         var publisherId = context.ContentSource.ContentPublisherId;
-        var publisherKey = (await Registry.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == publisherId).Key;
+        var publisherKey = (await Registry.GetAllContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == publisherId).Key;
         var second = await ContentSourceAsync("b-" + Unique() + ".example", new OrganizationKey(publisherKey), "A Second");
 
-        var overviews = Own(await Overview.ListOverviewAsync());
+        var overviews = Own(await Overview.GetAllOverviewsAsync());
 
         overviews.Select(overview => overview.ContentSourceId).Should().Equal(second.Id, context.ContentSource.Id);
         overviews[0].Should().Match<ContentSourceOverviewModel>(overview => overview.Name == "A Second" && overview.ContentPublisherId == publisherId
@@ -147,12 +147,12 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>A scheduled section collects, a queued run makes its source collect, a pause stops it.</summary>
     [Fact]
-    public async Task ListOverview_ShouldFollowTheSectionsAndRuns_WhenAPipelineCollects()
+    public async Task GetAllOverviews_ShouldFollowTheSectionsAndRuns_WhenAPipelineCollects()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
 
-        var healthy = Single(await Overview.ListOverviewAsync());
+        var healthy = Single(await Overview.GetAllOverviewsAsync());
 
         healthy.Status.Should().Be(ContentSourceCollectionStatus.Healthy);
         var section = healthy.Sections.Should().ContainSingle().Subject;
@@ -162,7 +162,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             && value.LastRun == null && value.Posts == 0 && value.Subscribers == 0);
 
         var run = (await Runs.StartAsync(pipeline.Id)).ValueOrThrow();
-        var collecting = Single(await Overview.ListOverviewAsync());
+        var collecting = Single(await Overview.GetAllOverviewsAsync());
 
         collecting.Status.Should().Be(ContentSourceCollectionStatus.Collecting);
         collecting.LastPostFollowUpCapture.Should().Match<ContentSourcePostFollowUpCaptureModel>(last => last.RunId == run.Id && last.PipelineId == pipeline.Id
@@ -172,7 +172,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             && last.TriggerType == RunTriggerType.Manual);
 
         (await Runs.CancelAsync(run.Id)).ValueOrThrow();
-        var cancelled = Single(await Overview.ListOverviewAsync());
+        var cancelled = Single(await Overview.GetAllOverviewsAsync());
 
         cancelled.Status.Should().Be(ContentSourceCollectionStatus.Healthy);
         cancelled.LastPostFollowUpCapture!.Status.Should().Be(RunStatus.Cancelled);
@@ -180,7 +180,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         cancelled.LastSuccessfulPostFollowUpCapture.Should().BeNull();
 
         (await Runs.SetPausedAsync(pipeline.Id, true)).ValueOrThrow();
-        var paused = Single(await Overview.ListOverviewAsync());
+        var paused = Single(await Overview.GetAllOverviewsAsync());
 
         paused.Status.Should().Be(ContentSourceCollectionStatus.Idle);
         paused.Sections[0].Should().Match<ContentSourceSectionModel>(value => value.IsPaused && !value.IsCollecting && value.NextDueAt == null);
@@ -188,7 +188,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>A section the source's reader declares carries its name and locale, beside its pipeline's own name.</summary>
     [Fact]
-    public async Task ListOverview_ShouldNameADeclaredSection_OnlyWhereAPipelineFollowsIt()
+    public async Task GetAllOverviews_ShouldNameADeclaredSection_OnlyWhereAPipelineFollowsIt()
     {
         var context = await ContextAsync();
         await PipelineAsync(context);
@@ -198,7 +198,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             Scope = new PipelineScope { Url = $"https://{context.ContentSource.Url.IdnHost}/sitemap.xml" },
         })).ValueOrThrow();
 
-        var sections = Single(await Overview.ListOverviewAsync()).Sections;
+        var sections = Single(await Overview.GetAllOverviewsAsync()).Sections;
 
         sections.Select(section => (section.Name, Label: section.Label?.Text, section.Locale)).Should().BeEquivalentTo(
             new (string?, string?, string?)[] { ("Afisha · Events", null, null), ("Everything new", "Sitemap", "und") });
@@ -206,7 +206,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>The last successful Post FollowUp Capture is the newest completed or partial run.</summary>
     [Fact]
-    public async Task ListOverview_ShouldKeepTheLastSuccessfulPostFollowUpCapture_WhenALaterRunDidNotSucceed()
+    public async Task GetAllOverviews_ShouldKeepTheLastSuccessfulPostFollowUpCapture_WhenALaterRunDidNotSucceed()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
@@ -216,13 +216,13 @@ public abstract class ContentSourceOverviewBrokerConformance
         if (!await FinishRunAsync(completed, RunStatus.Completed, Clock.UtcNow.AddHours(-2)))
             return;
 
-        var done = Single(await Overview.ListOverviewAsync());
+        var done = Single(await Overview.GetAllOverviewsAsync());
 
         done.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(done.LastPostFollowUpCapture);
         done.LastSuccessfulPostFollowUpCapture!.RunId.Should().Be(completed.Id);
 
         var cancelled = await CancelledRunAsync(context, pipeline);
-        var after = Single(await Overview.ListOverviewAsync());
+        var after = Single(await Overview.GetAllOverviewsAsync());
 
         after.LastPostFollowUpCapture.Should().Match<ContentSourcePostFollowUpCaptureModel>(last => last.RunId == cancelled.Id && last.Status == RunStatus.Cancelled);
         after.LastSuccessfulPostFollowUpCapture.Should().Match<ContentSourcePostFollowUpCaptureModel>(last => last.RunId == completed.Id && last.Status == RunStatus.Completed);
@@ -230,7 +230,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>The last Post FollowUp Capture and last successful one count only detail-capturing runs.</summary>
     [Fact]
-    public async Task ListOverview_ShouldKeepTheLastPostFollowUpCapture_WhenALaterPostPreviewCaptureOrPostContentProcessingRunSucceeded()
+    public async Task GetAllOverviews_ShouldKeepTheLastPostFollowUpCapture_WhenALaterPostPreviewCaptureOrPostContentProcessingRunSucceeded()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
@@ -245,7 +245,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         await FinishRunAsync(postPreviewCapture, RunStatus.Completed, Clock.UtcNow.AddHours(-2));
         await FinishRunAsync(process, RunStatus.Completed, Clock.UtcNow.AddHours(-1));
 
-        var overview = Single(await Overview.ListOverviewAsync());
+        var overview = Single(await Overview.GetAllOverviewsAsync());
 
         overview.LastPostFollowUpCapture.Should().Match<ContentSourcePostFollowUpCaptureModel>(last => last.RunId == capture.Id && last.Type == WorkType.Capture
             && last.Status == RunStatus.Completed);
@@ -254,7 +254,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>A completed Post FollowUp Capture run is the last successful one even without a new post.</summary>
     [Fact]
-    public async Task ListOverview_ShouldTakeACompletedPostFollowUpCaptureRunWithNoNewPost_AsTheLastSuccessfulPostFollowUpCapture()
+    public async Task GetAllOverviews_ShouldTakeACompletedPostFollowUpCaptureRunWithNoNewPost_AsTheLastSuccessfulPostFollowUpCapture()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
@@ -267,7 +267,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         var postFollowUpCapture = (await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture)).ValueOrThrow();
         await FinishRunAsync(postFollowUpCapture, RunStatus.Completed, Clock.UtcNow.AddHours(-1));
 
-        var overview = Single(await Overview.ListOverviewAsync());
+        var overview = Single(await Overview.GetAllOverviewsAsync());
 
         overview.LastSuccessfulPostFollowUpCapture.Should().Match<ContentSourcePostFollowUpCaptureModel>(last => last.RunId == postFollowUpCapture.Id && last.Type == WorkType.PostFollowUpCapture
             && last.Status == RunStatus.Completed && last.NewPosts == 0);
@@ -276,7 +276,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>A host paused by a refusal makes its source need attention even with a run queued.</summary>
     [Fact]
-    public async Task ListOverview_ShouldNeedAttention_WhenAPausedHostHasARunQueuedBehindThePause()
+    public async Task GetAllOverviews_ShouldNeedAttention_WhenAPausedHostHasARunQueuedBehindThePause()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
@@ -286,7 +286,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         if (!await PauseHostAsync(context.ContentSource, until))
             return;
 
-        var overview = Single(await Overview.ListOverviewAsync());
+        var overview = Single(await Overview.GetAllOverviewsAsync());
 
         overview.Health.PausedUntil.Should().Be(until);
         overview.LastPostFollowUpCapture.Should().Match<ContentSourcePostFollowUpCaptureModel>(last => last.RunId == run.Id && last.Status == RunStatus.Queued);
@@ -295,7 +295,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>With no run active, a stage whose newest finished run failed makes its source need attention.</summary>
     [Fact]
-    public async Task ListOverview_ShouldNeedAttention_WhenAStagesLastRunFailed()
+    public async Task GetAllOverviews_ShouldNeedAttention_WhenAStagesLastRunFailed()
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
@@ -306,7 +306,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             return;
 
         await FinishRunAsync((await Runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow(), RunStatus.Completed, Clock.UtcNow.AddHours(-3));
-        var failed = Single(await Overview.ListOverviewAsync());
+        var failed = Single(await Overview.GetAllOverviewsAsync());
 
         failed.Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention, "the Post FollowUp Capture stage's newest finished run failed");
         (await Overview.GetSummaryAsync(context.ContentSource.Id)).ValueOrThrow().Attention.Should().Contain(item => item.Type == ContentSourceAttentionType.StageFailed
@@ -315,13 +315,13 @@ public abstract class ContentSourceOverviewBrokerConformance
         await FinishRunAsync((await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture)).ValueOrThrow(), RunStatus.Completed, Clock.UtcNow.AddHours(-2));
         await FinishRunAsync((await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture)).ValueOrThrow(), RunStatus.Cancelled, Clock.UtcNow.AddHours(-1));
 
-        Single(await Overview.ListOverviewAsync()).Status.Should()
+        Single(await Overview.GetAllOverviewsAsync()).Status.Should()
             .Be(ContentSourceCollectionStatus.Healthy, "the Post FollowUp Capture stage succeeded since, and a cancelled discovery resolves itself");
     }
 
     /// <summary>A scheduled stage, however late, leaves its source healthy and raises no attention item.</summary>
     [Fact]
-    public async Task ListOverview_ShouldStayHealthy_WhenAScheduledStageIsOverdue()
+    public async Task GetAllOverviews_ShouldStayHealthy_WhenAScheduledStageIsOverdue()
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
@@ -329,18 +329,18 @@ public abstract class ContentSourceOverviewBrokerConformance
         if (!await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.UtcNow.AddMinutes(-30)))
             return;
 
-        Single(await Overview.ListOverviewAsync()).Status.Should().Be(ContentSourceCollectionStatus.Healthy);
+        Single(await Overview.GetAllOverviewsAsync()).Status.Should().Be(ContentSourceCollectionStatus.Healthy);
 
         await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.UtcNow.AddHours(-2));
 
-        Single(await Overview.ListOverviewAsync()).Status.Should()
+        Single(await Overview.GetAllOverviewsAsync()).Status.Should()
             .Be(ContentSourceCollectionStatus.Healthy, "a late schedule shows in the header, not as attention");
         (await Overview.GetSummaryAsync(context.ContentSource.Id)).ValueOrThrow().Attention.Should().BeEmpty();
     }
 
     /// <summary>Today's new links, the posts a section found first and its active subscribers are counted.</summary>
     [Fact]
-    public async Task ListOverview_ShouldCountNewPostsAndSubscribers_WhenASectionCaptured()
+    public async Task GetAllOverviews_ShouldCountNewPostsAndSubscribers_WhenASectionCaptured()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
@@ -352,7 +352,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             TenantId = context.Tenant, PipelineId = pipeline.Id, BackfillModeType = BackfillModeType.None,
         })).ValueOrThrow();
 
-        var overview = Single(await Overview.ListOverviewAsync());
+        var overview = Single(await Overview.GetAllOverviewsAsync());
 
         overview.NewPostsDaily[^1].Should().Be(2);
         overview.NewPostsDaily.Sum().Should().Be(2);
@@ -362,7 +362,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>A source's posts list newest first with each one's capturing section, start and first image.</summary>
     [Fact]
-    public async Task ListContentSourcePosts_ShouldDescribeEachPost_WhenTheContentSourceCapturedThem()
+    public async Task GetAllContentSourcePosts_ShouldDescribeEachPost_WhenTheContentSourceCapturedThem()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
@@ -382,7 +382,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         var untitled = (await Posts.SaveCaptureAsync(context.ContentSource.Id, null, Capture(context, "untitled"),
             Envelope("ignored") with { Title = null, Type = null })).ValueOrThrow();
 
-        var posts = (await Overview.ListContentSourcePostsAsync(context.ContentSource.Id)).ValueOrThrow();
+        var posts = (await Overview.GetAllContentSourcePostsAsync(context.ContentSource.Id)).ValueOrThrow();
 
         posts.Should().HaveCount(2).And.BeInDescendingOrder(post => post.FirstSeenAt);
         posts.Single(post => post.PostId == withRun.Post.Id).Should().Match<ContentSourcePostModel>(post => post.Title == "Concert"
@@ -392,19 +392,19 @@ public abstract class ContentSourceOverviewBrokerConformance
             && post.ImageUrls.SequenceEqual(new[] { $"https://{context.ContentSource.Url.IdnHost}/poster.jpg", $"https://{context.ContentSource.Url.IdnHost}/second.jpg" }));
         posts.Single(post => post.PostId == untitled.Post.Id).Should().Match<ContentSourcePostModel>(post =>
             post.Title == $"https://{context.ContentSource.Url.IdnHost}/untitled" && post.Type == PostType.Other && post.PipelineId == null && post.StartsAt == null && post.EndsAt == null && post.PostedAt == null && post.ImageUrl == null && post.ImageUrls.Count == 0);
-        (await Overview.ListContentSourcePostsAsync(context.ContentSource.Id, limit: 1)).ValueOrThrow().Should().ContainSingle();
+        (await Overview.GetAllContentSourcePostsAsync(context.ContentSource.Id, limit: 1)).ValueOrThrow().Should().ContainSingle();
     }
 
     /// <summary>The list's limit and source are checked.</summary>
     [Fact]
-    public async Task ListContentSourcePosts_ShouldRejectABadLimitOrAnUnknownContentSource()
+    public async Task GetAllContentSourcePosts_ShouldRejectABadLimitOrAnUnknownContentSource()
     {
         var context = await ContextAsync();
 
-        Refused(await Overview.ListContentSourcePostsAsync(context.ContentSource.Id, limit: 0), "limit request.limit_out_of_range");
-        Refused(await Overview.ListContentSourcePostsAsync(context.ContentSource.Id, limit: PostQueryConstants.MaxPostsLimit + 1),
+        Refused(await Overview.GetAllContentSourcePostsAsync(context.ContentSource.Id, limit: 0), "limit request.limit_out_of_range");
+        Refused(await Overview.GetAllContentSourcePostsAsync(context.ContentSource.Id, limit: PostQueryConstants.MaxPostsLimit + 1),
             "limit request.limit_out_of_range");
-        Error(await Overview.ListContentSourcePostsAsync(Guid.NewGuid(), limit: 0)).Type.Should().Be(AppErrorType.NotFound, "the source is looked for first");
+        Error(await Overview.GetAllContentSourcePostsAsync(Guid.NewGuid(), limit: 0)).Type.Should().Be(AppErrorType.NotFound, "the source is looked for first");
     }
 
     /// <summary>Counts the full source, reports alternate facet counts and continues below the first page.</summary>
@@ -589,12 +589,12 @@ public abstract class ContentSourceOverviewBrokerConformance
             .And.Contain(option => option.Value == "none" && option.Count == 1)
             .And.Contain(option => option.Value == "unsure" && option.Count == 0);
         Ids(await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new() { Search = "FASHION" })).Should().Equal(runway);
-        Single(await Overview.ListOverviewAsync()).ProcessedCount.Should().Be(all.Total);
+        Single(await Overview.GetAllOverviewsAsync()).ProcessedCount.Should().Be(all.Total);
     }
 
     /// <summary>A source's processed count is the total of its unfiltered processed list.</summary>
     [Fact]
-    public async Task ListOverview_ShouldCountProcessedPostsPerContentSource_ByTheProcessedListsRule()
+    public async Task GetAllOverviews_ShouldCountProcessedPostsPerContentSource_ByTheProcessedListsRule()
     {
         var context = await ContextAsync();
         var other = await ContentSourceAsync("c-" + Unique() + ".example");
@@ -607,7 +607,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = failed, Status = ExtractionStatus.Failed, ErrorType = AiFailureReasonType.RateLimited, SubjectType = null, AnsweredAtUtc = at });
         await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = foreign, Domains = ["style-fashion"], AnsweredAtUtc = at });
 
-        var overviews = Own(await Overview.ListOverviewAsync());
+        var overviews = Own(await Overview.GetAllOverviewsAsync());
 
         var own = overviews.Single(overview => overview.ContentSourceId == context.ContentSource.Id);
         own.PostCount.Should().Be(3);
@@ -618,7 +618,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             overview.ProcessedCount.Should().Be((await Overview.QueryContentSourceProcessedAsync(overview.ContentSourceId, new())).ValueOrThrow().Total);
         var none = await ContentSourceAsync("d-" + Unique() + ".example");
 
-        (await Overview.ListOverviewAsync()).ValueOrThrow().Single(overview => overview.ContentSourceId == none.Id).ProcessedCount.Should().Be(0);
+        (await Overview.GetAllOverviewsAsync()).ValueOrThrow().Single(overview => overview.ContentSourceId == none.Id).ProcessedCount.Should().Be(0);
     }
 
     /// <summary>A cursor continues the same source and filters; a bad filter, size or cursor is refused.</summary>
@@ -785,28 +785,28 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>A post's creation and each revision rise are recorded with the base fields that changed.</summary>
     [Fact]
-    public async Task ListPostRevisions_ShouldRecordCreationAndChangedFields_WhenThePostChanges()
+    public async Task GetAllPostRevisions_ShouldRecordCreationAndChangedFields_WhenThePostChanges()
     {
         var context = await ContextAsync();
         var capture = Capture(context, "revised");
         var created = (await Posts.SaveCaptureAsync(context.ContentSource.Id, null, capture, Envelope("Original") with { Text = "Same text" })).ValueOrThrow();
 
-        (await Overview.ListPostRevisionsAsync(created.Post.Id)).ValueOrThrow().Should().ContainSingle()
+        (await Overview.GetAllPostRevisionsAsync(created.Post.Id)).ValueOrThrow().Should().ContainSingle()
             .Which.Should().Match<PostRevisionModel>(revision => revision.Revision == 1 && revision.UpdatedFields.SequenceEqual(new[] { PostRevisionConstants.Created }));
 
         (await Posts.SaveCaptureAsync(context.ContentSource.Id, null,
             capture with { ContentProjection = "changed", CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(1) },
             Envelope("Changed") with { Text = "Same text" })).ValueOrThrow();
-        var revisions = (await Overview.ListPostRevisionsAsync(created.Post.Id)).ValueOrThrow();
+        var revisions = (await Overview.GetAllPostRevisionsAsync(created.Post.Id)).ValueOrThrow();
 
         revisions.Select(revision => revision.Revision).Should().Equal(2, 1);
         revisions[0].UpdatedFields.Should().Contain("title").And.NotContain("text").And.NotContain("extraction").And.NotContain(PostRevisionConstants.Created);
-        Error(await Overview.ListPostRevisionsAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Overview.GetAllPostRevisionsAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
     /// <summary>Stage schedules and a source that does not answer produce the same overview in every form.</summary>
     [Fact]
-    public async Task ListOverview_ShouldRepresentStageSchedulesAndAnUnavailableSource()
+    public async Task GetAllOverviews_ShouldRepresentStageSchedulesAndAnUnavailableSource()
     {
         var context = await ContextAsync();
         var pipeline = (await Registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -814,20 +814,20 @@ public abstract class ContentSourceOverviewBrokerConformance
             ContentSourceId = context.ContentSource.Id,
             Schedules = [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
         })).ValueOrThrow();
-        var enabled = Single(await Overview.ListOverviewAsync());
+        var enabled = Single(await Overview.GetAllOverviewsAsync());
 
         enabled.ContentSourceStatus.Should().Be(ContentSourceStatus.Active);
         enabled.Status.Should().Be(ContentSourceCollectionStatus.Healthy);
         enabled.Sections.Single().Should().Match<ContentSourceSectionModel>(section => section.IsCollecting && section.PostFollowUpCaptureType == WorkType.PostFollowUpCapture);
 
         var run = (await Runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
-        var after = Single(await Overview.ListOverviewAsync());
+        var after = Single(await Overview.GetAllOverviewsAsync());
 
         after.Sections.Single().LastRun.Should().Match<ContentSourceSectionRunModel>(last => last.RunId == run.Id && last.Type == WorkType.PostContentProcessing);
         after.LastPostFollowUpCapture.Should().BeNull("a processing run captures no post details");
 
         await SetContentSourceStatusAsync(context.ContentSource, ContentSourceStatus.Unavailable);
-        var unavailable = Single(await Overview.ListOverviewAsync());
+        var unavailable = Single(await Overview.GetAllOverviewsAsync());
 
         unavailable.ContentSourceStatus.Should().Be(ContentSourceStatus.Unavailable);
         unavailable.Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
@@ -836,7 +836,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
         await SetContentSourceStatusAsync(context.ContentSource, ContentSourceStatus.Active);
 
-        Single(await Overview.ListOverviewAsync()).Sections.Single().IsCollecting.Should().BeTrue();
+        Single(await Overview.GetAllOverviewsAsync()).Sections.Single().IsCollecting.Should().BeTrue();
     }
 
     /// <summary>A healthy source's summary lists its sections' available stages; nothing needs attention.</summary>
@@ -857,7 +857,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         summary.Attention.Should().BeEmpty();
         summary.Days.Should().BeEmpty();
         summary.Sections.Select(section => section.PipelineId).Should()
-            .Equal(Single(await Overview.ListOverviewAsync()).Sections.Select(section => section.PipelineId), "the overview's section order");
+            .Equal(Single(await Overview.GetAllOverviewsAsync()).Sections.Select(section => section.PipelineId), "the overview's section order");
         var whole = summary.Sections.Single(section => section.PipelineId == staged.Id);
         whole.Should().Match<ContentSourceSummarySectionModel>(section => section.Name == "Whole site" && section.Url == null && section.Subscribers == 1);
         whole.Stages.Select(stage => (stage.Type, stage.ModeType)).Should().Equal((WorkType.PostPreviewCapture, ContentSourceStageModeType.OnDemand),
@@ -1056,7 +1056,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>An unloaded source keeps its sections, history and posts and promises no run.</summary>
     [Fact]
-    public async Task ListOverview_ShouldPromiseNoWork_WhileTheHostHasNotLoadedTheSource()
+    public async Task GetAllOverviews_ShouldPromiseNoWork_WhileTheHostHasNotLoadedTheSource()
     {
         var context = await ContextAsync();
         var listing = await PipelineAsync(context);
@@ -1066,7 +1066,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         (await SetNextDueAsync(staged, WorkType.PostFollowUpCapture, due)).Should().BeTrue();
         var postId = await SavePostAsync(context, "one", "One");
 
-        var healthy = Single(await Overview.ListOverviewAsync());
+        var healthy = Single(await Overview.GetAllOverviewsAsync());
 
         healthy.Should().Match<ContentSourceOverviewModel>(value => value.IsAvailable && value.Status == ContentSourceCollectionStatus.Healthy);
         healthy.NextPostFollowUpCaptureAt.Should().BeCloseTo(due, TimeSpan.FromMilliseconds(1));
@@ -1075,11 +1075,11 @@ public abstract class ContentSourceOverviewBrokerConformance
 
         var run = (await Runs.StartAsync(listing.Id)).ValueOrThrow();
         OnRunStarted(run, context.ContentSource.Id);
-        var collecting = Single(await Overview.ListOverviewAsync());
+        var collecting = Single(await Overview.GetAllOverviewsAsync());
         collecting.Status.Should().Be(ContentSourceCollectionStatus.Collecting);
 
         await SetAvailableAsync(context.ContentSource, false);
-        var unloaded = Single(await Overview.ListOverviewAsync());
+        var unloaded = Single(await Overview.GetAllOverviewsAsync());
 
         unloaded.Should().Match<ContentSourceOverviewModel>(value => !value.IsAvailable
             && value.Status == ContentSourceCollectionStatus.Idle && value.NextPostFollowUpCaptureAt == null);
@@ -1092,18 +1092,18 @@ public abstract class ContentSourceOverviewBrokerConformance
         unloaded.PostCount.Should().Be(1);
         unloaded.NewPostsDaily.Should().Equal(collecting.NewPostsDaily);
         unloaded.Health.Should().BeEquivalentTo(collecting.Health);
-        (await Overview.ListContentSourcePostsAsync(context.ContentSource.Id)).ValueOrThrow().Should().ContainSingle(post => post.PostId == postId);
+        (await Overview.GetAllContentSourcePostsAsync(context.ContentSource.Id)).ValueOrThrow().Should().ContainSingle(post => post.PostId == postId);
 
         await SetAvailableAsync(context.ContentSource, true);
 
-        Single(await Overview.ListOverviewAsync()).Should().BeEquivalentTo(collecting);
+        Single(await Overview.GetAllOverviewsAsync()).Should().BeEquivalentTo(collecting);
 
         if (!await FinishRunAsync(run, RunStatus.Failed, Clock.UtcNow.AddHours(-1)))
             return;
 
-        Single(await Overview.ListOverviewAsync()).Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
+        Single(await Overview.GetAllOverviewsAsync()).Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
         await SetAvailableAsync(context.ContentSource, false);
-        Single(await Overview.ListOverviewAsync()).Should().Match<ContentSourceOverviewModel>(value =>
+        Single(await Overview.GetAllOverviewsAsync()).Should().Match<ContentSourceOverviewModel>(value =>
             value.Status == ContentSourceCollectionStatus.Idle && value.LastPostFollowUpCapture!.Status == RunStatus.Failed);
 
         static (Guid, string?, string?, TimeSpan?, TimeSpan?, int?, Guid?, int, int) Stored(ContentSourceSectionModel section) =>
@@ -1113,7 +1113,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     /// <summary>The operator's pipeline switch and the host's cooldown stay apart from the package.</summary>
     [Fact]
-    public async Task ListOverview_ShouldKeepThePauseAndTheCooldownApart_WhileTheHostHasNotLoadedTheSource()
+    public async Task GetAllOverviews_ShouldKeepThePauseAndTheCooldownApart_WhileTheHostHasNotLoadedTheSource()
     {
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
@@ -1121,14 +1121,14 @@ public abstract class ContentSourceOverviewBrokerConformance
         (await PauseHostAsync(context.ContentSource, Clock.UtcNow.AddHours(1))).Should().BeTrue();
 
         (await Runs.SetPausedAsync(pipeline.Id, true)).ValueOrThrow();
-        var unloaded = Single(await Overview.ListOverviewAsync());
+        var unloaded = Single(await Overview.GetAllOverviewsAsync());
 
         unloaded.Should().Match<ContentSourceOverviewModel>(value => !value.IsAvailable && value.Status == ContentSourceCollectionStatus.Idle
             && value.ContentSourceStatus == ContentSourceStatus.Active && value.Health.PausedUntil != null);
         unloaded.Sections.Single().IsPaused.Should().BeTrue();
 
         await SetAvailableAsync(context.ContentSource, true);
-        var loaded = Single(await Overview.ListOverviewAsync());
+        var loaded = Single(await Overview.GetAllOverviewsAsync());
 
         loaded.Should().Match<ContentSourceOverviewModel>(value => value.IsAvailable && value.Status == ContentSourceCollectionStatus.NeedsAttention);
         loaded.Sections.Single().IsPaused.Should().BeTrue();
@@ -1136,7 +1136,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         await SetAvailableAsync(context.ContentSource, false);
         (await Runs.SetPausedAsync(pipeline.Id, false)).ValueOrThrow();
 
-        Single(await Overview.ListOverviewAsync()).Sections.Single().IsPaused.Should().BeFalse();
+        Single(await Overview.GetAllOverviewsAsync()).Sections.Single().IsPaused.Should().BeFalse();
     }
 
     /// <summary>An unloaded source's summary keeps its stages and attention, and drops every next run.</summary>

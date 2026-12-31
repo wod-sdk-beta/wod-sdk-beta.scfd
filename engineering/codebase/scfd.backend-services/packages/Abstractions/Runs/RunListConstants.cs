@@ -1,6 +1,6 @@
 namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 
-/// <summary>Holds the bounds of <see cref="IRunBroker.ListAsync"/>.</summary>
+/// <summary>Holds the bounds of <see cref="IRunBroker.GetAllAsync"/>.</summary>
 public static class RunListConstants
 {
     /// <summary>Holds how many runs of each pipeline <c>GET api/runs</c> answers when the request names no limit.</summary>

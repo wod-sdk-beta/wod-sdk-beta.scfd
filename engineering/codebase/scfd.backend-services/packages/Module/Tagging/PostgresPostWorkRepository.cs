@@ -118,7 +118,7 @@ internal static class PostgresPostWorkRepository
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
-        return await connection.ListAsync(null, ClaimSql, reader => new PostWorkClaim(reader.GetGuid(0), reader.GetString(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3), owner,
+        return await connection.ReadAllAsync(null, ClaimSql, reader => new PostWorkClaim(reader.GetGuid(0), reader.GetString(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3), owner,
                 reader.GetFieldValue<DateTimeOffset>(4), reader.IsDBNull(5) ? null : reader.GetGuid(5), reader.GetBoolean(6)), ct, ("owner", owner), ("until", now + lease), ("kinds", kinds.ToArray()), ("now", now), ("batch", batch));
     }
 

@@ -5,5 +5,5 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
 
-internal sealed record ListAvailableContentSourcesQuery(Caller? Caller)
+internal sealed record AvailableContentSourceGetAllQuery(Caller? Caller)
     : IQuery<AppResult<PostSearchSources>>;

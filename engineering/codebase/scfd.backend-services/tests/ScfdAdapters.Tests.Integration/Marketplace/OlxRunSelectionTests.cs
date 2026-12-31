@@ -47,7 +47,7 @@ public sealed class OlxRunSelectionTests
         services => services.AddScfdListingContentSources());
 
     private static async Task<PipelineModel> PlannedAsync(SetupHost host) =>
-        (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.ListPipelinesAsync()))
+        (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.GetAllPipelinesAsync()))
             .Single(row => row.TargetKey == OlxPipelinePlan.ApartmentsRent);
 
     private static async Task<FrozenRun> FrozenAsync(SetupHost host, Guid runId) => JsonSerializer.Deserialize<FrozenRun>(

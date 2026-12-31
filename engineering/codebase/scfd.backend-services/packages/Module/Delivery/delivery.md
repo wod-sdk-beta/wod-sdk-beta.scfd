@@ -118,7 +118,7 @@ reader.
   `ModuleDeliveryBroker.PullAsync` with their caller instead: an operator's look marks nothing.
 - The position only moves forward, for two readers of one log, and stops at the log's last event, so a cursor made up past
   the end hides no later event.
-- `GetSubscriptionAsync` and `ListSubscriptionsAsync` count what the next pull would return, below the same snapshot
+- `GetSubscriptionAsync` and `GetAllSubscriptionsAsync` count what the next pull would return, below the same snapshot
   horizon, in the order of its index, and stop at 1,001. On a log of 1,000,000 unread events that is 0.4 ms and 17 pages,
   against 660 ms and 89,000 pages for the whole count. The read turns sorting off for itself: over a log without
   statistics yet the planner would read and sort all of it. Writes and pulls read the subscription without the count.

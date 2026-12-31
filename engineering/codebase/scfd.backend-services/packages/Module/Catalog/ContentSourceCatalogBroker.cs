@@ -10,16 +10,16 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 /// <param name="repository">The instance's records.</param>
 public sealed class ContentSourceCatalogBroker(IEnumerable<IContentSourceCatalog> catalogs, PostgresContentSourceCatalogRepository repository)
 {
-    /// <summary>Lists every registered entry with its state, record and the sources it set up.</summary>
+    /// <summary>Gets every registered entry with its state, record and the sources it set up.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    public async Task<IReadOnlyList<CatalogContentSourceModel>> ListAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CatalogContentSourceModel>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         var entries = catalogs.SelectMany(catalog => catalog.Entries()).ToList();
 
         if (entries.Count == 0)
             return [];
 
-        var records = await repository.ListRecordsAsync(cancellationToken);
+        var records = await repository.GetAllRecordsAsync(cancellationToken);
         var stamped = await repository.StampedContentSourcesAsync(cancellationToken);
 
         return [.. entries.Select(entry => Model(entry, records, stamped))];
@@ -45,7 +45,7 @@ public sealed class ContentSourceCatalogBroker(IEnumerable<IContentSourceCatalog
         if (owner is null)
             return Result<CatalogContentSourceModel>.Fail(ContentSourceCatalogErrorTexts.EntryNotFound.ToError(AppErrorType.NotFound, [("key", key)]));
 
-        var current = (await ListAsync(cancellationToken)).Single(model => model.Key == key);
+        var current = (await GetAllAsync(cancellationToken)).Single(model => model.Key == key);
 
         if (isTurnedOn && current.Status == CatalogStatus.On)
             return Result<CatalogContentSourceModel>.Ok(current);
@@ -61,7 +61,7 @@ public sealed class ContentSourceCatalogBroker(IEnumerable<IContentSourceCatalog
         }
         await repository.SetAsync(key, isTurnedOn, updatedBy, cancellationToken);
 
-        return Result<CatalogContentSourceModel>.Ok((await ListAsync(cancellationToken)).Single(model => model.Key == key));
+        return Result<CatalogContentSourceModel>.Ok((await GetAllAsync(cancellationToken)).Single(model => model.Key == key));
     }
 
     private static CatalogContentSourceModel Model(

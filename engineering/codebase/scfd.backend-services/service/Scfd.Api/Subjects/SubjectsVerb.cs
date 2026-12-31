@@ -213,7 +213,7 @@ public static class SubjectsVerb
         if (!SubjectQueryRules.TryRead<SubjectRoleType>(options.GetValueOrDefault("role"), out var role))
             return await WriteAsync(Result<CursorPage<SubjectPostModel>>.Fail(SubjectQueryRules.UnknownRole()), output, error, Document);
 
-        return await WriteAsync(await reads.ListPostsAsync(id, year, role, limit,
+        return await WriteAsync(await reads.GetAllPostsAsync(id, year, role, limit,
             options.GetValueOrDefault("cursor"), ct), output, error, Document);
     }
 

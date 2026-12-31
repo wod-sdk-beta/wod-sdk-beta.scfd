@@ -57,7 +57,7 @@ public sealed class ContentSourceCatalogSetupTests
     {
         await using var host = await StartAsync();
         await host.Scoped<PostgresContentSourceCatalogRepository>().SetAsync("ocharo.afisha", false, "subject-1");
-        var planned = (await host.Scoped<IRegistrationBroker>().ListPipelinesAsync()).ValueOrThrow();
+        var planned = (await host.Scoped<IRegistrationBroker>().GetAllPipelinesAsync()).ValueOrThrow();
 
         var bulk = (await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync()).ValueOrThrow();
 
@@ -65,7 +65,7 @@ public sealed class ContentSourceCatalogSetupTests
         bulk.ContentSources.Should().NotContain(row => row.ContentPublisherId == "afisha");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%' AND catalog_key IS NOT NULL"))
             .Should().Be(0, "the sync stored the source, and a bulk setup that skips its entry stamps nothing");
-        (await host.Scoped<IRegistrationBroker>().ListPipelinesAsync()).ValueOrThrow().Should().BeEquivalentTo(planned, "a skipped entry's setup touches no pipeline");
+        (await host.Scoped<IRegistrationBroker>().GetAllPipelinesAsync()).ValueOrThrow().Should().BeEquivalentTo(planned, "a skipped entry's setup touches no pipeline");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscriptions")).Should().Be(0, "a skipped entry gets no subscription");
         (await host.ScalarAsync<bool>("SELECT is_turned_on FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().BeFalse("a bulk setup never turns it back on");
 
@@ -114,7 +114,7 @@ public sealed class ContentSourceCatalogSetupTests
                 || '|' || (SELECT string_agg(key || coalesce(catalog_key,'-'), ',' ORDER BY content_sources.id) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id)
             """)).Should().Be(state, "a rerun changes nothing");
 
-        var list = await host.Scoped<ContentSourceCatalogBroker>().ListAsync();
+        var list = await host.Scoped<ContentSourceCatalogBroker>().GetAllAsync();
 
         list.Select(entry => entry.Key).Should().NotContain("ocharo.anons", "Anons is not registered, so no catalog offers its entry");
         list.Single(entry => entry.Key == "ocharo.afisha").Status.Should().Be(CatalogStatus.On);
@@ -125,15 +125,15 @@ public sealed class ContentSourceCatalogSetupTests
     {
         await using var host = await StartAsync();
         var broker = host.Scoped<ContentSourceCatalogBroker>();
-        (await broker.ListAsync()).Select(entry => entry.Key).Should().Equal("ocharo.afisha", "marketplace.olx_uz");
-        (await broker.ListAsync()).Should().OnlyContain(entry => entry.Status == CatalogStatus.New, "a fresh instance starts with every entry new");
+        (await broker.GetAllAsync()).Select(entry => entry.Key).Should().Equal("ocharo.afisha", "marketplace.olx_uz");
+        (await broker.GetAllAsync()).Should().OnlyContain(entry => entry.Status == CatalogStatus.New, "a fresh instance starts with every entry new");
 
         var on = (await broker.SwitchAsync("ocharo.afisha", true, "subject-1")).ValueOrThrow();
 
         on.Status.Should().Be(CatalogStatus.On);
         (on.UpdatedBy, on.ContentSources.Count).Should().Be(("subject-1", 1));
         var registry = host.Scoped<IRegistrationBroker>();
-        var sources = (await registry.ListContentSourcesAsync()).ValueOrThrow();
+        var sources = (await registry.GetAllContentSourcesAsync()).ValueOrThrow();
 
         var stamped = sources.Where(source => source.CatalogKey is not null).ToArray();
 
@@ -142,7 +142,7 @@ public sealed class ContentSourceCatalogSetupTests
             && source.ModelProcessingModeType == ModelProcessingModeType.Off);
         sources.Single(source => source.Url.AbsoluteUri == "https://www.olx.uz/").CatalogKey.Should().BeNull("the sync stored the OLX source, and this entry leaves it alone");
 
-        var pipelines = (await registry.ListPipelinesAsync()).ValueOrThrow();
+        var pipelines = (await registry.GetAllPipelinesAsync()).ValueOrThrow();
 
         pipelines.Should().NotBeEmpty();
         pipelines.SelectMany(pipeline => pipeline.Schedules).Should().OnlyContain(schedule => !schedule.IsEnabled, "the source reads Manual until its schedules are switched on");
@@ -167,7 +167,7 @@ public sealed class ContentSourceCatalogSetupTests
 
             (source.Url.IdnHost, source.CatalogKey, source.ModelProcessingModeType).Should().Be(("www.olx.uz", "marketplace.olx_uz", ModelProcessingModeType.Off));
 
-            var pipelines = (await registry.ListPipelinesAsync()).ValueOrThrow();
+            var pipelines = (await registry.GetAllPipelinesAsync()).ValueOrThrow();
 
             pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.All(schedule => !schedule.IsEnabled));
             pipelines.Where(pipeline => pipeline.ContentSourceId != source.Id).Should()

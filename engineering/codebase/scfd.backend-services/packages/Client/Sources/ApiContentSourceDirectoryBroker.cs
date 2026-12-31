@@ -9,6 +9,6 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Sources;
 internal sealed class ApiContentSourceDirectoryBroker(HttpClient http) : IContentSourceDirectoryBroker
 {
     /// <inheritdoc />
-    public Task<Result<PostSearchSources>> ListAvailableContentSourcesAsync(CancellationToken cancellationToken = default) =>
+    public Task<Result<PostSearchSources>> GetAvailableContentSourcesAsync(CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<PostSearchSources>(http, HttpMethod.Get, PostSearchRouteConstants.ContentSources, null, cancellationToken);
 }

@@ -72,7 +72,7 @@ public sealed class SelectorDeliveryTests
             """, ("id", subscription.Id))).Should().Be("3,1,1");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
         (await host.Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow().Selector.Should().BeEquivalentTo(Fashion);
-        (await host.Delivery.ListSubscriptionsAsync(host.TenantId)).ValueOrThrow().Should().ContainSingle(item => item.Id == subscription.Id);
+        (await host.Delivery.GetAllSubscriptionsAsync(host.TenantId)).ValueOrThrow().Should().ContainSingle(item => item.Id == subscription.Id);
     }
 
     [Fact]

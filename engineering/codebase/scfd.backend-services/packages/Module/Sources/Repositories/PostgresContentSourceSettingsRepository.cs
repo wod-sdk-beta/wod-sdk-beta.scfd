@@ -26,7 +26,7 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
         Rows.SingleOrDefaultAsync(settings => settings.ContentSourceId == contentSourceId, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Guid>> ListContentSourceIdsWithoutSettingsAsync(
+    public async Task<IReadOnlyList<Guid>> GetContentSourceIdsWithoutSettingsAsync(
         IReadOnlyCollection<Guid> contentSourceIds,
         CancellationToken cancellationToken = default)
     {

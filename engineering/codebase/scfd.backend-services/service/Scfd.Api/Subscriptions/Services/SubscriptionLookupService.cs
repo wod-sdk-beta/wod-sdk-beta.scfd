@@ -22,7 +22,7 @@ internal sealed class SubscriptionLookupService(
         return (await TenantsAsync()).SingleOrDefault(tenant => tenant.Slug == slug) ?? throw new VerbRefusal($"No tenant '{slug}'.");
     }
 
-    private async Task<IReadOnlyList<TenantModel>> TenantsAsync() => _tenants ??= (await registry.ListTenantsAsync(ct)).ValueOrRefuse();
+    private async Task<IReadOnlyList<TenantModel>> TenantsAsync() => _tenants ??= (await registry.GetAllTenantsAsync(ct)).ValueOrRefuse();
 
     internal async Task<Dictionary<Guid, string>> SlugsAsync() => (await TenantsAsync()).ToDictionary(tenant => tenant.Id, tenant => tenant.Slug);
 
@@ -38,7 +38,7 @@ internal sealed class SubscriptionLookupService(
                 : found;
         }
 
-        var named = (await delivery.ListSubscriptionsAsync(tenant?.Id, ct)).ValueOrRefuse().Where(subscription => subscription.Name == token).ToList();
+        var named = (await delivery.GetAllSubscriptionsAsync(tenant?.Id, ct)).ValueOrRefuse().Where(subscription => subscription.Name == token).ToList();
         var live = named.Where(subscription => subscription.Status != SubscriptionStatus.Archived).ToList();
         var matches = live.Count > 0 ? live : named;
         return matches.Count switch

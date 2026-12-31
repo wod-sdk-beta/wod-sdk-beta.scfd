@@ -16,7 +16,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Handlers;
 internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects, IValidator<SubjectPostsPage> postsValidator)
     : IQueryHandler<SearchSubjectsQuery, AppResult<CursorPage<SubjectSummaryModel>>>,
         IQueryHandler<GetSubjectQuery, AppResult<SubjectTimelineModel>>,
-        IQueryHandler<ListSubjectPostsQuery, AppResult<CursorPage<SubjectPostModel>>>,
+        IQueryHandler<SubjectPostGetAllQuery, AppResult<CursorPage<SubjectPostModel>>>,
         IQueryHandler<ReadSubjectCalendarQuery, AppResult<IReadOnlyList<SubjectCalendarEntryModel>>>,
         IQueryHandler<ReadSubjectEventsQuery, AppResult<CursorPage<SubjectEvent>>>
 {
@@ -46,7 +46,7 @@ internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects, IValidato
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<CursorPage<SubjectPostModel>>> HandleAsync(ListSubjectPostsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<CursorPage<SubjectPostModel>>> HandleAsync(SubjectPostGetAllQuery message, CancellationToken ct)
     {
         var (subjectId, page, cursor, resolvedCaller) = message;
 
@@ -58,7 +58,7 @@ internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects, IValidato
 
         SubjectQueryRules.TryRead<SubjectRoleType>(page.Role, out var role);
 
-        return (await subjects.ListPostsAsync(subjectId, page.Year, role, page.Limit, cursor, ct)).ToAppResult();
+        return (await subjects.GetAllPostsAsync(subjectId, page.Year, role, page.Limit, cursor, ct)).ToAppResult();
     }
 
     /// <inheritdoc />

@@ -127,7 +127,7 @@ internal sealed class EngineHost : IAsyncDisposable
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Data(await registry.RegisterTenantAsync(new() { Slug = "tenant-" + Guid.NewGuid().ToString("N")[..8], Name = "Fixture consumer" }));
         // One shared pool holds one source per handle: a second registration of the same site reuses it.
-        var source = Data(await registry.ListContentSourcesAsync()).FirstOrDefault(existing => existing.PlatformInstanceType == PlatformInstanceType.Other && existing.ReadMethod == readMethod
+        var source = Data(await registry.GetAllContentSourcesAsync()).FirstOrDefault(existing => existing.PlatformInstanceType == PlatformInstanceType.Other && existing.ReadMethod == readMethod
                 && string.Equals(existing.Url.IdnHost, host, StringComparison.OrdinalIgnoreCase))
             ?? Data(await registry.Declarer(Services).DeclareContentSourceAsync(new()
             {

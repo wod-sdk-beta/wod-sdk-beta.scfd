@@ -70,7 +70,7 @@ public static class NpgsqlConnectionExtensions
     /// <param name="ct">Cancels the command.</param>
     /// <param name="values">The parameter names and values; a null value is sent as a database null.</param>
     /// <returns>The results in the order of the rows.</returns>
-    public static async Task<List<T>> ListAsync<T>(
+    public static async Task<List<T>> ReadAllAsync<T>(
         this NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         string sql,

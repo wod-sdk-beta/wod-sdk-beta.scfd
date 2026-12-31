@@ -52,7 +52,7 @@ public sealed class RentalTermsProcessingTests
         var pipeline = (await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null))).ValueOrThrow();
 
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
-        var process = (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Type == WorkType.PostContentProcessing);
+        var process = (await stages.GetAllAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Type == WorkType.PostContentProcessing);
 
         process.ProcessorKeys.Should().Equal(Processor, ICaptureProcessor.DefaultKey);
         process.ProcessorLabels.ToDictionary(label => label.Key, label => label.Value.Text).Should().BeEquivalentTo(new Dictionary<string, string>

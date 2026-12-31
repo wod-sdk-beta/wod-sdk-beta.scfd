@@ -57,7 +57,7 @@ internal static class PostgresSelectorRepository
         Guid postId,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, """
+        return await connection.ReadAllAsync(transaction, """
             SELECT s.id,s.selector_version,s.selector::text,s.schema,s.context::text,previous.id IS NOT NULL,previous.payload->>'status',
                 COALESCE(revision.type='post.unmatched',false)
             FROM scfd.subscriptions s
@@ -88,7 +88,7 @@ internal static class PostgresSelectorRepository
         int limit,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, $"""
+        return await connection.ReadAllAsync(transaction, $"""
             WITH held AS MATERIALIZED (
                 SELECT e.post_id,max(e.id) FILTER (WHERE e.type='post.unmatched') AS unmatched,
                     max(e.id) FILTER (WHERE e.type IN ('post.new','post.changed','post.extracted')) AS matched
@@ -112,7 +112,7 @@ internal static class PostgresSelectorRepository
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         CancellationToken ct) =>
-        (await connection.ListAsync(transaction, "SELECT s.content_source_id,c.content_publisher_id FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id",
+        (await connection.ReadAllAsync(transaction, "SELECT s.content_source_id,c.content_publisher_id FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id",
             reader => (ContentSourceId: reader.GetGuid(0), ContentPublisherId: reader.GetGuid(1)), ct)).ToDictionary(row => row.ContentSourceId, row => row.ContentPublisherId);
 
     /// <summary>Reads which of the links each pipeline the selectors name found; asks nothing when none is named.</summary>
@@ -225,7 +225,7 @@ internal static class PostgresSelectorRepository
         DateTimeOffset since,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, """
+        return await connection.ReadAllAsync(transaction, """
             SELECT id,base::text,field_prov::text FROM scfd.posts
             WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since ORDER BY id
             """, reader => (reader.GetGuid(0), reader.GetFieldValue<byte[]>(1), reader.GetFieldValue<byte[]>(2)), ct, ("since", since));

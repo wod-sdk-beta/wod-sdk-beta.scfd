@@ -28,7 +28,7 @@ public sealed class ContentSourceOverviewController(ISender sender, CallerResolv
     public async Task<IActionResult> Overview(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListContentSourceOverviewsQuery(resolvedCaller), ct);
+        var result = await sender.SendAsync(new ContentSourceOverviewGetAllQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<ContentSourceOverviewModel>>.Ok(success.Data)),
@@ -64,7 +64,7 @@ public sealed class ContentSourceOverviewController(ISender sender, CallerResolv
         CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListContentSourcePostsQuery(contentSourceId, limit, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ContentSourcePostGetAllQuery(contentSourceId, limit, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<ContentSourcePostModel>>.Ok(success.Data)),
@@ -106,7 +106,7 @@ public sealed class ContentSourceOverviewController(ISender sender, CallerResolv
         CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListProcessedContentSourcePostsQuery(contentSourceId, query, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ProcessedContentSourcePostGetAllQuery(contentSourceId, query, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<ContentSourceProcessedPage>.Ok(success.Data)),
@@ -142,7 +142,7 @@ public sealed class ContentSourceOverviewController(ISender sender, CallerResolv
     public async Task<IActionResult> Revisions(Guid postId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPostRevisionsQuery(postId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new PostRevisionGetAllQuery(postId, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<PostRevisionModel>>.Ok(success.Data)),

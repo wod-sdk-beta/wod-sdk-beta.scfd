@@ -89,7 +89,7 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Reads each pipeline's newest runs, newest first over all, and the ids of the pipelines read.</summary>
-    internal static async Task<(List<RunModel> Runs, HashSet<Guid> PipelineIds)> ListAsync(
+    internal static async Task<(List<RunModel> Runs, HashSet<Guid> PipelineIds)> GetAllAsync(
         NpgsqlConnection connection,
         Guid[] pipelineIds,
         int limit,
@@ -115,7 +115,7 @@ internal static class PostgresRunRepository
         Guid contentSourceId,
         CancellationToken ct)
     {
-        return await connection.ListAsync(null, ContentSourceRunCountsSql, reader => new ContentSourceRunPipelineCount(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)), ct, ("source", contentSourceId));
+        return await connection.ReadAllAsync(null, ContentSourceRunCountsSql, reader => new ContentSourceRunPipelineCount(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)), ct, ("source", contentSourceId));
     }
 
     /// <summary>Reads one keyset page of a source's runs, optionally those finished in <c>[from, to)</c>.</summary>
@@ -163,7 +163,7 @@ internal static class PostgresRunRepository
         Guid runId,
         CancellationToken ct)
     {
-        List<RunSectionModel> sections = await connection.ListAsync(null, $"""
+        List<RunSectionModel> sections = await connection.ReadAllAsync(null, $"""
             SELECT w.section_url,c.id,r.status IN ('queued','running','paused'),r.type,r.completion_reason_type,
                 count(*) FILTER (WHERE w.state IN ('queued','running')),count(*) FILTER (WHERE w.state IN ('done','gone')),
                 count(*) FILTER (WHERE w.state NOT IN ('done','gone')),bool_or(w.attempts>0),

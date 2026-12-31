@@ -32,7 +32,7 @@ public interface ISubjectsBroker
     /// <returns>The subject; <c>NotFound</c> when no subject has the id.</returns>
     Task<Result<SubjectTimelineModel>> GetAsync(Guid subjectId, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists the posts bound to a subject, newest posted first; with a year, only that year's.</summary>
+    /// <summary>Gets all posts bound to a subject, newest posted first; with a year, only that year's.</summary>
     /// <param name="subjectId">The subject; one merged away lists the posts of the one it was merged into.</param>
     /// <param name="year">The year to keep: the posts about it and those of an occurrence with a day in it.</param>
     /// <param name="role">The relation role to keep, one of <see cref="SubjectRoleType"/>.</param>
@@ -40,7 +40,7 @@ public interface ISubjectsBroker
     /// <param name="cursor">The opaque cursor a previous page returned; the first page when null.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>One page; <c>Validation</c> for a cursor of another subject.</returns>
-    Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(
+    Task<Result<CursorPage<SubjectPostModel>>> GetAllPostsAsync(
         Guid subjectId,
         int? year = null,
         SubjectRoleType? role = null,

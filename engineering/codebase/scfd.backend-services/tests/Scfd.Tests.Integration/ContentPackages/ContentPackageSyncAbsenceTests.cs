@@ -168,8 +168,8 @@ public sealed class ContentPackageSyncAbsenceTests
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
-        var source = EngineHost.Data(await registry.ListContentSourcesAsync()).Single(row => row.Key == sourceKey);
-        PipelineModel[] pipelines = [.. EngineHost.Data(await registry.ListPipelinesAsync()).Where(row => row.ContentSourceId == source.Id).Take(2)];
+        var source = EngineHost.Data(await registry.GetAllContentSourcesAsync()).Single(row => row.Key == sourceKey);
+        PipelineModel[] pipelines = [.. EngineHost.Data(await registry.GetAllPipelinesAsync()).Where(row => row.ContentSourceId == source.Id).Take(2)];
         var (scheduled, queued) = (pipelines[0], pipelines[1]);
 
         var schedules = services.GetRequiredService<IPipelineScheduleService>();

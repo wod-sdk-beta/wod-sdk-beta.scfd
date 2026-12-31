@@ -207,7 +207,7 @@ public sealed class RunChangeFeedTests
 
                 await using var connection = new NpgsqlConnection(lane.Host.ConnectionString);
                 await connection.OpenAsync(cancellationToken);
-                foreach (var runId in await connection.ListAsync(null, "SELECT id FROM scfd.runs", row => row.GetGuid(0), cancellationToken))
+                foreach (var runId in await connection.ReadAllAsync(null, "SELECT id FROM scfd.runs", row => row.GetGuid(0), cancellationToken))
                     known.TryAdd(runId, 0);
             }
         }

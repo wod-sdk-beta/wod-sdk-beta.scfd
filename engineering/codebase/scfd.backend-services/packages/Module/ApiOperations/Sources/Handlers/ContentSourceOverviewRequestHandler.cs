@@ -13,21 +13,21 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Handlers;
 
 internal sealed class ContentSourceOverviewRequestHandler(IContentSourceOverviewBroker overview)
-    : IQueryHandler<ListContentSourceOverviewsQuery, AppResult<IReadOnlyList<ContentSourceOverviewModel>>>,
+    : IQueryHandler<ContentSourceOverviewGetAllQuery, AppResult<IReadOnlyList<ContentSourceOverviewModel>>>,
         IQueryHandler<GetContentSourceSummaryQuery, AppResult<ContentSourceSummaryModel>>,
-        IQueryHandler<ListContentSourcePostsQuery, AppResult<IReadOnlyList<ContentSourcePostModel>>>,
+        IQueryHandler<ContentSourcePostGetAllQuery, AppResult<IReadOnlyList<ContentSourcePostModel>>>,
         IQueryHandler<SearchContentSourcePostsQuery, AppResult<ContentSourcePostPage>>,
-        IQueryHandler<ListProcessedContentSourcePostsQuery, AppResult<ContentSourceProcessedPage>>,
+        IQueryHandler<ProcessedContentSourcePostGetAllQuery, AppResult<ContentSourceProcessedPage>>,
         IQueryHandler<GetProcessedContentSourcePostQuery, AppResult<ContentSourceProcessedPostDetailsModel>>,
-        IQueryHandler<ListPostRevisionsQuery, AppResult<IReadOnlyList<PostRevisionModel>>>
+        IQueryHandler<PostRevisionGetAllQuery, AppResult<IReadOnlyList<PostRevisionModel>>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<ContentSourceOverviewModel>>> HandleAsync(ListContentSourceOverviewsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<ContentSourceOverviewModel>>> HandleAsync(ContentSourceOverviewGetAllQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
             return AppResult<IReadOnlyList<ContentSourceOverviewModel>>.Fail(AppErrorFactory.Unauthorized());
 
-        return (await overview.ListOverviewAsync(ct)).ToAppResult();
+        return (await overview.GetAllOverviewsAsync(ct)).ToAppResult();
     }
 
     /// <inheritdoc />
@@ -42,14 +42,14 @@ internal sealed class ContentSourceOverviewRequestHandler(IContentSourceOverview
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<ContentSourcePostModel>>> HandleAsync(ListContentSourcePostsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<ContentSourcePostModel>>> HandleAsync(ContentSourcePostGetAllQuery message, CancellationToken ct)
     {
         var (contentSourceId, limit, resolvedCaller) = message;
 
         if (resolvedCaller is null)
             return AppResult<IReadOnlyList<ContentSourcePostModel>>.Fail(AppErrorFactory.Unauthorized());
 
-        return (await overview.ListContentSourcePostsAsync(contentSourceId, limit, ct)).ToAppResult();
+        return (await overview.GetAllContentSourcePostsAsync(contentSourceId, limit, ct)).ToAppResult();
     }
 
     /// <inheritdoc />
@@ -64,7 +64,7 @@ internal sealed class ContentSourceOverviewRequestHandler(IContentSourceOverview
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<ContentSourceProcessedPage>> HandleAsync(ListProcessedContentSourcePostsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<ContentSourceProcessedPage>> HandleAsync(ProcessedContentSourcePostGetAllQuery message, CancellationToken ct)
     {
         var (contentSourceId, query, resolvedCaller) = message;
 
@@ -86,13 +86,13 @@ internal sealed class ContentSourceOverviewRequestHandler(IContentSourceOverview
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<PostRevisionModel>>> HandleAsync(ListPostRevisionsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<PostRevisionModel>>> HandleAsync(PostRevisionGetAllQuery message, CancellationToken ct)
     {
         var (postId, resolvedCaller) = message;
 
         if (resolvedCaller is null)
             return AppResult<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.Unauthorized());
 
-        return (await overview.ListPostRevisionsAsync(postId, ct)).ToAppResult();
+        return (await overview.GetAllPostRevisionsAsync(postId, ct)).ToAppResult();
     }
 }

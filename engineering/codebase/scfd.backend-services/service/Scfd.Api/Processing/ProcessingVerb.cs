@@ -73,7 +73,7 @@ public static class ProcessingVerb
         var result = await reprocessing.RerunAsync(new PostRerunRequest
         {
             PostIds = posts, ContentSourceIds = sources, ShouldIncludeAllContentSources = options.ContainsKey("all-sources"),
-            UseCases = VerbArguments.List(options, "use-case"), SinceUtc = since, PromptBefore = before,
+            UseCases = VerbArguments.Words(options, "use-case"), SinceUtc = since, PromptBefore = before,
             IsDryRun = options.ContainsKey("dry-run"),
             // Only a note on the row, so a long one is cut; the API refuses it instead.
             RequestedBy = TextExtensions.Cut((options.GetValueOrDefault("by") ?? "verb").Trim(), PostReprocessingConstants.MaxRequestedByLength),
@@ -164,7 +164,7 @@ public static class ProcessingVerb
         {
             Set = set, UseCase = useCase, ContentSourceIds = sources, Sample = sample, Seed = seed, SinceUtc = since,
             Expected = options.GetValueOrDefault("expected") ?? PostReprocessingConstants.ExpectedEmpty,
-            ScoreFields = VerbArguments.List(options, "score-fields"), Note = options.GetValueOrDefault("note"),
+            ScoreFields = VerbArguments.Words(options, "score-fields"), Note = options.GetValueOrDefault("note"),
         }, ct);
 
         if (result is not Result<PostEvalSetModel>.Success { Value: var built })

@@ -54,7 +54,7 @@ public sealed class SubscriptionOperationsTests
     };
 
     [Fact]
-    public async Task ListSubscriptions_ShouldReturnTheStoredRules_OfATagSubscription()
+    public async Task GetAllSubscriptions_ShouldReturnTheStoredRules_OfATagSubscription()
     {
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
@@ -64,7 +64,7 @@ public sealed class SubscriptionOperationsTests
             """, ("tenant", host.TenantId));
 
         (await scope.Delivery.GetSubscriptionAsync(id)).ValueOrThrow().Rules.Should().Equal("music", "theatre");
-        (await scope.Delivery.ListSubscriptionsAsync(host.TenantId)).ValueOrThrow().Should().ContainSingle().Which.Rules.Should().Equal("music", "theatre");
+        (await scope.Delivery.GetAllSubscriptionsAsync(host.TenantId)).ValueOrThrow().Should().ContainSingle().Which.Rules.Should().Equal("music", "theatre");
     }
 
     [Fact]

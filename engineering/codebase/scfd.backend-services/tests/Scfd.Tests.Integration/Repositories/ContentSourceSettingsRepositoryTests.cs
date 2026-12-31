@@ -23,7 +23,7 @@ public sealed class ContentSourceSettingsRepositoryTests
         // A write declared on the interface itself inherits neither, so its own methods are named too.
         typeof(IContentSourceSettingsRepository).GetMethods().Select(method => method.Name).Should().BeEquivalentTo(
             nameof(IContentSourceSettingsRepository.GetByContentSourceIdAsync),
-            nameof(IContentSourceSettingsRepository.ListContentSourceIdsWithoutSettingsAsync),
+            nameof(IContentSourceSettingsRepository.GetContentSourceIdsWithoutSettingsAsync),
             nameof(IContentSourceSettingsRepository.CreateRangeAsync),
             nameof(IContentSourceSettingsRepository.UpdateModelProcessingModeAsync));
     }

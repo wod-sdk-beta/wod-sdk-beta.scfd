@@ -14,7 +14,7 @@ internal static class InvalidAnswerLimit
 {
     private const int MaxLoggedPerRevision = 1000;
 
-    /// <summary>Lists the routes a claimed row's text may ask: all, then those with no invalid answer to it.</summary>
+    /// <summary>Gets the routes a claimed row's text may ask: all, then those with no invalid answer to it.</summary>
     /// <remarks>A row an operator asked for counts from that request; any other counts every answer to the text.</remarks>
     /// <param name="dataSource">The module's data source.</param>
     /// <param name="services">The host's services; without the inference log every route stays.</param>
@@ -26,7 +26,7 @@ internal static class InvalidAnswerLimit
     /// <param name="isValid">Whether the pass can read an answer.</param>
     /// <param name="ct">The token that cancels the reads.</param>
     /// <returns>The routes in their order; null once the text is given up.</returns>
-    internal static async Task<IReadOnlyList<string>?> ListOpenRoutesAsync(
+    internal static async Task<IReadOnlyList<string>?> GetOpenRoutesAsync(
         NpgsqlDataSource dataSource,
         IServiceProvider services,
         PostWorkClaim claim,
@@ -51,7 +51,7 @@ internal static class InvalidAnswerLimit
             : await PostgresPostWorkRepository.ReadRequestedAtAsync(dataSource, claim, ct);
         int invalid = 0;
         var refuted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (int asked in await PostgresPostTagsRepository.ListSameContentRevisionsAsync(dataSource, claim.PostId, revision,
+        foreach (int asked in await PostgresPostTagsRepository.GetSameContentRevisionsAsync(dataSource, claim.PostId, revision,
                      isPriced: claim.Kind == PostExtractionConstants.ListingUseCase, ct))
         {
             var logged = (await inferences.ListAsync(new InferenceQuery

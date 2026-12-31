@@ -76,15 +76,15 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists the pipelines.</summary>
+    /// <summary>Gets all pipelines.</summary>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<PipelineModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List(CancellationToken ct)
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPipelinesQuery(resolvedCaller), ct);
+        var result = await sender.SendAsync(new PipelineGetAllQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<PipelineModel>>.Ok(success.Data)),
@@ -97,7 +97,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     public async Task<IActionResult> Stages(Guid pipelineId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPipelineStagesQuery(pipelineId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new PipelineStageGetAllQuery(pipelineId, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<PipelineStageModel>>.Ok(success.Data)),
@@ -132,7 +132,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
         CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPipelineDiscoveriesQuery(pipelineId, new PipelineDiscoveryPage(status, cursor, limit), resolvedCaller), ct);
+        var result = await sender.SendAsync(new PipelineDiscoveryGetAllQuery(pipelineId, new PipelineDiscoveryPage(status, cursor, limit), resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<CursorPage<PipelineDiscoveryModel>>.Ok(success.Data)),

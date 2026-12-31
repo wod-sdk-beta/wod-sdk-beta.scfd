@@ -37,19 +37,19 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists the newest runs of each named pipeline, or of every pipeline, newest queued first.</summary>
+    /// <summary>Gets the newest runs of each named pipeline, or of every pipeline, newest queued first.</summary>
     /// <param name="pipelineIds">The query's <c>pipelineId</c>, repeated once per pipeline; none reads every one.</param>
     /// <param name="limit">How many runs of each pipeline, 1–200.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    public async Task<IActionResult> List(
+    public async Task<IActionResult> GetAll(
         [FromQuery(Name = RunRouteConstants.PipelineIdParameter)] Guid[] pipelineIds,
         [FromQuery(Name = RunRouteConstants.LimitParameter)] int limit = RunListConstants.DefaultLimit,
         CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListRunsQuery(pipelineIds, limit, resolvedCaller), ct);
+        var result = await sender.SendAsync(new RunGetAllQuery(pipelineIds, limit, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<RunModel>>.Ok(success.Data)),
@@ -68,7 +68,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     [HttpGet("/" + RegistrationRouteConstants.ContentSources + "/{contentSourceId:guid}/" + ContentSourceRouteConstants.Runs)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<ContentSourceRunPage>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListByContentSource(
+    public async Task<IActionResult> GetAllByContentSource(
         Guid contentSourceId,
         [FromQuery(Name = RunRouteConstants.PipelineIdParameter)] Guid? pipelineId,
         [FromQuery(Name = RunRouteConstants.IsAttentionNeededParameter)] bool? isAttentionNeeded,
@@ -83,7 +83,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
         {
             PipelineId = pipelineId, IsAttentionNeeded = isAttentionNeeded, From = from, To = to, PageToken = pageToken, PageSize = pageSize,
         };
-        var result = await sender.SendAsync(new ListContentSourceRunsQuery(contentSourceId, query, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ContentSourceRunGetAllQuery(contentSourceId, query, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<ContentSourceRunPage>.Ok(success.Data)),
@@ -114,7 +114,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
         CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListRunAttemptsQuery(runId, offset, limit, isNewestFirst, resolvedCaller), ct);
+        var result = await sender.SendAsync(new RunAttemptGetAllQuery(runId, offset, limit, isNewestFirst, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<RunAttemptModel>>.Ok(success.Data)),
@@ -127,7 +127,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     public async Task<IActionResult> Steps(Guid runId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListRunStepsQuery(runId, resolvedCaller), ct);
+        var result = await sender.SendAsync(new RunStepGetAllQuery(runId, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<RunStepModel>>.Ok(success.Data)),
@@ -171,7 +171,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     public async Task<IActionResult> Hosts([FromQuery] CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListRunHostsQuery(resolvedCaller), ct);
+        var result = await sender.SendAsync(new RunHostGetAllQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<HostHealthModel>>.Ok(success.Data)),

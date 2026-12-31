@@ -43,8 +43,8 @@ public abstract class ContentPublisherDeclarationRules
             && value.Description == "Tashkent's listings" && value.UpdatedAt == value.CreatedAt);
         refused.Type.Should().Be(AppErrorType.Conflict);
         refused.Message.Should().Contain($"'AFISHA {unique}'".ToUpperInvariant()).And.Contain($"'afisha_{unique}'").And.Contain($"'other_{unique}'");
-        (await Broker.ListContentPublishersAsync()).ValueOrThrow().Should().ContainSingle(item => item.Id == publisher.Id).Which.Should().BeEquivalentTo(publisher);
-        (await Broker.ListContentPublishersAsync()).ValueOrThrow().Should().NotContain(item => item.Key == $"other_{unique}");
+        (await Broker.GetAllContentPublishersAsync()).ValueOrThrow().Should().ContainSingle(item => item.Id == publisher.Id).Which.Should().BeEquivalentTo(publisher);
+        (await Broker.GetAllContentPublishersAsync()).ValueOrThrow().Should().NotContain(item => item.Key == $"other_{unique}");
     }
 
     /// <summary>A stated key identifies the publisher: declared again it takes the new words, but no other's name.</summary>
@@ -62,7 +62,7 @@ public abstract class ContentPublisherDeclarationRules
         renamed.Should().Match<ContentPublisherDto>(value => value.Id == publisher.Id && value.Name == $"Renamed {unique}"
             && value.Description == "A revised description.");
         refused.Type.Should().Be(AppErrorType.Conflict);
-        (await Broker.ListContentPublishersAsync()).ValueOrThrow().Should().ContainSingle(item => item.Key == publisher.Key).Which.Should().BeEquivalentTo(renamed);
+        (await Broker.GetAllContentPublishersAsync()).ValueOrThrow().Should().ContainSingle(item => item.Key == publisher.Key).Which.Should().BeEquivalentTo(renamed);
     }
 
     /// <summary>A publisher's strings take a value as long as their column and read back as declared.</summary>

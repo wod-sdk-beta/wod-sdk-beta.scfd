@@ -15,14 +15,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 [Route(PostSearchRouteConstants.ContentSources)]
 public sealed class AvailableContentSourcesController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Lists the available source and publisher IDs.</summary>
+    /// <summary>Gets all available source and publisher IDs.</summary>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<PostSearchSources>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListAvailable([FromQuery] CancellationToken ct)
+    public async Task<IActionResult> GetAllAvailable([FromQuery] CancellationToken ct)
     {
         var caller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListAvailableContentSourcesQuery(caller), ct);
+        var result = await sender.SendAsync(new AvailableContentSourceGetAllQuery(caller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostSearchSources>.Ok(success.Data)),

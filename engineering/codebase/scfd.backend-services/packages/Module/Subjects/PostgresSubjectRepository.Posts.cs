@@ -196,7 +196,7 @@ internal static partial class PostgresSubjectRepository
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");
 
-        var unresolved = await connection.ListAsync(null, $"""
+        var unresolved = await connection.ReadAllAsync(null, $"""
             SELECT p.id,p.revision,{hash} FROM scfd.posts p
             JOIN scfd.post_extractions x ON x.post_id=p.id AND x.content_hash={hash} AND x.status='done'
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL

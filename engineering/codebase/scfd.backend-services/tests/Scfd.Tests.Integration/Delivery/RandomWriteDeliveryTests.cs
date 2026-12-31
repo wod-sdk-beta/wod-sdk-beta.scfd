@@ -90,13 +90,13 @@ public sealed class RandomWriteDeliveryTests
                     else await delivery.SetSelectorAsync(flipping, new SelectorUpdate { Selector = random.Next(2) == 0 ? all : none });
                 });
 
-                if (writers == 1) (await ListAsync(host, BrokenRules, reader => reader.GetString(0))).Should().BeEmpty("write {0} of seed {1} was {2}", number, seed, write);
+                if (writers == 1) (await ReadAllAsync(host, BrokenRules, reader => reader.GetString(0))).Should().BeEmpty("write {0} of seed {1} was {2}", number, seed, write);
             }
         }
 
         await Task.WhenAll(Enumerable.Range(0, writers).Select(WriteAsync));
 
-        (await ListAsync(host, BrokenRules, reader => reader.GetString(0))).Should().BeEmpty("seed {0}", seed);
+        (await ReadAllAsync(host, BrokenRules, reader => reader.GetString(0))).Should().BeEmpty("seed {0}", seed);
         (await host.ScalarAsync<long>("SELECT count(DISTINCT type) FROM scfd.subscription_event")).Should().BeGreaterThan(4, "the seed reaches content and lifecycle events");
     }
 
@@ -141,12 +141,12 @@ public sealed class RandomWriteDeliveryTests
         }
         if (roll < 85)
         {
-            var merges = await ListAsync(host, "SELECT id FROM scfd.post_merges WHERE undone_at IS NULL ORDER BY id", reader => reader.GetGuid(0));
+            var merges = await ReadAllAsync(host, "SELECT id FROM scfd.post_merges WHERE undone_at IS NULL ORDER BY id", reader => reader.GetGuid(0));
             if (merges.Count > 0) await posts.UnmergeAsync(merges[random.Next(merges.Count)]);
             return "an unmerge";
         }
 
-        var stored = await ListAsync(host, "SELECT id FROM scfd.posts WHERE merged_into IS NULL ORDER BY id", reader => reader.GetGuid(0));
+        var stored = await ReadAllAsync(host, "SELECT id FROM scfd.posts WHERE merged_into IS NULL ORDER BY id", reader => reader.GetGuid(0));
 
         if (stored.Count == 0) return "nothing";
 
@@ -161,7 +161,7 @@ public sealed class RandomWriteDeliveryTests
         return "an answer";
     }
 
-    private static async Task<List<T>> ListAsync<T>(
+    private static async Task<List<T>> ReadAllAsync<T>(
         PostHost host,
         string sql,
         Func<NpgsqlDataReader, T> map)
@@ -169,6 +169,6 @@ public sealed class RandomWriteDeliveryTests
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
 
-        return await connection.ListAsync(null, sql, map, CancellationToken.None);
+        return await connection.ReadAllAsync(null, sql, map, CancellationToken.None);
     }
 }

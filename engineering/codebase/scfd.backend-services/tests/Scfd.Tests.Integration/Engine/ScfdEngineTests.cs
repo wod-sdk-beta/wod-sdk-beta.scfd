@@ -776,7 +776,7 @@ public sealed class ScfdEngineTests
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         EngineHost.Data(await runs.StartAsync(registration.PipelineId));
         await host.DrainAsync();
-        var post = EngineHost.Data(await posts.ListPostsAsync()).Single();
+        var post = EngineHost.Data(await posts.GetAllPostsAsync()).Single();
 
         post.Status.Should().Be(PostStatus.Live);
         host.Fetcher.Set("https://mstar.uz/events/1", string.Empty, status: 404);

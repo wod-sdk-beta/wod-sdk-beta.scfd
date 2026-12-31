@@ -47,7 +47,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         if (await FakeDeliveryBroker.FindUnknownReferenceAsync(registry, selector, cancellationToken) is { } unknown)
             return Result<SubscriptionPreviewModel>.Fail(unknown);
 
-        var sources = await registry.ListContentSourcesAsync(cancellationToken) is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var listed }
+        var sources = await registry.GetAllContentSourcesAsync(cancellationToken) is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var listed }
             ? listed.ToDictionary(source => source.Id, source => new PreviewContentSource(source.Name, source.ContentPublisherId)) : [];
         List<PostModel> window;
         (IReadOnlyDictionary<Guid, Guid> ContentPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) scope;

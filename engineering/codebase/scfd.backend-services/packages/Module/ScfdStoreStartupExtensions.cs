@@ -100,11 +100,11 @@ public static class ScfdStoreStartupExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         RequireFiles(services);
-        ThrowIfRefused(await services.ListScfdStoreFailuresAsync(cancellationToken));
+        ThrowIfRefused(await services.GetScfdStoreFailuresAsync(cancellationToken));
     }
 
-    /// <summary>Lists what a migrated store fails of the checks, without changing it; empty when none.</summary>
-    internal static async Task<IReadOnlyList<string>> ListScfdStoreFailuresAsync(this IServiceProvider services, CancellationToken cancellationToken)
+    /// <summary>Gets what a migrated store fails of the checks, without changing it; empty when none.</summary>
+    internal static async Task<IReadOnlyList<string>> GetScfdStoreFailuresAsync(this IServiceProvider services, CancellationToken cancellationToken)
     {
         var connections = services.GetRequiredKeyedService<IDbConnectionFactory>(ScfdModuleConstants.ServiceKey);
         await using var connection = await connections.CreateOpenAsync(cancellationToken);

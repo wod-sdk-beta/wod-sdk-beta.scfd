@@ -80,7 +80,7 @@ public sealed class ContentSourceControlTests
         await host.ExecuteAsync("UPDATE scfd.schedules SET next_due_at=@now + every_interval WHERE pipeline_id=@pipeline",
             ("now", now), ("pipeline", pipeline.Id));
         var overview = host.Overview;
-        var before = EngineHost.Data(await overview.ListOverviewAsync()).Single();
+        var before = EngineHost.Data(await overview.GetAllOverviewsAsync()).Single();
 
         before.Status.Should().Be(ContentSourceCollectionStatus.Healthy);
         before.NextPostFollowUpCaptureAt.Should().Be(now.AddHours(1));
@@ -88,13 +88,13 @@ public sealed class ContentSourceControlTests
             && section.NextWorkType == WorkType.PostFollowUpCapture && section.IsCollecting);
 
         var run = EngineHost.Data(await host.Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
-        var after = EngineHost.Data(await overview.ListOverviewAsync()).Single();
+        var after = EngineHost.Data(await overview.GetAllOverviewsAsync()).Single();
 
         after.Sections.Single().LastRun.Should().Match<ContentSourceSectionRunModel>(last => last.RunId == run.Id && last.Type == WorkType.PostPreviewCapture);
         after.LastPostFollowUpCapture.Should().BeNull("a discovery run captures no post details");
 
         EngineHost.Data(await ContentSourceRunControls.SetAsync(host.Services, source, ContentSourceStatus.Unavailable));
-        var unavailable = EngineHost.Data(await overview.ListOverviewAsync()).Single();
+        var unavailable = EngineHost.Data(await overview.GetAllOverviewsAsync()).Single();
 
         unavailable.Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
         unavailable.NextPostFollowUpCaptureAt.Should().BeNull();

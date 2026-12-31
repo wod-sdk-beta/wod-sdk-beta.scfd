@@ -82,7 +82,7 @@ internal sealed class ComparedSection : IAsyncDisposable
                 pair.AddBroker(services.AddSourceCollection());
             section.Record(services, pair, isTyped);
         });
-        var pipelines = await section.Host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.ListPipelinesAsync());
+        var pipelines = await section.Host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.GetAllPipelinesAsync());
         section.PipelineId = pipelines.Single(pipeline => pipeline.TargetKey == pair.TargetKey).Id;
 
         return section;

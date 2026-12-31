@@ -20,8 +20,8 @@ internal sealed class ContentSourceMediaRules(
     private IReadOnlyDictionary<Guid, ContentSourceMediaRule> rules = new Dictionary<Guid, ContentSourceMediaRule>();
     private DateTimeOffset expiresAt = DateTimeOffset.MinValue;
 
-    /// <summary>Lists the sources whose adapter declares media hosts.</summary>
-    public async Task<IReadOnlyCollection<ContentSourceMediaRule>> ListAsync(CancellationToken ct) => (await LoadAsync(ct)).Values.ToArray();
+    /// <summary>Gets all sources whose adapter declares media hosts.</summary>
+    public async Task<IReadOnlyCollection<ContentSourceMediaRule>> GetAllAsync(CancellationToken ct) => (await LoadAsync(ct)).Values.ToArray();
 
     /// <summary>Finds a source's declared media hosts; null when its adapter declares none.</summary>
     public async Task<ContentSourceMediaRule?> FindAsync(Guid contentSourceId, CancellationToken ct) =>
@@ -54,7 +54,7 @@ internal sealed class ContentSourceMediaRules(
         using var scope = scopes.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
 
-        if (await registry.ListContentSourcesAsync(ct) is not Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources })
+        if (await registry.GetAllContentSourcesAsync(ct) is not Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources })
             throw new InvalidOperationException("The source media rules could not list the sources.");
 
         var resolved = new Dictionary<Guid, ContentSourceMediaRule>();

@@ -38,12 +38,12 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     IServiceProvider services) : IContentSourceOverviewBroker
 {
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContentSourceOverviewModel>>> ListOverviewAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<ContentSourceOverviewModel>>> GetAllOverviewsAsync(CancellationToken cancellationToken = default)
     {
-        var contentSourcesRead = await registry.ListContentSourcesAsync(cancellationToken);
+        var contentSourcesRead = await registry.GetAllContentSourcesAsync(cancellationToken);
         if (contentSourcesRead is Result<IReadOnlyList<ContentSourceModel>>.Failure contentSourcesFailure)
             return Result<IReadOnlyList<ContentSourceOverviewModel>>.Fail(contentSourcesFailure.Error);
-        var pipelinesRead = await registry.ListPipelinesAsync(cancellationToken);
+        var pipelinesRead = await registry.GetAllPipelinesAsync(cancellationToken);
         if (pipelinesRead is Result<IReadOnlyList<PipelineModel>>.Failure pipelinesFailure)
             return Result<IReadOnlyList<ContentSourceOverviewModel>>.Fail(pipelinesFailure.Error);
         var listed = ((Result<IReadOnlyList<ContentSourceModel>>.Success)contentSourcesRead).Value;
@@ -144,7 +144,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(
+    public async Task<Result<IReadOnlyList<ContentSourcePostModel>>> GetAllContentSourcePostsAsync(
         Guid contentSourceId,
         int limit = PostQueryConstants.DefaultPostsLimit,
         CancellationToken cancellationToken = default)
@@ -155,7 +155,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
             return Result<IReadOnlyList<ContentSourcePostModel>>.Fail(invalid);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var posts = await PostgresContentSourceOverviewReadRepository.ListPostsAsync(connection, source, limit, listingMaps, cancellationToken);
+        var posts = await PostgresContentSourceOverviewReadRepository.GetAllPostsAsync(connection, source, limit, listingMaps, cancellationToken);
 
         return Result<IReadOnlyList<ContentSourcePostModel>>.Ok(posts);
     }
@@ -167,7 +167,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
         CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source }
-            || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
+            || await registry.GetAllPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourcePostPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         if (queryValidator.Check(query) is { } invalid)
@@ -188,7 +188,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid postId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<PostRevisionModel>>> GetAllPostRevisionsAsync(Guid postId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 

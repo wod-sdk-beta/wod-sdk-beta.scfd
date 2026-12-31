@@ -29,7 +29,7 @@ public sealed class ContentPublishersController(ISender sender, CallerResolver c
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListContentPublishersQuery(resolvedCaller, HttpContext.ReaderCulture()), ct);
+        var result = await sender.SendAsync(new ContentPublisherGetAllQuery(resolvedCaller, HttpContext.ReaderCulture()), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<ContentPublisherDto>>.Ok(success.Data)),

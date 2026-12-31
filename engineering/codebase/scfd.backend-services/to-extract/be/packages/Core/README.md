@@ -162,7 +162,7 @@ The integration suite exercises a real server, including multiple failures in on
 
 `NpgsqlConnectionExtensions` belongs in Core's `src/Data/Postgres/Commands/`. On a plain `NpgsqlConnection`, inside an
 optional transaction: `Command` builds a command from `(name, value)` pairs, a null value sent as `DBNull`;
-`ExecuteAsync` returns the rows changed, `ScalarAsync` the first column of the first row and `ListAsync` every row
+`ExecuteAsync` returns the rows changed, `ScalarAsync` the first column of the first row and `ReadAllAsync` every row
 through a reader.
 
 ## Stored text

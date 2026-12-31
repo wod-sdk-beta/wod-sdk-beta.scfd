@@ -19,19 +19,19 @@ internal sealed class RunsRequestHandler(
     IRunBroker runs,
     IRegistrationBroker registry,
     PipelineStages stages)
-    : IQueryHandler<ListRunsQuery, AppResult<IReadOnlyList<RunModel>>>,
+    : IQueryHandler<RunGetAllQuery, AppResult<IReadOnlyList<RunModel>>>,
         IQueryHandler<GetRunQuery, AppResult<RunModel>>,
-        IQueryHandler<ListRunAttemptsQuery, AppResult<IReadOnlyList<RunAttemptModel>>>,
-        IQueryHandler<ListRunStepsQuery, AppResult<IReadOnlyList<RunStepModel>>>,
+        IQueryHandler<RunAttemptGetAllQuery, AppResult<IReadOnlyList<RunAttemptModel>>>,
+        IQueryHandler<RunStepGetAllQuery, AppResult<IReadOnlyList<RunStepModel>>>,
         ICommandHandler<CancelRunCommand, AppResult<RunModel>>,
         ICommandHandler<SetPipelinePausedCommand, AppResult<PipelineModel>>,
-        IQueryHandler<ListRunHostsQuery, AppResult<IReadOnlyList<HostHealthModel>>>,
+        IQueryHandler<RunHostGetAllQuery, AppResult<IReadOnlyList<HostHealthModel>>>,
         ICommandHandler<SetContentSourceReadingPaceCommand, AppResult<ContentSourceHealthModel>>,
         ICommandHandler<StartPipelineRunCommand, AppResult<RunModel>>,
-        IQueryHandler<ListContentSourceRunsQuery, AppResult<ContentSourceRunPage>>
+        IQueryHandler<ContentSourceRunGetAllQuery, AppResult<ContentSourceRunPage>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<RunModel>>> HandleAsync(ListRunsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<RunModel>>> HandleAsync(RunGetAllQuery message, CancellationToken ct)
     {
         var (pipelineIds, limit, resolvedCaller) = message;
 
@@ -41,18 +41,18 @@ internal sealed class RunsRequestHandler(
                 : AppErrorFactory.Unauthorized());
 
         // The broker names an unknown pipeline itself, in the same statement that reads the runs.
-        return (await runs.ListAsync(pipelineIds, limit, ct)).ToAppResult();
+        return (await runs.GetAllAsync(pipelineIds, limit, ct)).ToAppResult();
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<ContentSourceRunPage>> HandleAsync(ListContentSourceRunsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<ContentSourceRunPage>> HandleAsync(ContentSourceRunGetAllQuery message, CancellationToken ct)
     {
         var (contentSourceId, query, resolvedCaller) = message;
 
         if (resolvedCaller is null)
             return AppResult<ContentSourceRunPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-        return (await runs.ListByContentSourceAsync(contentSourceId, query, ct)).ToAppResult();
+        return (await runs.GetAllByContentSourceAsync(contentSourceId, query, ct)).ToAppResult();
     }
 
     /// <inheritdoc />
@@ -68,7 +68,7 @@ internal sealed class RunsRequestHandler(
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<RunAttemptModel>>> HandleAsync(ListRunAttemptsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<RunAttemptModel>>> HandleAsync(RunAttemptGetAllQuery message, CancellationToken ct)
     {
         var (runId, offset, limit, isNewestFirst, resolvedCaller) = message;
 
@@ -86,7 +86,7 @@ internal sealed class RunsRequestHandler(
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<RunStepModel>>> HandleAsync(ListRunStepsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<RunStepModel>>> HandleAsync(RunStepGetAllQuery message, CancellationToken ct)
     {
         var (runId, resolvedCaller) = message;
 
@@ -94,7 +94,7 @@ internal sealed class RunsRequestHandler(
             || !await IsAllowedAsync(run.PipelineId, ct, resolvedCaller))
             return AppResult<IReadOnlyList<RunStepModel>>.Fail(RunErrors.NotFound());
 
-        return (await runs.ListStepsAsync(runId, ct)).ToAppResult();
+        return (await runs.GetAllStepsAsync(runId, ct)).ToAppResult();
     }
 
     /// <inheritdoc />
@@ -121,7 +121,7 @@ internal sealed class RunsRequestHandler(
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<HostHealthModel>>> HandleAsync(ListRunHostsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<HostHealthModel>>> HandleAsync(RunHostGetAllQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
             return AppResult<IReadOnlyList<HostHealthModel>>.Fail(AppErrorFactory.Unauthorized());

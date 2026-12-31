@@ -31,16 +31,16 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists the caller's subscriptions, or only those whose context names a catalog.</summary>
+    /// <summary>Gets all the caller's subscriptions, or only those whose context names a catalog.</summary>
     [HttpGet]
     [Authorize(Policy = AccessPolicies.AnyCaller)]
-    public async Task<IActionResult> List(
+    public async Task<IActionResult> GetAll(
         [FromQuery(Name = DeliveryRouteConstants.TenantIdParameter)] Guid? tenantId,
         [FromQuery(Name = DeliveryRouteConstants.CatalogParameter)] string? catalog,
         CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListSubscriptionsQuery(tenantId, catalog, resolvedCaller), ct);
+        var result = await sender.SendAsync(new SubscriptionGetAllQuery(tenantId, catalog, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<SubscriptionModel>>.Ok(success.Data)),

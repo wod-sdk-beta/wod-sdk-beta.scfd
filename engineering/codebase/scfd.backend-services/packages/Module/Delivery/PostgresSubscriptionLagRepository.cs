@@ -27,8 +27,8 @@ internal static class PostgresSubscriptionLagRepository
           AND (e.tx,e.id)>(s.last_read_tx,s.last_read_id) ORDER BY e.tx,e.id
         """;
 
-    /// <summary>Lists the subscriptions of the id and the tenant, each null for any, with their lag, oldest first.</summary>
-    internal static async Task<List<SubscriptionModel>> ListAsync(
+    /// <summary>Gets all subscriptions of the id and the tenant, each null for any, with their lag, oldest first.</summary>
+    internal static async Task<List<SubscriptionModel>> GetAllAsync(
         NpgsqlConnection connection,
         Guid? id,
         Guid? tenantId,

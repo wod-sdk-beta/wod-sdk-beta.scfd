@@ -11,13 +11,13 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Handlers;
 
 internal sealed class ContentSourceCatalogRequestHandler(ContentSourceCatalogBroker catalog)
-    : IQueryHandler<ListContentSourceCatalogQuery, AppResult<IReadOnlyList<CatalogContentSourceModel>>>,
+    : IQueryHandler<CatalogContentSourceGetAllQuery, AppResult<IReadOnlyList<CatalogContentSourceModel>>>,
         ICommandHandler<SwitchCatalogContentSourceCommand, AppResult<CatalogContentSourceModel>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<CatalogContentSourceModel>>> HandleAsync(ListContentSourceCatalogQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<CatalogContentSourceModel>>> HandleAsync(CatalogContentSourceGetAllQuery message, CancellationToken ct)
     {
-        return AppResult<IReadOnlyList<CatalogContentSourceModel>>.Ok(await catalog.ListAsync(ct));
+        return AppResult<IReadOnlyList<CatalogContentSourceModel>>.Ok(await catalog.GetAllAsync(ct));
     }
 
     /// <inheritdoc />

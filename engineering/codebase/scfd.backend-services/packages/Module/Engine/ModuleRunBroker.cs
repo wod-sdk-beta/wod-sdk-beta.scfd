@@ -75,7 +75,7 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(
+    public async Task<Result<IReadOnlyList<RunModel>>> GetAllAsync(
         IReadOnlyCollection<Guid> pipelineIds,
         int limit,
         CancellationToken cancellationToken = default)
@@ -89,7 +89,7 @@ internal sealed class ModuleRunBroker(
                 invalid.AtFields(invalid.MessageKey() == RunErrorTexts.TooManyPipelines.Key ? "PipelineId" : "Limit"));
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        var (runs, read) = await PostgresRunRepository.ListAsync(connection, named, limit, cancellationToken);
+        var (runs, read) = await PostgresRunRepository.GetAllAsync(connection, named, limit, cancellationToken);
 
         foreach (var pipelineId in named)
             if (!read.Contains(pipelineId))
@@ -99,7 +99,7 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(
+    public async Task<Result<ContentSourceRunPage>> GetAllByContentSourceAsync(
         Guid contentSourceId,
         ContentSourceRunQuery query,
         CancellationToken cancellationToken = default)
@@ -148,7 +148,7 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<RunStepModel>>> ListStepsAsync(Guid runId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<RunStepModel>>> GetAllStepsAsync(Guid runId, CancellationToken cancellationToken = default)
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         var steps = await PostgresWorkItemRepository.ReadStepsAsync(connection, runId, cancellationToken);

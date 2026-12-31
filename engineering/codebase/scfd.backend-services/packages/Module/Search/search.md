@@ -59,7 +59,7 @@ source discovery and full post reads.
 
 | Operation | Request | Access and purpose |
 | --- | --- | --- |
-| `ListAvailableContentSourcesAsync` | `GET /api/content-sources/available` on SCFD | `posts:read`. Returns the filter IDs in `data.contentSources` and `data.contentPublishers`. |
+| `GetAvailableContentSourcesAsync` | `GET /api/content-sources/available` on SCFD | `posts:read`. Returns the filter IDs in `data.contentSources` and `data.contentPublishers`. |
 | `GetPostAsync` | `GET /api/posts/<postId>` | `posts:read`. Returns the canonical post and its links. |
 | Category search | `GET /api/apartments/search`, `GET /api/houses/search`, and the other routes below | `posts:read`. Starts a listing search or reads a numbered page. |
 

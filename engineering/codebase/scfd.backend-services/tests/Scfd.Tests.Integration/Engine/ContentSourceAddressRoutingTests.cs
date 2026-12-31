@@ -76,7 +76,7 @@ public sealed class ContentSourceAddressRoutingTests
         });
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.host_state")).Should().Be(1);
 
-        var overview = Data(await fixture.Overview.ListOverviewAsync());
+        var overview = Data(await fixture.Overview.GetAllOverviewsAsync());
 
         overview.Should().HaveCount(2).And.OnlyContain(row => row.Health.HostKey == "www.instagram.com" && row.Health.MinDelayMs == 5000);
         overview.Select(row => row.Url.AbsolutePath.Trim('/')).Should().BeEquivalentTo(new[] { "teplofest", "teplostore_2022" });

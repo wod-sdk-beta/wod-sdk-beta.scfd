@@ -24,10 +24,10 @@ public interface IRegistrationBroker
     /// <returns>The tenant; <c>NotFound</c> when no tenant has the identifier.</returns>
     Task<Result<TenantModel>> GetTenantAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists every tenant, by slug.</summary>
+    /// <summary>Gets every tenant, by slug.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The tenants.</returns>
-    Task<Result<IReadOnlyList<TenantModel>>> ListTenantsAsync(CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<TenantModel>>> GetAllTenantsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Issues an API key to a tenant; the secret is returned this once and only its hash is kept.</summary>
     /// <remarks>Choose scopes from <see cref="ScfdScopeConstants.TenantScopes"/>.</remarks>
@@ -46,11 +46,11 @@ public interface IRegistrationBroker
     /// <returns>The key; <c>NotFound</c> when no key has the identifier.</returns>
     Task<Result<ApiKeyModel>> GetApiKeyAsync(Guid keyId, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists a tenant's API keys, oldest first, revoked ones included.</summary>
+    /// <summary>Gets a tenant's API keys, oldest first, revoked ones included.</summary>
     /// <param name="tenantId">The tenant.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The keys; <c>NotFound</c> for an unknown tenant.</returns>
-    Task<Result<IReadOnlyList<ApiKeyModel>>> ListApiKeysAsync(Guid tenantId, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<ApiKeyModel>>> GetAllApiKeysAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
     /// <summary>Revokes a tenant's API key; revoking a revoked key returns it unchanged.</summary>
     /// <param name="tenantId">The tenant the key acts for.</param>
@@ -68,15 +68,15 @@ public interface IRegistrationBroker
     /// <returns>The source; <c>NotFound</c> when no source has the identifier.</returns>
     Task<Result<ContentSourceModel>> GetContentSourceAsync(Guid contentSourceId, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists the sources, by key.</summary>
+    /// <summary>Gets all sources, by key.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The sources.</returns>
-    Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<ContentSourceModel>>> GetAllContentSourcesAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Lists the content publishers, by name.</summary>
+    /// <summary>Gets all content publishers, by name.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publishers.</returns>
-    Task<Result<IReadOnlyList<ContentPublisherDto>>> ListContentPublishersAsync(CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<ContentPublisherDto>>> GetAllContentPublishersAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Declares a pipeline for a source.</summary>
     /// <remarks>Omit the scope to collect the whole source; supply at most one schedule per work kind.</remarks>
@@ -102,8 +102,8 @@ public interface IRegistrationBroker
     /// <returns>The pipeline; <c>NotFound</c> when no pipeline has the identifier.</returns>
     Task<Result<PipelineModel>> GetPipelineAsync(Guid pipelineId, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists the pipelines, oldest first.</summary>
+    /// <summary>Gets all pipelines, oldest first.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The pipelines.</returns>
-    Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<PipelineModel>>> GetAllPipelinesAsync(CancellationToken cancellationToken = default);
 }

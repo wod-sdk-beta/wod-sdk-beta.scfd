@@ -97,7 +97,7 @@ internal static class PostgresLinkPipelineRepository
         string[] discoveryKeys,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, """
+        return await connection.ReadAllAsync(transaction, """
             WITH listed AS (
                 SELECT l.id FROM scfd.post_links l WHERE l.content_source_id=@source AND l.external_key=ANY(@keys)
                 UNION SELECT l.id FROM scfd.post_links l WHERE l.content_source_id=@source AND l.url_key=ANY(@urls)
@@ -115,7 +115,7 @@ internal static class PostgresLinkPipelineRepository
         Guid discoveryId,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, """
+        return await connection.ReadAllAsync(transaction, """
             SELECT l.id,s.pipeline_id FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id=d.id
             JOIN scfd.post_links captured ON captured.id=d.link_id
             JOIN scfd.post_links l ON l.content_source_id=captured.content_source_id AND l.url_key=captured.url_key
@@ -133,7 +133,7 @@ internal static class PostgresLinkPipelineRepository
         DateTimeOffset now,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, """
+        return await connection.ReadAllAsync(transaction, """
             WITH added AS (
                 INSERT INTO scfd.post_link_pipelines AS known(link_id,pipeline_id,first_seen_at,is_imported)
                 SELECT DISTINCT f.link_id,f.pipeline_id,@now,false FROM unnest(@links,@pipelines) f(link_id,pipeline_id)
@@ -154,7 +154,7 @@ internal static class PostgresLinkPipelineRepository
         Guid[] pipelineIds,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, """
+        return await connection.ReadAllAsync(transaction, """
             SELECT link_id,pipeline_id FROM scfd.post_link_pipelines WHERE link_id=ANY(@links) AND pipeline_id=ANY(@pipelines)
             """, Pair, ct, ("links", linkIds), ("pipelines", pipelineIds));
     }
@@ -168,7 +168,7 @@ internal static class PostgresLinkPipelineRepository
         Guid[] pipelineIds,
         CancellationToken ct)
     {
-        return (await connection.ListAsync(transaction, """
+        return (await connection.ReadAllAsync(transaction, """
             SELECT l.post_id,count(*)::int FROM scfd.post_links l JOIN scfd.post_link_pipelines f ON f.link_id=l.id
             WHERE l.post_id=ANY(@posts) AND l.retired_at IS NULL AND f.pipeline_id=ANY(@pipelines) GROUP BY l.post_id
             """, reader => (PostId: reader.GetGuid(0), Count: reader.GetInt32(1)), ct, ("posts", postIds), ("pipelines", pipelineIds)))

@@ -376,15 +376,15 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         {
             tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfillModeType = "none", context = new { catalog },
         }))).GetProperty("id").GetString()!;
-        async Task<string?[]> ListAsync(string query) =>
+        async Task<string?[]> GetAllAsync(string query) =>
             [.. (await DataAsync(await client.GetAsync("/api/subscriptions" + query))).EnumerateArray().Select(row => row.GetProperty("id").GetString())];
         var fashion = await SubscribeAsync(own, "fashion");
         var music = await SubscribeAsync(own, "music");
         await SubscribeAsync(other, "fashion");
 
-        (await ListAsync("")).Should().BeEquivalentTo([fashion, music], "created at one time of the test clock, they come in any order");
-        (await ListAsync($"?tenantId={own.TenantId}&context.catalog=fashion")).Should().Equal(fashion);
-        (await ListAsync("?context.catalog=Fashion")).Should().BeEmpty();
+        (await GetAllAsync("")).Should().BeEquivalentTo([fashion, music], "created at one time of the test clock, they come in any order");
+        (await GetAllAsync($"?tenantId={own.TenantId}&context.catalog=fashion")).Should().Equal(fashion);
+        (await GetAllAsync("?context.catalog=Fashion")).Should().BeEmpty();
         await ExpectAsync(client.GetAsync($"/api/subscriptions?tenantId={other.TenantId}"), HttpStatusCode.NotFound);
     }
 

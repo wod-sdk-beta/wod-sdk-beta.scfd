@@ -28,7 +28,7 @@ public sealed class ApiSubjectsBrokerTests
 
         handler.Paths[^1].Should().Be("/api/subjects?limit=20&cursor=ab%2Bc%2Fd%3D");
 
-        await broker.ListPostsAsync(subject, 2024, SubjectRoleType.Report, 10, "ab+c/d=");
+        await broker.GetAllPostsAsync(subject, 2024, SubjectRoleType.Report, 10, "ab+c/d=");
 
         handler.Paths[^1].Should().Be($"/api/subjects/{subject}/posts?year=2024&role=report&limit=10&cursor=ab%2Bc%2Fd%3D");
 

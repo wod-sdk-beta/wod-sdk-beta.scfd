@@ -34,7 +34,7 @@ public sealed class SubscriptionLagTests
 
         await AppendAsync(host, id, start);
         Lag(await WaitingAsync(host, id, 1)).Should().Be((start, 1, false, start));
-        (await host.Delivery.ListSubscriptionsAsync(host.TenantId)).ValueOrThrow().Should().ContainSingle().Which.Pending.Should().Be(1);
+        (await host.Delivery.GetAllSubscriptionsAsync(host.TenantId)).ValueOrThrow().Should().ContainSingle().Which.Pending.Should().Be(1);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class SubscriptionLagTests
         await using var transaction = await connection.BeginTransactionAsync();
         async Task<long> ReadRowsAsync() => (long)(await statistics.ExecuteScalarAsync())!;
         long before = await ReadRowsAsync();
-        await PostgresSubscriptionLagRepository.ListAsync(connection, id, null, CancellationToken.None);
+        await PostgresSubscriptionLagRepository.GetAllAsync(connection, id, null, CancellationToken.None);
         (await ReadRowsAsync() - before).Should().BeInRange(1, DeliveryConstants.MaxPendingCount + 2,
             "the count stops there and the oldest event is one more, though this log has no planner statistics");
 

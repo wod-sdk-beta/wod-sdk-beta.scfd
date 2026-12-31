@@ -23,7 +23,7 @@ internal static class PipelineRunVerbService
     {
         var pipelineId = request.Pipeline!.Value;
         var kind = request.Type ?? WorkType.Capture;
-        var recent = (await runs.ListAsync([pipelineId], ActiveRunScan, ct)).ValueOrRefuse();
+        var recent = (await runs.GetAllAsync([pipelineId], ActiveRunScan, ct)).ValueOrRefuse();
 
         if (recent.FirstOrDefault(run => run.Type == kind && run.Status is RunStatus.Queued or RunStatus.Running) is { } active)
             throw new VerbRefusal($"Pipeline {pipelineId:D} already has a {SnakeCaseEnum<WorkType>.ToText(kind)} run {active.Id:D} "

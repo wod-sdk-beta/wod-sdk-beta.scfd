@@ -19,13 +19,13 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Posts.Controllers;
 [Route(PostRouteConstants.Posts)]
 public sealed class PostsController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Lists canonical posts.</summary>
+    /// <summary>Gets all canonical posts.</summary>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
-    public async Task<IActionResult> List([FromQuery(Name = PostRouteConstants.LimitParameter)] int limit = 100, CancellationToken ct = default)
+    public async Task<IActionResult> GetAll([FromQuery(Name = PostRouteConstants.LimitParameter)] int limit = 100, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPostsQuery(limit, resolvedCaller), ct);
+        var result = await sender.SendAsync(new PostGetAllQuery(limit, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<PostModel>>.Ok(success.Data)),

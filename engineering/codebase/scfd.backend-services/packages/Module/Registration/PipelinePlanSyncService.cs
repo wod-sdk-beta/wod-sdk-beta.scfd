@@ -67,7 +67,7 @@ internal sealed class PipelinePlanSyncService(
         {
             Added = added,
             Updated = updated,
-            Undeclared = await ListUndeclaredAsync(normalized, sources, cancellationToken),
+            Undeclared = await GetUndeclaredAsync(normalized, sources, cancellationToken),
         });
     }
 
@@ -83,7 +83,7 @@ internal sealed class PipelinePlanSyncService(
             return Fail(PipelinePlanErrors.NoAdapter(plan.ContentSourceKey.Value));
 
         var descriptor = adapter.Describe(source);
-        var pipelines = await PostgresPipelineRepository.ListByContentSourceForUpdateAsync(db, contentSourceId, ct);
+        var pipelines = await PostgresPipelineRepository.GetAllByContentSourceForUpdateAsync(db, contentSourceId, ct);
         var ids = pipelines.Select(row => row.Id).ToArray();
         var schedules = (await db.Schedules.Where(row => ids.Contains(row.PipelineId)).ToListAsync(ct)).ToLookup(row => row.PipelineId);
         int added = 0, updated = 0;
@@ -256,8 +256,8 @@ internal sealed class PipelinePlanSyncService(
         CreatedAt = now,
     });
 
-    /// <summary>Lists the stored targets of the sources this host serves that no loaded plan declares.</summary>
-    private async Task<IReadOnlyList<string>> ListUndeclaredAsync(
+    /// <summary>Gets the stored targets of the sources this host serves that no loaded plan declares.</summary>
+    private async Task<IReadOnlyList<string>> GetUndeclaredAsync(
         IReadOnlyList<PipelinePlanDeclaration> plans,
         IReadOnlyDictionary<ContentSourceKey, ContentSourceEntity> sources,
         CancellationToken ct)

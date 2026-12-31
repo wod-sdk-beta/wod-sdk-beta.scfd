@@ -265,7 +265,7 @@ internal sealed partial class ModuleRegistrationBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<PipelineModel>>> GetAllPipelinesAsync(CancellationToken cancellationToken = default)
     {
         var rows = await db.Pipelines.AsNoTracking()
             .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id)

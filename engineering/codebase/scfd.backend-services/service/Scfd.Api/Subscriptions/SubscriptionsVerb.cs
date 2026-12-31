@@ -84,7 +84,7 @@ public static class SubscriptionsVerb
     {
         var records = new SubscriptionRecordVerbService(delivery, lookup, error, ct);
         if (request.Command == "list")
-            return await records.ListAsync(request);
+            return await records.GetAllAsync(request);
 
         var tenant = await lookup.FindTenantAsync(request.Tenant);
         var subscription = await lookup.FindAsync(request.Subscription!, tenant);

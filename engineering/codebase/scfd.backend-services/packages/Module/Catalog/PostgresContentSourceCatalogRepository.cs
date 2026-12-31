@@ -26,7 +26,7 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
 {
     /// <summary>Reads every record by entry key.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    public async Task<IReadOnlyDictionary<string, CatalogRecord>> ListRecordsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyDictionary<string, CatalogRecord>> GetAllRecordsAsync(CancellationToken cancellationToken = default)
     {
         var records = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);

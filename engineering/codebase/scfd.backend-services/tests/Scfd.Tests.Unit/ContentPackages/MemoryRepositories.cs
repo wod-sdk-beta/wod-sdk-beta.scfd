@@ -257,7 +257,7 @@ internal sealed class MemoryContentPublisherTextRepository : IContentPublisherTe
     public List<ContentPublisherTextModel> Rows { get; } = [];
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ContentPublisherTextModel>> ListAsync(CancellationToken cancellationToken = default) =>
+    public Task<IReadOnlyList<ContentPublisherTextModel>> GetAllAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<ContentPublisherTextModel>>([.. Rows]);
 
     /// <inheritdoc />

@@ -221,13 +221,13 @@ public abstract class SubjectsBrokerConformance
         foreach (int year in new[] { 2017, 2018 })
         {
             (await Subjects.SearchAsync(null, year)).ValueOrThrow().Data.Select(found => found.Id).Should().Contain([fair.Id, unposted.Id], "each has a day in {0}", year);
-            (await Subjects.ListPostsAsync(fair.Id, year)).ValueOrThrow().Data.Select(post => (post.PostId, post.Year)).Should().Equal((opens, 2017));
+            (await Subjects.GetAllPostsAsync(fair.Id, year)).ValueOrThrow().Data.Select(post => (post.PostId, post.Year)).Should().Equal((opens, 2017));
         }
 
         foreach (int year in new[] { 2016, 2019 })
         {
             (await Subjects.SearchAsync(null, year)).ValueOrThrow().Data.Select(found => found.Id).Should().NotContain([fair.Id, unposted.Id], "neither has a day in {0}", year);
-            (await Subjects.ListPostsAsync(fair.Id, year)).ValueOrThrow().Data.Should().BeEmpty();
+            (await Subjects.GetAllPostsAsync(fair.Id, year)).ValueOrThrow().Data.Should().BeEmpty();
         }
 
         var summary = (await Subjects.SearchAsync(null, 2018)).ValueOrThrow().Data.Single(found => found.Id == fair.Id);
@@ -265,12 +265,12 @@ public abstract class SubjectsBrokerConformance
 
     /// <summary>A year's posts come from every source, newest first, page by page; a role filters them.</summary>
     [Fact]
-    public async Task ListPosts_ShouldPageAYearsPostsAcrossContentSources()
+    public async Task GetAllPosts_ShouldPageAYearsPostsAcrossContentSources()
     {
         var context = await ContextAsync();
 
-        var first = (await Subjects.ListPostsAsync(context.Visa, year: 2024, limit: 1)).ValueOrThrow();
-        var second = (await Subjects.ListPostsAsync(context.Visa, year: 2024, limit: 1, cursor: first.Next)).ValueOrThrow();
+        var first = (await Subjects.GetAllPostsAsync(context.Visa, year: 2024, limit: 1)).ValueOrThrow();
+        var second = (await Subjects.GetAllPostsAsync(context.Visa, year: 2024, limit: 1, cursor: first.Next)).ValueOrThrow();
 
         first.HasMore.Should().BeTrue();
         second.HasMore.Should().BeFalse();
@@ -282,26 +282,26 @@ public abstract class SubjectsBrokerConformance
         new[] { report.ContentSource, announcement.ContentSource }.Should().BeEquivalentTo(context.ContentSourceB.Url.IdnHost, context.ContentSourceA.Url.IdnHost);
         new[] { report.ContentSourceId, announcement.ContentSourceId }.Should().BeEquivalentTo([context.ContentSourceB.Id, context.ContentSourceA.Id]);
         report.Link.Should().Be($"https://{context.ContentSourceB.Url.IdnHost}/shows-2024");
-        (await Subjects.ListPostsAsync(context.Visa, year: 2024, cursor: second.Next)).ValueOrThrow().Data.Should().BeEmpty();
+        (await Subjects.GetAllPostsAsync(context.Visa, year: 2024, cursor: second.Next)).ValueOrThrow().Data.Should().BeEmpty();
 
-        var all = (await Subjects.ListPostsAsync(context.Visa)).ValueOrThrow();
+        var all = (await Subjects.GetAllPostsAsync(context.Visa)).ValueOrThrow();
 
         all.Data.Select(post => post.PostId).Should().Equal(context.ReturnA, context.ReportB, context.AnnounceA, context.HistoryB, context.TeaserA);
         all.HasMore.Should().BeFalse();
 
-        var mentions = (await Subjects.ListPostsAsync(context.Visa, role: SubjectRoleType.Mention)).ValueOrThrow().Data;
+        var mentions = (await Subjects.GetAllPostsAsync(context.Visa, role: SubjectRoleType.Mention)).ValueOrThrow().Data;
 
         mentions.Select(post => (post.PostId, post.Year, post.PostedAt, post.OccurrenceId)).Should().Equal(
             (context.HistoryB, 2023, "2023-10", context.Occurrences[2023]), (context.TeaserA, 2022, "2022-05-01", (Guid?)null));
-        (await Subjects.ListPostsAsync(context.Visa, year: 2022)).ValueOrThrow().Data.Select(post => post.PostId).Should().Equal(context.TeaserA);
-        (await Subjects.ListPostsAsync(context.Visa, year: 2030)).ValueOrThrow().Data.Should().BeEmpty();
+        (await Subjects.GetAllPostsAsync(context.Visa, year: 2022)).ValueOrThrow().Data.Select(post => post.PostId).Should().Equal(context.TeaserA);
+        (await Subjects.GetAllPostsAsync(context.Visa, year: 2030)).ValueOrThrow().Data.Should().BeEmpty();
 
-        var fairCursor = (await Subjects.ListPostsAsync(context.Fair, limit: 1)).ValueOrThrow().Next;
+        var fairCursor = (await Subjects.GetAllPostsAsync(context.Fair, limit: 1)).ValueOrThrow().Next;
 
-        Refused(await Subjects.ListPostsAsync(context.Visa, cursor: fairCursor), "cursor subjects.cursor_invalid");
-        Refused(await Subjects.ListPostsAsync(context.Visa, year: 1800), "year subjects.year_out_of_range");
-        Refused(await Subjects.ListPostsAsync(context.Visa, role: (SubjectRoleType)99), "role subjects.role_unknown");
-        Refused(await Subjects.ListPostsAsync(context.Visa, limit: 0), "limit request.limit_out_of_range");
+        Refused(await Subjects.GetAllPostsAsync(context.Visa, cursor: fairCursor), "cursor subjects.cursor_invalid");
+        Refused(await Subjects.GetAllPostsAsync(context.Visa, year: 1800), "year subjects.year_out_of_range");
+        Refused(await Subjects.GetAllPostsAsync(context.Visa, role: (SubjectRoleType)99), "role subjects.role_unknown");
+        Refused(await Subjects.GetAllPostsAsync(context.Visa, limit: 0), "limit request.limit_out_of_range");
     }
 
     /// <summary>The calendar lists a window's occurrences earliest first, the predicted run among them.</summary>
@@ -440,7 +440,7 @@ public abstract class SubjectsBrokerConformance
         Refused(await Subjects.SearchAsync("Visa", year: null, (SubjectType)99), "type subjects.type_unknown");
         Refused(await Subjects.SearchAsync("Visa", year: null, domain: "Style Fashion!"), "domain subjects.domain_malformed");
         Refused(await Subjects.SearchAsync(new string('v', SubjectQueryRules.MaxQueryLength + 1), year: null), "q subjects.query_length");
-        var postsCursor = (await Subjects.ListPostsAsync(context.Visa, limit: 1)).ValueOrThrow().Next;
+        var postsCursor = (await Subjects.GetAllPostsAsync(context.Visa, limit: 1)).ValueOrThrow().Next;
         foreach (var cursor in new[] { "not-a-cursor", "AAAA", postsCursor })
             Refused(await Subjects.SearchAsync(null, year: null, cursor: cursor), "cursor subjects.cursor_invalid");
     }

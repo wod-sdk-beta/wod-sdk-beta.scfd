@@ -33,7 +33,7 @@ internal sealed class ApiSubjectsBroker(HttpClient http) : ISubjectsBroker
             cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(
+    public Task<Result<CursorPage<SubjectPostModel>>> GetAllPostsAsync(
         Guid subjectId,
         int? year = null,
         SubjectRoleType? role = null,

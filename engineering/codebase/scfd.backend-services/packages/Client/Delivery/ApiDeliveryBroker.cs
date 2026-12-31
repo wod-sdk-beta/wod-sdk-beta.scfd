@@ -13,7 +13,7 @@ internal sealed class ApiDeliveryBroker(HttpClient http) : IDeliveryBroker
     public Task<Result<SubscriptionModel>> GetSubscriptionAsync(Guid subscriptionId, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<SubscriptionModel>(http, HttpMethod.Get, $"{DeliveryRouteConstants.Subscriptions}/{subscriptionId}", null, cancellationToken);
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SubscriptionModel>>> ListSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<SubscriptionModel>>> GetAllSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<SubscriptionModel>>(http, HttpMethod.Get,
             DeliveryRouteConstants.Subscriptions + (tenantId is { } id ? $"?{DeliveryRouteConstants.TenantIdParameter}={id}" : string.Empty), null, cancellationToken);
     /// <inheritdoc />

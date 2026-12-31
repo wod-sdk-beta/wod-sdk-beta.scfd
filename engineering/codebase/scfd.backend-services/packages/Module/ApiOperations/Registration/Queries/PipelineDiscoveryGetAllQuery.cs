@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 
-internal sealed record ListPipelineDiscoveriesQuery(
+internal sealed record PipelineDiscoveryGetAllQuery(
     Guid PipelineId,
     PipelineDiscoveryPage Page,
     Caller? Caller) : IQuery<AppResult<CursorPage<PipelineDiscoveryModel>>>;

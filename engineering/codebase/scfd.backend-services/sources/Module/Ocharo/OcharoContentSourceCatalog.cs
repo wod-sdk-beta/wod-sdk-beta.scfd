@@ -45,9 +45,9 @@ public sealed class OcharoContentSourceCatalog(IRegistrationBroker registry, Och
     /// <inheritdoc />
     public async Task<IReadOnlyList<CatalogContentSourceLink>> FindContentSourcesAsync(CancellationToken cancellationToken = default)
     {
-        if (await registry.ListTenantsAsync(cancellationToken) is not Result<IReadOnlyList<WoD.Sdk.Beta.Be.Scfd.Tenants.TenantModel>>.Success { Value: var tenants }
+        if (await registry.GetAllTenantsAsync(cancellationToken) is not Result<IReadOnlyList<WoD.Sdk.Beta.Be.Scfd.Tenants.TenantModel>>.Success { Value: var tenants }
             || tenants.SingleOrDefault(item => item.Slug == OcharoContentSourceProvisioner.DefaultTenantSlug) is not { } tenant
-            || await registry.ListContentSourcesAsync(cancellationToken) is not Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources })
+            || await registry.GetAllContentSourcesAsync(cancellationToken) is not Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources })
             return [];
 
         var specs = OcharoContentSourceRegistry.Current

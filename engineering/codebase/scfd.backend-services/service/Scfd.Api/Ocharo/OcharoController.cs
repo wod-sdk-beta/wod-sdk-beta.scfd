@@ -22,7 +22,7 @@ public sealed class OcharoController(ISender sender) : ControllerBase
     [HttpGet("presets")]
     public async Task<IActionResult> Presets(CancellationToken ct)
     {
-        var result = await sender.SendAsync(new ListOcharoContentSourcePresetsQuery(), ct);
+        var result = await sender.SendAsync(new OcharoContentSourcePresetGetAllQuery(), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<OcharoContentSourcePreset>>.Ok(success.Data)),

@@ -73,7 +73,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
             return Result<CaptureSaveResult>.Fail(invalid);
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success)
             return Result<CaptureSaveResult>.Fail(PostErrors.SourceNotFound());
-        PipelineModel[] pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed }
+        PipelineModel[] pipelines = await registry.GetAllPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed }
             ? [.. listed.Where(pipeline => pipeline.ContentSourceId == contentSourceId)] : [];
         var hasCheckSchedule = pipelines.Any(pipeline => pipeline.Schedules.Any(schedule => schedule.Type == WorkType.Check));
 
@@ -211,7 +211,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(int limit = 100, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<PostModel>>> GetAllPostsAsync(int limit = 100, CancellationToken cancellationToken = default)
     {
         if (listValidator.Check(new PostListPage(limit)) is { } invalid) return Result<IReadOnlyList<PostModel>>.Fail(invalid);
 

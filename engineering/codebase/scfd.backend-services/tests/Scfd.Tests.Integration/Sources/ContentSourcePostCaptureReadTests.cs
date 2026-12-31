@@ -20,7 +20,7 @@ public sealed class ContentSourcePostCaptureReadTests
     private const string Handle = "captures.example";
 
     [Fact]
-    public async Task ListPosts_ShouldReadTheCapturesOnce_ForAWholePageOfPosts()
+    public async Task GetAllPosts_ShouldReadTheCapturesOnce_ForAWholePageOfPosts()
     {
         await using var host = await ContentSourceHost.StartAsync(new DateTimeOffset(2026, 11, 9, 8, 0, 0, TimeSpan.Zero));
         var id = (await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
@@ -50,7 +50,7 @@ public sealed class ContentSourcePostCaptureReadTests
             """, connection))
             await explain.ExecuteNonQueryAsync();
 
-        var posts = await PostgresContentSourceOverviewReadRepository.ListPostsAsync(connection, source, 50, new ListingFieldMaps([]), default);
+        var posts = await PostgresContentSourceOverviewReadRepository.GetAllPostsAsync(connection, source, 50, new ListingFieldMaps([]), default);
 
         posts.Should().HaveCount(5);
         plans.SelectMany(CaptureScanLoops).Should().NotBeEmpty().And.OnlyContain(loops => loops <= 1);

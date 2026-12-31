@@ -257,7 +257,7 @@ public sealed class ModuleRegistrationStoreTests
 
         new[] { unknown, wrong }.Should().OnlyContain(error => error.Type == AppErrorType.Conflict
             && error.Message.Contains("olx_uz_source") && error.Message.Contains("publisher olx_uz,"));
-        (await Broker(host).ListContentSourcesAsync()).ValueOrThrow().Should().BeEmpty();
+        (await Broker(host).GetAllContentSourcesAsync()).ValueOrThrow().Should().BeEmpty();
 
         var filed = (await declarer.DeclareContentSourceAsync(declaration with { Spec = declaration.Spec with { ContentPublisherKey = await declarer.PublisherKeyAsync("olx.uz") } })).ValueOrThrow();
         filed.ContentPublisherId.Should().Be(await declarer.PublisherIdAsync("olx.uz"));

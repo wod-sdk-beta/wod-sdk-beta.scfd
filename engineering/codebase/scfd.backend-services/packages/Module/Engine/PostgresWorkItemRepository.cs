@@ -296,7 +296,7 @@ internal static partial class PostgresWorkItemRepository
         NpgsqlConnection connection,
         Guid runId,
         CancellationToken ct) =>
-        connection.ListAsync(null, StepsSql, reader => new RunStepModel(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2),
+        connection.ReadAllAsync(null, StepsSql, reader => new RunStepModel(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2),
             reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5), Sum(reader, 6), Sum(reader, 7),
             reader.GetFieldValue<TimeSpan>(8), reader.GetFieldValue<DateTimeOffset>(9), Date(reader, 10)), ct, ("run", runId));
 

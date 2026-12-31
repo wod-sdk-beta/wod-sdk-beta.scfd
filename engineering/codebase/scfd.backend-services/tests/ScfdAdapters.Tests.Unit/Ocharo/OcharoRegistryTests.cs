@@ -217,7 +217,7 @@ public sealed class OcharoRegistryTests
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var provisioner = await SyncedSources.OcharoAsync(registry, Delivery(registry), registered: EverySource.Ocharo);
         (await provisioner.EnsureAsync(contentPublisherIds: ["afisha", contentPublisherId])).Should().BeOfType<Result<OcharoSetup>.Failure>();
-        (await registry.ListTenantsAsync()).ValueOrThrow().Should().BeEmpty();
+        (await registry.GetAllTenantsAsync()).ValueOrThrow().Should().BeEmpty();
     }
 
     [Fact]
@@ -236,21 +236,21 @@ public sealed class OcharoRegistryTests
         setup.ContentSources.Select(route => route.PipelineId).Distinct().Should().HaveCount(3);
         setup.ContentSources.Select(route => route.SubscriptionId).Distinct().Should().HaveCount(3);
 
-        var sources = (await registry.ListContentSourcesAsync()).ValueOrThrow();
+        var sources = (await registry.GetAllContentSourcesAsync()).ValueOrThrow();
 
         sources.Select(source => (source.Url.AbsolutePath.Trim('/'), source.Name)).Should().BeEquivalentTo(new (string Handle, string? Name)[]
         {
             ("teplomarket_", "Teplo Market"), ("teplofest", "Teplo Fest"), ("teplostore_2022", "Teplo Store"),
         });
 
-        var publisher = (await registry.ListContentPublishersAsync()).ValueOrThrow().Should().ContainSingle().Subject;
+        var publisher = (await registry.GetAllContentPublishersAsync()).ValueOrThrow().Should().ContainSingle().Subject;
 
         publisher.Name.Should().Be("Teplo Store");
         sources.Should().OnlyContain(source => source.ContentPublisherId == publisher.Id);
-        (await registry.ListPipelinesAsync()).ValueOrThrow().Should()
+        (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should()
             .OnlyContain(pipeline => pipeline.Schedules.All(schedule => !schedule.IsEnabled));
 
-        var subscriptions = (await delivery.ListSubscriptionsAsync(setup.TenantId)).ValueOrThrow();
+        var subscriptions = (await delivery.GetAllSubscriptionsAsync(setup.TenantId)).ValueOrThrow();
         foreach (var route in setup.ContentSources)
         {
             var context = subscriptions.Single(subscription => subscription.Id == route.SubscriptionId).Context;
@@ -317,11 +317,11 @@ public sealed class OcharoRegistryTests
         route.ContentPublisherId.Should().Be("caex");
         route.Seed.Should().Be("https://caexuzbekistan.com/events-calendar/");
 
-        var source = (await registry.ListContentSourcesAsync()).ValueOrThrow().Single(item => item.Id == route.ContentSourceId);
+        var source = (await registry.GetAllContentSourcesAsync()).ValueOrThrow().Single(item => item.Id == route.ContentSourceId);
 
         source.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
 
-        var pipeline = (await registry.ListPipelinesAsync()).ValueOrThrow().Single(item => item.ContentSourceId == route.ContentSourceId);
+        var pipeline = (await registry.GetAllPipelinesAsync()).ValueOrThrow().Single(item => item.ContentSourceId == route.ContentSourceId);
         var schedule = pipeline.Schedules.Should().ContainSingle().Subject;
         schedule.Type.Should().Be(WorkType.Capture);
         schedule.IsEnabled.Should().BeFalse();
@@ -565,7 +565,7 @@ public sealed class OcharoRegistryTests
             .Should().BeEquivalentTo(Wave2.Select(row => $"{row.Channel} https://t.me/s/{row.Username}"));
         wave.Select(route => route.ContentSourceId).Should().OnlyHaveUniqueItems();
 
-        var sources = (await registry.ListContentSourcesAsync()).ValueOrThrow().Where(source => source.PlatformInstanceType == PlatformInstanceType.Telegram
+        var sources = (await registry.GetAllContentSourcesAsync()).ValueOrThrow().Where(source => source.PlatformInstanceType == PlatformInstanceType.Telegram
             && Wave2.Any(row => source.Url.AbsolutePath.Trim('/') == row.Username)).ToArray();
 
         sources.Select(source => source.Url.AbsolutePath.Trim('/')).Should().BeEquivalentTo(Wave2.Select(row => row.Username));
@@ -669,7 +669,7 @@ public sealed class OcharoRegistryTests
             .Should().BeEquivalentTo(Wave5.Select(row => $"{row.ContentPublisher}/primary {row.Route} {row.Seed}"));
         wave.Select(route => route.ContentSourceId).Should().OnlyHaveUniqueItems("each channel is its own source");
 
-        var sources = (await registry.ListContentSourcesAsync()).ValueOrThrow();
+        var sources = (await registry.GetAllContentSourcesAsync()).ValueOrThrow();
         foreach (var route in wave)
         {
             var source = sources.Single(item => item.Id == route.ContentSourceId);

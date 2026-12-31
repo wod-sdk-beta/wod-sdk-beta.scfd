@@ -28,7 +28,7 @@ internal sealed partial class ModulePostBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(int limit = 100, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<PostModel>>> GetAllPostsAsync(int limit = 100, CancellationToken cancellationToken = default)
     {
         if (listValidator.Check(new PostListPage(limit)) is { } invalid)
             return Result<IReadOnlyList<PostModel>>.Fail(invalid);

@@ -1,7 +1,7 @@
 # Source inventory
 
 SCFD uses generic readers and named adapters. Each installation chooses which catalog entries to register and run.
-Consumer clients can get the sources available to their collection through `ListAvailableContentSourcesAsync`.
+Consumer clients can get the sources available to their collection through `GetAvailableContentSourcesAsync`.
 [Catalog states](development/source-catalog.md)
 The deployed host registers only Afisha and OLX; no other reader listed here, Instagram's included, runs there
 ([source readers](architecture/package-registry.md#source-readers)).

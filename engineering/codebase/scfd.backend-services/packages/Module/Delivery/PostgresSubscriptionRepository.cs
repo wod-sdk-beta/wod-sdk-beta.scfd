@@ -155,7 +155,7 @@ internal static class PostgresSubscriptionRepository
         DateTimeOffset? sinceUtc,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, $"""
+        return await connection.ReadAllAsync(transaction, $"""
             SELECT DISTINCT p.id,p.revision FROM scfd.post_link_pipelines f JOIN scfd.post_links l ON l.id=f.link_id
             JOIN scfd.posts p ON p.id=l.post_id
             WHERE f.pipeline_id=@pipeline AND {Deliverable}
@@ -171,7 +171,7 @@ internal static class PostgresSubscriptionRepository
         DateTimeOffset? since,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, $"""
+        return await connection.ReadAllAsync(transaction, $"""
             SELECT p.id,p.revision FROM scfd.posts p
             WHERE {Deliverable}
               AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
@@ -190,7 +190,7 @@ internal static class PostgresSubscriptionRepository
         int take,
         CancellationToken ct)
     {
-        return await connection.ListAsync(null, """
+        return await connection.ReadAllAsync(null, """
             SELECT e.tx::text,e.id,e.event_id,e.item_id,e.type,e.occurred_at,e.post_id,e.revision,e.link_id,e.run_id,e.reason,e.payload::text,e.matched::text
             FROM scfd.subscription_event e WHERE e.subscription_id=@subscription
               AND e.tx < pg_snapshot_xmin(pg_current_snapshot())
@@ -323,7 +323,7 @@ internal static class PostgresSubscriptionRepository
         Guid[] from,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, $"""
+        return await connection.ReadAllAsync(transaction, $"""
             WITH offered AS (
                 SELECT DISTINCT newest.post_id FROM (
                     SELECT DISTINCT ON (e.subscription_id,e.post_id) e.post_id,e.type FROM scfd.subscription_event e
@@ -352,7 +352,7 @@ internal static class PostgresSubscriptionRepository
         bool shouldReadReceived,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, """
+        return await connection.ReadAllAsync(transaction, """
             SELECT s.id,p.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'status',COALESCE(revision.type='post.unmatched',false),
                 p.content_source_id,p.scope::text,CASE WHEN CAST(@received AS boolean) THEN previous.payload::text END
             FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id

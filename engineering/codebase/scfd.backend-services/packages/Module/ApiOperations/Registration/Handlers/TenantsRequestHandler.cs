@@ -10,22 +10,22 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
 
 internal sealed class TenantsRequestHandler(IRegistrationBroker broker)
-    : IQueryHandler<ListTenantsQuery, AppResult<IReadOnlyList<TenantModel>>>,
+    : IQueryHandler<TenantGetAllQuery, AppResult<IReadOnlyList<TenantModel>>>,
         IQueryHandler<GetTenantQuery, AppResult<TenantModel>>,
-        IQueryHandler<ListTenantApiKeysQuery, AppResult<IReadOnlyList<ApiKeyModel>>>,
+        IQueryHandler<TenantApiKeyGetAllQuery, AppResult<IReadOnlyList<ApiKeyModel>>>,
         ICommandHandler<RevokeTenantApiKeyCommand, AppResult<ApiKeyModel>>,
         ICommandHandler<RegisterTenantCommand, AppResult<TenantModel>>,
         ICommandHandler<IssueTenantApiKeyCommand, AppResult<IssuedApiKeyModel>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<TenantModel>>> HandleAsync(ListTenantsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<TenantModel>>> HandleAsync(TenantGetAllQuery message, CancellationToken ct)
     {
         var resolvedCaller = message.Caller;
 
         if (resolvedCaller is not { } caller)
             return AppResult<IReadOnlyList<TenantModel>>.Fail(AppErrorFactory.Unauthorized());
         if (caller.IsOperator)
-            return (await broker.ListTenantsAsync(ct)).ToAppResult();
+            return (await broker.GetAllTenantsAsync(ct)).ToAppResult();
 
         return (await broker.GetTenantAsync(caller.TenantId!.Value, ct)).Match<AppResult<IReadOnlyList<TenantModel>>>(
             tenant => AppResult<IReadOnlyList<TenantModel>>.Ok([tenant]), appFailure => AppResult<IReadOnlyList<TenantModel>>.Fail(appFailure));
@@ -45,11 +45,11 @@ internal sealed class TenantsRequestHandler(IRegistrationBroker broker)
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<ApiKeyModel>>> HandleAsync(ListTenantApiKeysQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<ApiKeyModel>>> HandleAsync(TenantApiKeyGetAllQuery message, CancellationToken ct)
     {
         var tenantId = message.TenantId;
 
-        return (await broker.ListApiKeysAsync(tenantId, ct)).ToAppResult();
+        return (await broker.GetAllApiKeysAsync(tenantId, ct)).ToAppResult();
     }
 
     /// <inheritdoc />

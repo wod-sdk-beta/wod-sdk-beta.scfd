@@ -5,9 +5,4 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Runs.Queries;
 
-internal sealed record ListRunAttemptsQuery(
-    Guid RunId,
-    int Offset,
-    int Limit,
-    bool IsNewestFirst,
-    Caller? Caller) : IQuery<AppResult<IReadOnlyList<RunAttemptModel>>>;
+internal sealed record RunStepGetAllQuery(Guid RunId, Caller? Caller) : IQuery<AppResult<IReadOnlyList<RunStepModel>>>;

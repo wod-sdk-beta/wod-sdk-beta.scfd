@@ -106,7 +106,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="listingMaps">The field maps that read a listing summary from a stored listing.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>The posts, newest first.</returns>
-    internal static async Task<List<ContentSourcePostModel>> ListPostsAsync(
+    internal static async Task<List<ContentSourcePostModel>> GetAllPostsAsync(
         NpgsqlConnection connection,
         ContentSourceModel source,
         int limit,

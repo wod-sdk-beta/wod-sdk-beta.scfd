@@ -5,7 +5,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Runs.Queries;
 
-internal sealed record ListContentSourceRunsQuery(
-    Guid ContentSourceId,
-    ContentSourceRunQuery Query,
-    Caller? Caller) : IQuery<AppResult<ContentSourceRunPage>>;
+internal sealed record RunGetAllQuery(
+    IReadOnlyList<Guid> PipelineIds,
+    int Limit,
+    Caller? Caller) : IQuery<AppResult<IReadOnlyList<RunModel>>>;

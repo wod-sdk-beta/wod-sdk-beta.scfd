@@ -196,7 +196,7 @@ internal static class PostgresDiscoveryRepository
         (StepTarget Target, string Key)[] listings,
         DateTimeOffset now,
         CancellationToken ct) =>
-        connection.ListAsync(transaction, $$"""
+        connection.ReadAllAsync(transaction, $$"""
             WITH pending AS (
                 SELECT external_key FROM scfd.discoveries
                 WHERE content_source_id=@source AND external_key=ANY(@externals) AND detail_state='pending'

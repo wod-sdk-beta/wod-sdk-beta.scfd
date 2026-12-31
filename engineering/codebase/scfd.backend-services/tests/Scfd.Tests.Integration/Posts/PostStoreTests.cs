@@ -226,7 +226,7 @@ public sealed class PostStoreTests
     }
 
     [Fact]
-    public async Task ListPosts_ShouldReadTheNewestInIndexOrder()
+    public async Task GetAllPosts_ShouldReadTheNewestInIndexOrder()
     {
         await using var host = await PostHost.StartAsync();
 
@@ -384,7 +384,7 @@ public sealed class PostStoreTests
     }
 
     [Fact]
-    public async Task ListPosts_ShouldReturnEachPostAsItsSingleReadDoes_NewestChangedFirst_WhenPostsHaveSeveralLinks()
+    public async Task GetAllPosts_ShouldReturnEachPostAsItsSingleReadDoes_NewestChangedFirst_WhenPostsHaveSeveralLinks()
     {
         await using var host = await PostHost.StartAsync();
         var voyage = await host.ContentSourceAsync("voyage.uz");
@@ -415,7 +415,7 @@ public sealed class PostStoreTests
             ids.Add(post);
         }
 
-        var listed = (await host.Posts.ListPostsAsync()).ValueOrThrow();
+        var listed = (await host.Posts.GetAllPostsAsync()).ValueOrThrow();
         var single = new List<PostModel>();
         foreach (var id in ids.AsEnumerable().Reverse())
             single.Add((await host.Posts.GetPostAsync(id)).ValueOrThrow());
@@ -426,7 +426,7 @@ public sealed class PostStoreTests
         System.Text.Json.JsonSerializer.Serialize(listed, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
             .Should().Be(System.Text.Json.JsonSerializer.Serialize(single, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
                 "the list reads each post, its links and their order as the single read does");
-        (await host.Posts.ListPostsAsync(limit: 2)).ValueOrThrow().Select(post => post.Id).Should().Equal(ids[2], ids[1]);
+        (await host.Posts.GetAllPostsAsync(limit: 2)).ValueOrThrow().Select(post => post.Id).Should().Equal(ids[2], ids[1]);
     }
 
     internal static Capture Capture(

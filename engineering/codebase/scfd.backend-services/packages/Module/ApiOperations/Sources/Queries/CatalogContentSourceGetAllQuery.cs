@@ -5,4 +5,4 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
 
-internal sealed record ListContentSourceCatalogQuery : IQuery<AppResult<IReadOnlyList<CatalogContentSourceModel>>>;
+internal sealed record CatalogContentSourceGetAllQuery : IQuery<AppResult<IReadOnlyList<CatalogContentSourceModel>>>;

@@ -17,7 +17,7 @@ internal static class PostgresPostDuplicateRepository
         Guid linkId,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, """
+        return await connection.ReadAllAsync(transaction, """
             DELETE FROM scfd.post_duplicates
             WHERE (link_id=@link OR reference_link_id=@link)
             RETURNING link_id
@@ -67,7 +67,7 @@ internal static class PostgresPostDuplicateRepository
         float similarityFloor,
         int limit,
         CancellationToken ct) =>
-        connection.ListAsync(transaction, """
+        connection.ReadAllAsync(transaction, """
             WITH incoming AS MATERIALIZED (
                 SELECT l.id,l.url_key,l.post_id,l.latest_content_hash,r.match_key
                 FROM scfd.post_links l JOIN scfd.link_readings r ON r.link_id=l.id WHERE l.id=@link

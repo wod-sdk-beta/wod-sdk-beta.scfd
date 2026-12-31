@@ -16,14 +16,14 @@
 | Member | Returns | Failures |
 |---|---|---|
 | `RegisterTenantAsync(TenantRegistration)` | `TenantModel`; slug trimmed and lowercased | `Validation` slug or name · `Conflict` taken slug |
-| `GetTenantAsync(id)` · `ListTenantsAsync()` | the tenant · every tenant by slug | `NotFound` |
+| `GetTenantAsync(id)` · `GetAllTenantsAsync()` | the tenant · every tenant by slug | `NotFound` |
 | `IssueApiKeyAsync(tenantId, ApiKeyIssue)` | `IssuedApiKeyModel`: the secret once, `hv_` + 32; only its SHA-256 is kept | `NotFound` tenant · `Validation` name, operator or unknown scope, past expiry |
-| `GetApiKeyAsync(keyId)` · `ListApiKeysAsync(tenantId)` | metadata and prefix, never the secret | `NotFound` |
+| `GetApiKeyAsync(keyId)` · `GetAllApiKeysAsync(tenantId)` | metadata and prefix, never the secret | `NotFound` |
 | `RevokeApiKeyAsync(tenantId, keyId)` | the key, revoked; idempotent | `NotFound` when the tenant holds no such key |
-| `GetContentSourceAsync(id)` · `ListContentSourcesAsync()` | one · by key | `NotFound` |
-| `ListContentPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
+| `GetContentSourceAsync(id)` · `GetAllContentSourcesAsync()` | one · by key | `NotFound` |
+| `GetAllContentPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active`; without a name it takes its declared section's (`Afisha · Theatre`) | `NotFound` source · `Validation` name, scope, schedules, step overrides, limits, processing setup · `Conflict` same `(source, scope key)` |
-| `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
+| `GetPipelineAsync(id)` · `GetAllPipelinesAsync()` | one · oldest first | `NotFound` |
 | `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration · `Conflict` duplicate scope, another scope for a declared target |
 
 - URL form: registration stores a source URL's `AbsoluteUri`. `ContentSourceValidator` takes an absolute http or https URL
@@ -249,12 +249,12 @@ contract.
 
 ## Runs, posts and pull delivery
 
-- `IRunBroker`: `StartAsync`, `GetAsync`, `ListAsync`, `ListByContentSourceAsync`, `ListStepsAsync`, `CancelAsync`,
+- `IRunBroker`: `StartAsync`, `GetAsync`, `GetAllAsync`, `GetAllByContentSourceAsync`, `GetAllStepsAsync`, `CancelAsync`,
   `SetPausedAsync`, `HostsAsync`, `SetReadingPaceAsync(contentSourceId, minDelayMs)` (1000–60000 ms on the source's
   host, returns its `ContentSourceHealthModel`). Routes: `api/runs`, `GET api/content-sources/{id}/runs`,
   `GET api/runs/{id}/steps`, `api/runs/{id}/cancel`, `api/pipelines/{id}/pause`, `api/hosts`,
   `PUT api/content-sources/{id}/reading`.
-- `ListStepsAsync` (`GET api/runs/{id}/steps`) answers a `RunStepModel` per operation key over every attempt of the
+- `GetAllStepsAsync` (`GET api/runs/{id}/steps`) answers a `RunStepModel` per operation key over every attempt of the
   run, in the order the keys first started: `completed`, `failed`, `skipped`, `running` and `interrupted` count
   operations (one an ended attempt left open is interrupted); `input` and `output` sum what was measured, absent when
   nothing was; `elapsed` adds up the ended operations' durations; `finishedAtUtc` is absent while one runs. An unknown
@@ -263,18 +263,18 @@ contract.
   is the later of the lane's pause and the host's (its pause or Retry-After), `pauseScopeType` (`host` or `lane`) says whose,
   with `pauseReasonType` and `pauseChallengeType`. The host's does not hold a lane whose open work is all Post Content
   Processing.
-- `ListAsync(pipelineIds, limit)` (`GET api/runs?pipelineId&limit`, `pipelineId` repeated once per pipeline) returns the
+- `GetAllAsync(pipelineIds, limit)` (`GET api/runs?pipelineId&limit`, `pipelineId` repeated once per pipeline) returns the
   newest `limit` runs (1–200, the route's default 50) of each named pipeline, or of every pipeline when none is named:
   newest queued first over all, the run id breaking a tie. A read names at most 100 pipelines, a repeated id counted
   once (`Validation` above that). One unknown pipeline is `NotFound`, alone or among others, and the read answers no
   runs; a pipeline without runs adds none.
-- `ListAsync` takes no `before` cursor: a source's run history pages through `ListByContentSourceAsync`.
+- `GetAllAsync` takes no `before` cursor: a source's run history pages through `GetAllByContentSourceAsync`.
 - `GetAsync` (`GET api/runs/{id}`), `StartAsync` and `CancelAsync` fill `RunModel.sections`: a `RunSectionModel` per listing the
   run was asked to collect, with `url`, `categoryId` (the row of the listing the pipeline's selection names, else absent),
   `status` (`pending`, `read`, `stopped`, `refused`, `notReached`) and, when not read, `stopReasonType` and `fetchOutcomeType`.
   A listing whose address answers 404 or 410 is `stopped` with `gone`; its run still ends `completed`.
   List reads leave it absent, as does a run with no listing recorded.
-- `ListByContentSourceAsync` (`GET api/content-sources/{id}/runs`) pages a source's runs across its pipelines by keyset, newest queued first
+- `GetAllByContentSourceAsync` (`GET api/content-sources/{id}/runs`) pages a source's runs across its pipelines by keyset, newest queued first
   (the run id breaks a tie). Optional `pipelineId`, `isAttentionNeeded`, `from` and `to`, `pageToken` and `pageSize`
   (default 30, clamped to 1–100). `from` and `to` are ISO-8601 instants (UTC `Z` or an offset, URL-encoded) of the
   half-open range `[from, to)`, either end open when left out; a range keeps the runs whose `finished_at` falls in it —
@@ -289,12 +289,12 @@ contract.
   now), `schedule` when a schedule row fell due; `continuation`, `join`, `intake` and `link` are reserved. A reply from
   a service that predates the field reads as `manual`. The source overview's `lastPostFollowUpCapture` and each section's
   `lastRun` carry the same `triggerType`.
-- `IPostBroker`: `SaveCaptureAsync`, `ObserveLinkAsync`, `GetPostAsync`, `ListPostsAsync`, `MergeAsync`, `UnmergeAsync`.
+- `IPostBroker`: `SaveCaptureAsync`, `ObserveLinkAsync`, `GetPostAsync`, `GetAllPostsAsync`, `MergeAsync`, `UnmergeAsync`.
   Routes: `api/posts`, operator-only `captures`/`observations`, `api/post-merges`.
-- `IPostProcessingBroker`: `ListAsync(postId, limit = 50, contentSourceId?)` reads a post's saved processing results.
+- `IPostProcessingBroker`: `GetAllAsync(postId, limit = 50, contentSourceId?)` reads a post's saved processing results.
   Route: `GET api/posts/{postId}/processing` (`posts:read`). `AddScfdPosts` registers it, and the client's
   `AddScfdDataClient`.
-- `IDeliveryBroker`: `SubscribeAsync`, `GetSubscriptionAsync`, `ListSubscriptionsAsync`, `PullAsync`, `SetSelectorAsync`,
+- `IDeliveryBroker`: `SubscribeAsync`, `GetSubscriptionAsync`, `GetAllSubscriptionsAsync`, `PullAsync`, `SetSelectorAsync`,
   `SetStateAsync`. Routes: `api/subscriptions`, `api/subscriptions/{id}/events`, `api/subscriptions/{id}/selector`,
   `api/subscriptions/{id}/state`.
 - `POST api/subscriptions` subscribes a tenant to a pipeline, or with a selector to Layer 1
@@ -303,7 +303,7 @@ contract.
 - `GET api/subscriptions?tenantId&context.catalog` lists a tenant's own subscriptions, whatever their status, so a consumer
   finds its feeds with the key it reads them with. `context.catalog` keeps those whose context has exactly that `catalog`.
   Without `tenantId` an operator gets every tenant's; only an operator may name another tenant. The catalog filter is the
-  route's: `ListSubscriptionsAsync` takes the tenant alone.
+  route's: `GetAllSubscriptionsAsync` takes the tenant alone.
 - Both subscription reads say how far behind the reader is. The answer of a write leaves these out:
 
   | Field | Meaning |
@@ -401,7 +401,7 @@ contract.
   cursor, or one of another subscription, is rejected
 - module and HTTP forms share `RunBrokerConformance` and `PostDeliveryBrokerConformance` with the consumer fakes
 
-`AddScfdClient` registers the registry and `IContentSourceDirectoryBroker`: `ListAvailableContentSourcesAsync` lists the
+`AddScfdClient` registers the registry and `IContentSourceDirectoryBroker`: `GetAvailableContentSourcesAsync` lists the
 sources that are on, with their publishers. A post is read through `IPostBroker`, which `AddScfdDataClient` registers.
 `Client.Runs.AddScfdRunClient`, `Client.Delivery.AddScfdDataClient` and
 `Client.Sources.AddScfdContentSourceClient` add operational HTTP brokers under the same endpoint and credential.
@@ -692,12 +692,12 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 |---|---|---|
 | `SearchAsync(query?, year?, subjectType?, domain?, limit = 20, cursor?)` | `CursorPage<SubjectSummaryModel>` newest first; with a query the best matches alone, on one page without a `next`: type, name, aliases, primary domain, status, cadence, `score`, `years` (each `SubjectYearSummaryModel`: real occurrences, posts, `isPredicted`), the predicted next start, counts of occurrences, posts and sources, `goneAtUtc`. A `year` keeps the subjects with an occurrence (predicted too) or a post in it, before the limit cuts | `Validation` query over 300, year outside 1900–2200, type, domain key, limit outside 1–100, a malformed cursor or one of another read, a cursor with a query |
 | `GetAsync(subjectId)` | `SubjectTimelineModel`: the subject, `requestedId` when merged, posts and sources, `years` each with its `OccurrenceModel`s (label, starts, ends, precisionLevel, certaintyType, `isPredicted`, status, `place`) and posts, `goneAtUtc` | `NotFound` subject |
-| `ListPostsAsync(subjectId, year?, role?, limit = 50, cursor?)` | `CursorPage<SubjectPostModel>` newest posted first: post id, role, updates, occurrence, `year`, title, link, source id and name, posted at, first seen, bound at | as `GetAsync` · `Validation` year outside 1900–2200, role, limit outside 1–200, a cursor of another subject |
+| `GetAllPostsAsync(subjectId, year?, role?, limit = 50, cursor?)` | `CursorPage<SubjectPostModel>` newest posted first: post id, role, updates, occurrence, `year`, title, link, source id and name, posted at, first seen, bound at | as `GetAsync` · `Validation` year outside 1900–2200, role, limit outside 1–200, a cursor of another subject |
 | `CalendarAsync(from, to, domain?, subjectType?)` | `SubjectCalendarEntryModel` earliest first: the event (id, type, name, domain, cadence), its `OccurrenceModel` and posts | `Validation` `to` before `from`, `to` over 366 days after `from`, type, domain |
 | `PullEventsAsync(cursor?, limit = 100, subjectType?, domain?)` | `CursorPage<SubjectEvent>`: event id, `SubjectEventType` type, when, the subject's id, type, name, domain, status and cadence, the occurrence after and `previous` before, `updates`, `relatedSubjectId`, `replacesOccurrenceId`, the post that caused it | `Validation` limit outside 1–500 or a malformed cursor |
 
 - An occurrence is in every year it has a day in, so one from 28 December to 5 January counts in both years. The search's
-  `year`, the `years` of a subject and its timeline, and the `year` of `ListPostsAsync` all follow it, and a post goes with
+  `year`, the `years` of a subject and its timeline, and the `year` of `GetAllPostsAsync` all follow it, and a post goes with
   its occurrence.
 - `goneAtUtc` on a subject says every post it counts is `gone` at its source: the time the last of them was found gone.
   It is null while one is live or suspect, and on a subject with no post. It is computed at read: no column, no feed event.
@@ -731,13 +731,13 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 
 | Member | Returns | Failures |
 |---|---|---|
-| `ListOverviewAsync()` | one `ContentSourceOverviewModel` per registered source that is turned on, by name: operational `status`, persisted `contentSourceStatus`, `lastPostFollowUpCapture` with its work `type` and `lastSuccessfulPostFollowUpCapture` (both details runs only, below), `nextPostFollowUpCaptureAt`, `postCount`, `processedCount` (the source's non-merged posts with a done tags answer, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline, whose `posts` are those it found before any other pipeline of the source), `health` | |
+| `GetAllOverviewsAsync()` | one `ContentSourceOverviewModel` per registered source that is turned on, by name: operational `status`, persisted `contentSourceStatus`, `lastPostFollowUpCapture` with its work `type` and `lastSuccessfulPostFollowUpCapture` (both details runs only, below), `nextPostFollowUpCaptureAt`, `postCount`, `processedCount` (the source's non-merged posts with a done tags answer, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline, whose `posts` are those it found before any other pipeline of the source), `health` | |
 | `GetSummaryAsync(contentSourceId)` | `ContentSourceSummaryModel`, the Overview tab's one read: `sections` (those with an available stage, in the overview's order, each with its `stages`), `attention` (below) and `days` (below) | `NotFound` source |
-| `ListContentSourcePostsAsync(contentSourceId, limit = 200)` | `ContentSourcePostModel` newest first: title, type, status, revision, first seen, last changed, the section that first captured it, stated start, URL, its images (`imageUrl` is the first; a copied one is SCFD's asset route, else the source URL; never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
+| `GetAllContentSourcePostsAsync(contentSourceId, limit = 200)` | `ContentSourcePostModel` newest first: title, type, status, revision, first seen, last changed, the section that first captured it, stated start, URL, its images (`imageUrl` is the first; a copied one is SCFD's asset route, else the source URL; never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
 | `QueryContentSourcePostsAsync(contentSourceId, query)` | `ContentSourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
 | `QueryContentSourceProcessedAsync(contentSourceId, query)` | `ContentSourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' subject type: every surviving post with a done `post-tags` answer — the post's card fields (`type`, `status`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (subject type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log); the tags and the extraction each with `isParked` and `failureCount` from the post's queued row of that pass, `true` once it is parked (§ AI operator controls) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
 | `GetContentSourceProcessedPostAsync(contentSourceId, postId)` | `ContentSourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `ContentSourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: for an event `name`, `place`, `formatType`, `accessType`, `status`, `occurrences[i]` with its `certaintyType`, `prices[i]`, `registration.opens`/`.deadline` with their value and `languages`; for a listing `price`, `space.level` and `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `passType`, `status`, `errorType`, `isParked`, `failureCount`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`ContentSourceProcessedQueryRules.PostNotFound`) |
-| `ListPostRevisionsAsync(postId)` | `PostRevisionModel` newest first: `revision`, `at`, `updatedFields`; empty for a post stored before revisions were kept | `NotFound` post |
+| `GetAllPostRevisionsAsync(postId)` | `PostRevisionModel` newest first: `revision`, `at`, `updatedFields`; empty for a post stored before revisions were kept | `NotFound` post |
 
 - `isAvailable` is false for a source whose package this host has not loaded (`EligibleContentSources`). The rules
   below then yield to `ContentSourceAvailabilityRules`: `status` is `idle`, there is no `nextPostFollowUpCaptureAt`, and

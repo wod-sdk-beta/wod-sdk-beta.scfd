@@ -8,7 +8,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Posts;
 internal sealed class ApiPostProcessingBroker(HttpClient http) : IPostProcessingBroker
 {
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(
+    public Task<Result<IReadOnlyList<PostProcessingModel>>> GetAllAsync(
         Guid postId,
         int limit = 50,
         Guid? contentSourceId = null,

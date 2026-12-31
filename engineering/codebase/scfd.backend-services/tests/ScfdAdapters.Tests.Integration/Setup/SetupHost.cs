@@ -198,7 +198,7 @@ internal sealed class SetupHost : IAsyncDisposable
     }
 
     /// <summary>Reads the stored posts, as the posts API does.</summary>
-    internal Task<IReadOnlyList<PostModel>> PostsAsync() => ValueAsync<IPostBroker, IReadOnlyList<PostModel>>(posts => posts.ListPostsAsync());
+    internal Task<IReadOnlyList<PostModel>> PostsAsync() => ValueAsync<IPostBroker, IReadOnlyList<PostModel>>(posts => posts.GetAllPostsAsync());
 
     /// <summary>Pulls a subscription's events from its start, as a consumer does.</summary>
     /// <param name="subscriptionId">The subscription.</param>

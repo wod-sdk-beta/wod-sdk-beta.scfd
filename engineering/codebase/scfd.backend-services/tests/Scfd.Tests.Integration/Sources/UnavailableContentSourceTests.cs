@@ -50,15 +50,15 @@ public sealed class UnavailableContentSourceTests
         await host.ExecuteAsync("UPDATE scfd.schedules SET next_due_at=@due WHERE pipeline_id=@id", ("due", due), ("id", pipeline.Id));
         (pipeline, source) = await ReadAsync(services, registration.PipelineId);
 
-        var loadedStages = await stages.ListAsync(pipeline, source, CancellationToken.None);
-        var loaded = EngineHost.Data(await overviews.ListOverviewAsync());
+        var loadedStages = await stages.GetAllAsync(pipeline, source, CancellationToken.None);
+        var loaded = EngineHost.Data(await overviews.GetAllOverviewsAsync());
 
         loadedStages.Should().HaveCount(3).And.OnlyContain(stage => stage.IsAvailable);
         loadedStages.Where(stage => stage.Schedule != null).Should().HaveCount(2).And.OnlyContain(stage => stage.Schedule!.NextDueAtUtc == due);
 
         host.Services.GetRequiredService<EligibleContentSources>().Publish([]);
-        var unloadedStages = await stages.ListAsync(pipeline, source, CancellationToken.None);
-        var unloaded = EngineHost.Data(await overviews.ListOverviewAsync()).Should().ContainSingle().Subject;
+        var unloadedStages = await stages.GetAllAsync(pipeline, source, CancellationToken.None);
+        var unloaded = EngineHost.Data(await overviews.GetAllOverviewsAsync()).Should().ContainSingle().Subject;
 
         unloadedStages.Should().HaveCount(3).And.OnlyContain(stage => !stage.IsAvailable && (stage.Schedule == null || stage.Schedule.NextDueAtUtc == null));
         unloadedStages.Select(stage => stage.Schedule?.Every).Should().Equal(loadedStages.Select(stage => stage.Schedule?.Every));
@@ -66,14 +66,14 @@ public sealed class UnavailableContentSourceTests
         unloaded.Should().Match<ContentSourceOverviewModel>(value => !value.IsAvailable && value.Status == ContentSourceCollectionStatus.Idle
             && value.NextPostFollowUpCaptureAt == null && value.PostCount == 1);
         unloaded.Sections.Should().ContainSingle().Which.LastRun!.RunId.Should().Be(running.Id);
-        EngineHost.Data(await overviews.ListContentSourcePostsAsync(source.Id)).Should().ContainSingle().Which.PostId.Should().Be(saved.Post.Id);
+        EngineHost.Data(await overviews.GetAllContentSourcePostsAsync(source.Id)).Should().ContainSingle().Which.PostId.Should().Be(saved.Post.Id);
         (await engine.QueueDueAsync()).Should().Be(0);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.schedules WHERE next_due_at=@due", ("due", due))).Should().Be(2, "the due slots stay stored");
 
         host.Services.MakeContentSourceEligible(source.Id);
 
-        (await stages.ListAsync(pipeline, source, CancellationToken.None)).Should().BeEquivalentTo(loadedStages);
-        EngineHost.Data(await overviews.ListOverviewAsync()).Should().BeEquivalentTo(loaded);
+        (await stages.GetAllAsync(pipeline, source, CancellationToken.None)).Should().BeEquivalentTo(loadedStages);
+        EngineHost.Data(await overviews.GetAllOverviewsAsync()).Should().BeEquivalentTo(loaded);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE type='post_preview_capture'")).Should().Be(0);
         await engine.QueueDueAsync();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE type='post_preview_capture'")).Should().Be(1, "the due slot runs again");

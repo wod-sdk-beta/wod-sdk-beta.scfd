@@ -80,17 +80,17 @@ internal sealed partial class ModuleDeliveryBroker(
     public async Task<Result<SubscriptionModel>> GetSubscriptionAsync(Guid subscriptionId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var found = await PostgresSubscriptionLagRepository.ListAsync(connection, subscriptionId, null, cancellationToken);
+        var found = await PostgresSubscriptionLagRepository.GetAllAsync(connection, subscriptionId, null, cancellationToken);
 
         return found.Count == 0 ? Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound()) : Result<SubscriptionModel>.Ok(found[0]);
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SubscriptionModel>>> ListSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<SubscriptionModel>>> GetAllSubscriptionsAsync(Guid? tenantId = null, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        return Result<IReadOnlyList<SubscriptionModel>>.Ok(await PostgresSubscriptionLagRepository.ListAsync(connection, null, tenantId, cancellationToken));
+        return Result<IReadOnlyList<SubscriptionModel>>.Ok(await PostgresSubscriptionLagRepository.GetAllAsync(connection, null, tenantId, cancellationToken));
     }
 
     /// <inheritdoc />

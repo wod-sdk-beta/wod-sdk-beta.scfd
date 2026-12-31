@@ -31,7 +31,7 @@ internal sealed class ApiPostBroker(HttpClient http) : IPostBroker
     public Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<PostModel>(http, HttpMethod.Get, PostRouteConstants.ById(postId), null, cancellationToken);
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(int limit = 100, CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<PostModel>>> GetAllPostsAsync(int limit = 100, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<PostModel>>(http, HttpMethod.Get, $"{PostRouteConstants.Posts}?{PostRouteConstants.LimitParameter}={limit}", null, cancellationToken);
     /// <inheritdoc />
     public Task<Result<PostMergeModel>> MergeAsync(

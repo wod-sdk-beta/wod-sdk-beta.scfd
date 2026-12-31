@@ -68,10 +68,10 @@ internal sealed partial class ContentSourceAssetWorker(
         {
             // A store the deployment's migrate verb made has met no host that set it.
             await imagePolicy.EnsureCutoffAsync(ct);
-            await repository.QueueMissingAsync(await mediaRules.ListAsync(ct), loaded, ct);
+            await repository.QueueMissingAsync(await mediaRules.GetAllAsync(ct), loaded, ct);
             scanAt = clock.UtcNow + options.ScanInterval;
         }
-        if (await repository.ClaimAsync(await mediaRules.ListAsync(ct), loaded, ct) is not { } asset)
+        if (await repository.ClaimAsync(await mediaRules.GetAllAsync(ct), loaded, ct) is not { } asset)
             return false;
 
         await CopyAsync(asset, ct);

@@ -24,8 +24,8 @@ public interface IPostBroker
         CancellationToken cancellationToken = default);
     /// <summary>Reads a post.</summary>
     Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default);
-    /// <summary>Lists the surviving posts, most recently changed first.</summary>
-    Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(int limit = 100, CancellationToken cancellationToken = default);
+    /// <summary>Gets all surviving posts, most recently changed first.</summary>
+    Task<Result<IReadOnlyList<PostModel>>> GetAllPostsAsync(int limit = 100, CancellationToken cancellationToken = default);
     /// <summary>Moves one post's links to another and records the exact moved set.</summary>
     Task<Result<PostMergeModel>> MergeAsync(
         Guid survivorId,

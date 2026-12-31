@@ -66,7 +66,7 @@ public sealed class PipelineStages(
 
     /// <summary>Reads the three stages for an already authorized source section.</summary>
     /// <remarks>A source this host did not load has no available stage and no next due time.</remarks>
-    public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(
+    public async Task<IReadOnlyList<PipelineStageModel>> GetAllAsync(
         PipelineModel pipeline,
         ContentSourceModel source,
         CancellationToken ct)

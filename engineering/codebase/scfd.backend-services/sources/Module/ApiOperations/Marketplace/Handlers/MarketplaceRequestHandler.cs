@@ -16,13 +16,13 @@ internal sealed class MarketplaceRequestHandler(
     MarketplaceProvisioner provisioner,
     MarketplaceListingImporter importer,
     IValidator<MarketplaceSetupRequest> setupValidator)
-    : IQueryHandler<ListMarketplaceProfilesQuery, AppResult<IReadOnlyList<MarketplaceProfile>>>,
+    : IQueryHandler<MarketplaceProfileGetAllQuery, AppResult<IReadOnlyList<MarketplaceProfile>>>,
         ICommandHandler<SetUpMarketplaceCommand, AppResult<MarketplaceSetup>>,
         IQueryHandler<ReadMarketplaceStatusQuery, AppResult<MarketplaceStatus>>,
         ICommandHandler<ImportMarketplaceListingCommand, AppResult<CaptureSaveResult>>
 {
     /// <inheritdoc />
-    public ValueTask<AppResult<IReadOnlyList<MarketplaceProfile>>> HandleAsync(ListMarketplaceProfilesQuery message, CancellationToken ct)
+    public ValueTask<AppResult<IReadOnlyList<MarketplaceProfile>>> HandleAsync(MarketplaceProfileGetAllQuery message, CancellationToken ct)
     {
         return ValueTask.FromResult(AppResult<IReadOnlyList<MarketplaceProfile>>.Ok(MarketplaceProfiles.All));
     }

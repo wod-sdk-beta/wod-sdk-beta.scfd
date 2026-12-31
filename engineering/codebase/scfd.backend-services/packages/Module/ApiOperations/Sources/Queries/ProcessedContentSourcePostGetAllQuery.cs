@@ -5,7 +5,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
 
-internal sealed record ListProcessedContentSourcePostsQuery(
+internal sealed record ProcessedContentSourcePostGetAllQuery(
     Guid ContentSourceId,
     ContentSourceProcessedQuery Query,
     Caller? Caller) : IQuery<AppResult<ContentSourceProcessedPage>>;

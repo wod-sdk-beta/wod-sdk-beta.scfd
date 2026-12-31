@@ -53,7 +53,7 @@ internal sealed partial class ModuleRegistrationBroker
             : Result<TenantModel>.Fail(RegistrationErrors.TenantNotFound(tenantId));
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<TenantModel>>> ListTenantsAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<TenantModel>>> GetAllTenantsAsync(CancellationToken cancellationToken = default)
     {
         var rows = await db.Tenants.AsNoTracking().OrderBy(row => row.Slug).ToListAsync(cancellationToken);
 
@@ -98,7 +98,7 @@ internal sealed partial class ModuleRegistrationBroker
             : Result<ApiKeyModel>.Fail(RegistrationErrors.ApiKeyNotFound(keyId));
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ApiKeyModel>>> ListApiKeysAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<ApiKeyModel>>> GetAllApiKeysAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         if (!await db.Tenants.AnyAsync(row => row.Id == tenantId, cancellationToken))
             return Result<IReadOnlyList<ApiKeyModel>>.Fail(RegistrationErrors.TenantNotFound(tenantId));

@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
 
-internal sealed record ListSubjectPostsQuery(
+internal sealed record SubjectPostGetAllQuery(
     Guid SubjectId,
     SubjectPostsPage Page,
     string? Cursor,

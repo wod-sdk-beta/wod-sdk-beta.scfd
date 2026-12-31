@@ -12,10 +12,10 @@ internal sealed class SubscriptionRecordVerbService(
     TextWriter error,
     CancellationToken ct)
 {
-    internal async Task<object> ListAsync(SubscriptionsRequest request)
+    internal async Task<object> GetAllAsync(SubscriptionsRequest request)
     {
         var tenant = await lookup.FindTenantAsync(request.Tenant);
-        var all = (await delivery.ListSubscriptionsAsync(tenant?.Id, ct)).ValueOrRefuse();
+        var all = (await delivery.GetAllSubscriptionsAsync(tenant?.Id, ct)).ValueOrRefuse();
         var slugs = await lookup.SlugsAsync();
         foreach (var subscription in all)
             await error.WriteLineAsync(Row(subscription));

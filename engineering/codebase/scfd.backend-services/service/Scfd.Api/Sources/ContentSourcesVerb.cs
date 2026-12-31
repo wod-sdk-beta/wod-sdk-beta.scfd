@@ -124,7 +124,7 @@ public static class ContentSourcesVerb
 
         if (key is null)
         {
-            var entries = (await broker.ListAsync(ct)).Where(entry => state is null || entry.Status == state).ToArray();
+            var entries = (await broker.GetAllAsync(ct)).Where(entry => state is null || entry.Status == state).ToArray();
             await output.WriteLineAsync(JsonSerializer.Serialize(new { entries }, CatalogJson));
             await error.WriteLineAsync($"{entries.Length} catalog entr{(entries.Length == 1 ? "y" : "ies")}");
 
@@ -157,8 +157,8 @@ public static class ContentSourcesVerb
 
     private static async Task<List<Entry>> ReadAsync(IRegistrationBroker registry, CancellationToken ct)
     {
-        var publishers = Value(await registry.ListContentPublishersAsync(ct)).ToDictionary(publisher => publisher.Id, publisher => publisher.Name);
-        var entries = Value(await registry.ListContentSourcesAsync(ct))
+        var publishers = Value(await registry.GetAllContentPublishersAsync(ct)).ToDictionary(publisher => publisher.Id, publisher => publisher.Name);
+        var entries = Value(await registry.GetAllContentSourcesAsync(ct))
             .Select(source => new Entry(source, Label(source), publishers.GetValueOrDefault(source.ContentPublisherId)));
 
         return entries.OrderBy(entry => entry.Label, StringComparer.Ordinal).ThenBy(entry => entry.ContentSource.Id).ToList();

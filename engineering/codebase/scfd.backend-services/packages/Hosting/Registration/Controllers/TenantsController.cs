@@ -32,15 +32,15 @@ public sealed class TenantsController(ISender sender, CallerResolver callers) : 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists every tenant for an operator, or the browser session's own tenant.</summary>
+    /// <summary>Gets every tenant for an operator, or the browser session's own tenant.</summary>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = AccessPolicies.TenantsRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<TenantModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List(CancellationToken ct)
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListTenantsQuery(resolvedCaller), ct);
+        var result = await sender.SendAsync(new TenantGetAllQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<TenantModel>>.Ok(success.Data)),
@@ -82,15 +82,15 @@ public sealed class TenantsController(ISender sender, CallerResolver callers) : 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists a tenant's API keys.</summary>
+    /// <summary>Gets all of a tenant's API keys.</summary>
     /// <param name="tenantId">The tenant.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{tenantId:guid}/" + RegistrationRouteConstants.TenantApiKeys)]
     [Authorize(Policy = ScfdScopeConstants.TenantsManage)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<ApiKeyModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListKeys(Guid tenantId, CancellationToken ct)
+    public async Task<IActionResult> GetAllKeys(Guid tenantId, CancellationToken ct)
     {
-        var result = await sender.SendAsync(new ListTenantApiKeysQuery(tenantId), ct);
+        var result = await sender.SendAsync(new TenantApiKeyGetAllQuery(tenantId), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<ApiKeyModel>>.Ok(success.Data)),

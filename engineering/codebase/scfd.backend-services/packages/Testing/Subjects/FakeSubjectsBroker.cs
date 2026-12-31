@@ -139,7 +139,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(
+    public async Task<Result<CursorPage<SubjectPostModel>>> GetAllPostsAsync(
         Guid subjectId,
         int? year = null,
         SubjectRoleType? role = null,

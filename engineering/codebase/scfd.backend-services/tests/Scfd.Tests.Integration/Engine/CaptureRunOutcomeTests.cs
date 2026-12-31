@@ -135,7 +135,7 @@ public sealed class CaptureRunOutcomeTests
     {
         using var scope = host.Services.CreateScope();
 
-        return EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>().ListOverviewAsync())
+        return EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>().GetAllOverviewsAsync())
             .Single(source => source.Sections.Any(section => section.PipelineId == pipeline));
     }
 

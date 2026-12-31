@@ -16,7 +16,7 @@ public sealed class NpgsqlConnectionExtensionsTests(PostgresDatabase database) :
         var written = await connection.ExecuteAsync(transaction, "INSERT INTO notes VALUES (1, @first), (2, @second)",
             CancellationToken.None, ("first", "a'b"), ("second", null));
         var empties = await connection.ScalarAsync(transaction, "SELECT count(*) FROM notes WHERE body IS NULL", CancellationToken.None);
-        var rows = await connection.ListAsync(transaction, "SELECT id, body FROM notes WHERE id >= @from ORDER BY id",
+        var rows = await connection.ReadAllAsync(transaction, "SELECT id, body FROM notes WHERE id >= @from ORDER BY id",
             reader => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetString(1)), CancellationToken.None, ("from", 1));
 
         written.Should().Be(2);

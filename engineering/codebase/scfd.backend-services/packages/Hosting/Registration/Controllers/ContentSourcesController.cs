@@ -50,15 +50,15 @@ public sealed class ContentSourcesController(ISender sender, CallerResolver call
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists the sources.</summary>
+    /// <summary>Gets all sources.</summary>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = AccessPolicies.AnyCaller)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<ContentSourceModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List(CancellationToken ct)
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListContentSourcesQuery(resolvedCaller), ct);
+        var result = await sender.SendAsync(new ContentSourceGetAllQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<ContentSourceModel>>.Ok(success.Data)),

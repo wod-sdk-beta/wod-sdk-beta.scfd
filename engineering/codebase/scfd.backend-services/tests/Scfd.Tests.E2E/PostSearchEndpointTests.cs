@@ -159,7 +159,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         clientServices.AddScfdRealEstateClient(options => { options.BaseAddress = reader.BaseAddress; options.ApiKey = tenantKey; })
             .ConfigurePrimaryHttpMessageHandler(() => realEstate.Server.CreateHandler());
         using var clients = clientServices.BuildServiceProvider();
-        var directory = (await clients.GetRequiredService<IContentSourceDirectoryBroker>().ListAvailableContentSourcesAsync()).ValueOrThrow();
+        var directory = (await clients.GetRequiredService<IContentSourceDirectoryBroker>().GetAvailableContentSourcesAsync()).ValueOrThrow();
         var broker = clients.GetRequiredService<IRealEstateSearchBroker>();
         var savedPage = (await broker.SearchListingsAsync(new(RealEstateListingType.Apartment), new PostSearchQuery
         {

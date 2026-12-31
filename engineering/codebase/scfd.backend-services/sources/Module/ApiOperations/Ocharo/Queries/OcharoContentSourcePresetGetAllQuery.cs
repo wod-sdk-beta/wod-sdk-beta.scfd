@@ -4,4 +4,4 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Queries;
 
-internal sealed record ListOcharoContentSourcePresetsQuery : IQuery<AppResult<IReadOnlyList<OcharoContentSourcePreset>>>;
+internal sealed record OcharoContentSourcePresetGetAllQuery : IQuery<AppResult<IReadOnlyList<OcharoContentSourcePreset>>>;

@@ -184,7 +184,7 @@ internal static class PipelineHostVerbService
         source.Key ?? source.Id.ToString("D");
 
     private static async Task<List<Entry>> ReadContentSourcesAsync(IRegistrationBroker registry, CancellationToken ct) =>
-        [.. (await registry.ListContentSourcesAsync(ct)).ValueOrRefuse().Select(source => new Entry(source, Label(source)))];
+        [.. (await registry.GetAllContentSourcesAsync(ct)).ValueOrRefuse().Select(source => new Entry(source, Label(source)))];
 
     private static Entry Resolve(List<Entry> all, string token)
     {

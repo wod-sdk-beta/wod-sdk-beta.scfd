@@ -18,7 +18,7 @@ public sealed class ContentSourceRunPagesTests
     private static readonly DateTimeOffset Newest = new(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task ListByContentSource_ShouldPageTenThousandRunsOverThreePipelines_WithoutSkipOrRepeat_ThroughTheKeysetIndex()
+    public async Task GetAllByContentSource_ShouldPageTenThousandRunsOverThreePipelines_WithoutSkipOrRepeat_ThroughTheKeysetIndex()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync();
@@ -52,7 +52,7 @@ public sealed class ContentSourceRunPagesTests
         string? token = null;
         do
         {
-            var page = EngineHost.Data(await runs.ListByContentSourceAsync(first.ContentSourceId,
+            var page = EngineHost.Data(await runs.GetAllByContentSourceAsync(first.ContentSourceId,
                 new ContentSourceRunQuery { PageToken = token, PageSize = ContentSourceRunQuery.MaxPageSize }));
             page.TotalCount.Should().Be(RunCount);
             read.AddRange(page.Items);

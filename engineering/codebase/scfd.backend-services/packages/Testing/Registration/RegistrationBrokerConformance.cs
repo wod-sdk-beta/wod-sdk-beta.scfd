@@ -59,7 +59,7 @@ public abstract class RegistrationBrokerConformance
         tenant.IsPlatformCredentialsAllowed.Should().BeFalse();
         tenant.CreatedAtUtc.Should().BeCloseTo(Clock.UtcNow, TimeSpan.FromMinutes(1));
         (await Broker.GetTenantAsync(tenant.Id)).ValueOrThrow().Should().BeEquivalentTo(tenant);
-        (await Broker.ListTenantsAsync()).ValueOrThrow().Should().ContainEquivalentOf(tenant);
+        (await Broker.GetAllTenantsAsync()).ValueOrThrow().Should().ContainEquivalentOf(tenant);
     }
 
     /// <summary>A taken slug conflicts.</summary>
@@ -116,7 +116,7 @@ public abstract class RegistrationBrokerConformance
         issued.Key.Scopes.Should().BeEquivalentTo([ApiKeyScopeType.PipelinesManage, ApiKeyScopeType.EventsRead]);
         issued.Key.ExpiresAtUtc.Should().BeCloseTo(expires, TimeSpan.FromMilliseconds(1));
         (await Broker.GetApiKeyAsync(issued.Key.Id)).ValueOrThrow().Should().BeEquivalentTo(issued.Key);
-        (await Broker.ListApiKeysAsync(tenant.Id)).ValueOrThrow().Should().ContainSingle().Which.Should().BeEquivalentTo(issued.Key);
+        (await Broker.GetAllApiKeysAsync(tenant.Id)).ValueOrThrow().Should().ContainSingle().Which.Should().BeEquivalentTo(issued.Key);
     }
 
     /// <summary>A key grants tenant scopes only: no operator scope, no unknown scope, at least one.</summary>
@@ -205,7 +205,7 @@ public abstract class RegistrationBrokerConformance
             && model.RobotsPolicyType == RobotsPolicyType.Obey
             && model.RetentionClass == RegistrationConstants.StandardRetentionClass && model.Status == ContentSourceStatus.Active);
         (await Broker.GetContentSourceAsync(source.Id)).ValueOrThrow().Should().BeEquivalentTo(source);
-        (await Broker.ListContentSourcesAsync()).ValueOrThrow().Should().ContainSingle(item => item.Id == source.Id);
+        (await Broker.GetAllContentSourcesAsync()).ValueOrThrow().Should().ContainSingle(item => item.Id == source.Id);
     }
 
     /// <summary>A Telegram source is stored at <c>https://t.me/{username}</c>; a second one there conflicts.</summary>
@@ -302,7 +302,7 @@ public abstract class RegistrationBrokerConformance
         pipeline.Steps.Should().BeEquivalentTo(declaration.Steps);
         pipeline.Limits.Should().BeEquivalentTo(declaration.Limits);
         (await Broker.GetPipelineAsync(pipeline.Id)).ValueOrThrow().Should().BeEquivalentTo(pipeline);
-        (await Broker.ListPipelinesAsync()).ValueOrThrow().Should().ContainSingle(item => item.Id == pipeline.Id);
+        (await Broker.GetAllPipelinesAsync()).ValueOrThrow().Should().ContainSingle(item => item.Id == pipeline.Id);
     }
 
     /// <summary>The scope key is canonical, so the same filter in another order is the same pipeline.</summary>
@@ -708,7 +708,7 @@ public abstract class RegistrationBrokerConformance
         (same.Id, same.LogoFileId).Should().Be((declared.Id, declared.LogoFileId), "an unchanged logo keeps its file");
         changed.Should().Match<ContentPublisherDto>(publisher => publisher.Id == declared.Id && publisher.LogoFileId != declared.LogoFileId
             && publisher.Name == $"Renamed {key.Value}" && publisher.Description == "A new description.");
-        (await Broker.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == declared.Id).Should().BeEquivalentTo(changed);
+        (await Broker.GetAllContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == declared.Id).Should().BeEquivalentTo(changed);
     }
 
     /// <summary>A content source files under the publisher its specification's key names, whatever its handle.</summary>
@@ -720,10 +720,10 @@ public abstract class RegistrationBrokerConformance
         {
             Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
         })).ValueOrThrow();
-        (await Broker.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == site.ContentPublisherId)
+        (await Broker.GetAllContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == site.ContentPublisherId)
             .Should().Match<ContentPublisherDto>(publisher => publisher.Name == host.Replace('.', '_').Replace('-', '_'));
 
-        var siteKey = new OrganizationKey((await Broker.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == site.ContentPublisherId).Key);
+        var siteKey = new OrganizationKey((await Broker.GetAllContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == site.ContentPublisherId).Key);
         var channel = "t" + Guid.NewGuid().ToString("N")[..12];
         var telegram = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
@@ -739,7 +739,7 @@ public abstract class RegistrationBrokerConformance
         }));
         unknown.Type.Should().Be(AppErrorType.Conflict);
         unknown.Message.Should().Contain(unknownKey.Value, "the refusal names the key no publisher holds");
-        (await Broker.ListContentSourcesAsync()).ValueOrThrow().Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
+        (await Broker.GetAllContentSourcesAsync()).ValueOrThrow().Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
     }
 
     /// <summary>The publisher is resolved by the key alone: a key no declared publisher holds is refused.</summary>
@@ -755,13 +755,13 @@ public abstract class RegistrationBrokerConformance
         var undeclared = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = ContentSourceSpecs.Web(host) }));
         undeclared.Type.Should().Be(AppErrorType.Conflict);
         undeclared.Message.Should().Contain(ContentSourceKeys.PublisherKey(host).Value, "the refusal names the key the specification carries");
-        (await Broker.ListContentSourcesAsync()).ValueOrThrow().Should().NotContain(source => source.Key == ContentSourceKeys.SourceKey(host).Value);
+        (await Broker.GetAllContentSourcesAsync()).ValueOrThrow().Should().NotContain(source => source.Key == ContentSourceKeys.SourceKey(host).Value);
 
         var filed = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(host) with { ContentPublisherKey = secondKey },
         })).ValueOrThrow();
-        filed.ContentPublisherId.Should().NotBe(firstId).And.Be((await Broker.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Key == secondKey.Value).Id);
+        filed.ContentPublisherId.Should().NotBe(firstId).And.Be((await Broker.GetAllContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Key == secondKey.Value).Id);
     }
 
     /// <summary>A source key belongs to the publisher that filed it: another publisher's declaration is refused.</summary>
@@ -809,7 +809,7 @@ public abstract class RegistrationBrokerConformance
         again.Should().BeEquivalentTo(held with { Name = "Renamed", ReadMethod = ContentSourceReadMethod.Page });
         Error(moved).Type.Should().Be(AppErrorType.Conflict);
         (await Broker.GetContentSourceAsync(held.Id)).ValueOrThrow().Should().BeEquivalentTo(again);
-        (await Broker.ListContentSourcesAsync()).ValueOrThrow().Count(source => source.Key == held.Key).Should().Be(1);
+        (await Broker.GetAllContentSourcesAsync()).ValueOrThrow().Count(source => source.Key == held.Key).Should().Be(1);
         (await Broker.GetPipelineAsync(pipeline.Id)).ValueOrThrow().Should().BeEquivalentTo(pipeline);
     }
 

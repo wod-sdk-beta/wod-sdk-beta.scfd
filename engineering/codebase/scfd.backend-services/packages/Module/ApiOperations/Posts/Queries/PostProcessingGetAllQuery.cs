@@ -5,7 +5,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
 
-internal sealed record ListPostProcessingQuery(
+internal sealed record PostProcessingGetAllQuery(
     Guid PostId,
     int Limit,
     Guid? ContentSourceId,

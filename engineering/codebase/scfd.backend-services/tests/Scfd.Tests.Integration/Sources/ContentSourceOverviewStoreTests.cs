@@ -27,7 +27,7 @@ public sealed class ContentSourceOverviewStoreTests
     private static readonly DateTimeOffset DayOne = new(2026, 11, 9, 8, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task ListOverview_ShouldDescribeEveryField_WhenTheContentSourceHasCollected()
+    public async Task GetAllOverviews_ShouldDescribeEveryField_WhenTheContentSourceHasCollected()
     {
         await using var host = await ContentSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host, name: "Afisha.uz", publisher: "afisha");
@@ -68,7 +68,7 @@ public sealed class ContentSourceOverviewStoreTests
             VALUES(@host,'default',3,'captcha',@until)
             """, ("host", Handle), ("until", now.AddMinutes(30)));
 
-        var overview = (await host.Overview.ListOverviewAsync()).ValueOrThrow().Should().ContainSingle().Subject;
+        var overview = (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Should().ContainSingle().Subject;
 
         overview.Should().Match<ContentSourceOverviewModel>(value => value.ContentSourceId == source && value.Name == "Afisha.uz" && value.PlatformInstanceType == PlatformInstanceType.Other
             && value.Url.IdnHost == Handle && value.ContentPublisherId == publisherId && value.Status == ContentSourceCollectionStatus.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
@@ -108,16 +108,16 @@ public sealed class ContentSourceOverviewStoreTests
 
         await host.ExecuteAsync("UPDATE scfd.host_lane SET paused_until=NULL,consecutive_failures=0 WHERE host_key=@host", ("host", Handle));
 
-        (await host.Overview.ListOverviewAsync()).ValueOrThrow()[0].Status.Should().Be(ContentSourceCollectionStatus.Healthy);
+        (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow()[0].Status.Should().Be(ContentSourceCollectionStatus.Healthy);
 
         await RunAsync(host, theatre.Id, "check", "queued", null, 0, 0, now, null);
 
-        (await host.Overview.ListOverviewAsync()).ValueOrThrow()[0].Status.Should().Be(ContentSourceCollectionStatus.Collecting);
+        (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow()[0].Status.Should().Be(ContentSourceCollectionStatus.Collecting);
 
         await host.ExecuteAsync("UPDATE scfd.host_lane SET paused_until=@until WHERE host_key=@host",
             ("until", now.AddMinutes(30)), ("host", Handle));
 
-        (await host.Overview.ListOverviewAsync()).ValueOrThrow()[0].Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
+        (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow()[0].Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public sealed class ContentSourceOverviewStoreTests
         var until = DayOne.AddHours(1);
         await host.ExecuteAsync("UPDATE scfd.host_state SET retry_after_until=@until WHERE host_key=@host", ("until", until), ("host", Handle));
 
-        var overview = (await host.Overview.ListOverviewAsync()).ValueOrThrow().Should().ContainSingle().Subject;
+        var overview = (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Should().ContainSingle().Subject;
         var summary = (await host.Overview.GetSummaryAsync(source)).ValueOrThrow();
         var paced = (await host.Runs.SetReadingPaceAsync(source, 5000)).ValueOrThrow();
 
@@ -141,7 +141,7 @@ public sealed class ContentSourceOverviewStoreTests
     }
 
     [Fact]
-    public async Task ListOverview_ShouldCountAPostUnderTheSectionThatFoundItFirst_WhenAnotherFindsItLater()
+    public async Task GetAllOverviews_ShouldCountAPostUnderTheSectionThatFoundItFirst_WhenAnotherFindsItLater()
     {
         await using var host = await ContentSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
@@ -165,7 +165,7 @@ public sealed class ContentSourceOverviewStoreTests
     }
 
     [Fact]
-    public async Task ListOverview_ShouldCountAMergedPostOnce_UnderTheSectionThatFoundTheFirstOfItsLinks()
+    public async Task GetAllOverviews_ShouldCountAMergedPostOnce_UnderTheSectionThatFoundTheFirstOfItsLinks()
     {
         await using var host = await ContentSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
@@ -183,12 +183,12 @@ public sealed class ContentSourceOverviewStoreTests
         }
         (await host.Posts.MergeAsync(posts[1], posts[0])).ValueOrThrow();
 
-        (await host.Overview.ListOverviewAsync()).ValueOrThrow().Single().PostCount.Should().Be(1);
+        (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Single().PostCount.Should().Be(1);
         (await SectionPostsAsync(host)).Should().BeEquivalentTo([(fashion.Id, 0), (theatre.Id, 1)]);
     }
 
     [Fact]
-    public async Task ListOverview_ShouldCountAnImportedPost_OnlyWhileTheSourceHasOneSection()
+    public async Task GetAllOverviews_ShouldCountAnImportedPost_OnlyWhileTheSourceHasOneSection()
     {
         await using var host = await ContentSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
@@ -201,7 +201,7 @@ public sealed class ContentSourceOverviewStoreTests
         })).ValueOrThrow();
         (await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "two", "two"), ContentSourceHost.Envelope("two", "two"))).ValueOrThrow();
 
-        (await host.Overview.ListOverviewAsync()).ValueOrThrow().Single().PostCount.Should().Be(2);
+        (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Single().PostCount.Should().Be(2);
         (await SectionPostsAsync(host)).Should().BeEquivalentTo([(fashion.Id, 1), (theatre.Id, 0)], "the second post counts for both sections at once, so for none first");
     }
 
@@ -236,7 +236,7 @@ public sealed class ContentSourceOverviewStoreTests
     }
 
     [Fact]
-    public async Task ListOverview_ShouldKeepTheLastSuccessfulPostFollowUpCapture_WhenTheLatestRunFailedOrWasCancelled()
+    public async Task GetAllOverviews_ShouldKeepTheLastSuccessfulPostFollowUpCapture_WhenTheLatestRunFailedOrWasCancelled()
     {
         await using var host = await ContentSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
@@ -246,7 +246,7 @@ public sealed class ContentSourceOverviewStoreTests
         var cancelled = await RunAsync(host, fashion.Id, "capture", "cancelled", "cancelled", 0, 0, DayOne.AddHours(2),
             DayOne.AddHours(2).AddMinutes(1));
 
-        var overview = (await host.Overview.ListOverviewAsync()).ValueOrThrow().Should().ContainSingle().Subject;
+        var overview = (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Should().ContainSingle().Subject;
 
         overview.LastPostFollowUpCapture.Should().Match<ContentSourcePostFollowUpCaptureModel>(last => last.RunId == cancelled && last.Status == RunStatus.Cancelled);
         overview.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(new ContentSourcePostFollowUpCaptureModel
@@ -257,7 +257,7 @@ public sealed class ContentSourceOverviewStoreTests
     }
 
     [Fact]
-    public async Task ListOverview_ShouldReadTheLastPostFollowUpCaptures_FromTheRunsThatCapturePostDetailsOnly()
+    public async Task GetAllOverviews_ShouldReadTheLastPostFollowUpCaptures_FromTheRunsThatCapturePostDetailsOnly()
     {
         await using var host = await ContentSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
@@ -266,14 +266,14 @@ public sealed class ContentSourceOverviewStoreTests
         await RunAsync(host, fashion.Id, "post_preview_capture", "completed", "exhausted", 0, 40, DayOne.AddHours(1), DayOne.AddHours(1).AddMinutes(1));
         await RunAsync(host, fashion.Id, "post_content_processing", "completed", "exhausted", 0, 0, DayOne.AddHours(2), DayOne.AddHours(2).AddMinutes(1));
 
-        var paged = (await host.Overview.ListOverviewAsync()).ValueOrThrow().Should().ContainSingle().Subject;
+        var paged = (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Should().ContainSingle().Subject;
 
         paged.LastPostFollowUpCapture.Should().Match<ContentSourcePostFollowUpCaptureModel>(last => last.RunId == capture && last.Type == WorkType.Capture);
         paged.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(paged.LastPostFollowUpCapture, "pagination and processing capture no post details");
 
         var postFollowUpCapture = await RunAsync(host, fashion.Id, "post_follow_up_capture", "completed", "no_items", 0, 0, DayOne.AddHours(3),
             DayOne.AddHours(3).AddMinutes(1));
-        var collected = (await host.Overview.ListOverviewAsync()).ValueOrThrow().Single();
+        var collected = (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Single();
 
         collected.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(new ContentSourcePostFollowUpCaptureModel
         {
@@ -284,14 +284,14 @@ public sealed class ContentSourceOverviewStoreTests
         collected.Status.Should().Be(ContentSourceCollectionStatus.Healthy);
 
         await RunAsync(host, fashion.Id, "post_preview_capture", "failed", "source_outcome", 0, 0, DayOne.AddHours(4), DayOne.AddHours(4).AddMinutes(1));
-        var failed = (await host.Overview.ListOverviewAsync()).ValueOrThrow().Single();
+        var failed = (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Single();
 
         failed.LastPostFollowUpCapture.Should().BeEquivalentTo(collected.LastPostFollowUpCapture);
         failed.Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention, "the state still weighs the newest collection or processing run");
     }
 
     [Fact]
-    public async Task ListContentSourcePosts_ShouldKeepTheFullListingGallery()
+    public async Task GetAllContentSourcePosts_ShouldKeepTheFullListingGallery()
     {
         await using var host = await ContentSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
@@ -302,7 +302,7 @@ public sealed class ContentSourceOverviewStoreTests
         (await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "event", "An event"),
             ContentSourceHost.Envelope("Event", "An event") with { Media = images })).ValueOrThrow();
 
-        var posts = (await host.Overview.ListContentSourcePostsAsync(source)).ValueOrThrow();
+        var posts = (await host.Overview.GetAllContentSourcePostsAsync(source)).ValueOrThrow();
 
         posts.Single(post => post.Type == PostType.Listing).ImageUrls.Should().Equal(images.Select(image => image.Url));
         posts.Single(post => post.Type == PostType.Event).ImageUrls.Should().Equal(images.Take(PostQueryConstants.MaxPostImages).Select(image => image.Url));
@@ -351,7 +351,7 @@ public sealed class ContentSourceOverviewStoreTests
     }
 
     [Fact]
-    public async Task ListContentSourcePosts_ShouldListNewestFirst_WithTheSectionThatFirstCapturedEach()
+    public async Task GetAllContentSourcePosts_ShouldListNewestFirst_WithTheSectionThatFirstCapturedEach()
     {
         await using var host = await ContentSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
@@ -380,7 +380,7 @@ public sealed class ContentSourceOverviewStoreTests
         (await host.Posts.SaveCaptureAsync(elsewhere, null, host.Capture("voyage.uz", "trip", "A trip"),
             ContentSourceHost.Envelope("Trip", "A trip"))).ValueOrThrow();
 
-        var posts = (await host.Overview.ListContentSourcePostsAsync(source)).ValueOrThrow();
+        var posts = (await host.Overview.GetAllContentSourcePostsAsync(source)).ValueOrThrow();
 
         posts.Select(post => post.PostId).Should().Equal(lecture.Post.Id, concert.Post.Id);
         posts[0].Should().BeEquivalentTo(new ContentSourcePostModel
@@ -395,7 +395,7 @@ public sealed class ContentSourceOverviewStoreTests
             ImageUrl = $"https://{Handle}/poster.jpg", ImageUrls = [$"https://{Handle}/poster.jpg"], Language = "ru",
             Venue = "Union Hall", City = "Tashkent",
         });
-        (await host.Overview.ListContentSourcePostsAsync(source, 1)).ValueOrThrow().Should().ContainSingle().Which.PostId.Should().Be(lecture.Post.Id);
+        (await host.Overview.GetAllContentSourcePostsAsync(source, 1)).ValueOrThrow().Should().ContainSingle().Which.PostId.Should().Be(lecture.Post.Id);
     }
 
     [Fact]
@@ -529,10 +529,10 @@ public sealed class ContentSourceOverviewStoreTests
 
     /// <summary>Reads the sections' post counts; sections made at one moment come in no fixed order.</summary>
     private static async Task<IEnumerable<(Guid Section, int Posts)>> SectionPostsAsync(ContentSourceHost host) =>
-        (await host.Overview.ListOverviewAsync()).ValueOrThrow().Single().Sections.Select(section => (section.PipelineId, section.Posts));
+        (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Single().Sections.Select(section => (section.PipelineId, section.Posts));
 
     private static async Task<IReadOnlyList<PostRevisionModel>> Revisions(ContentSourceHost host, Guid post) =>
-        (await host.Overview.ListPostRevisionsAsync(post)).ValueOrThrow();
+        (await host.Overview.GetAllPostRevisionsAsync(post)).ValueOrThrow();
 
     private static async Task<Guid> RegisterAsync(
         ContentSourceHost host,

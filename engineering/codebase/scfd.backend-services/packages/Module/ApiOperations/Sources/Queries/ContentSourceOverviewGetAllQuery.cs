@@ -5,7 +5,4 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
 
-internal sealed record ListContentSourcePostsQuery(
-    Guid ContentSourceId,
-    int Limit,
-    Caller? Caller) : IQuery<AppResult<IReadOnlyList<ContentSourcePostModel>>>;
+internal sealed record ContentSourceOverviewGetAllQuery(Caller? Caller) : IQuery<AppResult<IReadOnlyList<ContentSourceOverviewModel>>>;

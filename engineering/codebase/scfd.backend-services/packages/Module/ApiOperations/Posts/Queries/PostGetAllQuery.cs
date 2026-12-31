@@ -5,6 +5,6 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
 
-internal sealed record ListPostsQuery(
+internal sealed record PostGetAllQuery(
     int Limit,
     Caller? Caller) : IQuery<AppResult<IReadOnlyList<PostModel>>>;

@@ -192,7 +192,7 @@ internal sealed partial class PostTagsBroker(
         PostTagsSubject subject,
         PostWorkClaim claim,
         CancellationToken ct) =>
-        InvalidAnswerLimit.ListOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models, options.Value.PromptVersion,
+        InvalidAnswerLimit.GetOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models, options.Value.PromptVersion,
             options.Value.MaxInvalidAnswers, IsReadable, ct);
 
     /// <summary>Extends a claim's lease by a whole one; false when the row is no longer this worker's.</summary>

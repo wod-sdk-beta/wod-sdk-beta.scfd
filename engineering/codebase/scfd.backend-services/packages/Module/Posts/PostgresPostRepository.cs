@@ -152,7 +152,7 @@ internal static class PostgresPostRepository
         int limit,
         CancellationToken ct)
     {
-        return await connection.ListAsync(null, RecentIdsSql, reader => reader.GetGuid(0), ct, ("limit", limit));
+        return await connection.ReadAllAsync(null, RecentIdsSql, reader => reader.GetGuid(0), ct, ("limit", limit));
     }
 
     /// <summary>Reads whether a source takes captures: null when absent, false when turned off.</summary>
@@ -233,7 +233,7 @@ internal static class PostgresPostRepository
         string contactsJson,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, DuplicateCandidatesSql, reader => reader.GetGuid(0), ct,
+        return await connection.ReadAllAsync(transaction, DuplicateCandidatesSql, reader => reader.GetGuid(0), ct,
             ("url", urlKey), ("origin", originKey), ("kind", kind),
             ("rich", isRich), ("hash", contentHash), ("textRich", isTextRich),
             ("text", textHash), ("signature", signature), ("contacts", contactsJson));
@@ -246,7 +246,7 @@ internal static class PostgresPostRepository
         Guid postId,
         CancellationToken ct)
     {
-        return await connection.ListAsync(transaction, """
+        return await connection.ReadAllAsync(transaction, """
             SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
             JOIN scfd.link_readings r ON r.link_id=l.id
             WHERE l.post_id=@post AND l.retired_at IS NULL

@@ -13,7 +13,7 @@ internal sealed class ModulePostProcessingBroker(
     IValidator<PostProcessingPage> pageValidator) : IPostProcessingBroker
 {
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(
+    public async Task<Result<IReadOnlyList<PostProcessingModel>>> GetAllAsync(
         Guid postId,
         int limit = 50,
         Guid? contentSourceId = null,

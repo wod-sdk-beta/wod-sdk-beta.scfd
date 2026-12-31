@@ -9,7 +9,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 internal sealed class PostgresContentPublisherTextRepository(ScfdDbContext context) : IContentPublisherTextRepository
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ContentPublisherTextModel>> ListAsync(CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<ContentPublisherTextModel>> GetAllAsync(CancellationToken cancellationToken = default) =>
         await context.Database.SqlQuery<ContentPublisherTextModel>(
             $"SELECT content_publisher_id, language, description FROM scfd.content_publisher_texts").ToListAsync(cancellationToken);
 

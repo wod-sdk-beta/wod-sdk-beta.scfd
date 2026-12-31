@@ -24,7 +24,7 @@ public sealed class MarketplaceController(ISender sender) : ControllerBase
     [HttpGet("profiles")]
     public async Task<IActionResult> Profiles(CancellationToken ct)
     {
-        var result = await sender.SendAsync(new ListMarketplaceProfilesQuery(), ct);
+        var result = await sender.SendAsync(new MarketplaceProfileGetAllQuery(), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<MarketplaceProfile>>.Ok(success.Data)),

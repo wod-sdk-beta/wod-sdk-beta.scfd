@@ -45,14 +45,14 @@ public sealed class SubjectReadTests
             .Should().Equal((2025, 1L, false, 1L), (2026, 1L, false, 2L), (2027, 0L, true, 0L));
         (hit.Posts, hit.ContentSources, hit.Occurrences, hit.Predicted).Should().Be((3L, 2L, 2L, new DateOnly(2027, 10, 19)));
 
-        var year = (await host.Reads().ListPostsAsync(subjectId, 2026)).ValueOrThrow();
+        var year = (await host.Reads().GetAllPostsAsync(subjectId, 2026)).ValueOrThrow();
 
         year.Data.Select(post => post.PostId).Should().BeEquivalentTo([second, third]);
         year.Data.Select(post => post.ContentSource).Should().BeEquivalentTo(["moda.uz", "mstar.uz"], "the year's posts come from both sources");
         year.Data.Should().OnlyContain(post => post.Year == 2026 && post.RoleType == SubjectRoleType.Announcement && post.OccurrenceId != null);
         year.Data.Select(post => post.Link).Should().BeEquivalentTo(["https://moda.uz/nedelya", "https://mstar.uz/tfw-2026"]);
         year.Data.Select(post => post.Title).Should().BeEquivalentTo(["nedelya", "tfw-2026"], "titles only, never the text");
-        (await host.Reads().ListPostsAsync(subjectId, 2025)).ValueOrThrow().Data.Select(post => post.PostId).Should().Equal(first);
+        (await host.Reads().GetAllPostsAsync(subjectId, 2025)).ValueOrThrow().Data.Select(post => post.PostId).Should().Equal(first);
 
         var timeline = (await host.Reads().GetAsync(subjectId)).ValueOrThrow();
 
@@ -148,12 +148,12 @@ public sealed class SubjectReadTests
     }
 
     [Fact]
-    public async Task ListPosts_ShouldRefuseACursorWhoseKeyNoTextColumnHolds()
+    public async Task GetAllPosts_ShouldRefuseACursorWhoseKeyNoTextColumnHolds()
     {
         await using var host = await StartAsync();
         var (post, resolved) = await host.EventAsync("fair", Event("Navoi Book Fair"));
 
-        (await host.Reads().ListPostsAsync(resolved.SubjectId!.Value, cursor: SubjectCursors.Posts(resolved.SubjectId!.Value, post, "2026\0")))
+        (await host.Reads().GetAllPostsAsync(resolved.SubjectId!.Value, cursor: SubjectCursors.Posts(resolved.SubjectId!.Value, post, "2026\0")))
             .Should().BeOfType<Result<CursorPage<SubjectPostModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
     }
 

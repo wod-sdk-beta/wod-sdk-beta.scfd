@@ -90,7 +90,7 @@ public abstract class SelectorDeliveryConformance
         subscription.Selector.Should().BeEquivalentTo(Fashion);
         subscription.Status.Should().Be(SubscriptionStatus.Active);
         (await Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow().Selector.Should().BeEquivalentTo(Fashion);
-        (await Delivery.ListSubscriptionsAsync(context.Tenant)).ValueOrThrow().Should().ContainSingle(item => item.Id == subscription.Id);
+        (await Delivery.GetAllSubscriptionsAsync(context.Tenant)).ValueOrThrow().Should().ContainSingle(item => item.Id == subscription.Id);
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 2);
 
@@ -171,7 +171,7 @@ public abstract class SelectorDeliveryConformance
         var context = await ContextAsync();
         // The first source's site publisher takes the second too, so one publisher ref names both.
         var publisherId = (await Registry.GetContentSourceAsync(context.ContentSource)).ValueOrThrow().ContentPublisherId;
-        var publisherKey = (await Registry.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == publisherId).Key;
+        var publisherKey = (await Registry.GetAllContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == publisherId).Key;
         var second = await ContentSourceAsync(context, "second", new OrganizationKey(publisherKey));
         var third = await ContentSourceAsync(context, "third");
         var selector = Fashion with
@@ -335,7 +335,7 @@ public abstract class SelectorDeliveryConformance
             AppErrorType.Validation, "Name subscriptions.name_without_selector");
         await RefusedAsync(new SubscriptionDeclaration { TenantId = context.Tenant}, AppErrorType.Validation, "PipelineId subscriptions.pipeline_required");
 
-        (await Delivery.ListSubscriptionsAsync(context.Tenant)).ValueOrThrow().Should().ContainSingle().Which.Id.Should().Be(valid.Id);
+        (await Delivery.GetAllSubscriptionsAsync(context.Tenant)).ValueOrThrow().Should().ContainSingle().Which.Id.Should().Be(valid.Id);
     }
 
     /// <summary>A selector change refuses a bad window, rule, reference or subscription and writes nothing.</summary>

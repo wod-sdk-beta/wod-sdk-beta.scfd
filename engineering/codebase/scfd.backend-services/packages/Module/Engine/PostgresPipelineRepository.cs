@@ -169,7 +169,7 @@ internal static partial class PostgresPipelineRepository
 
     /// <summary>Locks the rows of a source's pipelines in id order and reads them, tracked.</summary>
     /// <remarks>No key lock: a completing item holds a key share of its pipeline's row.</remarks>
-    internal static Task<List<PipelineEntity>> ListByContentSourceForUpdateAsync(
+    internal static Task<List<PipelineEntity>> GetAllByContentSourceForUpdateAsync(
         ScfdDbContext db,
         Guid contentSourceId,
         CancellationToken ct) =>

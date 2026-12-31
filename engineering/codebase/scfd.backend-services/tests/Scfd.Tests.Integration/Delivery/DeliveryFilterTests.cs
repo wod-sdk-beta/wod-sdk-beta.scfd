@@ -67,7 +67,7 @@ public sealed class DeliveryFilterTests
         (await host.ScalarAsync<byte[]>("SELECT body_inline FROM scfd.captures WHERE id=@id", ("id", excluded.CaptureId!.Value)))
             .Should().Equal(concert.Body.ToArray());
         (await filtered.Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow().FilterKey.Should().Be(FilterKey);
-        (await filtered.Delivery.ListSubscriptionsAsync(host.TenantId)).ValueOrThrow().Single(item => item.Id == subscription.Id)
+        (await filtered.Delivery.GetAllSubscriptionsAsync(host.TenantId)).ValueOrThrow().Single(item => item.Id == subscription.Id)
             .FilterKey.Should().Be(FilterKey);
     }
 

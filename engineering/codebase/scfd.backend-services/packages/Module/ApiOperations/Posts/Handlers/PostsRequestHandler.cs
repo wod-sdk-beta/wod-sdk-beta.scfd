@@ -9,7 +9,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Handlers;
 
 internal sealed class PostsRequestHandler(IPostBroker posts)
-    : IQueryHandler<ListPostsQuery, AppResult<IReadOnlyList<PostModel>>>,
+    : IQueryHandler<PostGetAllQuery, AppResult<IReadOnlyList<PostModel>>>,
         IQueryHandler<GetPostByIdQuery, AppResult<PostModel>>,
         ICommandHandler<SavePostCaptureCommand, AppResult<CaptureSaveResult>>,
         ICommandHandler<ObservePostLinkCommand, AppResult<PostModel>>,
@@ -17,14 +17,14 @@ internal sealed class PostsRequestHandler(IPostBroker posts)
         ICommandHandler<UnmergePostsCommand, AppResult<PostMergeModel>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<PostModel>>> HandleAsync(ListPostsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<PostModel>>> HandleAsync(PostGetAllQuery message, CancellationToken ct)
     {
         var (limit, resolvedCaller) = message;
 
         if (resolvedCaller is null)
             return AppResult<IReadOnlyList<PostModel>>.Fail(AppErrorFactory.Unauthorized());
 
-        return (await posts.ListPostsAsync(limit, ct)).ToAppResult();
+        return (await posts.GetAllPostsAsync(limit, ct)).ToAppResult();
     }
 
     /// <inheritdoc />
