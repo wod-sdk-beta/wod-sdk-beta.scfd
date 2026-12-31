@@ -15,11 +15,11 @@ public sealed class PostModuleFixture : IAsyncLifetime
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;
-    private TestDatabase database = null!;
+    private TestDatabase _database = null!;
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = await ScfdTestDatabase.CreateMigratedAsync("post_conformance");
-        var connectionString = ConnectionString = database;
+        _database = await ScfdTestDatabase.CreateMigratedAsync("post_conformance");
+        var connectionString = ConnectionString = _database;
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
@@ -31,6 +31,6 @@ public sealed class PostModuleFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Services.DisposeAsync();
-        await database.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }

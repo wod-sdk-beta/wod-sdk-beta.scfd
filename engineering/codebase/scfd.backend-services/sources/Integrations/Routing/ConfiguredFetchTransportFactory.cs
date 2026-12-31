@@ -18,10 +18,10 @@ public sealed class ConfiguredFetchTransportFactory(
     OutboundProxyBroker broker,
     IUtcClock clock) : IFetchTransportFactory, IAsyncDisposable
 {
-    private readonly SharedProxyClients shared = new();
+    private readonly SharedProxyClients _shared = new();
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => shared.DisposeAsync();
+    public ValueTask DisposeAsync() => _shared.DisposeAsync();
 
     /// <inheritdoc />
     public ValueTask<IFetchTransportLease> AcquireAsync(
@@ -102,7 +102,7 @@ public sealed class ConfiguredFetchTransportFactory(
                 {
                     OutboundProxyProfileOptions fixedProfile = profile;
                     string settingsKey = SharedProxyClients.Settings("profile", fixedProfile.Server, fixedProfile.Username, fixedProfile.Password);
-                    client = await shared.GetAsync(destination, poolKey, settingsKey, async () =>
+                    client = await _shared.GetAsync(destination, poolKey, settingsKey, async () =>
                     {
                         // The handler is bound to its lease, so the shared client keeps one that no fetch releases.
                         OutboundProxyLease owner = await broker.AcquireAsync(fixedProfile, destination, route.Key, cancellationToken);
@@ -133,7 +133,7 @@ public sealed class ConfiguredFetchTransportFactory(
                 ProxyConnectionOptions inline = route.Proxy
                     ?? throw new FetchTransportUnavailableException("The source proxy settings are missing.");
                 string settingsKey = SharedProxyClients.Settings("inline", inline.Server, inline.Username, inline.Password);
-                client = await shared.GetAsync(destination, poolKey, settingsKey,
+                client = await _shared.GetAsync(destination, poolKey, settingsKey,
                     () => ValueTask.FromResult(new SharedProxyClients.Entry(settingsKey, proxies.CreateClient(destination, inline, stopEarly), null)), cancellationToken);
                 sharedClient = true;
             }

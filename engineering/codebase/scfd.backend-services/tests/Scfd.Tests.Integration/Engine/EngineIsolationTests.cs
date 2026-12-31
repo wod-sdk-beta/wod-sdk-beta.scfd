@@ -235,9 +235,9 @@ public sealed class EngineIsolationTests
     /// <summary>Plays the generic site adapter's enumerate step as a capture that resumes after a rate limit.</summary>
     private sealed class ScriptedEnumerate(params AnswerType[] script) : IStepBroker
     {
-        private int next;
+        private int _next;
 
-        internal int Calls => next;
+        internal int Calls => _next;
 
         public string AdapterKey => "generic-site";
 
@@ -250,7 +250,7 @@ public sealed class EngineIsolationTests
             IStepContext context,
             CancellationToken cancellationToken = default)
         {
-            var answer = script[next++];
+            var answer = script[_next++];
             if (answer == AnswerType.Requested429)
                 context.Observe(new StepSignal { OutcomeType = FetchOutcomeType.RateLimited, HttpStatus = 429, RetryAfter = TimeSpan.FromMinutes(1) });
 

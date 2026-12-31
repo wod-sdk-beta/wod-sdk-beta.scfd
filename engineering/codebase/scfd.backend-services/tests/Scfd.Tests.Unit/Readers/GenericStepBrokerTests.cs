@@ -469,11 +469,11 @@ public sealed class GenericStepBrokerTests
 
     private sealed class OkOnlyReader : ICaptureReader
     {
-        private readonly PageCaptureReader page = new();
+        private readonly PageCaptureReader _page = new();
         public string Key => "ok-only";
-        public bool CanRead(FetchedDocument document) => document.StatusCode == 200 && page.CanRead(document);
+        public bool CanRead(FetchedDocument document) => document.StatusCode == 200 && _page.CanRead(document);
         public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
-            => page.ReadAsync(document, cancellationToken);
+            => _page.ReadAsync(document, cancellationToken);
     }
 
     private sealed class OkOnlyAvailabilityReader : ICaptureReader, ILinkAvailabilityReader

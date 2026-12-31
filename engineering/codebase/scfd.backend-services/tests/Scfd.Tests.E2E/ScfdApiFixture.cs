@@ -16,7 +16,7 @@ namespace Scfd.Tests.E2E;
 /// <summary>Boots the real API — its store boot, self-test and migrations — over a fresh PostgreSQL database.</summary>
 public sealed class ScfdApiFixture : IAsyncLifetime
 {
-    private TestDatabase database = null!;
+    private TestDatabase _database = null!;
 
     /// <summary>Holds the public host the target allows beside <c>localhost</c>, like <c>AllowedHosts</c>.</summary>
     public const string PublicHost = "harvest.example.test";
@@ -94,8 +94,8 @@ public sealed class ScfdApiFixture : IAsyncLifetime
     async Task IAsyncLifetime.InitializeAsync()
     {
         // Stays empty, unlike the other fixtures' clones of the template: it proves the real host's first start.
-        database = (await PostgresServer.SharedAsync()).NewDatabase("e2e");
-        Host = CreateHost(database, startAt: StartsAt);
+        _database = (await PostgresServer.SharedAsync()).NewDatabase("e2e");
+        Host = CreateHost(_database, startAt: StartsAt);
 
         // Building a client starts the host, which creates the database, checks it and applies the migration set.
         using var client = Host.CreateClient();
@@ -104,7 +104,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Host.DisposeAsync();
-        await database.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }
 

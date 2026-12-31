@@ -8,12 +8,12 @@ namespace Scfd.Collection.Tests.Unit.Collection;
 /// <summary>Runs the broker conformance suite over a rendered broker, the real gate and the fake renderer.</summary>
 public sealed class RenderedBrokerConformanceTests : SourceCollectionBrokerConformance
 {
-    private readonly GateHost host = new();
-    private readonly FakeBrowserRenderer renderer = new FakeBrowserRenderer()
+    private readonly GateHost _host = new();
+    private readonly FakeBrowserRenderer _renderer = new FakeBrowserRenderer()
         .Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")}")
         .Page(TestRegistry.Ad("1"), "ad 1");
 
-    public RenderedBrokerConformanceTests() => Broker = new TestRenderedBroker(new RenderedPageCollector(host.Gate, renderer, new UtcClock(host.Clock)));
+    public RenderedBrokerConformanceTests() => Broker = new TestRenderedBroker(new RenderedPageCollector(_host.Gate, _renderer, new UtcClock(_host.Clock)));
 
     protected override ISourceCollectionBroker Broker { get; }
 
@@ -27,10 +27,10 @@ public sealed class RenderedBrokerConformanceTests : SourceCollectionBrokerConfo
     {
         switch (outcome)
         {
-            case FetchOutcomeType.Gone: renderer.Page(TestRegistry.Ad("1"), string.Empty, 404); break;
-            case FetchOutcomeType.RobotsDisallowed: host.Robots = "User-agent: *\nDisallow: /"; break;
-            case FetchOutcomeType.RateLimited: renderer.Page(TestRegistry.Ad("1"), string.Empty, 429); break;
-            default: renderer.Page(TestRegistry.Ad("1"), string.Empty, 500); break;
+            case FetchOutcomeType.Gone: _renderer.Page(TestRegistry.Ad("1"), string.Empty, 404); break;
+            case FetchOutcomeType.RobotsDisallowed: _host.Robots = "User-agent: *\nDisallow: /"; break;
+            case FetchOutcomeType.RateLimited: _renderer.Page(TestRegistry.Ad("1"), string.Empty, 429); break;
+            default: _renderer.Page(TestRegistry.Ad("1"), string.Empty, 500); break;
         }
     }
 }

@@ -7,10 +7,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Interprets complete calendar dates recorded for a source post.</summary>
 public static class ContentSourcePostDates
 {
-    private static TimeZoneInfo? tashkent;
+    private static TimeZoneInfo? _tashkent;
 
     // Loaded at first need: a host without zone data then fails only on a date that needs it, naming the zone.
-    internal static TimeZoneInfo DefaultTimeZone => tashkent ??= TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
+    internal static TimeZoneInfo DefaultTimeZone => _tashkent ??= TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
 
     /// <summary>Returns a timing label for a post with an event date, or no label for other kinds.</summary>
     public static EventTimingType? Timing(

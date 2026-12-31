@@ -163,20 +163,20 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
         { "{}|{}|{}|active|unknown|0.000", "subjects (id, subject_type, name, name_key, first_seen_at, last_seen_at, created_at, updated_at) VALUES (gen_random_uuid(), 'event', 'B', 'b', now(), now(), now(), now()) RETURNING concat_ws('|', aliases, alias_keys, facts, status, cadence_type, cadence_confidence)" },
     };
 
-    private NpgsqlConnection connection = null!;
-    private NpgsqlTransaction transaction = null!;
+    private NpgsqlConnection _connection = null!;
+    private NpgsqlTransaction _transaction = null!;
 
     public async Task InitializeAsync()
     {
-        connection = new NpgsqlConnection(seeded.ConnectionString);
-        await connection.OpenAsync();
-        transaction = await connection.BeginTransactionAsync();
+        _connection = new NpgsqlConnection(seeded.ConnectionString);
+        await _connection.OpenAsync();
+        _transaction = await _connection.BeginTransactionAsync();
     }
 
     public async Task DisposeAsync()
     {
-        await transaction.DisposeAsync();
-        await connection.DisposeAsync();
+        await _transaction.DisposeAsync();
+        await _connection.DisposeAsync();
     }
 
     [Theory]
@@ -397,9 +397,9 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
     [Fact]
     public async Task ReadSections_ShouldAnswerNone_WhenNoListingWasRecorded()
     {
-        (await PostgresRunRepository.ReadSectionsAsync(connection, Guid.Parse("13000000-0000-7000-8000-000000000002"), CancellationToken.None))
+        (await PostgresRunRepository.ReadSectionsAsync(_connection, Guid.Parse("13000000-0000-7000-8000-000000000002"), CancellationToken.None))
             .Should().BeNull();
-        (await PostgresRunRepository.ReadSectionsAsync(connection, Guid.Parse("13000000-0000-7000-8000-000000000001"), CancellationToken.None))
+        (await PostgresRunRepository.ReadSectionsAsync(_connection, Guid.Parse("13000000-0000-7000-8000-000000000001"), CancellationToken.None))
             .Should().ContainSingle("the other run's item names its listing");
     }
 
@@ -444,12 +444,12 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
     private static string Copy(string table, string values) =>
         $"INSERT INTO scfd.{table} SELECT (jsonb_populate_record(t, '{values}')).* FROM scfd.{table} t ORDER BY t.ctid LIMIT 1";
 
-    private async Task<int> ExecuteAsync(string sql) => await connection.ExecuteAsync(transaction, sql, CancellationToken.None);
+    private async Task<int> ExecuteAsync(string sql) => await _connection.ExecuteAsync(_transaction, sql, CancellationToken.None);
 
     /// <summary>Reads the first value a statement answers with; a NULL reads as the type's default.</summary>
     private async Task<T> ScalarAsync<T>(string sql)
     {
-        var value = await connection.ScalarAsync(transaction, sql, CancellationToken.None);
+        var value = await _connection.ScalarAsync(_transaction, sql, CancellationToken.None);
 
         return value is null or DBNull ? default! : (T)value;
     }
@@ -457,20 +457,20 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
     /// <summary>Holds one migrated database with the rows that stand under <c>Seeds/</c>.</summary>
     public sealed class SeededDatabase : IAsyncLifetime
     {
-        private TestDatabase database = null!;
+        private TestDatabase _database = null!;
 
         /// <summary>Gets the database's connection string.</summary>
-        public string ConnectionString => database;
+        public string ConnectionString => _database;
 
         public async Task InitializeAsync()
         {
-            database = await ScfdTestDatabase.CreateMigratedAsync("behaviour");
-            await using var connection = new NpgsqlConnection(database);
+            _database = await ScfdTestDatabase.CreateMigratedAsync("behaviour");
+            await using var connection = new NpgsqlConnection(_database);
             await connection.OpenAsync();
             foreach (var rows in SchemaRollbackTests.RowsAfterApply.Values)
                 await connection.ExecuteAsync(null, rows, CancellationToken.None);
         }
 
-        public async Task DisposeAsync() => await database.DisposeAsync();
+        public async Task DisposeAsync() => await _database.DisposeAsync();
     }
 }

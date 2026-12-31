@@ -21,12 +21,12 @@ using RangeResult = Result<
 /// <summary>The module over a fresh migrated database, composed with the test source's categories.</summary>
 internal sealed class RepositoryHost : IAsyncDisposable
 {
-    private readonly TestDatabase database;
+    private readonly TestDatabase _database;
 
     private RepositoryHost(ServiceProvider services, TestDatabase database)
     {
         Services = services;
-        this.database = database;
+        _database = database;
     }
 
     /// <summary>Gets the key of the source whose categories the model maps.</summary>
@@ -36,7 +36,7 @@ internal sealed class RepositoryHost : IAsyncDisposable
     public ServiceProvider Services { get; }
 
     /// <summary>Gets the connection string of the host's database.</summary>
-    public string ConnectionString => database.ConnectionString;
+    public string ConnectionString => _database.ConnectionString;
 
     /// <summary>Gets the clock that stamps the host's rows.</summary>
     public FakeTimeProvider Clock => (FakeTimeProvider)Services.GetRequiredService<TimeProvider>();
@@ -96,6 +96,6 @@ internal sealed class RepositoryHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
-        await database.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }

@@ -11,12 +11,12 @@ namespace ScfdAdapters.Tests.Unit.Sources.Realt24;
 public sealed class Realt24CaptureReaderTests
 {
     private const string Listing = "https://realt24.uz/listing/100/";
-    private readonly Realt24CaptureReader reader = new();
+    private readonly Realt24CaptureReader _reader = new();
 
     [Fact]
     public async Task ReadAsync_ShouldDiscoverOwnAdsAndNextPage_WhenPageIsARentCatalog()
     {
-        var result = await reader.ReadAsync(Page(Realt24SourceAdapter.RentCatalog,
+        var result = await _reader.ReadAsync(Page(Realt24SourceAdapter.RentCatalog,
             Catalog("rent", page: 1, hasNext: true, """
                 {"id":"201","categoryType":{"key":"rent"}},
                 {"id":"202","categoryType":{"key":"rent"}},
@@ -35,7 +35,7 @@ public sealed class Realt24CaptureReaderTests
     public async Task ReadAsync_ShouldDiscoverNoNextPage_WhenCatalogPageIsTheLast()
     {
         string last = Realt24SourceAdapter.SaleCatalog + "?page=34";
-        var result = await reader.ReadAsync(Page(last,
+        var result = await _reader.ReadAsync(Page(last,
             Catalog("sale", page: 34, hasNext: false, """{"id":"301","categoryType":{"key":"sale"}}""")));
 
         var read = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
@@ -50,7 +50,7 @@ public sealed class Realt24CaptureReaderTests
         string transaction,
         int page)
     {
-        var result = await reader.ReadAsync(Page(url,
+        var result = await _reader.ReadAsync(Page(url,
             Catalog(transaction, page, hasNext: true, """{"id":"201","categoryType":{"key":"rent"}}""")));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
@@ -59,7 +59,7 @@ public sealed class Realt24CaptureReaderTests
     [Fact]
     public async Task ReadAsync_ShouldReadEveryStructuredField_WhenPageIsAnAd()
     {
-        var result = await reader.ReadAsync(Page(Listing, Detail));
+        var result = await _reader.ReadAsync(Page(Listing, Detail));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures
             .Should().ContainSingle().Subject;
@@ -150,7 +150,7 @@ public sealed class Realt24CaptureReaderTests
         string local = Detail.Replace("2026-11-26T20:10:57+00:00", "2026-11-27T01:10:57", StringComparison.Ordinal)
             .Replace("2026-11-27T14:13:19.6271+00:00", "2026-11-27T19:13:19.6271", StringComparison.Ordinal);
 
-        var result = await reader.ReadAsync(Page(Listing, local));
+        var result = await _reader.ReadAsync(Page(Listing, local));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
         var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
@@ -179,7 +179,7 @@ public sealed class Realt24CaptureReaderTests
     [InlineData("\"query\":{\"id\":\"100\"}", "\"query\":{\"id\":\"101\"}")]
     public async Task ReadAsync_ShouldFail_WhenAdIsOutsideTheTashkentApartmentScope(string published, string replacement)
     {
-        var result = await reader.ReadAsync(Page(Listing, Detail.Replace(published, replacement, StringComparison.Ordinal)));
+        var result = await _reader.ReadAsync(Page(Listing, Detail.Replace(published, replacement, StringComparison.Ordinal)));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -194,7 +194,7 @@ public sealed class Realt24CaptureReaderTests
     [InlineData("https://example.org/listing/25682/", false)]
     public void IsAllowed_ShouldAllowOnlyTheTwoCatalogsAndAdPages(string url, bool allowed)
     {
-        reader.IsAllowed(new Uri(url)).Should().Be(allowed);
+        _reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }
 
     private static FetchedDocument Page(string url, string html)

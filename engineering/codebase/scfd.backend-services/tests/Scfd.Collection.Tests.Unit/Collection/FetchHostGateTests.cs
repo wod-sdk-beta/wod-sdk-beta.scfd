@@ -11,36 +11,36 @@ namespace Scfd.Collection.Tests.Unit.Collection;
 
 public sealed class FetchHostGateTests
 {
-    private readonly GateHost host = new();
-    private readonly FakeBrowserRenderer renderer = new();
+    private readonly GateHost _host = new();
+    private readonly FakeBrowserRenderer _renderer = new();
 
-    private RenderedPageCollector Collector => new(host.Gate, renderer, new UtcClock(host.Clock));
+    private RenderedPageCollector Collector => new(_host.Gate, _renderer, new UtcClock(_host.Clock));
 
     private static PageCollectionRequest Request(Uri url) => new() { Url = url, Readers = [new LineReader()] };
 
     [Fact]
     public async Task Collect_ShouldRenderOnceAndReadTheDom_WhenRobotsAllowThePage()
     {
-        renderer.Page(TestRegistry.Ad("1"), "ad 1");
+        _renderer.Page(TestRegistry.Ad("1"), "ad 1");
 
         var page = await Collector.CollectAsync(Request(TestRegistry.Ad("1")));
 
         page.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         page.Read!.Captures.Should().ContainSingle().Which.ExternalKey.Should().Be("1");
-        renderer.Requests.Should().ContainSingle();
-        host.PageRequests.Should().Be(0, "the page is rendered, never fetched");
-        host.Transport.Requests.Should().ContainSingle().Which.Uri.AbsolutePath.Should().Be("/robots.txt");
+        _renderer.Requests.Should().ContainSingle();
+        _host.PageRequests.Should().Be(0, "the page is rendered, never fetched");
+        _host.Transport.Requests.Should().ContainSingle().Which.Uri.AbsolutePath.Should().Be("/robots.txt");
     }
 
     [Fact]
     public async Task Collect_ShouldNotRender_WhenRobotsDisallowThePage()
     {
-        host.Robots = "User-agent: *\nDisallow: /ad/";
+        _host.Robots = "User-agent: *\nDisallow: /ad/";
 
         var page = await Collector.CollectAsync(Request(TestRegistry.Ad("1")));
 
         page.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
-        renderer.Requests.Should().BeEmpty();
+        _renderer.Requests.Should().BeEmpty();
     }
 
     [Theory]
@@ -55,9 +55,9 @@ public sealed class FetchHostGateTests
         bool isAllowed)
     {
         var target = new Uri(TestRegistry.Ad("1"), path);
-        host.Transport.SendOverride = (request, _) =>
+        _host.Transport.SendOverride = (request, _) =>
         {
-            var reply = new HttpResponseMessage(host.Transport.Requests.Count == 1 ? HttpStatusCode.MovedPermanently : HttpStatusCode.OK)
+            var reply = new HttpResponseMessage(_host.Transport.Requests.Count == 1 ? HttpStatusCode.MovedPermanently : HttpStatusCode.OK)
             {
                 Content = new StringContent(isAllowed ? "User-agent: *\nAllow: /" : "User-agent: *\nDisallow: /"),
             };
@@ -70,13 +70,13 @@ public sealed class FetchHostGateTests
 
         for (int read = 0; read < 2; read++)
         {
-            var response = await host.Gate.ReadAsync(new FetchRequest { Uri = target }, (uri, _) =>
+            var response = await _host.Gate.ReadAsync(new FetchRequest { Uri = target }, (uri, _) =>
             {
                 rendered.Add(uri);
                 return Task.FromResult(new FetchedDocument
                 {
                     RequestUrl = uri, FinalUrl = uri, StatusCode = 200, ContentType = "text/html", Body = "<html>page</html>"u8.ToArray(),
-                    FetchedAtUtc = host.Clock.GetUtcNow(),
+                    FetchedAtUtc = _host.Clock.GetUtcNow(),
                 });
             });
 
@@ -84,39 +84,39 @@ public sealed class FetchHostGateTests
         }
 
         rendered.Should().HaveCount(isAllowed ? 2 : 0).And.OnlyContain(uri => uri == target, "the renderer gets the page alone, once a read");
-        host.Transport.Requests.Select(request => request.Uri.PathAndQuery).Should().Equal(["/robots.txt", location], "the rules are read once, over the network");
+        _host.Transport.Requests.Select(request => request.Uri.PathAndQuery).Should().Equal(["/robots.txt", location], "the rules are read once, over the network");
     }
 
     [Fact]
     public async Task Collect_ShouldPauseTheHostAndNotRenderAgain_WhenARenderIsRateLimited()
     {
-        renderer.Page(TestRegistry.Ad("1"), string.Empty, 429);
+        _renderer.Page(TestRegistry.Ad("1"), string.Empty, 429);
 
         var first = await Collector.CollectAsync(Request(TestRegistry.Ad("1")));
         var second = await Collector.CollectAsync(Request(TestRegistry.Ad("2")));
 
         first.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
         first.RetryAfter.Should().BeGreaterThan(TimeSpan.Zero);
-        host.Hosts.State.PausedUntil.Should().BeAfter(host.Clock.GetUtcNow());
+        _host.Hosts.State.PausedUntil.Should().BeAfter(_host.Clock.GetUtcNow());
         second.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
-        renderer.Requests.Should().ContainSingle("a paused host gets no render");
+        _renderer.Requests.Should().ContainSingle("a paused host gets no render");
     }
 
     [Fact]
     public async Task Collect_ShouldReportCapabilityUnavailableWithoutPausing_WhenTheRendererFails()
     {
-        renderer.Fail();
+        _renderer.Fail();
 
         var page = await Collector.CollectAsync(Request(TestRegistry.Ad("1")));
 
         page.OutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
-        host.Hosts.State.PausedUntil.Should().BeNull();
+        _host.Hosts.State.PausedUntil.Should().BeNull();
     }
 
     [Fact]
     public async Task Collect_ShouldRefuse_WhenTheRenderLeavesTheHost()
     {
-        renderer.Page(TestRegistry.Ad("1"), "ad 1", finalUrl: new Uri("https://elsewhere.uz/ad/1"));
+        _renderer.Page(TestRegistry.Ad("1"), "ad 1", finalUrl: new Uri("https://elsewhere.uz/ad/1"));
 
         (await Collector.CollectAsync(Request(TestRegistry.Ad("1")))).OutcomeType.Should().Be(FetchOutcomeType.InvalidRedirect);
     }
@@ -124,7 +124,7 @@ public sealed class FetchHostGateTests
     [Fact]
     public async Task Collect_ShouldReportAShellAsUnexpectedContent_WhenTheRenderedPageIsStillAShell()
     {
-        renderer.Page(TestRegistry.Ad("1"), "shell");
+        _renderer.Page(TestRegistry.Ad("1"), "shell");
 
         (await Collector.CollectAsync(Request(TestRegistry.Ad("1")))).OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
     }
@@ -134,16 +134,16 @@ public sealed class FetchHostGateTests
     [InlineData("/account", "<title>Sign in</title><form><input type=\"password\"></form>")]
     public async Task Collect_ShouldReportTheLoginWallAndPauseTheHost_WhenTheRenderEndsAtASignInPage(string landing, string html)
     {
-        renderer.Page(TestRegistry.Ad("1"), html, finalUrl: new Uri(TestRegistry.Ad("1"), landing));
+        _renderer.Page(TestRegistry.Ad("1"), html, finalUrl: new Uri(TestRegistry.Ad("1"), landing));
 
         var first = await Collector.CollectAsync(Request(TestRegistry.Ad("1")));
         var second = await Collector.CollectAsync(Request(TestRegistry.Ad("2")));
 
         (first.OutcomeType, first.ChallengeType).Should().Be((FetchOutcomeType.LoginRequired, ChallengeType.LoginWall));
         first.Read.Should().BeNull("the sign-in page is no ad");
-        host.Hosts.State.PausedUntil.Should().BeAfter(host.Clock.GetUtcNow());
+        _host.Hosts.State.PausedUntil.Should().BeAfter(_host.Clock.GetUtcNow());
         second.OutcomeType.Should().Be(FetchOutcomeType.LoginRequired);
-        renderer.Requests.Should().ContainSingle("a paused host gets no render");
+        _renderer.Requests.Should().ContainSingle("a paused host gets no render");
     }
 
     [Theory]
@@ -152,9 +152,9 @@ public sealed class FetchHostGateTests
     public async Task Collect_ShouldReadThePage_WhenTheRenderEndsAtNoNewSignInPage(string path, string landing)
     {
         var asked = new Uri(TestRegistry.Ad("1"), path);
-        renderer.Page(asked, "ad 1", finalUrl: new Uri(asked, landing));
+        _renderer.Page(asked, "ad 1", finalUrl: new Uri(asked, landing));
 
         (await Collector.CollectAsync(Request(asked))).OutcomeType.Should().Be(FetchOutcomeType.Ok);
-        host.Hosts.State.PausedUntil.Should().BeNull();
+        _host.Hosts.State.PausedUntil.Should().BeNull();
     }
 }

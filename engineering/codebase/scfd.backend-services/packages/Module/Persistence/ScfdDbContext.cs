@@ -26,18 +26,18 @@ internal sealed class ScfdDbContext(
     /// <summary>Holds the Postgres schema every SCFD table lives in.</summary>
     public const string Schema = "scfd";
 
-    private readonly IScfdModelContribution[] modelContributions = [.. contributions.Concat(ScfdModelContributions.FromBindings(declarations ?? []))
+    private readonly IScfdModelContribution[] _modelContributions = [.. contributions.Concat(ScfdModelContributions.FromBindings(declarations ?? []))
         .DistinctBy(contribution => (contribution.Key, contribution.ExternalType))
         .OrderBy(contribution => contribution.Key, StringComparer.Ordinal).ThenBy(contribution => contribution.ExternalType.AssemblyQualifiedName, StringComparer.Ordinal)];
 
     /// <summary>Gets the source keys and enums of the contributions the model holds, sorted and joined.</summary>
-    public string ContributionSet => string.Join(',', modelContributions.Select(contribution => $"{contribution.Key}={contribution.ExternalType.AssemblyQualifiedName}"));
+    public string ContributionSet => string.Join(',', _modelContributions.Select(contribution => $"{contribution.Key}={contribution.ExternalType.AssemblyQualifiedName}"));
 
     /// <summary>Gets the key of the source the host composed for an external enum.</summary>
     /// <typeparam name="TExternal">The source's external enum.</typeparam>
     /// <exception cref="InvalidOperationException">No source is composed for the enum.</exception>
     public ContentSourceKey SourceOf<TExternal>() where TExternal : struct, Enum =>
-        modelContributions.FirstOrDefault(contribution => contribution.ExternalType == typeof(TExternal)) is { } found
+        _modelContributions.FirstOrDefault(contribution => contribution.ExternalType == typeof(TExternal)) is { } found
             ? new ContentSourceKey(found.Key)
             : throw new InvalidOperationException($"No content source is composed for the enum {typeof(TExternal).FullName}.");
 
@@ -121,16 +121,16 @@ internal sealed class ScfdDbContext(
     /// <summary>Maps every source's categories onto one table; each contribution maps its closed type.</summary>
     private void MapContentSourceCategories(ModelBuilder modelBuilder)
     {
-        if (modelContributions.Length == 0)
+        if (_modelContributions.Length == 0)
         {
             modelBuilder.Entity<ContentSourceEntity>().Ignore(row => row.Categories);
             return;
         }
 
-        ScfdModelContributions.EnsureConsistent(modelContributions);
+        ScfdModelContributions.EnsureConsistent(_modelContributions);
         modelBuilder.ApplyConfiguration(new ContentSourceCategoryEntityConfiguration());
 
-        foreach (var contribution in modelContributions)
+        foreach (var contribution in _modelContributions)
             contribution.Apply(modelBuilder);
     }
 

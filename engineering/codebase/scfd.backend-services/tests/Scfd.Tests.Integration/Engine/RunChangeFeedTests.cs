@@ -248,7 +248,7 @@ public sealed class RunChangeFeedTests
     /// <summary>Holds a migrated store, a pipeline, the feed listening on it and a subscriber collecting its changes.</summary>
     private sealed class Lane : IAsyncDisposable
     {
-        private readonly PostgresRunChangeFeed feed;
+        private readonly PostgresRunChangeFeed _feed;
 
         private Lane(
             EngineHost host,
@@ -258,7 +258,7 @@ public sealed class RunChangeFeedTests
             Collector collector)
         {
             Host = host;
-            this.feed = feed;
+            _feed = feed;
             PipelineId = pipelineId;
             ContentSourceId = contentSourceId;
             Collector = collector;
@@ -268,8 +268,8 @@ public sealed class RunChangeFeedTests
         internal Guid PipelineId { get; }
         internal Guid ContentSourceId { get; }
         internal Collector Collector { get; }
-        internal IRunChangeFeed Feed => feed;
-        internal int SubscriberCount => feed.SubscriberCount;
+        internal IRunChangeFeed Feed => _feed;
+        internal int SubscriberCount => _feed.SubscriberCount;
 
         internal static async Task<Lane> StartAsync(Action<ScfdRunChangeFeedOptions>? configure = null)
         {
@@ -292,7 +292,7 @@ public sealed class RunChangeFeedTests
         public async ValueTask DisposeAsync()
         {
             await Collector.DisposeAsync();
-            await feed.StopAsync(CancellationToken.None);
+            await _feed.StopAsync(CancellationToken.None);
             await Host.DisposeAsync();
         }
     }
@@ -300,21 +300,21 @@ public sealed class RunChangeFeedTests
     /// <summary>Pumps a subscription into a list the test reads, so a wait never abandons a pending read.</summary>
     private sealed class Collector : IAsyncDisposable
     {
-        private readonly List<RunChange> items = [];
-        private readonly CancellationTokenSource stop = new();
-        private readonly Task pump;
+        private readonly List<RunChange> _items = [];
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Task _pump;
 
         internal Collector(IRunChangeFeed feed)
         {
             // Subscribing registers at once, so the subscription exists before the pump starts.
-            var changes = feed.SubscribeAsync(stop.Token);
-            pump = Task.Run(async () =>
+            var changes = feed.SubscribeAsync(_stop.Token);
+            _pump = Task.Run(async () =>
             {
                 try
                 {
                     await foreach (var change in changes)
-                        lock (items)
-                            items.Add(change);
+                        lock (_items)
+                            _items.Add(change);
                 }
                 catch (OperationCanceledException)
                 {
@@ -324,8 +324,8 @@ public sealed class RunChangeFeedTests
 
         internal IReadOnlyList<RunChange> Snapshot()
         {
-            lock (items)
-                return [.. items];
+            lock (_items)
+                return [.. _items];
         }
 
         internal async Task<RunChange?> WaitForAsync(
@@ -348,9 +348,9 @@ public sealed class RunChangeFeedTests
 
         public async ValueTask DisposeAsync()
         {
-            await stop.CancelAsync();
-            await pump;
-            stop.Dispose();
+            await _stop.CancelAsync();
+            await _pump;
+            _stop.Dispose();
         }
     }
 }

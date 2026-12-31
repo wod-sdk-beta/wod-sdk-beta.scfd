@@ -224,9 +224,9 @@ public sealed class ScfdWorkerTests
     /// <summary>A fake clock that counts the timers it hands out, one per wait on the worker's poll interval.</summary>
     private sealed class PollClock() : FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero))
     {
-        private int polls;
+        private int _polls;
 
-        internal int Polls => Volatile.Read(ref polls);
+        internal int Polls => Volatile.Read(ref _polls);
 
         public override ITimer CreateTimer(
             TimerCallback callback,
@@ -235,7 +235,7 @@ public sealed class ScfdWorkerTests
             TimeSpan period)
         {
             var timer = base.CreateTimer(callback, state, dueTime, period);
-            Interlocked.Increment(ref polls);
+            Interlocked.Increment(ref _polls);
 
             return timer;
         }
@@ -244,13 +244,13 @@ public sealed class ScfdWorkerTests
     /// <summary>Counts the scopes the worker opens: one per tick and one per claim.</summary>
     private sealed class TickCounter(IServiceScopeFactory inner) : IServiceScopeFactory
     {
-        private int created;
+        private int _created;
 
-        internal int Created => Volatile.Read(ref created);
+        internal int Created => Volatile.Read(ref _created);
 
         public IServiceScope CreateScope()
         {
-            Interlocked.Increment(ref created);
+            Interlocked.Increment(ref _created);
             return inner.CreateScope();
         }
     }
@@ -258,16 +258,16 @@ public sealed class ScfdWorkerTests
     /// <summary>Holds a fetch for a while and records how many fetches were held at once.</summary>
     private sealed class Gauge
     {
-        private int current;
-        private int peak;
+        private int _current;
+        private int _peak;
 
-        internal int Peak => Volatile.Read(ref peak);
+        internal int Peak => Volatile.Read(ref _peak);
 
         internal async Task HoldAsync(TimeSpan time, CancellationToken token)
         {
-            int now = Interlocked.Increment(ref current);
+            int now = Interlocked.Increment(ref _current);
             int seen;
-            while ((seen = Volatile.Read(ref peak)) < now && Interlocked.CompareExchange(ref peak, now, seen) != seen)
+            while ((seen = Volatile.Read(ref _peak)) < now && Interlocked.CompareExchange(ref _peak, now, seen) != seen)
             {
             }
 
@@ -277,7 +277,7 @@ public sealed class ScfdWorkerTests
             }
             finally
             {
-                Interlocked.Decrement(ref current);
+                Interlocked.Decrement(ref _current);
             }
         }
     }

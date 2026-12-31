@@ -47,7 +47,7 @@ internal sealed partial class ModulePostBroker(
     IValidator<PostListPage> listValidator,
     ILogger<ModulePostBroker> logger) : IPostBroker
 {
-    private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
+    private readonly DeliveryPostFilters _postFilters = new(filters, logger, clock);
 
     /// <inheritdoc />
     public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(
@@ -161,7 +161,7 @@ internal sealed partial class ModulePostBroker(
         if (capture.CapturedAtUtc < link.ReadAtUtc || (isOutdated && capture.CapturedAtUtc == link.ReadAtUtc))
         {
             var newer = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-            await DeliveryEventWriter.AppendFoundAsync(connection, transaction, newer, foundBy, runId, link.Id, now, postFilters, cancellationToken);
+            await DeliveryEventWriter.AppendFoundAsync(connection, transaction, newer, foundBy, runId, link.Id, now, _postFilters, cancellationToken);
 
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = newer, LinkId = link.Id, CaptureId = null, IsUpdated = false });
         }
@@ -196,13 +196,13 @@ internal sealed partial class ModulePostBroker(
                 await RefreshDuplicatesAsync(connection, transaction, link.Id, now, cancellationToken);
 
             var post = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, post, before, isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, link.Id, now, postFilters, foundBy, cancellationToken);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, post, before, isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, link.Id, now, _postFilters, foundBy, cancellationToken);
 
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = post, LinkId = link.Id, CaptureId = captureId, IsUpdated = changed, IsPostCreated = isNewPost });
         }
 
         var unchanged = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-        await DeliveryEventWriter.AppendFoundAsync(connection, transaction, unchanged, foundBy, runId, link.Id, now, postFilters, cancellationToken);
+        await DeliveryEventWriter.AppendFoundAsync(connection, transaction, unchanged, foundBy, runId, link.Id, now, _postFilters, cancellationToken);
 
         return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = unchanged, LinkId = link.Id, CaptureId = null, IsUpdated = false });
     }

@@ -11,14 +11,14 @@ namespace Scfd.Collection.Tests.Unit.Collection;
 
 public sealed class SourceCollectionBrokerTests
 {
-    private readonly FakePageFetcher pages = new(SystemUtcClock.Instance);
+    private readonly FakePageFetcher _pages = new(SystemUtcClock.Instance);
 
-    private TestStaticBroker Broker => new(new StaticPageCollector(pages));
+    private TestStaticBroker Broker => new(new StaticPageCollector(_pages));
 
     [Fact]
     public async Task GetAll_ShouldWalkThePagesOfARouteThenTheNextRoute_WhenTheCursorFollows()
     {
-        pages.Page(TestRegistry.RouteA, $"item {TestRegistry.Ad("1")}\nnext https://www.test.uz/a?page=2")
+        _pages.Page(TestRegistry.RouteA, $"item {TestRegistry.Ad("1")}\nnext https://www.test.uz/a?page=2")
             .Page(new Uri("https://www.test.uz/a?page=2"), $"item {TestRegistry.Ad("2")}\nnext https://www.test.uz/a?page=2")
             .Page(TestRegistry.RouteB, $"item {TestRegistry.Ad("3")}");
         SourceGetAllRequest request = new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Housing };
@@ -34,14 +34,14 @@ public sealed class SourceCollectionBrokerTests
         }
 
         seen.Should().Equal(TestRegistry.Ad("1").AbsoluteUri, TestRegistry.Ad("2").AbsoluteUri, TestRegistry.Ad("3").AbsoluteUri);
-        pages.Requests.Select(request => request.Uri.AbsoluteUri).Should().Equal(
+        _pages.Requests.Select(request => request.Uri.AbsoluteUri).Should().Equal(
             TestRegistry.RouteA.AbsoluteUri, "https://www.test.uz/a?page=2", TestRegistry.RouteB.AbsoluteUri);
     }
 
     [Fact]
     public async Task GetAll_ShouldDropAdsOffTheRegistryHost_AndKeepTheReadersListingsOutOfTheItems()
     {
-        pages.Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")}\nitem https://elsewhere.uz/ad/9\nnext https://elsewhere.uz/catalog?page=2");
+        _pages.Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")}\nitem https://elsewhere.uz/ad/9\nnext https://elsewhere.uz/catalog?page=2");
 
         var page = (await Broker.GetAllAsync(new SourceGetAllRequest { Url = TestRegistry.Catalog })).ValueOrThrow();
 
@@ -57,18 +57,18 @@ public sealed class SourceCollectionBrokerTests
 
         error.Type.Should().Be(AppErrorType.Validation);
         SourceCollectionErrors.Code(error).Should().Be(SourceCollectionErrors.InvalidRequestCode);
-        pages.Requests.Should().BeEmpty();
+        _pages.Requests.Should().BeEmpty();
     }
 
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenTheRegistryHasNoCategoryTree()
     {
-        var broker = new UrlOnlyBroker(new StaticPageCollector(pages));
+        var broker = new UrlOnlyBroker(new StaticPageCollector(_pages));
 
         var error = Error(await broker.GetAllAsync(new TestCategoryRequest { ExternalCategory = TestExternalCategoryType.Flats }));
 
         error.Type.Should().Be(AppErrorType.Validation);
-        pages.Requests.Should().BeEmpty();
+        _pages.Requests.Should().BeEmpty();
     }
 
     [Theory]
@@ -77,19 +77,19 @@ public sealed class SourceCollectionBrokerTests
     [InlineData(TestExternalCategoryType.Studios, "https://www.test.uz/b/")]
     public async Task GetAll_ShouldReadTheRoutesOfTheLiveMembersAnExternalCategoryStandsFor(TestExternalCategoryType category, string route)
     {
-        pages.Page(new Uri(route), $"item {TestRegistry.Ad("1")}");
+        _pages.Page(new Uri(route), $"item {TestRegistry.Ad("1")}");
 
         var page = (await Broker.GetAllAsync(new TestCategoryRequest { ExternalCategory = category })).ValueOrThrow();
 
         page.RequestUrl.AbsoluteUri.Should().Be(route);
         page.IsComplete.Should().BeTrue();
-        pages.Requests.Select(sent => sent.Uri.AbsoluteUri).Should().Equal(route);
+        _pages.Requests.Select(sent => sent.Uri.AbsoluteUri).Should().Equal(route);
     }
 
     [Fact]
     public async Task GetAll_ShouldReadEveryLiveRouteAnInternalCategoryCovers_AndSkipItsRetiredOnes()
     {
-        pages.Page(TestRegistry.RouteA, $"item {TestRegistry.Ad("1")}").Page(TestRegistry.RouteB, $"item {TestRegistry.Ad("2")}");
+        _pages.Page(TestRegistry.RouteA, $"item {TestRegistry.Ad("1")}").Page(TestRegistry.RouteB, $"item {TestRegistry.Ad("2")}");
 
         var first = (await Broker.GetAllAsync(new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Housing })).ValueOrThrow();
         var second = (await Broker.GetAllAsync(new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Housing, Cursor = first.Next })).ValueOrThrow();
@@ -108,7 +108,7 @@ public sealed class SourceCollectionBrokerTests
         error.Type.Should().Be(AppErrorType.Validation);
         error.Message.Should().Be($"{TestRegistry.Key} has no catalog route for this request.");
         inner.Message.Should().Be(error.Message, "an internal category whose routes are all retired reads nothing the same way");
-        pages.Requests.Should().BeEmpty();
+        _pages.Requests.Should().BeEmpty();
     }
 
     [Theory]
@@ -124,13 +124,13 @@ public sealed class SourceCollectionBrokerTests
 
         error.Type.Should().Be(AppErrorType.Validation);
         error.Message.Should().Be(message);
-        pages.Requests.Should().BeEmpty();
+        _pages.Requests.Should().BeEmpty();
     }
 
     [Fact]
     public async Task GetById_ShouldFailWithRenderRequired_WhenThePageIsAJavaScriptShell()
     {
-        pages.Page(TestRegistry.Ad("1"), "shell");
+        _pages.Page(TestRegistry.Ad("1"), "shell");
 
         var error = Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" }));
 
@@ -142,7 +142,7 @@ public sealed class SourceCollectionBrokerTests
     [Fact]
     public async Task GetById_ShouldFail_WhenNoReaderParsesThePage()
     {
-        pages.Page(TestRegistry.Ad("1"), "bad");
+        _pages.Page(TestRegistry.Ad("1"), "bad");
 
         SourceCollectionErrors.Outcome(Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" })))
             .Should().Be(FetchOutcomeType.UnexpectedContent);
@@ -151,7 +151,7 @@ public sealed class SourceCollectionBrokerTests
     [Fact]
     public async Task GetById_ShouldCarryTheReadersReason_WhenTheReaderRefusesThePage()
     {
-        pages.Page(TestRegistry.Ad("1"), "bad");
+        _pages.Page(TestRegistry.Ad("1"), "bad");
 
         Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" })).Message
             .Should().Be("The source document could not be parsed: bad page");
@@ -160,7 +160,7 @@ public sealed class SourceCollectionBrokerTests
     [Fact]
     public async Task GetById_ShouldCutALongReason_WithoutSplittingASurrogatePair()
     {
-        pages.Page(TestRegistry.Ad("1"), "long");
+        _pages.Page(TestRegistry.Ad("1"), "long");
 
         Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" })).Message
             .Should().Be("The source document could not be parsed: " + new string('r', 299) + "…");
@@ -169,14 +169,14 @@ public sealed class SourceCollectionBrokerTests
     [Fact]
     public async Task GetById_ShouldReadByUrl_AndPlaceTheAdInNoCategoryByDefault()
     {
-        pages.Page(TestRegistry.Ad("7"), "ad 7");
+        _pages.Page(TestRegistry.Ad("7"), "ad 7");
 
         var item = (await Broker.GetByIdAsync(new SourceGetByIdRequest { Url = TestRegistry.Ad("7") })).ValueOrThrow();
 
         item.Capture.ExternalKey.Should().Be("7");
         item.Should().BeOfType<SourceCollectionItem>("a registry without categories places the ad in none");
         item.ResourceUsage.Requests.Should().Be(1);
-        pages.Requests.Should().ContainSingle().Which.HtmlPrefixPolicy.Should().BeNull();
+        _pages.Requests.Should().ContainSingle().Which.HtmlPrefixPolicy.Should().BeNull();
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class SourceCollectionBrokerTests
     [Fact]
     public async Task Failure_ShouldCarryTheStatusAndUrlOfTheAnswer_WhenThePageAnswersAnErrorStatus()
     {
-        pages.Page(TestRegistry.Ad("1"), "down", statusCode: 500);
+        _pages.Page(TestRegistry.Ad("1"), "down", statusCode: 500);
 
         var failure = SourceCollectionErrors.Failure(Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" })));
 
@@ -225,7 +225,7 @@ public sealed class SourceCollectionBrokerTests
     [Fact]
     public async Task Failure_ShouldCarryTheEvidenceOfThePage_WhenItHoldsNoAd()
     {
-        pages.Page(TestRegistry.Ad("1"), $"item {TestRegistry.Ad("2")}");
+        _pages.Page(TestRegistry.Ad("1"), $"item {TestRegistry.Ad("2")}");
 
         var failure = SourceCollectionErrors.Failure(Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" })));
 

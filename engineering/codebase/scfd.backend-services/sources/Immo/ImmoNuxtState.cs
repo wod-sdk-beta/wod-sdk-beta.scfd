@@ -92,8 +92,8 @@ internal static class ImmoNuxtState
     private sealed class Parser(string text)
     {
         private static readonly Dictionary<string, object?> NoScope = new(StringComparer.Ordinal);
-        private int position;
-        private int depth;
+        private int _position;
+        private int _depth;
 
         public object? Program()
         {
@@ -108,24 +108,24 @@ internal static class ImmoNuxtState
             while (Peek() != ')')
             {
                 parameters.Add(Identifier());
-                if (Peek() == ',') position++;
+                if (Peek() == ',') _position++;
             }
 
             Expect(")");
             Expect("{");
-            int body = position;
-            position = BodyEnd(body) + 1;
+            int body = _position;
+            _position = BodyEnd(body) + 1;
             Expect("(");
             var arguments = new List<object?>();
             while (Peek() != ')')
             {
                 arguments.Add(Value(NoScope));
-                if (Peek() == ',') position++;
+                if (Peek() == ',') _position++;
             }
 
             Expect(")");
             Expect(")");
-            if (Peek() == ';') position++;
+            if (Peek() == ';') _position++;
             if (Peek() != '\0')
                 throw new FormatException("Unexpected text after the state.");
 
@@ -133,20 +133,20 @@ internal static class ImmoNuxtState
             for (int index = 0; index < parameters.Count; index++)
                 scope[parameters[index]] = index < arguments.Count ? arguments[index] : null;
 
-            position = body;
+            _position = body;
             while (true)
             {
                 string name = Identifier();
                 if (name == "return")
                 {
                     object? result = Value(scope);
-                    if (Peek() == ';') position++;
+                    if (Peek() == ';') _position++;
                     Expect("}");
                     return result;
                 }
 
                 Assign(scope, name);
-                if (Peek() is ';' or ',') position++;
+                if (Peek() is ';' or ',') _position++;
             }
         }
 
@@ -183,10 +183,10 @@ internal static class ImmoNuxtState
             switch (Peek())
             {
                 case '.':
-                    position++;
+                    _position++;
                     return Identifier();
                 case '[':
-                    position++;
+                    _position++;
                     object? key = Value(scope);
                     Expect("]");
                     return key;
@@ -223,7 +223,7 @@ internal static class ImmoNuxtState
 
         private object? Value(Dictionary<string, object?> scope)
         {
-            if (++depth > MaxDepth)
+            if (++_depth > MaxDepth)
                 throw new FormatException("The state nests too deeply.");
 
             try
@@ -239,7 +239,7 @@ internal static class ImmoNuxtState
                     return Number();
                 if (next == '!')
                 {
-                    position++;
+                    _position++;
                     return Number() is decimal number && number == 0m;
                 }
 
@@ -274,7 +274,7 @@ internal static class ImmoNuxtState
             }
             finally
             {
-                depth--;
+                _depth--;
             }
         }
 
@@ -289,11 +289,11 @@ internal static class ImmoNuxtState
                     : char.IsAsciiDigit(next) ? Key(Number()) : Identifier();
                 Expect(":");
                 map[key] = Value(scope);
-                if (Peek() == ',') position++;
+                if (Peek() == ',') _position++;
                 else if (Peek() != '}') throw new FormatException("Expected ',' or '}'.");
             }
 
-            position++;
+            _position++;
             return map;
         }
 
@@ -304,24 +304,24 @@ internal static class ImmoNuxtState
             while (Peek() != ']')
             {
                 list.Add(Value(scope));
-                if (Peek() == ',') position++;
+                if (Peek() == ',') _position++;
                 else if (Peek() != ']') throw new FormatException("Expected ',' or ']'.");
             }
 
-            position++;
+            _position++;
             return list;
         }
 
         private object Number()
         {
             Peek();
-            int start = position;
-            if (position < text.Length && text[position] is '-' or '+') position++;
-            while (position < text.Length && (char.IsAsciiDigit(text[position]) || text[position] is '.' or 'e' or 'E'
-                || text[position] is '+' or '-' && text[position - 1] is 'e' or 'E'))
-                position++;
+            int start = _position;
+            if (_position < text.Length && text[_position] is '-' or '+') _position++;
+            while (_position < text.Length && (char.IsAsciiDigit(text[_position]) || text[_position] is '.' or 'e' or 'E'
+                || text[_position] is '+' or '-' && text[_position - 1] is 'e' or 'E'))
+                _position++;
 
-            string literal = text[start..position];
+            string literal = text[start.._position];
             if (decimal.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number))
                 return number;
             if (double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out double wide))
@@ -331,11 +331,11 @@ internal static class ImmoNuxtState
 
         private string String()
         {
-            char quote = text[position++];
+            char quote = text[_position++];
             var builder = new StringBuilder();
             while (true)
             {
-                char current = text[position++];
+                char current = text[_position++];
                 if (current == quote)
                     return builder.ToString();
                 if (current != '\\')
@@ -344,7 +344,7 @@ internal static class ImmoNuxtState
                     continue;
                 }
 
-                char escape = text[position++];
+                char escape = text[_position++];
                 switch (escape)
                 {
                     case 'n': builder.Append('\n'); break;
@@ -355,12 +355,12 @@ internal static class ImmoNuxtState
                     case 'v': builder.Append('\v'); break;
                     case '0': builder.Append('\0'); break;
                     case 'u':
-                        builder.Append((char)int.Parse(text.AsSpan(position, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
-                        position += 4;
+                        builder.Append((char)int.Parse(text.AsSpan(_position, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                        _position += 4;
                         break;
                     case 'x':
-                        builder.Append((char)int.Parse(text.AsSpan(position, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
-                        position += 2;
+                        builder.Append((char)int.Parse(text.AsSpan(_position, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                        _position += 2;
                         break;
                     case '\r' or '\n':
                         break;
@@ -374,14 +374,14 @@ internal static class ImmoNuxtState
         private string Identifier()
         {
             Peek();
-            int start = position;
-            while (position < text.Length && (char.IsAsciiLetterOrDigit(text[position]) || text[position] is '_' or '$'))
-                position++;
+            int start = _position;
+            while (_position < text.Length && (char.IsAsciiLetterOrDigit(text[_position]) || text[_position] is '_' or '$'))
+                _position++;
 
-            if (position == start || char.IsAsciiDigit(text[start]))
+            if (_position == start || char.IsAsciiDigit(text[start]))
                 throw new FormatException("Expected a name.");
 
-            return text[start..position];
+            return text[start.._position];
         }
 
         // Finds the brace that closes the function body, skipping string literals, so the arguments can be read first.
@@ -414,18 +414,18 @@ internal static class ImmoNuxtState
         private void Expect(string token)
         {
             Peek();
-            if (string.CompareOrdinal(text, position, token, 0, token.Length) != 0)
+            if (string.CompareOrdinal(text, _position, token, 0, token.Length) != 0)
                 throw new FormatException($"Expected '{token}'.");
 
-            position += token.Length;
+            _position += token.Length;
         }
 
         private char Peek()
         {
-            while (position < text.Length && char.IsWhiteSpace(text[position]))
-                position++;
+            while (_position < text.Length && char.IsWhiteSpace(text[_position]))
+                _position++;
 
-            return position < text.Length ? text[position] : '\0';
+            return _position < text.Length ? text[_position] : '\0';
         }
     }
 }

@@ -133,15 +133,15 @@ public sealed class ReaderLanguageTests
     /// <summary>Runs the callbacks a server runs before it sends the headers.</summary>
     private sealed class StartingResponse : HttpResponseFeature
     {
-        private readonly Stack<Func<Task>> callbacks = new();
+        private readonly Stack<Func<Task>> _callbacks = new();
 
         /// <inheritdoc />
-        public override void OnStarting(Func<object, Task> callback, object state) => callbacks.Push(() => callback(state));
+        public override void OnStarting(Func<object, Task> callback, object state) => _callbacks.Push(() => callback(state));
 
         /// <summary>Runs the callbacks, the last one added first.</summary>
         public async Task StartAsync()
         {
-            while (callbacks.TryPop(out var callback))
+            while (_callbacks.TryPop(out var callback))
                 await callback();
         }
     }

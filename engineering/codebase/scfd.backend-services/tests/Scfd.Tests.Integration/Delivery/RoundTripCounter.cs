@@ -6,28 +6,28 @@ namespace Scfd.Tests.Integration.Delivery;
 /// <remarks>It counts only what runs below its own activity, so tests running beside it add nothing.</remarks>
 internal sealed class RoundTripCounter : IDisposable
 {
-    private readonly Activity root = new Activity(nameof(RoundTripCounter)).Start();
-    private readonly ActivityListener listener;
-    private int count;
+    private readonly Activity _root = new Activity(nameof(RoundTripCounter)).Start();
+    private readonly ActivityListener _listener;
+    private int _count;
 
     internal RoundTripCounter()
     {
-        listener = new ActivityListener
+        _listener = new ActivityListener
         {
             ShouldListenTo = static source => source.Name == "Npgsql",
             Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.PropagationData,
-            ActivityStarted = activity => { if (activity.TraceId == root.TraceId) Interlocked.Increment(ref count); },
+            ActivityStarted = activity => { if (activity.TraceId == _root.TraceId) Interlocked.Increment(ref _count); },
         };
-        ActivitySource.AddActivityListener(listener);
+        ActivitySource.AddActivityListener(_listener);
     }
 
     /// <summary>Gets the round trips so far.</summary>
-    internal int Count => Volatile.Read(ref count);
+    internal int Count => Volatile.Read(ref _count);
 
     /// <inheritdoc />
     public void Dispose()
     {
-        listener.Dispose();
-        root.Dispose();
+        _listener.Dispose();
+        _root.Dispose();
     }
 }

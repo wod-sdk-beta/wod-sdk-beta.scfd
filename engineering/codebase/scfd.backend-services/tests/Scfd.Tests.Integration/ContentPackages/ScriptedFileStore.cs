@@ -7,10 +7,10 @@ namespace Scfd.Tests.Integration.ContentPackages;
 /// <summary>Counts the lookups of a Files store and answers its lookups, reads and restores as a test scripts.</summary>
 internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBroker
 {
-    private int lookups;
+    private int _lookups;
 
     /// <summary>Gets how many file lookups the sync made.</summary>
-    internal int Lookups => Volatile.Read(ref lookups);
+    internal int Lookups => Volatile.Read(ref _lookups);
 
     /// <summary>Gets or sets the answer a lookup gets instead of the store's own; null leaves the store to answer.</summary>
     internal Func<FileId, Result<FileModel>?>? Script { get; set; }
@@ -33,7 +33,7 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
     /// <inheritdoc />
     public async Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default)
     {
-        Interlocked.Increment(ref lookups);
+        Interlocked.Increment(ref _lookups);
         Called?.Invoke();
         if (IsSilent)
             await Task.Delay(Timeout.Infinite, cancellationToken);

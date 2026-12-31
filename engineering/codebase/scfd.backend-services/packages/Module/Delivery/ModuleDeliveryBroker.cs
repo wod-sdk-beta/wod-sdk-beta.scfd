@@ -37,7 +37,7 @@ internal sealed partial class ModuleDeliveryBroker(
     /// <summary>The least time between two marks of a reader that finds nothing new.</summary>
     private static readonly TimeSpan ReadMarkInterval = TimeSpan.FromMinutes(1);
 
-    private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
+    private readonly DeliveryPostFilters _postFilters = new(filters, logger, clock);
 
     /// <inheritdoc />
     public async Task<Result<SubscriptionModel>> SubscribeAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken = default)
@@ -51,7 +51,7 @@ internal sealed partial class ModuleDeliveryBroker(
         if (await ChannelRefusalAsync(connection, null, declaration, cancellationToken) is { } early) return early;
 
         // As for a selector change: the pool is judged before the posts lock, and under it only what moved meanwhile.
-        var judge = new ChannelJudge(connection, listingMaps, postFilters, declaration);
+        var judge = new ChannelJudge(connection, listingMaps, _postFilters, declaration);
         if (declaration.BackfillModeType != BackfillModeType.None)
         {
             await PostgresBackfillRepository.CreateAsync(connection, cancellationToken);

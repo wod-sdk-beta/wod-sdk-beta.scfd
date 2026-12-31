@@ -29,7 +29,7 @@ namespace Scfd.Tests.Integration.ContentPackages;
 /// <summary>The OLX and Afisha startup sync on Postgres: first run, replay, changes, returns and settings.</summary>
 public sealed class ContentPackageSyncTests
 {
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
     private const int RoutedOlxMembers = 917;
 
@@ -37,7 +37,7 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldInsertOlxAndAfishaWithSettingsAndOneCategoryPerOlxMember_OnTheFirstRun()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
 
         var summary = await host.SyncedAsync();
 
@@ -67,7 +67,7 @@ public sealed class ContentPackageSyncTests
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var package = PackageSamples.Package(
             [PackageSamples.Publisher("twice_publisher", "Twice")], [PackageSamples.Source("twice_site", "twice_publisher")]);
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock,
             configure: services => services.AddSingleton(package).AddSingleton(package));
 
         var summary = await host.SyncedAsync();
@@ -82,7 +82,7 @@ public sealed class ContentPackageSyncTests
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var binding = ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey), "olx_uz_categories");
         var repeated = OlxContentPackage.Declaration with { CategoryBindings = [binding, binding] };
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock,
             configure: services => services.AddSingleton(repeated));
 
         var summary = await host.SyncedAsync();
@@ -94,10 +94,10 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldWriteNothingAndKeepEveryRowColumnForColumn_WhenNothingChangedSinceTheLastRun()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         var first = await host.SyncedAsync();
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
 
         var replay = await host.SyncedAsync();
 
@@ -110,12 +110,12 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldUpdateOnlyThePublisher_WhenItsStoredNameDiffersFromTheDeclaredOne()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await host.SyncedAsync();
         await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_publishers SET name = 'Old OLX name' WHERE key = @key",
             ("key", OlxConstants.OrganizationKey));
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
 
         var summary = await host.SyncedAsync();
 
@@ -131,13 +131,13 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldUpdateOnlyTheCategoryRoute_WhenItsStoredRouteDiffersFromTheDeclaredOne()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await host.SyncedAsync();
         var id = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_source_categories ORDER BY id LIMIT 1");
         var route = await ContentStoreProbe.ScalarAsync<string>(connectionString, "SELECT route FROM scfd.content_source_categories WHERE id = @id", ("id", id));
         await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_source_categories SET route = '/stale-route/' WHERE id = @id", ("id", id));
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
 
         var summary = await host.SyncedAsync();
 
@@ -153,7 +153,7 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldKeepThePublisherInsertedByKeyAndUseItAsTheParentOfTheNewSource()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         var existing = RepositoryRows.Publisher(OlxConstants.OrganizationKey);
         await host.StorePublisherAsync(existing);
 
@@ -175,12 +175,12 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldUseAnUnchangedSourceAsTheParentOfANewCategory()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await host.SyncedAsync();
         var sourceId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey));
         await ContentStoreProbe.ExecuteAsync(connectionString, "DELETE FROM scfd.content_source_categories WHERE id = (SELECT id FROM scfd.content_source_categories ORDER BY id LIMIT 1)");
         var sourcesBefore = (await ContentStoreProbe.AllRowsAsync(connectionString)).Where(row => row.StartsWith("content_sources|")).ToArray();
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
 
         var summary = await host.SyncedAsync();
 
@@ -199,7 +199,7 @@ public sealed class ContentPackageSyncTests
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         SyncHost first;
-        await using (first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
+        await using (first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock))
             await first.SyncedAsync();
 
         var ids = await OlxIdsAsync(connectionString);
@@ -209,9 +209,9 @@ public sealed class ContentPackageSyncTests
         if (isSourceStale)
             await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_sources SET name = 'Stale name' WHERE key = @key", ("key", OlxConstants.SourceKey));
         var stale = await ContentStoreProbe.AllRowVersionsAsync(connectionString);
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
 
-        await using (var without = await SyncHost.StartAsync(connectionString, olx: false, afisha: true, clock, first.Parts.Files))
+        await using (var without = await SyncHost.StartAsync(connectionString, olx: false, afisha: true, _clock, first.Parts.Files))
         {
             await without.SyncedAsync();
 
@@ -219,8 +219,8 @@ public sealed class ContentPackageSyncTests
             (await ContentStoreProbe.AllRowVersionsAsync(connectionString)).Should().Contain(stale, "no row of the absent package is written");
         }
 
-        clock.Advance(TimeSpan.FromHours(1));
-        await using var returned = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, first.Parts.Files);
+        _clock.Advance(TimeSpan.FromHours(1));
+        await using var returned = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock, first.Parts.Files);
 
         var summary = await returned.SyncedAsync();
 
@@ -229,7 +229,7 @@ public sealed class ContentPackageSyncTests
         (await OlxIdsAsync(connectionString)).Should().Be(ids, "both rows keep their ids");
         returned.Eligible.Ids.Should().Equal([sourceId]);
         var updated = await ContentStoreProbe.AllRowVersionsAsync(connectionString);
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
 
         var replay = await returned.SyncedAsync();
 
@@ -241,7 +241,7 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldSucceedWithoutFilesOrSql_AndPublishAnEmptySet_WhenNoPackageIsLoaded()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock);
         host.Eligible.Publish([Guid.CreateVersion7()]);
 
         var summary = await host.SyncedAsync();
@@ -257,8 +257,8 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldLeaveOneIdentityPerKey_WhenTwoSyncsRunInParallelOnOneDatabase()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var first = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
-        await using var second = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock, first.Parts.Files);
+        await using var first = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
+        await using var second = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock, first.Parts.Files);
 
         var summaries = await Task.WhenAll(first.SyncedAsync(), second.SyncedAsync());
 
@@ -277,13 +277,13 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldSeedSettingsOnlyForInsertedSources_AndKeepWhatAnOperatorSet()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await host.SyncedAsync();
         var afishaId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", AfishaContentPackage.SourceKey));
         (await host.RunAsync<IContentSourceSettingsRepository, Result>(repository =>
-            repository.UpdateModelProcessingModeAsync(afishaId, ModelProcessingModeType.Manual, clock.GetUtcNow()))).IsSuccess.Should().BeTrue();
+            repository.UpdateModelProcessingModeAsync(afishaId, ModelProcessingModeType.Manual, _clock.GetUtcNow()))).IsSuccess.Should().BeTrue();
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
 
         await host.SyncedAsync();
 
@@ -296,7 +296,7 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldStoreSettingsWithoutResolvingTheHostsDataSession()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, configure: services =>
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock, configure: services =>
             services.AddScoped<IDataSession>(_ => throw new InvalidOperationException("The host session serves another database.")));
 
         await host.SyncedAsync();
@@ -315,7 +315,7 @@ public sealed class ContentPackageSyncTests
     public async Task Settings_ShouldCompareStoredValuesAndAvoidCycles_WhenBothNavigationsAreLoaded()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock);
         await host.SyncedAsync();
         await using var scope = host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
@@ -340,10 +340,10 @@ public sealed class ContentPackageSyncTests
     {
         var key = new ContentSourceKey("moved_site");
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using (var first = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+        await using (var first = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock,
             configure: services => services.AddSingleton(MovedPackage(ContentSourceCategoryBinding.Of<RoutedCategoryType>(key, "moved_categories")))))
             await first.SyncedAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock,
             configure: services => services.AddSingleton(MovedPackage(ContentSourceCategoryBinding.Of<MovedCategoryType>(key, "moved_categories"))));
 
         var summary = await host.SyncedAsync();
@@ -360,10 +360,10 @@ public sealed class ContentPackageSyncTests
     {
         var key = new ContentSourceKey("moved_site");
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using (var first = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+        await using (var first = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock,
             configure: services => services.AddSingleton(MovedPackage(ContentSourceCategoryBinding.Of<RoutedCategoryType>(key, "moved_categories")))))
             await first.SyncedAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock,
             configure: services => services.AddSingleton(MovedPackage(ContentSourceCategoryBinding.Of<MovedCategoryType>(key, "other_categories"))));
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
 
@@ -380,7 +380,7 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldRecordTheCategorySetOnce_WhenStoredRowsHoldNone()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock);
         await host.SyncedAsync();
         await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_source_categories SET category_set_key = NULL");
 
@@ -399,7 +399,7 @@ public sealed class ContentPackageSyncTests
     {
         var binding = ContentSourceCategoryBinding.Of<AliasedCategoryType>(new ContentSourceKey("alias_site"), "alias_categories");
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock,
             configure: services => services.AddSingleton(MovedPackage(binding)));
 
         var summary = await host.SyncedAsync();
@@ -420,7 +420,7 @@ public sealed class ContentPackageSyncTests
     {
         var binding = ContentSourceCategoryBinding.Of<PartlyRoutedCategoryType>(new ContentSourceKey("partly_site"), "partly_categories");
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock,
             configure: services => services.AddSingleton(MovedPackage(binding)));
 
         var summary = await host.SyncedAsync();

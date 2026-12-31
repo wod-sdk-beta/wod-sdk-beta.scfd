@@ -18,8 +18,8 @@ namespace Scfd.Tests.Unit.Registration;
 /// <summary>The publisher list in the reader's language: a stored translation, else the English text.</summary>
 public sealed class ContentPublisherTextsTests
 {
-    private readonly FakeRegistrationBroker registry = new(SystemUtcClock.Instance);
-    private readonly MemoryContentPublisherTextRepository texts = new();
+    private readonly FakeRegistrationBroker _registry = new(SystemUtcClock.Instance);
+    private readonly MemoryContentPublisherTextRepository _texts = new();
 
     [Theory]
     [InlineData(null, false)]
@@ -28,10 +28,10 @@ public sealed class ContentPublisherTextsTests
     [InlineData("uz", false)]
     public async Task GetAllContentPublishers_ShouldAnswerTheReadersText_WhenOneIsStored(string? culture, bool isTranslated)
     {
-        await registry.PublisherKeyAsync("market.example");
-        await registry.PublisherKeyAsync("fair.example");
-        var english = (await registry.GetAllContentPublishersAsync()).ValueOrThrow();
-        texts.Rows.Add(new ContentPublisherTextModel(english[0].Id, "ru", "Рынок."));
+        await _registry.PublisherKeyAsync("market.example");
+        await _registry.PublisherKeyAsync("fair.example");
+        var english = (await _registry.GetAllContentPublishersAsync()).ValueOrThrow();
+        _texts.Rows.Add(new ContentPublisherTextModel(english[0].Id, "ru", "Рынок."));
 
         var listed = await GetAllAsync(culture);
 
@@ -41,7 +41,7 @@ public sealed class ContentPublisherTextsTests
 
     private async Task<IReadOnlyList<ContentPublisherDto>> GetAllAsync(string? culture)
     {
-        var handler = new ContentSourcesRequestHandler(registry, new ContentSourceCapabilitiesResolver(new SourceReaders([])), texts);
+        var handler = new ContentSourcesRequestHandler(_registry, new ContentSourceCapabilitiesResolver(new SourceReaders([])), _texts);
         var query = new ContentPublisherGetAllQuery(new Caller(IsOperator: true, TenantId: null), culture is null ? null : new CultureInfo(culture));
 
         return (await handler.HandleAsync(query, CancellationToken.None))

@@ -1114,7 +1114,7 @@ public sealed partial class ContentSourceAssetsTests
         public List<UploadSpec> LogoUploads { get; } = [];
         public List<string> RequestedPresets { get; } = [];
         public bool IsDeclining { get; set; }
-        private readonly Dictionary<FileId, byte[]> content = [];
+        private readonly Dictionary<FileId, byte[]> _content = [];
         public async Task<Result<FileModel>> UploadAsync(
             Stream stream,
             UploadSpec spec,
@@ -1126,7 +1126,7 @@ public sealed partial class ContentSourceAssetsTests
             using var bytes = new MemoryStream();
             await stream.CopyToAsync(bytes, cancellationToken);
             var id = new FileId(Guid.NewGuid());
-            content[id] = bytes.ToArray();
+            _content[id] = bytes.ToArray();
             if (spec.IdempotencyKey?.StartsWith("eca:content-publisher-logo:", StringComparison.Ordinal) == true)
                 LogoUploads.Add(spec);
             else
@@ -1134,7 +1134,7 @@ public sealed partial class ContentSourceAssetsTests
             return Result<FileModel>.Ok(new FileModel
             {
                 Id = id, TenantId = "fixture", Name = spec.Name, ContentType = spec.ContentType!, Kind = FileKind.Image,
-                Size = bytes.Length, Sha256 = Convert.ToHexStringLower(SHA256.HashData(content[id])), Visibility = spec.Visibility,
+                Size = bytes.Length, Sha256 = Convert.ToHexStringLower(SHA256.HashData(_content[id])), Visibility = spec.Visibility,
                 State = FileState.Ready, CreatedAtUtc = DateTimeOffset.UtcNow,
             });
         }
@@ -1142,7 +1142,7 @@ public sealed partial class ContentSourceAssetsTests
             FileId id,
             ByteRange? range = null,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<FileContent>.Ok(new FileContent(new MemoryStream(content[id]), "image/png", content[id].Length, content[id].Length, null)));
+            Task.FromResult(Result<FileContent>.Ok(new FileContent(new MemoryStream(_content[id]), "image/png", _content[id].Length, _content[id].Length, null)));
         public Task<Result<FileContent>> OpenImageAsync(
             FileId id,
             string preset,

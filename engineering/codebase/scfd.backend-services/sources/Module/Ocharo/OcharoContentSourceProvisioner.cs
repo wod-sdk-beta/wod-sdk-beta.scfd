@@ -26,15 +26,15 @@ public sealed class OcharoContentSourceProvisioner
 {
     private static readonly SemaphoreSlim SetupGate = new(1, 1);
 
-    private readonly IRegistrationBroker registry;
-    private readonly EligibleContentSources eligible;
-    private readonly IContentSourceModeService modes;
-    private readonly IPipelineScheduleService schedules;
-    private readonly IDeliveryBroker delivery;
-    private readonly IEnumerable<PipelinePlanDeclaration> plans;
-    private readonly IValidator<OcharoSetupRequest> setupValidator;
-    private readonly IContentSourceCatalogRecords? records;
-    private readonly OcharoRegisteredSources registered;
+    private readonly IRegistrationBroker _registry;
+    private readonly EligibleContentSources _eligible;
+    private readonly IContentSourceModeService _modes;
+    private readonly IPipelineScheduleService _schedules;
+    private readonly IDeliveryBroker _delivery;
+    private readonly IEnumerable<PipelinePlanDeclaration> _plans;
+    private readonly IValidator<OcharoSetupRequest> _setupValidator;
+    private readonly IContentSourceCatalogRecords? _records;
+    private readonly OcharoRegisteredSources _registered;
 
     /// <summary>Composes setup over the registry, the host's accepted sources, delivery and the catalog records.</summary>
     /// <param name="registry">The registry setup writes to.</param>
@@ -57,15 +57,15 @@ public sealed class OcharoContentSourceProvisioner
         IContentSourceCatalogRecords? records = null,
         OcharoRegisteredSources? registered = null)
     {
-        this.registry = registry;
-        this.eligible = eligible;
-        this.modes = modes;
-        this.schedules = schedules;
-        this.delivery = delivery;
-        this.plans = plans;
-        this.setupValidator = setupValidator;
-        this.records = records;
-        this.registered = registered ?? OcharoRegisteredSources.Current;
+        _registry = registry;
+        _eligible = eligible;
+        _modes = modes;
+        _schedules = schedules;
+        _delivery = delivery;
+        _plans = plans;
+        _setupValidator = setupValidator;
+        _records = records;
+        _registered = registered ?? OcharoRegisteredSources.Current;
     }
 
     /// <summary>Holds the slug of the tenant that owns Ocharo's sources by default.</summary>
@@ -89,7 +89,7 @@ public sealed class OcharoContentSourceProvisioner
         {
             ContentPublisherIds = contentPublisherIds, ShouldSetSelector = selector, ShouldResetSelector = selectorReset,
         };
-        if (setupValidator.Check(asked) is { } invalid)
+        if (_setupValidator.Check(asked) is { } invalid)
             return Result<OcharoSetup>.Fail(invalid);
         if (instagramHourly.HasValue && (contentPublisherIds is null || enableSchedules))
             return Result<OcharoSetup>.Fail(OcharoErrorTexts.InstagramCadenceConflict.ToError(AppErrorType.Validation));
@@ -97,13 +97,13 @@ public sealed class OcharoContentSourceProvisioner
         OcharoContentSourceRegistry catalog = OcharoContentSourceRegistry.Current;
         var selection = contentPublisherIds?.ToHashSet(StringComparer.Ordinal);
 
-        var routes = catalog.RegisteredRoutes(includeInstagram || instagramHourly.HasValue, selection, registered)
+        var routes = catalog.RegisteredRoutes(includeInstagram || instagramHourly.HasValue, selection, _registered)
             .Where(route => instagramHourly is null || route.Profile.PlatformInstanceType == PlatformInstanceType.Instagram).ToArray();
         List<string> skipped = [];
-        if (selection is null && records is not null && recordCatalog)
+        if (selection is null && _records is not null && recordCatalog)
         {
             // A setup that names no publisher never turns an entry the operator deliberately turned off back on.
-            var off = await records.OffKeysAsync(cancellationToken);
+            var off = await _records.OffKeysAsync(cancellationToken);
             var held = routes.Where(route => off.Contains(OcharoContentSourceCatalog.EntryKey(route.ContentPublisher.Id))).ToArray();
             foreach (var key in held.Select(route => OcharoContentSourceCatalog.EntryKey(route.ContentPublisher.Id)).Distinct(StringComparer.Ordinal))
                 skipped.Add(key);
@@ -123,25 +123,25 @@ public sealed class OcharoContentSourceProvisioner
         try
         {
             // A source this host did not accept stops setup before it writes anything.
-            var stored = Value(await registry.GetAllContentSourcesAsync(cancellationToken));
-            var pipelines = Value(await registry.GetAllPipelinesAsync(cancellationToken)).ToList();
+            var stored = Value(await _registry.GetAllContentSourcesAsync(cancellationToken));
+            var pipelines = Value(await _registry.GetAllPipelinesAsync(cancellationToken)).ToList();
             foreach (var route in routes.Where(route => SpecOf(route) is not null))
             {
-                var accepted = Value(AcceptedContentSources.Find(stored, SpecOf(route)!.Key, eligible));
+                var accepted = Value(AcceptedContentSources.Find(stored, SpecOf(route)!.Key, _eligible));
                 if (route.Channel.TargetKey is { } target && SetupLookup.Pipeline(pipelines, accepted.Id, target, route.Channel.PipelineUrl) is null)
                     return Result<OcharoSetup>.Fail(SetupLookup.NotPlanned(accepted.Key, target));
             }
 
-            var tenants = Value(await registry.GetAllTenantsAsync(cancellationToken));
-            TenantModel tenant = tenants.SingleOrDefault(item => item.Slug == tenantSlug) ?? Value(await registry.RegisterTenantAsync(
+            var tenants = Value(await _registry.GetAllTenantsAsync(cancellationToken));
+            TenantModel tenant = tenants.SingleOrDefault(item => item.Slug == tenantSlug) ?? Value(await _registry.RegisterTenantAsync(
                 new()
                 {
                     Slug = tenantSlug, Name = tenantSlug == DefaultTenantSlug ? "Ocharo events" : "Ocharo events · " + tenantSlug,
                     IsPlatformCredentialsAllowed = false,
                 }, cancellationToken));
 
-            var sources = Value(await registry.GetAllContentSourcesAsync(cancellationToken)).ToList();
-            var subscriptions = Value(await delivery.GetAllSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
+            var sources = Value(await _registry.GetAllContentSourcesAsync(cancellationToken)).ToList();
+            var subscriptions = Value(await _delivery.GetAllSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
             var rows = new List<OcharoContentSourceRegistration>();
             foreach (var (publisher, channel, profile) in routes)
             {
@@ -155,22 +155,22 @@ public sealed class OcharoContentSourceProvisioner
                         : OcharoErrorTexts.TelegramSeedInvalid.ToError(AppErrorType.Validation, [("url", $"https://{TelegramConstants.Host}/s/{{username}}")]));
 
                 var spec = SpecOf(publisher, channel, profile, address);
-                ContentSourceModel source = Value(AcceptedContentSources.Find(sources, spec.Key, eligible));
+                ContentSourceModel source = Value(AcceptedContentSources.Find(sources, spec.Key, _eligible));
 
                 if (source.RobotsPolicyType != RobotsPolicyType.Obey)
                     return Result<OcharoSetup>.Fail(OcharoErrorTexts.SourcePostureDiffers.ToError(AppErrorType.Conflict));
 
                 if (modelProcessing is { } mode && source.ModelProcessingModeType != mode)
                 {
-                    Require(await modes.UpdateModelProcessingModeAsync(source.Id, mode, cancellationToken));
+                    Require(await _modes.UpdateModelProcessingModeAsync(source.Id, mode, cancellationToken));
                     int modeIndex = sources.IndexOf(source);
-                    source = Value(await registry.GetContentSourceAsync(source.Id, cancellationToken));
+                    source = Value(await _registry.GetContentSourceAsync(source.Id, cancellationToken));
                     sources[modeIndex] = source;
                 }
 
                 PipelineModel? pipeline = SetupLookup.Pipeline(pipelines, source.Id, channel.TargetKey, seed);
                 // The startup sync wrote a planned pipeline with its values; setup only turns its schedules on.
-                var cadence = pipeline?.TargetKey is not null ? ScheduleProvisioning.Planned(pipeline, source.Key, plans) :
+                var cadence = pipeline?.TargetKey is not null ? ScheduleProvisioning.Planned(pipeline, source.Key, _plans) :
                 [
                     instagramHourly is { } hourly ? InstagramCapture(publisher, channel, hourly) : profile.Cadence.Declare(enableSchedules && !instagram),
                 ];
@@ -179,8 +179,8 @@ public sealed class OcharoContentSourceProvisioner
                 if (pipeline is not null && instagramHourly is { } instagramEnabled)
                 {
                     // This asks for a cadence and a limit, not a switch alone, so it writes over the pipeline as it is now.
-                    pipeline = Value(await registry.GetPipelineAsync(pipeline.Id, cancellationToken));
-                    pipeline = Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
+                    pipeline = Value(await _registry.GetPipelineAsync(pipeline.Id, cancellationToken));
+                    pipeline = Value(await _registry.UpdatePipelineAsync(pipeline.Id, new()
                     {
                         Name = pipeline.Name, Scope = pipeline.Scope,
                         Schedules = InstagramSchedules(pipeline, cadence[0]),
@@ -191,13 +191,13 @@ public sealed class OcharoContentSourceProvisioner
                 else if (pipeline is not null && enableSchedules)
                 {
                     // An operator or a newer plan may have written the pipeline since setup read it, so it is read again.
-                    Require(await schedules.TurnOnAsync(pipeline.Id, cadence, cancellationToken));
-                    pipeline = Value(await registry.GetPipelineAsync(pipeline.Id, cancellationToken));
+                    Require(await _schedules.TurnOnAsync(pipeline.Id, cadence, cancellationToken));
+                    pipeline = Value(await _registry.GetPipelineAsync(pipeline.Id, cancellationToken));
                     pipelines[pipelines.FindIndex(item => item.Id == pipeline.Id)] = pipeline;
                 }
                 if (pipeline is null)
                 {
-                    pipeline = Value(await registry.DeclarePipelineAsync(new()
+                    pipeline = Value(await _registry.DeclarePipelineAsync(new()
                     {
                         ContentSourceId = source.Id, Scope = new() { Url = seed },
                         Name = profile.Name + (instagram ? " · @" + uri.AbsolutePath.Trim('/')
@@ -225,7 +225,7 @@ public sealed class OcharoContentSourceProvisioner
                     };
                     if (channel.EventFamily is { } family)
                         context["eventFamily"] = family;
-                    subscription = Value(await delivery.SubscribeAsync(new()
+                    subscription = Value(await _delivery.SubscribeAsync(new()
                     {
                         TenantId = tenant.Id, PipelineId = pipeline.Id,
                         FilterKey = OcharoFashionFilter.FilterKey, Schema = PostEnvelopeConstants.EventSchema,
@@ -240,9 +240,9 @@ public sealed class OcharoContentSourceProvisioner
                     SchedulesLeftOff = enableSchedules ? ScheduleProvisioning.LeftOff(pipeline, cadence) : [],
                 });
             }
-            if (records is not null && recordCatalog)
+            if (_records is not null && recordCatalog)
                 foreach (var entry in rows.GroupBy(row => row.ContentPublisherId, StringComparer.Ordinal))
-                    await records.RecordSetUpAsync(OcharoContentSourceCatalog.EntryKey(entry.Key), [.. entry.Select(row => row.ContentSourceId).Distinct()],
+                    await _records.RecordSetUpAsync(OcharoContentSourceCatalog.EntryKey(entry.Key), [.. entry.Select(row => row.ContentSourceId).Distinct()],
                         overrideOff: selection is not null, cancellationToken);
             SubscriptionModel? selected = selector ? await EnsureSelectorAsync(tenant, subscriptions, selectorReset,
                 instagramHourly.HasValue ? selection : null, cancellationToken) : null;
@@ -293,12 +293,12 @@ public sealed class OcharoContentSourceProvisioner
         CancellationToken cancellationToken)
     {
         OcharoSelector file = OcharoSelector.Current;
-        var publishers = Value(await registry.GetAllContentPublishersAsync(cancellationToken));
+        var publishers = Value(await _registry.GetAllContentPublishersAsync(cancellationToken));
         SubscriptionSelector resolved = Value(file.Resolve(publishers));
         SubscriptionModel? existing = SetupLookup.Subscription(subscriptions, item => item.Type == SubscriptionType.Selector && item.Name == file.Name);
 
         if (existing is null)
-            return Value(await delivery.SubscribeAsync(new()
+            return Value(await _delivery.SubscribeAsync(new()
             {
                 TenantId = tenant.Id, Name = file.Name, Selector = resolved, Schema = file.Schema,
                 Context = file.Context, BackfillModeType = BackfillModeType.Live,
@@ -307,7 +307,7 @@ public sealed class OcharoContentSourceProvisioner
         if (existing.Status == SubscriptionStatus.Archived)
             return existing;
         if (reset)
-            return Value(await delivery.SetSelectorAsync(existing.Id,
+            return Value(await _delivery.SetSelectorAsync(existing.Id,
                 new() { Selector = resolved, UpdatedBy = "ocharo setup" }, cancellationToken)).Subscription;
         if (extendPublishers is null || existing.Selector is not { ContentSources.Include.Count: > 0 } selector)
             return existing;
@@ -321,7 +321,7 @@ public sealed class OcharoContentSourceProvisioner
 
         var updated = selector with { ContentSources = selector.ContentSources with { Include = [.. selector.ContentSources.Include, .. newPublishers] } };
 
-        return Value(await delivery.SetSelectorAsync(existing.Id,
+        return Value(await _delivery.SetSelectorAsync(existing.Id,
             new() { Selector = updated, UpdatedBy = "ocharo setup" }, cancellationToken)).Subscription;
     }
 
@@ -332,7 +332,7 @@ public sealed class OcharoContentSourceProvisioner
         string tenantSlug = DefaultTenantSlug,
         CancellationToken cancellationToken = default)
     {
-        if (setupValidator.Check(new OcharoSetupRequest { ContentPublisherIds = contentPublisherIds }) is { } invalid)
+        if (_setupValidator.Check(new OcharoSetupRequest { ContentPublisherIds = contentPublisherIds }) is { } invalid)
             return Result<OcharoStatus>.Fail(invalid);
 
         OcharoContentSourceRegistry catalog = OcharoContentSourceRegistry.Current;
@@ -340,13 +340,13 @@ public sealed class OcharoContentSourceProvisioner
 
         try
         {
-            TenantModel? tenant = Value(await registry.GetAllTenantsAsync(cancellationToken)).SingleOrDefault(item => item.Slug == tenantSlug);
+            TenantModel? tenant = Value(await _registry.GetAllTenantsAsync(cancellationToken)).SingleOrDefault(item => item.Slug == tenantSlug);
 
             if (tenant is null)
                 return Result<OcharoStatus>.Fail(OcharoErrorTexts.TenantMissing.ToError(AppErrorType.NotFound, [("slug", tenantSlug)]));
 
-            var sources = Value(await registry.GetAllContentSourcesAsync(cancellationToken));
-            var pipelines = Value(await registry.GetAllPipelinesAsync(cancellationToken));
+            var sources = Value(await _registry.GetAllContentSourcesAsync(cancellationToken));
+            var pipelines = Value(await _registry.GetAllPipelinesAsync(cancellationToken));
             var routes = catalog.Routes(includeInstagram: true,
                 selection ?? catalog.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal));
             var channels = routes
@@ -360,7 +360,7 @@ public sealed class OcharoContentSourceProvisioner
                 .Where(row => selection is not null || row.Setup == "default" || row.Status.Pipeline is not null)
                 .Select(row => row.Status)
                 .ToList();
-            var subscriptions = Value(await delivery.GetAllSubscriptionsAsync(tenant.Id, cancellationToken));
+            var subscriptions = Value(await _delivery.GetAllSubscriptionsAsync(tenant.Id, cancellationToken));
             return Result<OcharoStatus>.Ok(new(tenant.Id, channels, [.. subscriptions.Where(item => item.Status != SubscriptionStatus.Archived)]));
         }
         catch (ProvisioningFailure failure) { return Result<OcharoStatus>.Fail(failure.Error); }

@@ -14,16 +14,16 @@ namespace Scfd.Tests.Conformance.Sources;
 public sealed class ModuleContentSourceDirectoryConformanceTests(PostModuleFixture fixture)
     : ContentSourceDirectoryBrokerConformance, IClassFixture<PostModuleFixture>, IDisposable
 {
-    private readonly IServiceScope scope = fixture.Services.CreateScope();
+    private readonly IServiceScope _scope = fixture.Services.CreateScope();
 
-    protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
-    protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
-    protected override IContentSourceDirectoryBroker Broker => scope.ServiceProvider.GetRequiredService<IContentSourceDirectoryBroker>();
+    protected override IRegistrationBroker Registry => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(_scope.ServiceProvider);
+    protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
+    protected override IContentSourceDirectoryBroker Broker => _scope.ServiceProvider.GetRequiredService<IContentSourceDirectoryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task TurnOffCatalogEntryAsync(ContentSourceModel source) => CatalogEntrySeedWriter.TurnOffAsync(fixture.ConnectionString, source.Id);
 
-    public void Dispose() => scope.Dispose();
+    public void Dispose() => _scope.Dispose();
 }
 
 /// <summary>Runs the same conformance through the HTTP broker.</summary>

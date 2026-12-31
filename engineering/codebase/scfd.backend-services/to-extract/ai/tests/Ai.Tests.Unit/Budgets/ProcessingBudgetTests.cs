@@ -646,17 +646,17 @@ public sealed class ProcessingBudgetTests
 
     private sealed class TestClock(DateTimeOffset now) : TimeProvider
     {
-        private DateTimeOffset current = now;
+        private DateTimeOffset _now = now;
 
-        public override DateTimeOffset GetUtcNow() => current;
+        public override DateTimeOffset GetUtcNow() => _now;
 
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
-        public override long GetTimestamp() => current.Ticks;
+        public override long GetTimestamp() => _now.Ticks;
 
-        internal void Advance(TimeSpan by) => current += by;
+        internal void Advance(TimeSpan by) => _now += by;
 
-        internal void SetUtcNow(DateTimeOffset value) => current = value;
+        internal void SetUtcNow(DateTimeOffset value) => _now = value;
     }
 
     private sealed class ReadOnlyGuard(BudgetStatus status) : IProcessingBudget
@@ -709,9 +709,9 @@ public sealed class ProcessingBudgetTests
 
     private sealed class FakeLog(params InferenceTotals[] totals) : IInferencesBroker
     {
-        private readonly List<InferenceTotalsQuery> queries = [];
-        private Exception? error;
-        private bool isRefusing;
+        private readonly List<InferenceTotalsQuery> _queries = [];
+        private Exception? _error;
+        private bool _isRefusing;
 
         internal IReadOnlyList<InferenceTotals> Totals { get; set; } = totals;
 
@@ -721,33 +721,33 @@ public sealed class ProcessingBudgetTests
         /// <summary>Gets the end of the reads the log refuses.</summary>
         internal DateTimeOffset? RefusedUntil { get; init; }
 
-        internal IReadOnlyList<InferenceTotalsQuery> Queries => queries;
+        internal IReadOnlyList<InferenceTotalsQuery> Queries => _queries;
 
         /// <summary>Makes every read fail: with an exception, or with a failed result.</summary>
         internal void Break(bool throws)
         {
-            error = throws ? new InvalidOperationException("The database is down.") : null;
-            isRefusing = !throws;
+            _error = throws ? new InvalidOperationException("The database is down.") : null;
+            _isRefusing = !throws;
         }
 
         /// <summary>Makes every read throw a cancellation.</summary>
-        internal void Cancel() => error = new OperationCanceledException();
+        internal void Cancel() => _error = new OperationCanceledException();
 
         /// <summary>Makes reads answer again.</summary>
         internal void Mend()
         {
-            error = null;
-            isRefusing = false;
+            _error = null;
+            _isRefusing = false;
         }
 
         public Task<Result<IReadOnlyList<InferenceTotals>>> TotalsAsync(InferenceTotalsQuery query, CancellationToken cancellationToken = default)
         {
-            queries.Add(query);
+            _queries.Add(query);
 
-            if (error is not null)
-                return Task.FromException<Result<IReadOnlyList<InferenceTotals>>>(error);
+            if (_error is not null)
+                return Task.FromException<Result<IReadOnlyList<InferenceTotals>>>(_error);
 
-            return Task.FromResult(isRefusing || query.ToUtc == RefusedUntil
+            return Task.FromResult(_isRefusing || query.ToUtc == RefusedUntil
                 ? Result<IReadOnlyList<InferenceTotals>>.Fail(AppErrorFactory.Conflict("The log is unavailable."))
                 : Result<IReadOnlyList<InferenceTotals>>.Ok(TotalsUntil.GetValueOrDefault(query.ToUtc, Totals)));
         }

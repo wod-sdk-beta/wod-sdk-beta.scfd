@@ -15,27 +15,27 @@ namespace Scfd.Tests.Conformance.Registration;
 /// <summary>Form 1: the contract's suite against the in-process module.</summary>
 public sealed class ModuleRegistrationConformanceTests : RegistrationBrokerConformance, IClassFixture<ModuleFixture>, IDisposable
 {
-    private readonly ModuleFixture fixture;
-    private readonly AsyncServiceScope scope;
+    private readonly ModuleFixture _fixture;
+    private readonly AsyncServiceScope _scope;
 
     public ModuleRegistrationConformanceTests(ModuleFixture fixture)
     {
-        this.fixture = fixture;
-        scope = fixture.Services.CreateAsyncScope();
+        _fixture = fixture;
+        _scope = fixture.Services.CreateAsyncScope();
     }
 
-    protected override IRegistrationBroker Broker => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
+    protected override IRegistrationBroker Broker => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(_scope.ServiceProvider);
 
-    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
+    protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
 
-    public void Dispose() => scope.Dispose();
+    public void Dispose() => _scope.Dispose();
 
     protected override async Task SetNextDueAsync(
         Guid pipelineId,
         WorkType kind,
         DateTimeOffset due) =>
-        (await ScheduleDue.WriteAsync(fixture.ConnectionString, pipelineId, kind, due)).Should().BeTrue();
+        (await ScheduleDue.WriteAsync(_fixture.ConnectionString, pipelineId, kind, due)).Should().BeTrue();
 }
 
 /// <summary>Forms 2 and 3: the contract's suite through the HTTP client against the service host.</summary>

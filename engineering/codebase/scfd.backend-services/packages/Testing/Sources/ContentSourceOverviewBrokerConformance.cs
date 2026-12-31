@@ -1183,7 +1183,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         return new Context(tenant.Id, await ContentSourceAsync("a-" + Unique() + ".example"));
     }
 
-    private readonly List<Guid> ownContentSources = [];
+    private readonly List<Guid> _ownContentSources = [];
 
     private async Task<ContentSourceModel> ContentSourceAsync(
         string handle,
@@ -1198,12 +1198,12 @@ public abstract class ContentSourceOverviewBrokerConformance
                 Name = name ?? handle,
             },
         })).ValueOrThrow();
-        ownContentSources.Add(source.Id);
+        _ownContentSources.Add(source.Id);
         return source;
     }
 
     /// <summary>The overviews of this case's own sources: the shared pool holds the other cases' sources too.</summary>
-    private List<ContentSourceOverviewModel> Own(Result<IReadOnlyList<ContentSourceOverviewModel>> result) => result.ValueOrThrow().Where(overview => ownContentSources.Contains(overview.ContentSourceId)).ToList();
+    private List<ContentSourceOverviewModel> Own(Result<IReadOnlyList<ContentSourceOverviewModel>> result) => result.ValueOrThrow().Where(overview => _ownContentSources.Contains(overview.ContentSourceId)).ToList();
 
     private async Task<PipelineModel> PipelineAsync(Context context) => (await Registry.DeclarePipelineAsync(new PipelineDeclaration
     {

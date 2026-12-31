@@ -14,7 +14,7 @@ internal sealed class AfishaSection : CollectedSection
 
     private const string Exhibitions = "https://www.afisha.uz/ru/exhibitions";
 
-    private readonly OcharoSetup setup;
+    private readonly OcharoSetup _setup;
 
     private AfishaSection(
         SetupHost host,
@@ -23,7 +23,7 @@ internal sealed class AfishaSection : CollectedSection
         OcharoContentSourceRegistration route)
         : base(host, origin, route.PipelineId, route.SubscriptionId)
     {
-        this.setup = setup;
+        _setup = setup;
         Listing = route.Seed;
     }
 
@@ -31,7 +31,7 @@ internal sealed class AfishaSection : CollectedSection
     internal override string Listing { get; }
 
     /// <inheritdoc />
-    internal override CollectedSection Neighbour => new AfishaSection(Host, Origin, setup, Route(setup, Exhibitions));
+    internal override CollectedSection Neighbour => new AfishaSection(Host, Origin, _setup, Route(_setup, Exhibitions));
 
     /// <summary>Boots a host with the event sources and returns the fashion section of Ocharo's setup.</summary>
     internal static async Task<AfishaSection> StartAsync()

@@ -16,13 +16,13 @@ internal sealed class ConsoleFixtureCatalog : IContentSourceCatalog
 {
     private const string Events = "fixtures.events";
     private const string Listings = "fixtures.listings";
-    private readonly List<CatalogContentSourceLink> links = [];
+    private readonly List<CatalogContentSourceLink> _links = [];
 
     /// <inheritdoc />
     public string Key => "fixtures";
 
     /// <summary>Names the stored sources of the two entries.</summary>
-    public void Link(Guid events, Guid listings) => links.AddRange([new(Events, events), new(Listings, listings)]);
+    public void Link(Guid events, Guid listings) => _links.AddRange([new(Events, events), new(Listings, listings)]);
 
     /// <inheritdoc />
     public IReadOnlyList<CatalogEntry> Entries() =>
@@ -33,11 +33,11 @@ internal sealed class ConsoleFixtureCatalog : IContentSourceCatalog
 
     /// <inheritdoc />
     public Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<CatalogSetUp>.Ok(new CatalogSetUp([.. links.Where(link => link.EntryKey == entryKey).Select(link => link.ContentSourceId)])));
+        Task.FromResult(Result<CatalogSetUp>.Ok(new CatalogSetUp([.. _links.Where(link => link.EntryKey == entryKey).Select(link => link.ContentSourceId)])));
 
     /// <inheritdoc />
     public Task<IReadOnlyList<CatalogContentSourceLink>> FindContentSourcesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<CatalogContentSourceLink>>(links);
+        Task.FromResult<IReadOnlyList<CatalogContentSourceLink>>(_links);
 
     private CatalogEntry Entry(
         string key,

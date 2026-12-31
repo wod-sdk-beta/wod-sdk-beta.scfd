@@ -17,7 +17,7 @@ public sealed class ContentPackageSyncHostsTests
 {
     private static readonly ScheduleDeclaration Hourly = new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) };
 
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public async Task Hosts_ShouldScheduleAndClaimOnlyTheirOwnSourcesWork_AndLeaveTheOthersRowsUntouched()
@@ -38,9 +38,9 @@ public sealed class ContentPackageSyncHostsTests
         await StartRunAsync(alpha, alphaPipeline);
         (await ClaimAllAsync(alpha)).Should().ContainSingle();
         await StartRunAsync(beta, betaPipeline);
-        clock.Advance(TimeSpan.FromHours(2));
+        _clock.Advance(TimeSpan.FromHours(2));
         await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.schedules SET next_due_at = @due",
-            ("due", clock.GetUtcNow().AddMinutes(-30)));
+            ("due", _clock.GetUtcNow().AddMinutes(-30)));
         var alphaWork = await RowsOfAsync(connectionString, alphaPipeline, alphaSource);
         var betaWork = await RowsOfAsync(connectionString, betaPipeline, betaSource);
 
@@ -108,7 +108,7 @@ public sealed class ContentPackageSyncHostsTests
     }
 
     private Task<SyncHost> StartAsync(string connectionString, string name) =>
-        SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, configure: services =>
+        SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock, configure: services =>
         {
             services.AddScfdFetching();
             services.AddScfdReaders().BindGenericReaders(ContentSourceReadMethod.Page);

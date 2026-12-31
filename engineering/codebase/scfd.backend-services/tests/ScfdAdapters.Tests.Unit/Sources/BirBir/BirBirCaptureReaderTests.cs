@@ -10,7 +10,7 @@ namespace ScfdAdapters.Tests.Unit.Sources.BirBir;
 public sealed class BirBirCaptureReaderTests
 {
     private const string Apartment = "https://birbir.uz/uz/toshkent/cat/kochmas-mulk/ijara/kvartiralar/o/fixture-1842";
-    private readonly BirBirCaptureReader reader = new();
+    private readonly BirBirCaptureReader _reader = new();
 
     [Fact]
     public void TypeInitializer_ShouldNotExist_SoAHostWithoutZoneDataFailsOnlyWhereADateNeedsTheZone() =>
@@ -19,7 +19,7 @@ public sealed class BirBirCaptureReaderTests
     [Fact]
     public async Task Read_ShouldInterpretUzbekStructuredFieldsAndKeepUnconfirmedValuesEmpty()
     {
-        var result = await reader.ReadAsync(Document("1842"));
+        var result = await _reader.ReadAsync(Document("1842"));
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
         var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
 
@@ -41,7 +41,7 @@ public sealed class BirBirCaptureReaderTests
     [InlineData("")]
     public async Task Read_ShouldRejectAnUnrelatedProduct(string sku)
     {
-        var result = await reader.ReadAsync(Document(sku));
+        var result = await _reader.ReadAsync(Document(sku));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -50,7 +50,7 @@ public sealed class BirBirCaptureReaderTests
     public async Task Read_ShouldKeepEveryPublishedGalleryPhoto()
     {
         var photos = Enumerable.Range(1, 32).Select(index => $"https://img.birbir.uz/gallery/photo-{index}.jpg").ToArray();
-        var result = await reader.ReadAsync(Document("1842", [.. photos, photos[0], "https://other.test/photo.jpg"]));
+        var result = await _reader.ReadAsync(Document("1842", [.. photos, photos[0], "https://other.test/photo.jpg"]));
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
 
         capture.Media.Select(photo => photo.Url).Should().Equal(photos);

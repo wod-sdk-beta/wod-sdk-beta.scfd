@@ -37,7 +37,7 @@ internal sealed partial class PostTagsBroker(
 {
     private const int LatencySample = 1000;
 
-    private (IReadOnlySet<string> Keys, string Rendered)? taxonomy;
+    private (IReadOnlySet<string> Keys, string Rendered)? _taxonomy;
 
     /// <inheritdoc />
     public async Task<Result<PostTagsRunModel>> RunAsync(
@@ -261,14 +261,14 @@ internal sealed partial class PostTagsBroker(
         if (!IsCompatible(useCase))
             return CallResult.Unavailable(AiFailureReasonType.UseCaseIncompatible);
 
-        taxonomy ??= await PostgresPostTagsRepository.ReadTaxonomyAsync(dataSource, ct);
+        _taxonomy ??= await PostgresPostTagsRepository.ReadTaxonomyAsync(dataSource, ct);
         var post = subject.Post;
         var request = new AiRunRequest
         {
             UseCase = PostTagsConstants.UseCase,
             Subject = $"{PostTagsConstants.SubjectPrefix}{post.Id:D}@{post.Revision}",
             Version = settings.PromptVersion,
-            Variables = PostTagsContent.Variables(post.Base, SourceCategory(subject), taxonomy.Value.Rendered, settings.MaxTextChars,
+            Variables = PostTagsContent.Variables(post.Base, SourceCategory(subject), _taxonomy.Value.Rendered, settings.MaxTextChars,
                 post.FirstSeenAtUtc),
             // The answer's parse maps an out-of-list value to its fallback and flags it (AnswerNormalizer).
             CheckEnums = false,
@@ -285,7 +285,7 @@ internal sealed partial class PostTagsBroker(
             async () => claim is null || await RenewAsync(claim, ct), ct);
         reservation.Settle(asked.CostMicroUsd);
 
-        return Read(asked, taxonomy.Value.Keys);
+        return Read(asked, _taxonomy.Value.Keys);
     }
 
     private static CallResult Read(ModelRoutesResult asked, IReadOnlySet<string> nodes)

@@ -14,8 +14,8 @@ public sealed partial class ContractNormalizer(JsonSerializerOptions wire, bool 
 {
     private const string StablePrefix = "00000000-0000-7000-8000-";
 
-    private readonly Dictionary<Guid, Guid> guids = [];
-    private readonly Dictionary<ulong, ulong> transactions = [];
+    private readonly Dictionary<Guid, Guid> _guids = [];
+    private readonly Dictionary<ulong, ulong> _transactions = [];
 
     /// <summary>Returns the stable bytes of one served answer.</summary>
     /// <param name="served">The answer's bytes as the host served them.</param>
@@ -121,10 +121,10 @@ public sealed partial class ContractNormalizer(JsonSerializerOptions wire, bool 
 
     private Guid Map(Guid served)
     {
-        if (!guids.TryGetValue(served, out var stable))
+        if (!_guids.TryGetValue(served, out var stable))
         {
-            stable = Guid.ParseExact(StablePrefix + (guids.Count + 1).ToString("D12", CultureInfo.InvariantCulture), "D");
-            guids.Add(served, stable);
+            stable = Guid.ParseExact(StablePrefix + (_guids.Count + 1).ToString("D12", CultureInfo.InvariantCulture), "D");
+            _guids.Add(served, stable);
         }
 
         return stable;
@@ -138,10 +138,10 @@ public sealed partial class ContractNormalizer(JsonSerializerOptions wire, bool 
             || !ulong.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var transaction))
             throw new InvalidOperationException("The cursor no longer reads as {subscription:N}:{tx}:{row}.");
 
-        if (!transactions.TryGetValue(transaction, out var ordinal))
+        if (!_transactions.TryGetValue(transaction, out var ordinal))
         {
-            ordinal = (ulong)transactions.Count + 1;
-            transactions.Add(transaction, ordinal);
+            ordinal = (ulong)_transactions.Count + 1;
+            _transactions.Add(transaction, ordinal);
         }
 
         return Convert.ToBase64String(Encoding.UTF8.GetBytes(

@@ -24,13 +24,13 @@ namespace Scfd.Tests.Shared;
 /// <remarks>One declaration at a time; a new source starts with the settings its registration states.</remarks>
 public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
 {
-    private readonly IServiceProvider scope;
-    private readonly IServiceProvider? host;
+    private readonly IServiceProvider _scope;
+    private readonly IServiceProvider? _host;
 
     internal ModuleSourceDeclarer(IServiceProvider scope, IServiceProvider? host)
     {
-        this.scope = scope;
-        this.host = host;
+        _scope = scope;
+        _host = host;
     }
 
     /// <summary>Wraps the store a host's scope holds and makes each declared source eligible.</summary>
@@ -40,18 +40,18 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
     /// <inheritdoc />
     public async Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
-        var publishers = scope.GetRequiredService<IContentPublisherSyncService>();
+        var publishers = _scope.GetRequiredService<IContentPublisherSyncService>();
         if ((await publishers.UploadLogosAsync([spec], cancellationToken)).IsFailure(out var logoError, out var logos))
             return Result<ContentPublisherDto>.Fail(Cause(logoError));
 
-        var db = scope.GetRequiredService<ScfdDbContext>();
+        var db = _scope.GetRequiredService<ScfdDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.AcquireTransactionLocksAsync([AdvisoryLocks.ContentPackageSyncKey], cancellationToken);
 
         if ((await publishers.SyncAsync([spec], logos, cancellationToken)).IsFailure(out var error, out _))
             return Result<ContentPublisherDto>.Fail(Cause(error));
 
-        var stored = await scope.GetRequiredService<IContentPublisherRepository>().GetByKeyAsync(spec.Key, cancellationToken)
+        var stored = await _scope.GetRequiredService<IContentPublisherRepository>().GetByKeyAsync(spec.Key, cancellationToken)
             ?? throw new InvalidOperationException($"The content publisher '{spec.Key.Value}' is missing after its sync.");
         await transaction.CommitAsync(cancellationToken);
 
@@ -62,15 +62,15 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
     public async Task<Result<ContentSourceModel>> DeclareContentSourceAsync(ContentSourceRegistration registration, CancellationToken cancellationToken = default)
     {
         var spec = registration.Spec;
-        var db = scope.GetRequiredService<ScfdDbContext>();
+        var db = _scope.GetRequiredService<ScfdDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.AcquireTransactionLocksAsync([AdvisoryLocks.ContentPackageSyncKey], cancellationToken);
 
         var publisherIds = new Dictionary<OrganizationKey, Guid>();
-        if (await scope.GetRequiredService<IContentPublisherRepository>().GetByKeyAsync(spec.ContentPublisherKey, cancellationToken) is { } publisher)
+        if (await _scope.GetRequiredService<IContentPublisherRepository>().GetByKeyAsync(spec.ContentPublisherKey, cancellationToken) is { } publisher)
             publisherIds[publisher.Key] = publisher.Id;
 
-        if ((await scope.GetRequiredService<IContentSourceSyncService>().SyncAsync([spec], publisherIds, cancellationToken))
+        if ((await _scope.GetRequiredService<IContentSourceSyncService>().SyncAsync([spec], publisherIds, cancellationToken))
             .IsFailure(out var error, out var outcome))
             return Result<ContentSourceModel>.Fail(Cause(error));
 
@@ -78,8 +78,8 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
         var isNew = outcome.InsertedIds.Count > 0;
         if (isNew)
         {
-            var now = scope.GetRequiredService<IUtcClock>().UtcNow;
-            var created = await scope.GetRequiredService<IContentSourceSettingsRepository>().CreateRangeAsync([new ContentSourceSettingsEntity
+            var now = _scope.GetRequiredService<IUtcClock>().UtcNow;
+            var created = await _scope.GetRequiredService<IContentSourceSettingsRepository>().CreateRangeAsync([new ContentSourceSettingsEntity
             {
                 Id = Guid.CreateVersion7(now),
                 ContentSourceId = storedId,
@@ -96,12 +96,12 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
                 return Result<ContentSourceModel>.Fail(invalid.Error);
         }
 
-        var model = await scope.GetRequiredService<IRegistrationBroker>().GetContentSourceAsync(storedId, cancellationToken);
+        var model = await _scope.GetRequiredService<IRegistrationBroker>().GetContentSourceAsync(storedId, cancellationToken);
         if (model is not Result<ContentSourceModel>.Success { Value: var source })
             return model;
 
         await transaction.CommitAsync(cancellationToken);
-        host?.MakeContentSourceEligible(storedId);
+        _host?.MakeContentSourceEligible(storedId);
 
         return model;
     }

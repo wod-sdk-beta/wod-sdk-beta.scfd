@@ -10,19 +10,19 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Testing;
 /// <param name="clock">The clock documents are stamped with.</param>
 public sealed class FakePageFetcher(IUtcClock clock) : IPageFetcher
 {
-    private readonly Lock gate = new();
-    private readonly Dictionary<string, (int Status, string Body, string ContentType)> pages = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (FetchOutcomeType Outcome, TimeSpan? RetryAfter)> refusals = new(StringComparer.Ordinal);
-    private readonly List<FetchRequest> requests = [];
-    private (FetchOutcomeType Outcome, TimeSpan? RetryAfter)? everyRead;
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, (int Status, string Body, string ContentType)> _pages = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (FetchOutcomeType Outcome, TimeSpan? RetryAfter)> _refusals = new(StringComparer.Ordinal);
+    private readonly List<FetchRequest> _requests = [];
+    private (FetchOutcomeType Outcome, TimeSpan? RetryAfter)? _everyRead;
 
     /// <summary>Gets the requests fetched so far, in order.</summary>
     public IReadOnlyList<FetchRequest> Requests
     {
         get
         {
-            lock (gate)
-                return [.. requests];
+            lock (_gate)
+                return [.. _requests];
         }
     }
 
@@ -40,10 +40,10 @@ public sealed class FakePageFetcher(IUtcClock clock) : IPageFetcher
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(body);
-        lock (gate)
+        lock (_gate)
         {
-            pages[url.AbsoluteUri] = (statusCode, body, contentType);
-            refusals.Remove(url.AbsoluteUri);
+            _pages[url.AbsoluteUri] = (statusCode, body, contentType);
+            _refusals.Remove(url.AbsoluteUri);
         }
 
         return this;
@@ -60,8 +60,8 @@ public sealed class FakePageFetcher(IUtcClock clock) : IPageFetcher
         TimeSpan? retryAfter = null)
     {
         ArgumentNullException.ThrowIfNull(url);
-        lock (gate)
-            refusals[url.AbsoluteUri] = (outcome, retryAfter);
+        lock (_gate)
+            _refusals[url.AbsoluteUri] = (outcome, retryAfter);
 
         return this;
     }
@@ -72,8 +72,8 @@ public sealed class FakePageFetcher(IUtcClock clock) : IPageFetcher
     /// <returns>The same fake.</returns>
     public FakePageFetcher AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null)
     {
-        lock (gate)
-            everyRead = (outcome, retryAfter);
+        lock (_gate)
+            _everyRead = (outcome, retryAfter);
 
         return this;
     }
@@ -84,17 +84,17 @@ public sealed class FakePageFetcher(IUtcClock clock) : IPageFetcher
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
 
-        lock (gate)
+        lock (_gate)
         {
-            requests.Add(request);
+            _requests.Add(request);
             if (request.DestinationPolicy is { } policy && !policy.IsAllowed(request.Uri))
                 return Task.FromResult(Refusal(request.Uri, FetchOutcomeType.NotApproved, null));
-            if (everyRead is { } every)
+            if (_everyRead is { } every)
                 return Task.FromResult(Refusal(request.Uri, every.Outcome, every.RetryAfter));
-            if (refusals.TryGetValue(request.Uri.AbsoluteUri, out var refusal))
+            if (_refusals.TryGetValue(request.Uri.AbsoluteUri, out var refusal))
                 return Task.FromResult(Refusal(request.Uri, refusal.Outcome, refusal.RetryAfter));
 
-            var page = pages.TryGetValue(request.Uri.AbsoluteUri, out var found) ? found : (Status: 404, Body: string.Empty, ContentType: "text/html");
+            var page = _pages.TryGetValue(request.Uri.AbsoluteUri, out var found) ? found : (Status: 404, Body: string.Empty, ContentType: "text/html");
             var outcome = page.Status is 404 or 410 ? FetchOutcomeType.Gone
                 : page.Status is >= 200 and < 300 or 304 ? FetchOutcomeType.Ok : FetchOutcomeType.HttpError;
             var document = Document(request.Uri, page.Status, page.Body, page.ContentType);

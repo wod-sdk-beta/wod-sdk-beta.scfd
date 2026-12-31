@@ -33,17 +33,17 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-    private readonly IValidator<TenantRegistration> tenantValidator = Adapt(new TenantRegistrationValidator());
-    private readonly IValidator<ApiKeyIssue> apiKeyValidator = Adapt(new ApiKeyIssueValidator(clock));
+    private readonly IValidator<TenantRegistration> _tenantValidator = Adapt(new TenantRegistrationValidator());
+    private readonly IValidator<ApiKeyIssue> _apiKeyValidator = Adapt(new ApiKeyIssueValidator(clock));
 
-    private readonly Lock gate = new();
-    private readonly List<TenantModel> tenants = [];
-    private readonly List<(ApiKeyModel Key, string Hash)> keys = [];
-    private readonly List<ContentSourceModel> sources = [];
-    private readonly List<ContentPublisherDto> publishers = [];
-    private readonly Dictionary<Guid, string> logoHashes = [];
-    private readonly List<PipelineModel> pipelines = [];
-    private readonly HashSet<Guid> unloaded = [];
+    private readonly Lock _gate = new();
+    private readonly List<TenantModel> _tenants = [];
+    private readonly List<(ApiKeyModel Key, string Hash)> _keys = [];
+    private readonly List<ContentSourceModel> _sources = [];
+    private readonly List<ContentPublisherDto> _publishers = [];
+    private readonly Dictionary<Guid, string> _logoHashes = [];
+    private readonly List<PipelineModel> _pipelines = [];
+    private readonly HashSet<Guid> _unloaded = [];
 
     /// <summary>Gets every issued secret by key identifier, in place of a consumer's secret store.</summary>
     public IDictionary<Guid, string> IssuedSecrets { get; } = new Dictionary<Guid, string>();
@@ -57,14 +57,14 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <inheritdoc />
     public Task<Result<TenantModel>> RegisterTenantAsync(TenantRegistration registration, CancellationToken cancellationToken = default)
     {
-        if (tenantValidator.Check(registration) is { } invalid)
+        if (_tenantValidator.Check(registration) is { } invalid)
             return Fail<TenantModel>(invalid);
 
         var slug = TenantSlug.Normalize(registration.Slug);
 
-        lock (gate)
+        lock (_gate)
         {
-            if (tenants.Any(tenant => tenant.Slug == slug))
+            if (_tenants.Any(tenant => tenant.Slug == slug))
                 return Fail<TenantModel>(RegistrationErrors.TenantSlugTaken(slug));
 
             var now = clock.UtcNow;
@@ -77,7 +77,7 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
                 IsPlatformCredentialsAllowed = registration.IsPlatformCredentialsAllowed,
                 CreatedAtUtc = now,
             };
-            tenants.Add(tenant);
+            _tenants.Add(tenant);
             return Ok(tenant);
         }
     }
@@ -85,8 +85,8 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <inheritdoc />
     public Task<Result<TenantModel>> GetTenantAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
-        lock (gate)
-            return tenants.FirstOrDefault(tenant => tenant.Id == tenantId) is { } tenant
+        lock (_gate)
+            return _tenants.FirstOrDefault(tenant => tenant.Id == tenantId) is { } tenant
                 ? Ok(tenant)
                 : Fail<TenantModel>(RegistrationErrors.TenantNotFound(tenantId));
     }
@@ -94,8 +94,8 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<TenantModel>>> GetAllTenantsAsync(CancellationToken cancellationToken = default)
     {
-        lock (gate)
-            return Ok<IReadOnlyList<TenantModel>>([.. tenants.OrderBy(tenant => tenant.Slug, StringComparer.Ordinal)]);
+        lock (_gate)
+            return Ok<IReadOnlyList<TenantModel>>([.. _tenants.OrderBy(tenant => tenant.Slug, StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc />
@@ -104,14 +104,14 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
         ApiKeyIssue issue,
         CancellationToken cancellationToken = default)
     {
-        lock (gate)
+        lock (_gate)
         {
-            if (tenants.All(tenant => tenant.Id != tenantId))
+            if (_tenants.All(tenant => tenant.Id != tenantId))
                 return Fail<IssuedApiKeyModel>(RegistrationErrors.TenantNotFound(tenantId));
 
             var now = clock.UtcNow;
 
-            if (apiKeyValidator.Check(issue) is { } invalid)
+            if (_apiKeyValidator.Check(issue) is { } invalid)
                 return Fail<IssuedApiKeyModel>(invalid);
 
             var secret = ApiKeyConstants.Marker + new string(RandomNumberGenerator.GetItems<char>(Alphabet, ApiKeyConstants.RandomLength));
@@ -127,7 +127,7 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
                 CreatedAtUtc = now,
                 ExpiresAtUtc = issue.ExpiresAtUtc?.ToUniversalTime(),
             };
-            keys.Add((key, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(secret)))));
+            _keys.Add((key, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(secret)))));
             IssuedSecrets[key.Id] = secret;
             return Ok(new IssuedApiKeyModel { Key = key, Secret = secret });
         }
@@ -136,8 +136,8 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <inheritdoc />
     public Task<Result<ApiKeyModel>> GetApiKeyAsync(Guid keyId, CancellationToken cancellationToken = default)
     {
-        lock (gate)
-            return keys.FirstOrDefault(entry => entry.Key.Id == keyId).Key is { } key
+        lock (_gate)
+            return _keys.FirstOrDefault(entry => entry.Key.Id == keyId).Key is { } key
                 ? Ok(key)
                 : Fail<ApiKeyModel>(RegistrationErrors.ApiKeyNotFound(keyId));
     }
@@ -145,12 +145,12 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<ApiKeyModel>>> GetAllApiKeysAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
-        lock (gate)
+        lock (_gate)
         {
-            if (tenants.All(tenant => tenant.Id != tenantId))
+            if (_tenants.All(tenant => tenant.Id != tenantId))
                 return Fail<IReadOnlyList<ApiKeyModel>>(RegistrationErrors.TenantNotFound(tenantId));
 
-            return Ok<IReadOnlyList<ApiKeyModel>>([.. keys.Select(entry => entry.Key).Where(key => key.TenantId == tenantId)]);
+            return Ok<IReadOnlyList<ApiKeyModel>>([.. _keys.Select(entry => entry.Key).Where(key => key.TenantId == tenantId)]);
         }
     }
 
@@ -160,17 +160,17 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
         Guid keyId,
         CancellationToken cancellationToken = default)
     {
-        lock (gate)
+        lock (_gate)
         {
-            var index = keys.FindIndex(entry => entry.Key.Id == keyId && entry.Key.TenantId == tenantId);
+            var index = _keys.FindIndex(entry => entry.Key.Id == keyId && entry.Key.TenantId == tenantId);
 
             if (index < 0)
                 return Fail<ApiKeyModel>(RegistrationErrors.ApiKeyNotFound(keyId));
 
-            if (keys[index].Key.Status == ApiKeyStatus.Active)
-                keys[index] = (keys[index].Key with { Status = ApiKeyStatus.Revoked, RevokedAtUtc = clock.UtcNow }, keys[index].Hash);
+            if (_keys[index].Key.Status == ApiKeyStatus.Active)
+                _keys[index] = (_keys[index].Key with { Status = ApiKeyStatus.Revoked, RevokedAtUtc = clock.UtcNow }, _keys[index].Hash);
 
-            return Ok(keys[index].Key);
+            return Ok(_keys[index].Key);
         }
     }
 
@@ -178,19 +178,19 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     public Task<Result<ContentSourceModel>> DeclareContentSourceAsync(ContentSourceRegistration registration, CancellationToken cancellationToken = default)
     {
         var spec = registration.Spec;
-        lock (gate)
+        lock (_gate)
         {
-            if (publishers.Find(item => item.Key == spec.ContentPublisherKey.Value) is not { } publisher)
+            if (_publishers.Find(item => item.Key == spec.ContentPublisherKey.Value) is not { } publisher)
                 return Fail<ContentSourceModel>(AppErrorFactory.Conflict(
                     $"Content source {spec.Key.Value} names publisher {spec.ContentPublisherKey.Value}, which the registry does not hold."));
 
             var platformInstanceType = spec.PlatformInstanceType;
-            var held = sources.FindIndex(source => source.Key == spec.Key.Value);
+            var held = _sources.FindIndex(source => source.Key == spec.Key.Value);
 
             if (held >= 0)
                 return Redeclare(held, spec, publisher.Id);
 
-            if (sources.Any(source => source.PlatformInstanceType == platformInstanceType && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
+            if (_sources.Any(source => source.PlatformInstanceType == platformInstanceType && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
                 return Fail<ContentSourceModel>(RegistrationErrors.ContentSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
 
             var now = clock.UtcNow;
@@ -211,7 +211,7 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
                 StateSinceUtc = now,
                 CreatedAtUtc = now,
             };
-            sources.Add(source);
+            _sources.Add(source);
             return Ok(source);
         }
     }
@@ -219,8 +219,8 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <inheritdoc />
     public Task<Result<ContentSourceModel>> GetContentSourceAsync(Guid contentSourceId, CancellationToken cancellationToken = default)
     {
-        lock (gate)
-            return sources.FirstOrDefault(source => source.Id == contentSourceId) is { } source
+        lock (_gate)
+            return _sources.FirstOrDefault(source => source.Id == contentSourceId) is { } source
                 ? Ok(source)
                 : Fail<ContentSourceModel>(RegistrationErrors.ContentSourceNotFound(contentSourceId));
     }
@@ -228,9 +228,9 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<ContentSourceModel>>> GetAllContentSourcesAsync(CancellationToken cancellationToken = default)
     {
-        lock (gate)
+        lock (_gate)
         {
-            return Ok<IReadOnlyList<ContentSourceModel>>([.. sources
+            return Ok<IReadOnlyList<ContentSourceModel>>([.. _sources
                 .OrderBy(source => source.Key, StringComparer.Ordinal)]);
         }
     }
@@ -241,27 +241,27 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
         ContentSourceSpec spec,
         Guid publisherId)
     {
-        var source = sources[held];
+        var source = _sources[held];
 
         if (source.PlatformInstanceType != spec.PlatformInstanceType || source.Url.AbsoluteUri != spec.Url.AbsoluteUri || source.ContentPublisherId != publisherId)
             return Fail<ContentSourceModel>(RegistrationErrors.ContentSourceExists(spec.Key.Value));
 
-        sources[held] = source with { Name = spec.Name, ReadMethod = spec.ReadMethod };
-        return Ok(sources[held]);
+        _sources[held] = source with { Name = spec.Name, ReadMethod = spec.ReadMethod };
+        return Ok(_sources[held]);
     }
 
     /// <inheritdoc />
     public Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         var logo = Convert.ToHexStringLower(SHA256.HashData(spec.Logo.Content.Span));
-        lock (gate)
+        lock (_gate)
         {
-            if (publishers.Find(publisher => publisher.Key != spec.Key.Value
+            if (_publishers.Find(publisher => publisher.Key != spec.Key.Value
                     && string.Equals(publisher.Name, spec.Name, StringComparison.OrdinalIgnoreCase)) is { } holder)
                 return Fail<ContentPublisherDto>(RegistrationErrors.ContentPublisherNameTaken(spec.Name, holder.Key, spec.Key.Value));
 
             var now = clock.UtcNow;
-            var held = publishers.FindIndex(publisher => publisher.Key == spec.Key.Value);
+            var held = _publishers.FindIndex(publisher => publisher.Key == spec.Key.Value);
             if (held < 0)
             {
                 var publisher = new ContentPublisherDto
@@ -274,33 +274,33 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
                     CreatedAt = now,
                     UpdatedAt = now,
                 };
-                publishers.Add(publisher);
-                logoHashes[publisher.Id] = logo;
+                _publishers.Add(publisher);
+                _logoHashes[publisher.Id] = logo;
                 return Ok(publisher);
             }
 
-            var current = publishers[held];
-            var isNewLogo = logoHashes[current.Id] != logo;
+            var current = _publishers[held];
+            var isNewLogo = _logoHashes[current.Id] != logo;
             if (isNewLogo || current.Name != spec.Name || current.Description != spec.Description)
             {
-                publishers[held] = current with
+                _publishers[held] = current with
                 {
                     Name = spec.Name, Description = spec.Description,
                     LogoFileId = isNewLogo ? Guid.CreateVersion7(now) : current.LogoFileId, UpdatedAt = now,
                 };
-                logoHashes[current.Id] = logo;
+                _logoHashes[current.Id] = logo;
             }
 
-            return Ok(publishers[held]);
+            return Ok(_publishers[held]);
         }
     }
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<ContentPublisherDto>>> GetAllContentPublishersAsync(CancellationToken cancellationToken = default)
     {
-        lock (gate)
+        lock (_gate)
         {
-            return Ok<IReadOnlyList<ContentPublisherDto>>([.. publishers
+            return Ok<IReadOnlyList<ContentPublisherDto>>([.. _publishers
                 .OrderBy(publisher => publisher.Name, StringComparer.OrdinalIgnoreCase).ThenBy(publisher => publisher.Id)]);
         }
     }
@@ -310,9 +310,9 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     {
         ContentSourceModel? source;
 
-        lock (gate)
+        lock (_gate)
         {
-            source = sources.FirstOrDefault(candidate => candidate.Id == declaration.ContentSourceId);
+            source = _sources.FirstOrDefault(candidate => candidate.Id == declaration.ContentSourceId);
         }
 
         if (source is null)
@@ -324,9 +324,9 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
         var scope = PipelineScopes.Normalize(declaration.Scope ?? new());
         var scopeKey = PipelineScopes.KeyOf(scope)!;
 
-        lock (gate)
+        lock (_gate)
         {
-            if (pipelines.Any(pipeline => pipeline.ContentSourceId == declaration.ContentSourceId && pipeline.ScopeKey == scopeKey))
+            if (_pipelines.Any(pipeline => pipeline.ContentSourceId == declaration.ContentSourceId && pipeline.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
 
             var now = clock.UtcNow;
@@ -358,7 +358,7 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
                 })],
                 CreatedAtUtc = now,
             };
-            pipelines.Add(pipeline);
+            _pipelines.Add(pipeline);
             return Ok(pipeline);
         }
     }
@@ -369,15 +369,15 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
         PipelineUpdate update,
         CancellationToken cancellationToken = default)
     {
-        lock (gate)
+        lock (_gate)
         {
-            int index = pipelines.FindIndex(candidate => candidate.Id == pipelineId);
+            int index = _pipelines.FindIndex(candidate => candidate.Id == pipelineId);
 
             if (index < 0)
                 return Fail<PipelineModel>(RegistrationErrors.PipelineNotFound(pipelineId));
 
-            var pipeline = pipelines[index];
-            var source = sources.Single(candidate => candidate.Id == pipeline.ContentSourceId);
+            var pipeline = _pipelines[index];
+            var source = _sources.Single(candidate => candidate.Id == pipeline.ContentSourceId);
             bool isSameScope = update.Scope is not null && PipelineScopes.IsSame(pipeline.Scope, update.Scope);
 
             if (Adapt(new PipelineUpdateValidator(Capabilities)).Check(update with
@@ -403,7 +403,7 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
 
             if (pipeline.TargetKey is { } targetKey && scopeKey != pipeline.ScopeKey)
                 return Fail<PipelineModel>(RegistrationErrors.PipelineScopePlanned(targetKey));
-            if (pipelines.Any(candidate => candidate.Id != pipelineId
+            if (_pipelines.Any(candidate => candidate.Id != pipelineId
                     && candidate.ContentSourceId == pipeline.ContentSourceId && candidate.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
 
@@ -425,20 +425,20 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
                     NextDueAtUtc = previous is null || IsCadenceChanged(previous, spec, stage) ? null : previous.NextDueAtUtc,
                 };
             }
-            pipelines[index] = pipeline with
+            _pipelines[index] = pipeline with
             {
                 Name = update.Name?.Trim(), Scope = scope, ScopeKey = scopeKey, Limits = limits,
                 Schedules = [.. schedules.Values.OrderBy(row => row.Type)],
             };
-            return Ok(pipelines[index]);
+            return Ok(_pipelines[index]);
         }
     }
 
     /// <inheritdoc />
     public Task<Result<PipelineModel>> GetPipelineAsync(Guid pipelineId, CancellationToken cancellationToken = default)
     {
-        lock (gate)
-            return pipelines.FirstOrDefault(pipeline => pipeline.Id == pipelineId) is { } pipeline
+        lock (_gate)
+            return _pipelines.FirstOrDefault(pipeline => pipeline.Id == pipelineId) is { } pipeline
                 ? Ok(pipeline)
                 : Fail<PipelineModel>(RegistrationErrors.PipelineNotFound(pipelineId));
     }
@@ -446,9 +446,9 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<PipelineModel>>> GetAllPipelinesAsync(CancellationToken cancellationToken = default)
     {
-        lock (gate)
+        lock (_gate)
         {
-            return Ok<IReadOnlyList<PipelineModel>>([.. pipelines]);
+            return Ok<IReadOnlyList<PipelineModel>>([.. _pipelines]);
         }
     }
 
@@ -458,12 +458,12 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     {
         ArgumentNullException.ThrowIfNull(plan);
 
-        lock (gate)
+        lock (_gate)
         {
-            var source = sources.Single(candidate => candidate.Key == plan.ContentSourceKey.Value);
+            var source = _sources.Single(candidate => candidate.Key == plan.ContentSourceKey.Value);
             var now = clock.UtcNow;
-            foreach (var target in plan.Targets.Where(target => !pipelines.Any(row => row.ContentSourceId == source.Id && row.TargetKey == target.Key)))
-                pipelines.Add(new PipelineModel
+            foreach (var target in plan.Targets.Where(target => !_pipelines.Any(row => row.ContentSourceId == source.Id && row.TargetKey == target.Key)))
+                _pipelines.Add(new PipelineModel
                 {
                     Id = Guid.CreateVersion7(now),
                     ContentSourceId = source.Id,
@@ -490,8 +490,8 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <param name="source">The source as it is stored from now on, found by its id.</param>
     public void SeedContentSource(ContentSourceModel source)
     {
-        lock (gate)
-            sources[sources.FindIndex(stored => stored.Id == source.Id)] = source;
+        lock (_gate)
+            _sources[_sources.FindIndex(stored => stored.Id == source.Id)] = source;
     }
 
     /// <summary>Sets whether this host loads a source's package; a declared source starts loaded.</summary>
@@ -499,14 +499,14 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <param name="isLoaded">Whether the host loads its package; one it does not load starts no run.</param>
     public void SetLoaded(Guid contentSourceId, bool isLoaded)
     {
-        lock (gate)
-            _ = isLoaded ? unloaded.Remove(contentSourceId) : unloaded.Add(contentSourceId);
+        lock (_gate)
+            _ = isLoaded ? _unloaded.Remove(contentSourceId) : _unloaded.Add(contentSourceId);
     }
 
     internal bool IsLoaded(Guid contentSourceId)
     {
-        lock (gate)
-            return !unloaded.Contains(contentSourceId);
+        lock (_gate)
+            return !_unloaded.Contains(contentSourceId);
     }
 
     /// <summary>Sets a pipeline's next due capture time, as the scheduler would.</summary>
@@ -519,18 +519,18 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
         WorkType kind,
         DateTimeOffset? nextDueAtUtc)
     {
-        lock (gate)
+        lock (_gate)
         {
-            int index = pipelines.FindIndex(pipeline => pipeline.Id == pipelineId);
+            int index = _pipelines.FindIndex(pipeline => pipeline.Id == pipelineId);
 
-            if (index < 0 || pipelines[index].Schedules.All(row => row.Type != kind))
+            if (index < 0 || _pipelines[index].Schedules.All(row => row.Type != kind))
                 return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
-            pipelines[index] = pipelines[index] with
+            _pipelines[index] = _pipelines[index] with
             {
-                Schedules = [.. pipelines[index].Schedules.Select(row => row.Type == kind ? row with { NextDueAtUtc = nextDueAtUtc } : row)],
+                Schedules = [.. _pipelines[index].Schedules.Select(row => row.Type == kind ? row with { NextDueAtUtc = nextDueAtUtc } : row)],
             };
-            return Result<PipelineModel>.Ok(pipelines[index]);
+            return Result<PipelineModel>.Ok(_pipelines[index]);
         }
     }
 
@@ -539,15 +539,15 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
         PipelineStatus state,
         PipelinePauseReasonType? pauseReason)
     {
-        lock (gate)
+        lock (_gate)
         {
-            int index = pipelines.FindIndex(pipeline => pipeline.Id == pipelineId);
+            int index = _pipelines.FindIndex(pipeline => pipeline.Id == pipelineId);
 
             if (index < 0)
                 return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
-            pipelines[index] = pipelines[index] with { Status = state, PauseReasonType = pauseReason };
-            return Result<PipelineModel>.Ok(pipelines[index]);
+            _pipelines[index] = _pipelines[index] with { Status = state, PauseReasonType = pauseReason };
+            return Result<PipelineModel>.Ok(_pipelines[index]);
         }
     }
 

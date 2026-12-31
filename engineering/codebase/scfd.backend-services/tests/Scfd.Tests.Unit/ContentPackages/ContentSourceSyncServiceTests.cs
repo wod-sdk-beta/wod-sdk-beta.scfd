@@ -23,8 +23,8 @@ public sealed class ContentSourceSyncServiceTests
     private const string BlogUrl = "https://blog.example/";
     private static readonly OrganizationKey Market = new("market");
     private static readonly OrganizationKey Fair = new("fair");
-    private readonly MemoryContentSourceRepository store = new() { Clock = new FakeTimeProvider(SyncSamples.Now) };
-    private readonly Guid acceptedPublisherId = Guid.CreateVersion7();
+    private readonly MemoryContentSourceRepository _store = new() { Clock = new FakeTimeProvider(SyncSamples.Now) };
+    private readonly Guid _acceptedPublisherId = Guid.CreateVersion7();
 
     [Fact]
     public async Task SyncAsync_ShouldUpsertEveryDeclaredSourceInOneRange_UnderItsPublishersStoredId()
@@ -41,12 +41,12 @@ public sealed class ContentSourceSyncServiceTests
             ],
             publishers));
 
-        var sent = store.UpsertCalls.Should().ContainSingle().Subject;
+        var sent = _store.UpsertCalls.Should().ContainSingle().Subject;
         sent.Should().BeEquivalentTo(
             [
-                Expected("market_website", Market, acceptedPublisherId, "https://market.example/", "Market website"),
+                Expected("market_website", Market, _acceptedPublisherId, "https://market.example/", "Market website"),
                 Expected("fair_website", Fair, fairId, "https://fair.example/", "Fair website"),
-                Expected("market_blog", Market, acceptedPublisherId, BlogUrl, "Market blog"),
+                Expected("market_blog", Market, _acceptedPublisherId, BlogUrl, "Market blog"),
             ],
             options => options.WithStrictOrdering().Excluding(row => row.Id));
         sent.Select(row => row.Id).Should().OnlyHaveUniqueItems().And.NotContain(Guid.Empty);
@@ -59,7 +59,7 @@ public sealed class ContentSourceSyncServiceTests
 
         await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers());
 
-        store.UpsertCalls.Single().Single().ContentPublisherId.Should().Be(acceptedPublisherId).And.NotBe(stored.ContentPublisherId);
+        _store.UpsertCalls.Single().Single().ContentPublisherId.Should().Be(_acceptedPublisherId).And.NotBe(stored.ContentPublisherId);
     }
 
     [Fact]
@@ -76,8 +76,8 @@ public sealed class ContentSourceSyncServiceTests
         error.Type.Should().Be(AppErrorType.Conflict);
         error.Cause.Should().NotBeNull();
         error.Failures.Should().BeEmpty();
-        store.UpsertCalls.Should().BeEmpty();
-        store.Rows.Should().BeEmpty();
+        _store.UpsertCalls.Should().BeEmpty();
+        _store.Rows.Should().BeEmpty();
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class ContentSourceSyncServiceTests
     {
         var outcome = Applied(await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers()));
 
-        var stored = store.Rows.Single();
+        var stored = _store.Rows.Single();
         outcome.Added.Should().Be(1);
         outcome.InsertedIds.Should().Equal(stored.Id);
         outcome.Accepted[new ContentSourceKey("market_website")].Id.Should().Be(stored.Id);
@@ -98,11 +98,11 @@ public sealed class ContentSourceSyncServiceTests
 
         var outcome = Applied(await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers()));
 
-        store.UpsertCalls.Single().Single().Id.Should().NotBe(row.Id, "a candidate id is only a proposal");
+        _store.UpsertCalls.Single().Single().Id.Should().NotBe(row.Id, "a candidate id is only a proposal");
         outcome.Accepted[row.Key].Id.Should().Be(row.Id);
         outcome.InsertedIds.Should().BeEmpty();
         (outcome.Added + outcome.Updated).Should().Be(0);
-        store.Writes.Should().Be(0);
+        _store.Writes.Should().Be(0);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class ContentSourceSyncServiceTests
         outcome.Added.Should().Be(0);
         outcome.InsertedIds.Should().BeEmpty();
         outcome.Accepted[row.Key].Id.Should().Be(row.Id);
-        store.Rows.Single().Should().Match<ContentSourceEntity>(next =>
+        _store.Rows.Single().Should().Match<ContentSourceEntity>(next =>
             next.Id == row.Id && next.Name == "Renamed" && next.ReadMethod == ContentSourceReadMethod.Sitemap);
     }
 
@@ -137,7 +137,7 @@ public sealed class ContentSourceSyncServiceTests
             ],
             Publishers()));
 
-        var inserted = store.Rows.Single(row => row.Key.Value == "market_shop");
+        var inserted = _store.Rows.Single(row => row.Key.Value == "market_shop");
         outcome.Added.Should().Be(1);
         outcome.Updated.Should().Be(1);
         outcome.InsertedIds.Should().Equal(inserted.Id);
@@ -161,8 +161,8 @@ public sealed class ContentSourceSyncServiceTests
         outcome.Added.Should().Be(1);
         outcome.Updated.Should().Be(0);
         outcome.Accepted.Keys.Should().BeEquivalentTo([new ContentSourceKey("market_website")]);
-        store.UpsertCalls.Single().Select(row => row.Key.Value).Should().Equal("market_website");
-        store.Rows.Single(row => row.Key == gone.Key).Should().Be(before);
+        _store.UpsertCalls.Single().Select(row => row.Key.Value).Should().Equal("market_website");
+        _store.Rows.Single(row => row.Key == gone.Key).Should().Be(before);
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public sealed class ContentSourceSyncServiceTests
         returned.Accepted[website.Key].Id.Should().Be(first.Accepted[website.Key].Id);
         returned.InsertedIds.Should().BeEmpty();
         (returned.Added + returned.Updated).Should().Be(0);
-        store.Writes.Should().Be(2, "only the two inserts wrote");
+        _store.Writes.Should().Be(2, "only the two inserts wrote");
     }
 
     [Fact]
@@ -194,8 +194,8 @@ public sealed class ContentSourceSyncServiceTests
         error.ContentPublisherKey.Should().Be(Market);
         error.Type.Should().Be(AppErrorType.Conflict);
         error.Failures.Should().ContainSingle().Which.Should().BeOfType<IndexedRangeWriteFailureModel>().Which.InputIndex.Should().Be(0);
-        store.Writes.Should().Be(0);
-        store.Rows.Single().Name.Should().Be("Market website");
+        _store.Writes.Should().Be(0);
+        _store.Rows.Single().Name.Should().Be("Market website");
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class ContentSourceSyncServiceTests
         var failed = await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers());
 
         Failed(failed).ContentSourceKey.Should().Be(new ContentSourceKey("market_website"));
-        store.Writes.Should().Be(0);
+        _store.Writes.Should().Be(0);
     }
 
     [Fact]
@@ -220,13 +220,13 @@ public sealed class ContentSourceSyncServiceTests
         error.ContentSourceKey.Should().Be(new ContentSourceKey("market_blog"));
         error.Type.Should().Be(AppErrorType.Validation);
         error.Failures.Should().ContainSingle().Which.Should().BeOfType<IndexedRangeWriteFailureModel>().Which.InputIndex.Should().Be(1);
-        store.Rows.Should().BeEmpty();
+        _store.Rows.Should().BeEmpty();
     }
 
     [Fact]
     public async Task SyncAsync_ShouldReturnTheStoresFailureWithoutAKey_WhenItNamesNoInput()
     {
-        store.UpsertError = ContentSourceSyncErrors.RangeAddressTaken();
+        _store.UpsertError = ContentSourceSyncErrors.RangeAddressTaken();
 
         var failed = await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers());
 
@@ -235,7 +235,7 @@ public sealed class ContentSourceSyncServiceTests
         error.ContentSourceKey.Should().BeNull();
         error.ContentPublisherKey.Should().BeNull();
         error.Type.Should().Be(AppErrorType.Conflict);
-        error.Failures.Should().ContainSingle().Which.Error.Should().BeSameAs(store.UpsertError);
+        error.Failures.Should().ContainSingle().Which.Error.Should().BeSameAs(_store.UpsertError);
     }
 
     [Fact]
@@ -248,13 +248,13 @@ public sealed class ContentSourceSyncServiceTests
         outcome.Accepted.Should().BeEmpty();
         outcome.InsertedIds.Should().BeEmpty();
         (outcome.Added + outcome.Updated).Should().Be(0);
-        store.UpsertCalls.Should().BeEmpty();
-        store.Rows.Should().ContainSingle().Which.Should().BeSameAs(gone);
+        _store.UpsertCalls.Should().BeEmpty();
+        _store.Rows.Should().ContainSingle().Which.Should().BeSameAs(gone);
     }
 
-    private ContentSourceSyncService Sync() => new(store, new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
+    private ContentSourceSyncService Sync() => new(_store, new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
 
-    private Dictionary<OrganizationKey, Guid> Publishers() => new() { [Market] = acceptedPublisherId };
+    private Dictionary<OrganizationKey, Guid> Publishers() => new() { [Market] = _acceptedPublisherId };
 
     private ContentSourceEntity Stored(
         string key,
@@ -263,11 +263,11 @@ public sealed class ContentSourceSyncServiceTests
     {
         var row = new ContentSourceEntity
         {
-            Id = Guid.CreateVersion7(), Key = new ContentSourceKey(key), ContentPublisherId = publisherId ?? acceptedPublisherId, ContentPublisherKey = Market,
+            Id = Guid.CreateVersion7(), Key = new ContentSourceKey(key), ContentPublisherId = publisherId ?? _acceptedPublisherId, ContentPublisherKey = Market,
             Name = "Market website", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri(url),
             ReadMethod = ContentSourceReadMethod.Page, CreatedAt = SyncSamples.Now, UpdatedAt = SyncSamples.Now,
         };
-        store.Rows.Add(row);
+        _store.Rows.Add(row);
         return row;
     }
 

@@ -16,10 +16,10 @@ internal sealed class SourceFetchHandler(
     CookieContainer? cookies = null,
     RouteRobotsCache? robotsByRoute = null) : HttpMessageHandler
 {
-    private readonly HostTurnService turns = new(transports, hosts, options, challenges, clock, timeProvider, cookies, robotsByRoute ?? new());
-    private readonly FetchRouteClient client = new(options, challenges, clock);
-    private readonly HostReplyService replies = new(options, clock, timeProvider);
-    private readonly HostPacingPolicy pacing = new(options, clock);
+    private readonly HostTurnService _turns = new(transports, hosts, options, challenges, clock, timeProvider, cookies, robotsByRoute ?? new());
+    private readonly FetchRouteClient _client = new(options, challenges, clock);
+    private readonly HostReplyService _replies = new(options, clock, timeProvider);
+    private readonly HostPacingPolicy _pacing = new(options, clock);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -95,7 +95,7 @@ internal sealed class SourceFetchHandler(
 
         for (int redirects = 0; ; redirects++)
         {
-            var turn = await turns.TakeAsync(fetch, uri, cancellationToken);
+            var turn = await _turns.TakeAsync(fetch, uri, cancellationToken);
 
             if (turn.Refusal is { } refusal)
             {
@@ -103,7 +103,7 @@ internal sealed class SourceFetchHandler(
                     || said is not { OutcomeType: FetchOutcomeType.RobotsDisallowed, RetryAfter: null })
                     return refusal;
 
-                var closing = await turns.LockAsync(fetch.Host);
+                var closing = await _turns.LockAsync(fetch.Host);
 
                 try { return RefuseAtSignIn(request, closing.State, signIn); }
                 finally { await HostTurnService.ReleaseAsync(closing); }
@@ -123,8 +123,8 @@ internal sealed class SourceFetchHandler(
                 // From here the page is asked for: an end without its reply is a failure, not a wait.
                 counters.IsCommitted = true;
                 var route = fetch.Route!;
-                using var message = client.CreateMessage(uri, route, request.Method, request, turn.Validators);
-                HttpResponseMessage response = await client.SendAsync(message, uri, route, request.Method, FetchRouteClient.PrefixPolicy(request, uri),
+                using var message = _client.CreateMessage(uri, route, request.Method, request, turn.Validators);
+                HttpResponseMessage response = await _client.SendAsync(message, uri, route, request.Method, FetchRouteClient.PrefixPolicy(request, uri),
                     counters, cancellationToken);
 
                 // An unpaced request counts its gap from its reply.
@@ -137,8 +137,8 @@ internal sealed class SourceFetchHandler(
 
                     if (response.RetryAfter(clock.UtcNow) is { } asked)
                     {
-                        lease ??= await turns.LockAsync(fetch.Host);
-                        pacing.HoldBack(lease.State, asked, counters);
+                        lease ??= await _turns.LockAsync(fetch.Host);
+                        _pacing.HoldBack(lease.State, asked, counters);
                     }
 
                     var landing = DestinationRules.IsSafeRedirect(uri, next) ? response.FindChallenge(challenges, request.RequestUri!, next, []) : null;
@@ -151,7 +151,7 @@ internal sealed class SourceFetchHandler(
                             return SyntheticResponseFactory.Create(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadGateway,
                                 FetchTexts.RedirectRefused.ToText());
 
-                        lease ??= await turns.LockAsync(fetch.Host);
+                        lease ??= await _turns.LockAsync(fetch.Host);
                         return RefuseAtSignIn(request, lease.State, signIn);
                     }
 
@@ -159,20 +159,20 @@ internal sealed class SourceFetchHandler(
                     continue;
                 }
 
-                byte[] body = await client.ReadPageAsync(response, turn.Validators, cancellationToken);
+                byte[] body = await _client.ReadPageAsync(response, turn.Validators, cancellationToken);
                 // A render follows the site's redirects itself, so where it ended is judged as a redirect's target is.
                 Uri landed = message.Options.TryGetValue(SourceFetchMetadata.LandedKey, out var end) && DestinationRules.IsSafeRedirect(uri, end) ? end : uri;
                 var verdict = response.FindChallenge(challenges, request.RequestUri!, landed, body);
-                lease ??= await turns.LockAsync(fetch.Host);
-                await replies.RecordAsync(fetch, lease, turn, uri, response, body, verdict);
+                lease ??= await _turns.LockAsync(fetch.Host);
+                await _replies.RecordAsync(fetch, lease, turn, uri, response, body, verdict);
 
                 return response;
             }
-            catch (Exception error) when (pacing.FailureOf(error, counters) is { } failure)
+            catch (Exception error) when (_pacing.FailureOf(error, counters) is { } failure)
             {
                 // An unpaced request still holds the lock here, so nothing that waits for it goes out before the pause.
-                lease ??= await turns.LockAsync(fetch.Host);
-                counters.PausedFor = pacing.Pause(lease.State, failure, null, null);
+                lease ??= await _turns.LockAsync(fetch.Host);
+                counters.PausedFor = _pacing.Pause(lease.State, failure, null, null);
                 throw;
             }
             finally
@@ -189,7 +189,7 @@ internal sealed class SourceFetchHandler(
         FetchHostState state,
         ChallengeVerdict wall)
     {
-        TimeSpan wait = pacing.Pause(state, wall.OutcomeType, wall.Type, wall.RetryAfter);
+        TimeSpan wait = _pacing.Pause(state, wall.OutcomeType, wall.Type, wall.RetryAfter);
 
         return SyntheticResponseFactory.Create(request, wall.OutcomeType, HttpStatusCode.Forbidden, wall.Evidence, wait, wall.Type);
     }

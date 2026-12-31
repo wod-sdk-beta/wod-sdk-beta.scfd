@@ -31,11 +31,11 @@ public sealed class ContentSourceModuleFixture : IAsyncLifetime
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;
 
-    private TestDatabase database = null!;
+    private TestDatabase _database = null!;
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        ConnectionString = database = await ScfdTestDatabase.CreateMigratedAsync("source_conformance");
+        ConnectionString = _database = await ScfdTestDatabase.CreateMigratedAsync("source_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = ConnectionString);
         services.AddFakeFiles();
@@ -49,29 +49,29 @@ public sealed class ContentSourceModuleFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Services.DisposeAsync();
-        await database.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }
 
 /// <summary>Forms 2 and 3: every HTTP broker against the service host, worker off, on the operator key.</summary>
 public sealed class ContentSourceClientFixture : IAsyncLifetime
 {
-    private WebApiTestHost<Program> host = null!;
-    private TestDatabase database = null!;
+    private WebApiTestHost<Program> _host = null!;
+    private TestDatabase _database = null!;
 
     /// <summary>Gets the declarations of the in-process host's code: no route registers a source.</summary>
-    public IContentSourceDeclarer Declarer => new HostSourceDeclarer(host.Services);
+    public IContentSourceDeclarer Declarer => new HostSourceDeclarer(_host.Services);
     /// <summary>Gets the in-process host's own services.</summary>
-    public IServiceProvider HostServices => host.Services;
-    public TimeProvider Clock => host.Clock;
+    public IServiceProvider HostServices => _host.Services;
+    public TimeProvider Clock => _host.Clock;
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = await ScfdTestDatabase.CreateMigratedAsync("source_client_conformance");
-        string connectionString = ConnectionString = database;
-        host = new WebApiTestHost<Program>
+        _database = await ScfdTestDatabase.CreateMigratedAsync("source_client_conformance");
+        string connectionString = ConnectionString = _database;
+        _host = new WebApiTestHost<Program>
         {
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -82,7 +82,7 @@ public sealed class ContentSourceClientFixture : IAsyncLifetime
             }),
             ConfigureServicesHook = own => own.AddFakeFiles().BindEveryGenericReader(),
         };
-        var server = host.Server;
+        var server = _host.Server;
         var services = new ServiceCollection().AddLogging();
         services.AddScfdClient(options => { options.BaseAddress = server.BaseAddress; options.ApiKey = ServiceFixture.OperatorKey; });
         services.AddScfdRunClient();
@@ -95,7 +95,7 @@ public sealed class ContentSourceClientFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Services.DisposeAsync();
-        await host.DisposeAsync();
-        await database.DisposeAsync();
+        await _host.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }

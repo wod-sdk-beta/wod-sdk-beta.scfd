@@ -18,13 +18,13 @@ public sealed class OcharoRelevanceFilter : IDeliveryPostFilter
     /// <summary>Gets Ocharo's pair: an event under <c>style-fashion</c>.</summary>
     public static PostExtractionWant Wanted { get; } = new() { SubjectType = "event", Domain = "style-fashion" };
 
-    private readonly OcharoFashionFilter rules = new();
+    private readonly OcharoFashionFilter _rules = new();
 
     /// <inheritdoc />
     public string Key => FilterKey;
 
     /// <inheritdoc />
-    public bool IsMatch(PostEnvelope envelope) => rules.IsMatch(envelope) || IsInPair(envelope);
+    public bool IsMatch(PostEnvelope envelope) => _rules.IsMatch(envelope) || IsInPair(envelope);
 
     /// <summary>Whether the model tagged the post an event under <c>style-fashion</c> with enough confidence.</summary>
     internal static bool IsInPair(PostEnvelope envelope) =>

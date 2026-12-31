@@ -13,22 +13,22 @@ namespace Scfd.Tests.Conformance.Subjects;
 /// <summary>Runs the subject reads' rules over the PostgreSQL module.</summary>
 public sealed class ModuleSubjectsConformanceTests : SubjectsBrokerConformance, IClassFixture<SubjectModuleFixture>, IDisposable
 {
-    private readonly SubjectModuleFixture fixture;
-    private readonly AsyncServiceScope scope;
+    private readonly SubjectModuleFixture _fixture;
+    private readonly AsyncServiceScope _scope;
 
     public ModuleSubjectsConformanceTests(SubjectModuleFixture fixture)
     {
-        this.fixture = fixture;
-        scope = fixture.Services.CreateAsyncScope();
+        _fixture = fixture;
+        _scope = fixture.Services.CreateAsyncScope();
     }
 
-    protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
-    protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
-    protected override ISubjectsBroker Subjects => scope.ServiceProvider.GetRequiredService<ISubjectsBroker>();
-    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
-    protected override Task SeedAsync(SubjectSeed seed) => SubjectSeedWriter.WriteAsync(fixture.ConnectionString, seed);
-    public void Dispose() => scope.Dispose();
+    protected override IRegistrationBroker Registry => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(_scope.ServiceProvider);
+    protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
+    protected override ISubjectsBroker Subjects => _scope.ServiceProvider.GetRequiredService<ISubjectsBroker>();
+    protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
+    protected override Task SeedAsync(SubjectSeed seed) => SubjectSeedWriter.WriteAsync(_fixture.ConnectionString, seed);
+    public void Dispose() => _scope.Dispose();
 }
 
 /// <summary>Runs the same rules through the HTTP client and the service's <c>api/subjects</c> routes.</summary>
@@ -45,25 +45,25 @@ public sealed class ClientSubjectsConformanceTests(SubjectClientFixture fixture)
 /// <summary>Runs the same rules over the test kit's in-memory fakes.</summary>
 public sealed class FakeSubjectsConformanceTests : SubjectsBrokerConformance
 {
-    private readonly FakeRegistrationBroker registry = new(SystemUtcClock.Instance);
-    private readonly FakePostBroker posts;
-    private readonly FakeSubjectsBroker subjects;
+    private readonly FakeRegistrationBroker _registry = new(SystemUtcClock.Instance);
+    private readonly FakePostBroker _posts;
+    private readonly FakeSubjectsBroker _subjects;
 
     public FakeSubjectsConformanceTests()
     {
-        posts = new FakePostBroker(registry, SystemUtcClock.Instance);
-        subjects = new FakeSubjectsBroker(registry, posts);
+        _posts = new FakePostBroker(_registry, SystemUtcClock.Instance);
+        _subjects = new FakeSubjectsBroker(_registry, _posts);
     }
 
-    protected override IRegistrationBroker Registry => registry;
-    protected override IContentSourceDeclarer Declarer => registry;
-    protected override IPostBroker Posts => posts;
-    protected override ISubjectsBroker Subjects => subjects;
+    protected override IRegistrationBroker Registry => _registry;
+    protected override IContentSourceDeclarer Declarer => _registry;
+    protected override IPostBroker Posts => _posts;
+    protected override ISubjectsBroker Subjects => _subjects;
     protected override IUtcClock Clock => SystemUtcClock.Instance;
 
     protected override Task SeedAsync(SubjectSeed seed)
     {
-        subjects.Seed(seed);
+        _subjects.Seed(seed);
         return Task.CompletedTask;
     }
 }

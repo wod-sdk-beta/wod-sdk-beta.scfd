@@ -20,18 +20,18 @@ internal sealed class SourceCollectionPipelines(
     IEnumerable<SourceCollectionPipelineRegistration> registrations,
     TimeProvider clock) : ISourceCollectionPipelines
 {
-    private readonly Dictionary<string, SourceCollectionPipelineRegistration> pipelines =
+    private readonly Dictionary<string, SourceCollectionPipelineRegistration> _pipelines =
         registrations.ToDictionary(registration => registration.Name, StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> running = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _running = new(StringComparer.Ordinal);
 
     /// <inheritdoc />
-    public IReadOnlyCollection<string> Names => pipelines.Keys;
+    public IReadOnlyCollection<string> Names => _pipelines.Keys;
 
     /// <inheritdoc />
     public async Task<Result<SourceCollectionPipelineRun>> RunAsync(string name, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (!pipelines.TryGetValue(name, out var registration))
+        if (!_pipelines.TryGetValue(name, out var registration))
             return Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.NotFound($"No source collection pipeline is named {name}."));
 
         SourceCollectionPipelineOptions settings;
@@ -45,7 +45,7 @@ internal sealed class SourceCollectionPipelines(
             return Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.Validation(error.Message));
         }
 
-        var gate = running.GetOrAdd(name, _ => new SemaphoreSlim(1, 1));
+        var gate = _running.GetOrAdd(name, _ => new SemaphoreSlim(1, 1));
         if (!await gate.WaitAsync(0, cancellationToken))
             return Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.Conflict($"The pipeline {name} is already running."));
 

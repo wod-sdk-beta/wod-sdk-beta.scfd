@@ -15,22 +15,22 @@ namespace Scfd.Tests.Integration.Repositories;
 /// <summary>Records every statement a host sends with the values it binds.</summary>
 internal sealed class SqlRecorder : IDisposable
 {
-    private readonly ConcurrentQueue<(string Sql, object?[] Values)> statements = new();
+    private readonly ConcurrentQueue<(string Sql, object?[] Values)> _statements = new();
 
-    private readonly ActivityListener listener = new()
+    private readonly ActivityListener _listener = new()
     {
         ShouldListenTo = static source => source.Name == "Npgsql",
         // Npgsql hands a command to the enrichment callbacks only inside a sampled activity.
         Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
     };
 
-    internal SqlRecorder() => ActivitySource.AddActivityListener(listener);
+    internal SqlRecorder() => ActivitySource.AddActivityListener(_listener);
 
     /// <summary>Gets the statements since the last reset, with array values flattened.</summary>
-    internal IReadOnlyList<(string Sql, object?[] Values)> Statements => [.. statements];
+    internal IReadOnlyList<(string Sql, object?[] Values)> Statements => [.. _statements];
 
     /// <summary>Forgets the statements recorded so far.</summary>
-    internal void Reset() => statements.Clear();
+    internal void Reset() => _statements.Clear();
 
     /// <summary>Replaces the module's data source with a recorded one over the same database and enum types.</summary>
     internal void Register(IServiceCollection services) =>
@@ -54,9 +54,9 @@ internal sealed class SqlRecorder : IDisposable
         });
 
     /// <inheritdoc />
-    public void Dispose() => listener.Dispose();
+    public void Dispose() => _listener.Dispose();
 
     private void Record(string sql, NpgsqlParameterCollection parameters) =>
-        statements.Enqueue((sql, [.. parameters.Select(parameter => parameter.Value)
+        _statements.Enqueue((sql, [.. parameters.Select(parameter => parameter.Value)
             .SelectMany(value => value is Array column ? column.Cast<object?>() : [value])]));
 }

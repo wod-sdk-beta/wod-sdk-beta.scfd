@@ -38,9 +38,9 @@ public sealed class FakeContentSourceOverviewBroker(
     private static readonly IValidator<ContentSourcePostListPage> ListRules = Adapt(new ContentSourcePostListPageValidator());
     private static readonly IValidator<ContentSourcePostQuery> QueryRules = Adapt(new ContentSourcePostQueryValidator());
     private static readonly IValidator<ContentSourceProcessedQuery> ProcessedRules = Adapt(new ContentSourceProcessedQueryValidator());
-    private readonly Dictionary<Guid, ProcessedAnswerSeed> answers = [];
-    private readonly Dictionary<string, int> failures = new(StringComparer.Ordinal);
-    private readonly Dictionary<Guid, (long Pending, long Failed)> backlogs = [];
+    private readonly Dictionary<Guid, ProcessedAnswerSeed> _answers = [];
+    private readonly Dictionary<string, int> _failures = new(StringComparer.Ordinal);
+    private readonly Dictionary<Guid, (long Pending, long Failed)> _backlogs = [];
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<ContentSourceOverviewModel>>> GetAllOverviewsAsync(CancellationToken cancellationToken = default)
@@ -63,7 +63,7 @@ public sealed class FakeContentSourceOverviewBroker(
         {
             links = posts.Links();
             firstPipelines = FoundFirst(links.Where(link => posts.Find(link.PostId) is { MergedInto: null }));
-            processed = links.Where(link => answers.GetValueOrDefault(link.PostId) is { Status: ExtractionStatus.Done }
+            processed = links.Where(link => _answers.GetValueOrDefault(link.PostId) is { Status: ExtractionStatus.Done }
                 && posts.Find(link.PostId) is { MergedInto: null })
                 .GroupBy(link => link.ContentSourceId).ToDictionary(group => group.Key, group => group.Select(link => link.PostId).Distinct().Count());
         }
@@ -140,7 +140,7 @@ public sealed class FakeContentSourceOverviewBroker(
         Dictionary<Guid, (long Pending, long Failed)> waiting;
 
         lock (posts.Gate)
-            waiting = new Dictionary<Guid, (long Pending, long Failed)>(backlogs);
+            waiting = new Dictionary<Guid, (long Pending, long Failed)>(_backlogs);
 
         var sections = new List<ContentSourceSummarySectionModel>();
         foreach (var pipeline in own)
@@ -241,7 +241,7 @@ public sealed class FakeContentSourceOverviewBroker(
             ProcessedAnswerSeed? seed;
 
             lock (posts.Gate)
-                seed = answers.GetValueOrDefault(listed.PostId);
+                seed = _answers.GetValueOrDefault(listed.PostId);
 
             if (seed is not { Status: ExtractionStatus.Done })
                 continue;
@@ -265,7 +265,7 @@ public sealed class FakeContentSourceOverviewBroker(
         ProcessedAnswerSeed? seed;
 
         lock (posts.Gate)
-            seed = answers.GetValueOrDefault(postId);
+            seed = _answers.GetValueOrDefault(postId);
 
         if (listed is null || seed is not { Status: ExtractionStatus.Done })
             return Result<ContentSourceProcessedPostDetailsModel>.Fail(ContentSourceProcessedQueryRules.PostNotFound(contentSourceId, postId));
@@ -304,7 +304,7 @@ public sealed class FakeContentSourceOverviewBroker(
         ArgumentOutOfRangeException.ThrowIfNegative(count);
 
         lock (posts.Gate)
-            failures[hostKey] = count;
+            _failures[hostKey] = count;
     }
 
     /// <summary>Sets the discovered items of a section that wait for a details capture.</summary>
@@ -320,7 +320,7 @@ public sealed class FakeContentSourceOverviewBroker(
         ArgumentOutOfRangeException.ThrowIfNegative(failed);
 
         lock (posts.Gate)
-            backlogs[pipelineId] = (pending, failed);
+            _backlogs[pipelineId] = (pending, failed);
     }
 
     /// <summary>Sets whether the host loaded a source's package, on the registry fake the runs read too.</summary>
@@ -338,7 +338,7 @@ public sealed class FakeContentSourceOverviewBroker(
         int failed;
 
         lock (posts.Gate)
-            failed = failures.GetValueOrDefault(health.HostKey, health.ConsecutiveFailures);
+            failed = _failures.GetValueOrDefault(health.HostKey, health.ConsecutiveFailures);
 
         return health with { ConsecutiveFailures = failed };
     }
@@ -419,7 +419,7 @@ public sealed class FakeContentSourceOverviewBroker(
         ArgumentNullException.ThrowIfNull(seed);
 
         lock (posts.Gate)
-            answers[seed.PostId] = seed;
+            _answers[seed.PostId] = seed;
     }
 
     private static ContentSourceProcessedPostModel Processed(ContentSourcePostModel post, ProcessedAnswerSeed seed) => new()

@@ -19,8 +19,8 @@ public sealed class ContentPackageSyncFilesTimeoutTests
 {
     private const string Marker = "planted-marker-4c1e";
 
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
-    private readonly ScopedErrors errors = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+    private readonly ScopedErrors _errors = new();
 
     [Theory]
     [InlineData("lookup", true)]
@@ -77,7 +77,7 @@ public sealed class ContentPackageSyncFilesTimeoutTests
         error.ContentPublisherKey.Should().Be(new OrganizationKey(OlxConstants.OrganizationKey));
         host.Parts.Sql.Statements.Should().NotContain(statement => statement.Sql.Contains("pg_advisory", StringComparison.Ordinal)
             || statement.Sql.Contains("INSERT", StringComparison.Ordinal) || statement.Sql.Contains("UPDATE", StringComparison.Ordinal));
-        var logged = errors.Events.Should().ContainSingle().Subject;
+        var logged = _errors.Events.Should().ContainSingle().Subject;
         logged.Id.Should().Be(2103);
         logged.ExceptionType.Should().Be(nameof(TaskCanceledException));
         logged.Text.Should().NotContain(Marker).And.NotContain("files.invalid");
@@ -88,7 +88,7 @@ public sealed class ContentPackageSyncFilesTimeoutTests
     public async Task Sync_ShouldStopAtTheFirstLogo_WhenFilesDoesNotAnswerAndEveryLogoIsStored()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await host.SyncedAsync();
         var lookups = host.Parts.FileStore.Lookups;
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
@@ -122,7 +122,7 @@ public sealed class ContentPackageSyncFilesTimeoutTests
         var sync = () => host.SyncAsync(shutdown.Token).WaitAsync(TimeSpan.FromSeconds(30));
 
         await sync.Should().ThrowAsync<OperationCanceledException>();
-        errors.Events.Should().BeEmpty();
+        _errors.Events.Should().BeEmpty();
     }
 
     [Fact]
@@ -153,23 +153,23 @@ public sealed class ContentPackageSyncFilesTimeoutTests
         var sync = () => host.SyncAsync(shutdown.Token).WaitAsync(TimeSpan.FromSeconds(30));
 
         await sync.Should().ThrowAsync<OperationCanceledException>();
-        errors.Events.Should().BeEmpty();
+        _errors.Events.Should().BeEmpty();
     }
 
-    private Task<SyncHost> StartAsync(string connectionString) => SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock,
-        configure: services => services.AddLogging(logging => logging.AddProvider(errors)));
+    private Task<SyncHost> StartAsync(string connectionString) => SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock,
+        configure: services => services.AddLogging(logging => logging.AddProvider(_errors)));
 
     /// <summary>Records each event at <c>Error</c> or above with what its scopes add to it.</summary>
     private sealed class ScopedErrors : ILoggerProvider, ISupportExternalScope
     {
-        private readonly ConcurrentQueue<LoggedError> events = new();
-        private IExternalScopeProvider scopes = new LoggerExternalScopeProvider();
+        private readonly ConcurrentQueue<LoggedError> _events = new();
+        private IExternalScopeProvider _scopes = new LoggerExternalScopeProvider();
 
-        internal IReadOnlyList<LoggedError> Events => [.. events];
+        internal IReadOnlyList<LoggedError> Events => [.. _events];
 
         public ILogger CreateLogger(string categoryName) => new Recorder(this);
 
-        public void SetScopeProvider(IExternalScopeProvider scopeProvider) => scopes = scopeProvider;
+        public void SetScopeProvider(IExternalScopeProvider scopeProvider) => _scopes = scopeProvider;
 
         public void Dispose()
         {
@@ -183,7 +183,7 @@ public sealed class ContentPackageSyncFilesTimeoutTests
 
         private sealed class Recorder(ScopedErrors owner) : ILogger
         {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => owner.scopes.Push(state);
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => owner._scopes.Push(state);
 
             public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
 
@@ -199,13 +199,13 @@ public sealed class ContentPackageSyncFilesTimeoutTests
 
                 List<KeyValuePair<string, object?>> properties =
                     state is IReadOnlyList<KeyValuePair<string, object?>> own ? [.. own] : [];
-                owner.scopes.ForEachScope((scope, into) =>
+                owner._scopes.ForEachScope((scope, into) =>
                 {
                     if (scope is IEnumerable<KeyValuePair<string, object>> pairs)
                         into.AddRange(pairs.Select(pair => KeyValuePair.Create(pair.Key, (object?)pair.Value)));
                 }, properties);
                 var text = string.Join('\n', [formatter(state, exception), .. properties.Select(pair => $"{pair.Key}={pair.Value}")]);
-                owner.events.Enqueue(new LoggedError(
+                owner._events.Enqueue(new LoggedError(
                     eventId.Id, properties.FirstOrDefault(pair => pair.Key == "ExceptionType").Value, text, exception));
             }
         }

@@ -24,51 +24,51 @@ public sealed class ServiceFixture : IAsyncLifetime
     /// <summary>Holds the operator key the in-process host is configured with, a test value.</summary>
     public const string OperatorKey = "hv_ConformanceOperatorKey0000000000";
 
-    private readonly Uri? runningHost = Environment.GetEnvironmentVariable(BaseUrlVariable) is { Length: > 0 } url ? new Uri(url) : null;
-    private WebApiTestHost<Program>? host;
-    private TestDatabase? database;
+    private readonly Uri? _runningHost = Environment.GetEnvironmentVariable(BaseUrlVariable) is { Length: > 0 } url ? new Uri(url) : null;
+    private WebApiTestHost<Program>? _host;
+    private TestDatabase? _database;
 
     /// <summary>Gets the clock the service stamps rows with.</summary>
-    public TimeProvider Clock => host?.Clock ?? TimeProvider.System;
+    public TimeProvider Clock => _host?.Clock ?? TimeProvider.System;
 
     /// <summary>Gets the in-process host's connection string; a running host has none, so a seeding case skips.</summary>
-    public string ConnectionString => database is { } inProcess ? inProcess : throw new ImageRunSkipException();
+    public string ConnectionString => _database is { } inProcess ? inProcess : throw new ImageRunSkipException();
 
     /// <summary>Gets the consumer's container.</summary>
     public ServiceProvider Services { get; private set; } = null!;
 
     /// <summary>Gets the in-process host's declarations; a running host has none, so a seeding case skips.</summary>
-    public IContentSourceDeclarer Declarer => host is { } inProcess
+    public IContentSourceDeclarer Declarer => _host is { } inProcess
         ? new HostSourceDeclarer(inProcess.Services)
         : throw new ImageRunSkipException();
 
     async Task IAsyncLifetime.InitializeAsync()
     {
         var services = new ServiceCollection().AddLogging();
-        if (runningHost is not null)
+        if (_runningHost is not null)
         {
             var key = Environment.GetEnvironmentVariable(ApiKeyVariable);
             services.AddScfdClient(options =>
             {
-                options.BaseAddress = runningHost;
+                options.BaseAddress = _runningHost;
                 options.ApiKey = key;
             });
         }
         else
         {
-            database = await ScfdTestDatabase.CreateMigratedAsync("conformance_service");
-            host = new WebApiTestHost<Program>
+            _database = await ScfdTestDatabase.CreateMigratedAsync("conformance_service");
+            _host = new WebApiTestHost<Program>
             {
                 ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["DatabaseSettings:ConnectionString"] = database,
+                    ["DatabaseSettings:ConnectionString"] = _database,
                     [HostConfiguration.OperatorApiKeySetting] = OperatorKey,
                     ["Scfd:Worker:Enabled"] = "false",
                     ["Logging:LogLevel:Default"] = "Warning",
                 }),
                 ConfigureServicesHook = own => own.AddFakeFiles().BindEveryGenericReader(),
             };
-            var testServer = host.Server;
+            var testServer = _host.Server;
             services.AddScfdClient(options =>
                 {
                     options.BaseAddress = testServer.BaseAddress;
@@ -83,9 +83,9 @@ public sealed class ServiceFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Services.DisposeAsync();
-        if (host is not null)
-            await host.DisposeAsync();
-        if (database is not null)
-            await database.DisposeAsync();
+        if (_host is not null)
+            await _host.DisposeAsync();
+        if (_database is not null)
+            await _database.DisposeAsync();
     }
 }

@@ -34,8 +34,8 @@ internal sealed partial class ContentSourceAssetWorker(
     private const int MaxFaviconBytes = 512 * 1024;
 
     // The icons still to ask for of a favicon whose host named a wait, by asset: its next claim goes on from them.
-    private readonly Dictionary<Guid, Uri[]> iconsLeft = [];
-    private DateTimeOffset scanAt = DateTimeOffset.MinValue;
+    private readonly Dictionary<Guid, Uri[]> _iconsLeft = [];
+    private DateTimeOffset _scanAt = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -64,12 +64,12 @@ internal sealed partial class ContentSourceAssetWorker(
         if (loaded.Count == 0)
             return false;
 
-        if (clock.UtcNow >= scanAt)
+        if (clock.UtcNow >= _scanAt)
         {
             // A store the deployment's migrate verb made has met no host that set it.
             await imagePolicy.EnsureCutoffAsync(ct);
             await repository.QueueMissingAsync(await mediaRules.GetAllAsync(ct), loaded, ct);
-            scanAt = clock.UtcNow + options.ScanInterval;
+            _scanAt = clock.UtcNow + options.ScanInterval;
         }
         if (await repository.ClaimAsync(await mediaRules.GetAllAsync(ct), loaded, ct) is not { } asset)
             return false;
@@ -152,7 +152,7 @@ internal sealed partial class ContentSourceAssetWorker(
         ContentSourceAssetDestination policy,
         CancellationToken ct)
     {
-        if (!iconsLeft.Remove(asset.Id, out Uri[]? icons))
+        if (!_iconsLeft.Remove(asset.Id, out Uri[]? icons))
         {
             var page = await ReadAsync(asset.ContentSourceId, home, policy, ct);
 
@@ -187,7 +187,7 @@ internal sealed partial class ContentSourceAssetWorker(
             // An icon its host was not asked for yet is asked first by the next claim, which then leaves the home page alone:
             // starting over there would take the host's turn again, and on a slow host no icon would ever be reached.
             if (result is { IsDeferred: true })
-                iconsLeft[asset.Id] = icons[index..];
+                _iconsLeft[asset.Id] = icons[index..];
             if (result?.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
                 return result;
             if (result.Document is not { } icon || ContentSourceImageFormat.From(icon.ContentType) is null)

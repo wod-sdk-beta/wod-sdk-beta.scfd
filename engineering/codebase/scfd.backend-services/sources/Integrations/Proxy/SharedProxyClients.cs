@@ -8,11 +8,11 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 /// <remarks>Described in <c>sources/Integrations/integrations.md</c> § Fixed proxy clients.</remarks>
 internal sealed class SharedProxyClients : IAsyncDisposable
 {
-    private readonly object gate = new();
-    private readonly SemaphoreSlim building = new(1, 1);
-    private readonly Dictionary<(string Origin, string Route), Entry> current = [];
-    private readonly List<Entry> retired = [];
-    private bool disposed;
+    private readonly object _gate = new();
+    private readonly SemaphoreSlim _building = new(1, 1);
+    private readonly Dictionary<(string Origin, string Route), Entry> _current = [];
+    private readonly List<Entry> _retired = [];
+    private bool _disposed;
 
     /// <summary>Gets the shared client of a route and origin, building it when none fits.</summary>
     /// <param name="destination">The source URL; its origin keys the client.</param>
@@ -32,7 +32,7 @@ internal sealed class SharedProxyClients : IAsyncDisposable
         if (Find(slot, settings) is { } hit)
             return hit;
 
-        await building.WaitAsync(cancellationToken);
+        await _building.WaitAsync(cancellationToken);
 
         try
         {
@@ -41,13 +41,13 @@ internal sealed class SharedProxyClients : IAsyncDisposable
 
             Entry built = await create();
 
-            lock (gate)
+            lock (_gate)
             {
-                if (!disposed)
+                if (!_disposed)
                 {
-                    if (current.Remove(slot, out Entry? replaced))
-                        retired.Add(replaced);
-                    current[slot] = built;
+                    if (_current.Remove(slot, out Entry? replaced))
+                        _retired.Add(replaced);
+                    _current[slot] = built;
                     return built.Client;
                 }
             }
@@ -57,16 +57,16 @@ internal sealed class SharedProxyClients : IAsyncDisposable
         }
         finally
         {
-            building.Release();
+            _building.Release();
         }
     }
 
     private HttpClient? Find((string Origin, string Route) slot, string settings)
     {
-        lock (gate)
+        lock (_gate)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            return current.TryGetValue(slot, out Entry? entry) && entry.Settings == settings ? entry.Client : null;
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _current.TryGetValue(slot, out Entry? entry) && entry.Settings == settings ? entry.Client : null;
         }
     }
 
@@ -83,15 +83,15 @@ internal sealed class SharedProxyClients : IAsyncDisposable
     {
         Entry[] all;
 
-        lock (gate)
+        lock (_gate)
         {
-            if (disposed)
+            if (_disposed)
                 return;
 
-            disposed = true;
-            all = [.. current.Values, .. retired];
-            current.Clear();
-            retired.Clear();
+            _disposed = true;
+            all = [.. _current.Values, .. _retired];
+            _current.Clear();
+            _retired.Clear();
         }
 
         List<Exception> failures = [];

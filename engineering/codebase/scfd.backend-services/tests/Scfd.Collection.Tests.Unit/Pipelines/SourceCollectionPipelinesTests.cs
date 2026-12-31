@@ -20,23 +20,23 @@ namespace Scfd.Collection.Tests.Unit.Pipelines;
 public sealed class SourceCollectionPipelinesTests
 {
     private const string Name = "test-ads";
-    private readonly FakePageFetcher pages = new FakePageFetcher(SystemUtcClock.Instance)
+    private readonly FakePageFetcher _pages = new FakePageFetcher(SystemUtcClock.Instance)
         .Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")} One\nitem {TestRegistry.Ad("2")} Two\nnext https://www.test.uz/catalog?page=2")
         .Page(new Uri("https://www.test.uz/catalog?page=2"), $"item {TestRegistry.Ad("3")} Three")
         .Page(TestRegistry.Ad("1"), "ad 1")
         .Page(TestRegistry.Ad("2"), "ad 2")
         .Page(TestRegistry.Ad("3"), "ad 3");
-    private readonly RecordingHandler.Log log = new();
-    private IPageFetcher? fetcher;
-    private TimeProvider? clock;
+    private readonly RecordingHandler.Log _log = new();
+    private IPageFetcher? _fetcher;
+    private TimeProvider? _clock;
 
     private ServiceProvider Provider(Action<SourceCollectionPipelineOptions>? configure = null, IDictionary<string, string?>? settings = null)
     {
         var services = new ServiceCollection();
-        services.AddSingleton(fetcher ?? pages);
-        services.AddSingleton(log);
-        if (clock is not null)
-            services.AddSingleton(clock);
+        services.AddSingleton(_fetcher ?? _pages);
+        services.AddSingleton(_log);
+        if (_clock is not null)
+            services.AddSingleton(_clock);
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(settings ?? new Dictionary<string, string?>()).Build());
         services.AddSourceCollection()
             .AddSourceCollectionBroker<TestStaticBroker>(TestRegistry.Key)
@@ -60,8 +60,8 @@ public sealed class SourceCollectionPipelinesTests
         var second = (await pipelines.RunAsync(Name)).ValueOrThrow();
 
         first.Should().BeEquivalentTo(new { Pages = 2, Items = 3, Handled = 3, Skipped = 0, Failed = 0, IsComplete = true });
-        log.Items.Select(item => item.Detail!.Capture.ExternalKey).Should().Equal("1", "2", "3");
-        log.Items.Should().OnlyContain(item => item.Pipeline == Name && item.Source == TestRegistry.Key);
+        _log.Items.Select(item => item.Detail!.Capture.ExternalKey).Should().Equal("1", "2", "3");
+        _log.Items.Should().OnlyContain(item => item.Pipeline == Name && item.Source == TestRegistry.Key);
         second.Should().BeEquivalentTo(new { Pages = 2, Items = 3, Handled = 0, Skipped = 3 });
         provider.GetRequiredService<ISourceCollectionPipelines>().Names.Should().Equal(Name);
     }
@@ -73,11 +73,11 @@ public sealed class SourceCollectionPipelinesTests
         var pipelines = provider.GetRequiredService<ISourceCollectionPipelines>();
         await pipelines.RunAsync(Name);
 
-        pages.Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")} One-cheaper\nitem {TestRegistry.Ad("2")} Two");
+        _pages.Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")} One-cheaper\nitem {TestRegistry.Ad("2")} Two");
         var run = (await pipelines.RunAsync(Name)).ValueOrThrow();
 
         run.Handled.Should().Be(1);
-        log.Items.Last().Summary.Title.Should().Be("One-cheaper");
+        _log.Items.Last().Summary.Title.Should().Be("One-cheaper");
     }
 
     [Fact]
@@ -91,19 +91,19 @@ public sealed class SourceCollectionPipelinesTests
         var run = (await provider.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name)).ValueOrThrow();
 
         run.Should().BeEquivalentTo(new { Pages = 1, Handled = 2, IsComplete = false });
-        log.Items.Should().OnlyContain(item => item.Detail == null);
-        pages.Requests.Should().HaveCount(1);
+        _log.Items.Should().OnlyContain(item => item.Detail == null);
+        _pages.Requests.Should().HaveCount(1);
     }
 
     [Fact]
     public async Task Run_ShouldCountAFailedDetailAndRetryItNextRun()
     {
-        pages.Refuse(TestRegistry.Ad("2"), FetchOutcomeType.HttpError);
+        _pages.Refuse(TestRegistry.Ad("2"), FetchOutcomeType.HttpError);
         await using var provider = Provider();
         var pipelines = provider.GetRequiredService<ISourceCollectionPipelines>();
 
         var first = (await pipelines.RunAsync(Name)).ValueOrThrow();
-        pages.Page(TestRegistry.Ad("2"), "ad 2");
+        _pages.Page(TestRegistry.Ad("2"), "ad 2");
         var second = (await pipelines.RunAsync(Name)).ValueOrThrow();
 
         first.Failed.Should().Be(1);
@@ -116,8 +116,8 @@ public sealed class SourceCollectionPipelinesTests
     {
         var waits = new Fetching.FetchTestHost.TestClock { IsSkippingWaits = true };
         var started = waits.Now;
-        clock = waits;
-        fetcher = new PacedPages(pages, TimeSpan.FromSeconds(45));
+        _clock = waits;
+        _fetcher = new PacedPages(_pages, TimeSpan.FromSeconds(45));
         await using var provider = Provider();
 
         var run = (await provider.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name)).ValueOrThrow();
@@ -131,8 +131,8 @@ public sealed class SourceCollectionPipelinesTests
     {
         var simulation = new Fetching.FetchSimulation();
         simulation.Transport.Reply = _ => (string.Empty, TimeSpan.FromDays(20), null);
-        fetcher = simulation.Fetcher;
-        clock = simulation.Clock;
+        _fetcher = simulation.Fetcher;
+        _clock = simulation.Clock;
         await using var provider = Provider();
         // A run that asked again for ever would end here.
         using var patience = new CancellationTokenSource(TimeSpan.FromDays(1), simulation.Clock);
@@ -159,7 +159,7 @@ public sealed class SourceCollectionPipelinesTests
         Error(await pipelines.RunAsync(Name)).Type.Should().Be(AppErrorType.NotFound);
 
         await using var refused = Provider();
-        pages.AnswerEveryRead(FetchOutcomeType.RobotsDisallowed);
+        _pages.AnswerEveryRead(FetchOutcomeType.RobotsDisallowed);
         Error(await refused.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name)).Type.Should().Be(AppErrorType.Forbidden);
     }
 
@@ -173,8 +173,8 @@ public sealed class SourceCollectionPipelinesTests
         await service.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5));
         await service.StopAsync(CancellationToken.None);
 
-        log.Items.Should().BeEmpty();
-        pages.Requests.Should().BeEmpty();
+        _log.Items.Should().BeEmpty();
+        _pages.Requests.Should().BeEmpty();
     }
 
     [Fact]
@@ -184,11 +184,11 @@ public sealed class SourceCollectionPipelinesTests
         var service = provider.GetServices<IHostedService>().OfType<BackgroundService>().Single();
 
         await service.StartAsync(CancellationToken.None);
-        for (int wait = 0; wait < 100 && log.Items.Count < 3; wait++)
+        for (int wait = 0; wait < 100 && _log.Items.Count < 3; wait++)
             await Task.Delay(50);
         await service.StopAsync(CancellationToken.None);
 
-        log.Items.Should().HaveCount(3);
+        _log.Items.Should().HaveCount(3);
     }
 
     [Fact]
@@ -248,9 +248,9 @@ public sealed class SourceCollectionPipelinesTests
     /// <summary>Answers the first ask for each page as a start too far off, then reads the page.</summary>
     private sealed class PacedPages(IPageFetcher pages, TimeSpan wait) : IPageFetcher
     {
-        private readonly HashSet<Uri> asked = [];
+        private readonly HashSet<Uri> _asked = [];
 
-        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) => asked.Add(request.Uri)
+        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) => _asked.Add(request.Uri)
             ? Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, IsDeferred = true })
             : pages.FetchAsync(request, cancellationToken);
     }
@@ -258,18 +258,18 @@ public sealed class SourceCollectionPipelinesTests
     /// <summary>Times out on its first run, as a handler's own <c>HttpClient</c> does.</summary>
     private sealed class TimingOutPipelines : ISourceCollectionPipelines
     {
-        private readonly TaskCompletionSource second = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int runs;
+        private readonly TaskCompletionSource _second = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _runs;
 
         public IReadOnlyCollection<string> Names => [Name];
-        internal Task SecondRun => second.Task;
+        internal Task SecondRun => _second.Task;
 
         public Task<Result<SourceCollectionPipelineRun>> RunAsync(string name, CancellationToken cancellationToken = default)
         {
-            if (Interlocked.Increment(ref runs) == 1)
+            if (Interlocked.Increment(ref _runs) == 1)
                 throw new TaskCanceledException("The handler's request timed out.", new TimeoutException());
 
-            second.TrySetResult();
+            _second.TrySetResult();
             return Task.FromResult(Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.NotFound("Nothing to run.")));
         }
     }
@@ -277,16 +277,16 @@ public sealed class SourceCollectionPipelinesTests
     /// <summary>Runs until it is stopped, then fails with an error that is no cancellation.</summary>
     private sealed class FailingOnStopPipelines : ISourceCollectionPipelines
     {
-        private readonly TaskCompletionSource running = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _running = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public IReadOnlyCollection<string> Names => [Name];
-        internal Task Running => running.Task;
+        internal Task Running => _running.Task;
 
         public async Task<Result<SourceCollectionPipelineRun>> RunAsync(string name, CancellationToken cancellationToken = default)
         {
             var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             await using var registration = cancellationToken.Register(stopped.SetResult);
-            running.TrySetResult();
+            _running.TrySetResult();
             await stopped.Task;
 
             throw new InvalidOperationException("The handler's store is closed.");
@@ -321,11 +321,11 @@ public sealed class SourceCollectionPipelinesTests
 
         internal sealed class Log
         {
-            private readonly ConcurrentQueue<SourceCollectionPipelineItem> items = new();
+            private readonly ConcurrentQueue<SourceCollectionPipelineItem> _items = new();
 
-            internal IReadOnlyCollection<SourceCollectionPipelineItem> Items => items;
+            internal IReadOnlyCollection<SourceCollectionPipelineItem> Items => _items;
 
-            internal void Add(SourceCollectionPipelineItem item) => items.Enqueue(item);
+            internal void Add(SourceCollectionPipelineItem item) => _items.Enqueue(item);
         }
     }
 }

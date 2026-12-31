@@ -24,8 +24,8 @@ public sealed class ScfdClientIdentityTests : IDisposable
     private const string Resource = "https://scfd.test/";
     private static readonly Uri Root = new("https://scfd.test");
 
-    private readonly FakeTokenIssuer issuer = new();
-    private readonly ScfdHandler service = new();
+    private readonly FakeTokenIssuer _issuer = new();
+    private readonly ScfdHandler _service = new();
 
     [Fact]
     public async Task Pull_ShouldSendAClientCredentialsToken_ForTheServiceRoot()
@@ -34,7 +34,7 @@ public sealed class ScfdClientIdentityTests : IDisposable
 
         await provider.GetRequiredService<IDeliveryBroker>().PullAsync(Guid.NewGuid());
 
-        var call = service.Calls.Single();
+        var call = _service.Calls.Single();
         call.ApiKey.Should().BeNull();
         var claims = Claims(call.Bearer);
         claims.GetProperty("sub").GetString().Should().Be(ClientId);
@@ -51,7 +51,7 @@ public sealed class ScfdClientIdentityTests : IDisposable
         await provider.GetRequiredService<IRunBroker>().GetAsync(Guid.NewGuid());
         await provider.GetRequiredService<IDeliveryBroker>().PullAsync(Guid.NewGuid());
 
-        service.Calls.Should().HaveCount(3).And.OnlyContain(call => call.Bearer != null && call.ApiKey == null);
+        _service.Calls.Should().HaveCount(3).And.OnlyContain(call => call.Bearer != null && call.ApiKey == null);
     }
 
     [Theory]
@@ -66,7 +66,7 @@ public sealed class ScfdClientIdentityTests : IDisposable
                 options.BaseAddress = Root;
                 options.Identity = Identity();
             })
-            .ConfigurePrimaryHttpMessageHandler(() => service);
+            .ConfigurePrimaryHttpMessageHandler(() => _service);
         if (isClientFirst)
             AddClient();
         services.AddScfdDataClient();
@@ -79,7 +79,7 @@ public sealed class ScfdClientIdentityTests : IDisposable
         await provider.GetRequiredService<IRunBroker>().GetAsync(Guid.NewGuid());
         await provider.GetRequiredService<IDeliveryBroker>().PullAsync(Guid.NewGuid());
 
-        service.Calls.Should().HaveCount(3).And.OnlyContain(call => call.Bearer != null && call.ApiKey == null);
+        _service.Calls.Should().HaveCount(3).And.OnlyContain(call => call.Bearer != null && call.ApiKey == null);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class ScfdClientIdentityTests : IDisposable
 
         await provider.GetRequiredService<IDeliveryBroker>().PullAsync(Guid.NewGuid());
 
-        service.Calls.Single().Should().Be(new ScfdCall(null, "hv_UnitTestKey000000000000000000000"));
+        _service.Calls.Single().Should().Be(new ScfdCall(null, "hv_UnitTestKey000000000000000000000"));
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class ScfdClientIdentityTests : IDisposable
             "harvest.links-submit", "harvest.entries-write", "harvest.posts-read");
     }
 
-    public void Dispose() => issuer.Dispose();
+    public void Dispose() => _issuer.Dispose();
 
     private ServiceProvider Provider(Action<ScfdClientOptions> configure)
     {
@@ -125,7 +125,7 @@ public sealed class ScfdClientIdentityTests : IDisposable
                 options.BaseAddress = Root;
                 configure(options);
             })
-            .ConfigurePrimaryHttpMessageHandler(() => service);
+            .ConfigurePrimaryHttpMessageHandler(() => _service);
         services.AddScfdDataClient();
         services.AddScfdRunClient();
         return WithFakes(services);
@@ -133,9 +133,9 @@ public sealed class ScfdClientIdentityTests : IDisposable
 
     private ServiceProvider WithFakes(IServiceCollection services)
     {
-        services.AddHttpClient<IDeliveryBroker, ApiDeliveryBroker>().ConfigurePrimaryHttpMessageHandler(() => service);
-        services.AddHttpClient<IRunBroker, ApiRunBroker>().ConfigurePrimaryHttpMessageHandler(() => service);
-        services.AddHttpClient(OAuth2HttpClientNames.TokenEndpoint).ConfigurePrimaryHttpMessageHandler(issuer.CreateTokenEndpointHandler);
+        services.AddHttpClient<IDeliveryBroker, ApiDeliveryBroker>().ConfigurePrimaryHttpMessageHandler(() => _service);
+        services.AddHttpClient<IRunBroker, ApiRunBroker>().ConfigurePrimaryHttpMessageHandler(() => _service);
+        services.AddHttpClient(OAuth2HttpClientNames.TokenEndpoint).ConfigurePrimaryHttpMessageHandler(_issuer.CreateTokenEndpointHandler);
         return services.BuildServiceProvider(validateScopes: true);
     }
 

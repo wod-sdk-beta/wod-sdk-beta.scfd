@@ -209,9 +209,9 @@ public sealed class FakeDeliveryFilterTests
         FakeDeliveryBroker Delivery);
     private sealed class Clock : TimeProvider
     {
-        private DateTimeOffset now = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);
-        public override DateTimeOffset GetUtcNow() => now;
-        internal void Advance(TimeSpan amount) => now += amount;
+        private DateTimeOffset _now = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => _now;
+        internal void Advance(TimeSpan amount) => _now += amount;
     }
     private sealed class TitleFilter : IDeliveryPostFilter
     {

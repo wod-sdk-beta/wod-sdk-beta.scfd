@@ -239,7 +239,7 @@ public sealed partial class ConsoleContractPagesTests
     /// <summary>Makes ids, times, counts and cursors the same on every run, ids numbered as they first appear.</summary>
     private sealed partial class Stable
     {
-        private readonly Dictionary<string, string> ids = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _ids = new(StringComparer.OrdinalIgnoreCase);
 
         public static string Key(string name) => Guid.TryParse(name, out _) ? "{id}" : name;
 
@@ -258,8 +258,8 @@ public sealed partial class ConsoleContractPagesTests
         {
             value = Id().Replace(value, match =>
             {
-                if (!ids.TryGetValue(match.Value, out var stable))
-                    ids[match.Value] = stable = $"00000000-0000-7000-8000-{ids.Count + 1:D12}";
+                if (!_ids.TryGetValue(match.Value, out var stable))
+                    _ids[match.Value] = stable = $"00000000-0000-7000-8000-{_ids.Count + 1:D12}";
                 return stable;
             });
             value = Time().Replace(value, "2026-01-01T00:00:00+00:00");

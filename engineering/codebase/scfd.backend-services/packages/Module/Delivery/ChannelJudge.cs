@@ -14,8 +14,8 @@ internal sealed class ChannelJudge(
     DeliveryPostFilters filters,
     SubscriptionDeclaration declaration)
 {
-    private readonly Dictionary<Guid, (int Revision, bool IsPassing)> judged = [];
-    private (string? Url, bool IsRestrictedToPath) judgedSection;
+    private readonly Dictionary<Guid, (int Revision, bool IsPassing)> _judged = [];
+    private (string? Url, bool IsRestrictedToPath) _judgedSection;
 
     /// <summary>Judges every candidate without a verdict on its current revision and returns the passing ones, by id.</summary>
     internal async Task<IReadOnlyList<Guid>> JudgeAsync(NpgsqlTransaction? transaction, CancellationToken ct)
@@ -25,22 +25,22 @@ internal sealed class ChannelJudge(
         if (await PostgresSubscriptionRepository.ReadPipelineSectionAsync(connection, transaction, pipelineId, ct) is not { } section) return [];
 
         // The pipeline's section may be edited while the caller waits for the lock.
-        if (judgedSection != (section.Scope.Url, section.Scope.IsRestrictedToPath)) judged.Clear();
+        if (_judgedSection != (section.Scope.Url, section.Scope.IsRestrictedToPath)) _judged.Clear();
 
-        judgedSection = (section.Scope.Url, section.Scope.IsRestrictedToPath);
+        _judgedSection = (section.Scope.Url, section.Scope.IsRestrictedToPath);
         var candidates = await PostgresSubscriptionRepository.ReadChannelCandidatesAsync(connection, transaction, pipelineId, declaration.BackfillSinceUtc, ct);
-        var unjudged = candidates.Where(candidate => !judged.TryGetValue(candidate.PostId, out var known) || known.Revision != candidate.Revision)
+        var unjudged = candidates.Where(candidate => !_judged.TryGetValue(candidate.PostId, out var known) || known.Revision != candidate.Revision)
             .Select(candidate => candidate.PostId).ToList();
         foreach (var chunk in unjudged.Chunk(DeliveryEventWriter.BackfillChunkSize))
         {
             var posts = await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, chunk, ct);
             foreach (var post in posts)
-                judged[post.Id] = (post.Revision, DeliveryEventWriter.IsWithinSection(section.ContentSourceId, section.Scope, post)
+                _judged[post.Id] = (post.Revision, DeliveryEventWriter.IsWithinSection(section.ContentSourceId, section.Scope, post)
                     && filters.IsMatch(declaration.FilterKey, post.Base));
-            await PostgresBackfillRepository.SetRangeAsync(connection, transaction, [.. posts.Where(post => judged[post.Id].IsPassing)
+            await PostgresBackfillRepository.SetRangeAsync(connection, transaction, [.. posts.Where(post => _judged[post.Id].IsPassing)
                 .Select(post => new DeliveryBackfillEvent(post, DeliveryEventType.PostNew, "backfill", null, null))], ct);
         }
 
-        return [.. candidates.Select(candidate => candidate.PostId).Where(postId => judged.TryGetValue(postId, out var known) && known.IsPassing)];
+        return [.. candidates.Select(candidate => candidate.PostId).Where(postId => _judged.TryGetValue(postId, out var known) && known.IsPassing)];
     }
 }

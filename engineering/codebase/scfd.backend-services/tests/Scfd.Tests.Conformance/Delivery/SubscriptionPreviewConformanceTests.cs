@@ -15,22 +15,22 @@ namespace Scfd.Tests.Conformance.Delivery;
 /// <summary>Runs the shared preview rules over the PostgreSQL module.</summary>
 public sealed class ModuleSubscriptionPreviewConformanceTests : SubscriptionPreviewConformance, IClassFixture<SelectorModuleFixture>, IDisposable
 {
-    private readonly SelectorModuleFixture fixture;
-    private readonly AsyncServiceScope scope;
+    private readonly SelectorModuleFixture _fixture;
+    private readonly AsyncServiceScope _scope;
     public ModuleSubscriptionPreviewConformanceTests(SelectorModuleFixture fixture)
     {
-        this.fixture = fixture; scope = fixture.Services.CreateAsyncScope();
+        _fixture = fixture; _scope = fixture.Services.CreateAsyncScope();
     }
-    protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
-    protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
-    protected override ISubscriptionPreviewBroker Preview => scope.ServiceProvider.GetRequiredService<ISubscriptionPreviewBroker>();
-    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
+    protected override IRegistrationBroker Registry => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(_scope.ServiceProvider);
+    protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
+    protected override ISubscriptionPreviewBroker Preview => _scope.ServiceProvider.GetRequiredService<ISubscriptionPreviewBroker>();
+    protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
     protected override Task<Guid> AddRunAsync(
         Guid contentSourceId,
         Guid pipelineId,
-        WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
-    public void Dispose() => scope.Dispose();
+        WorkType type) => PostStoreSteps.AddRunAsync(_fixture.ConnectionString, pipelineId, type, Clock);
+    public void Dispose() => _scope.Dispose();
 }
 
 /// <summary>Runs the same rules through the HTTP client and operator-authorized service routes.</summary>

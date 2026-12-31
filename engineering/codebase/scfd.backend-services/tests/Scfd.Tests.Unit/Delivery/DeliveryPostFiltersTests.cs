@@ -75,10 +75,10 @@ public sealed class DeliveryPostFiltersTests
 
     private sealed class ManualClock : TimeProvider
     {
-        private DateTimeOffset now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
+        private DateTimeOffset _now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
 
-        public override DateTimeOffset GetUtcNow() => now;
+        public override DateTimeOffset GetUtcNow() => _now;
 
-        internal void Advance(TimeSpan by) => now += by;
+        internal void Advance(TimeSpan by) => _now += by;
     }
 }

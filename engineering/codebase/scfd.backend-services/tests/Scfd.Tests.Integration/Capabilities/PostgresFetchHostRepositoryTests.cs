@@ -17,19 +17,19 @@ namespace Scfd.Tests.Integration.Capabilities;
 
 public sealed class PostgresFetchHostRepositoryConformanceTests : FetchHostRepositoryConformance, IAsyncLifetime
 {
-    private ModuleHost host = null!;
-    private PostgresFetchHostRepository repository = null!;
+    private ModuleHost _host = null!;
+    private PostgresFetchHostRepository _repository = null!;
 
-    protected override IFetchHostRepository Repository => repository;
+    protected override IFetchHostRepository Repository => _repository;
 
     public async Task InitializeAsync()
     {
-        host = await ModuleHost.StartAsync();
-        var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        repository = new PostgresFetchHostRepository(source, new UtcClock(host.Clock));
+        _host = await ModuleHost.StartAsync();
+        var source = _host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+        _repository = new PostgresFetchHostRepository(source, new UtcClock(_host.Clock));
     }
 
-    public async Task DisposeAsync() => await host.DisposeAsync();
+    public async Task DisposeAsync() => await _host.DisposeAsync();
 }
 
 public sealed class PostgresFetchHostRepositoryTests
@@ -267,9 +267,9 @@ public sealed class PostgresFetchHostRepositoryTests
     /// <summary>A fake clock that tells when a request has started waiting on it for its reserved start.</summary>
     private sealed class WaitClock(DateTimeOffset start) : FakeTimeProvider(start)
     {
-        private readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        internal Task Waiting => waiting.Task;
+        internal Task Waiting => _waiting.Task;
 
         public override ITimer CreateTimer(
             TimerCallback callback,
@@ -281,7 +281,7 @@ public sealed class PostgresFetchHostRepositoryTests
 
             // Task.Delay hands its own task as the state; a request's deadline is a timer too, and no wait.
             if (state is Task)
-                waiting.TrySetResult();
+                _waiting.TrySetResult();
 
             return timer;
         }

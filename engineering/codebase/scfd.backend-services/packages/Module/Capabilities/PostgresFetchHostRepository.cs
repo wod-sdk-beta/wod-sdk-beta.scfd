@@ -90,7 +90,7 @@ internal sealed class PostgresFetchHostRepository(
         string robots)
         : IFetchHostLease, IStoreHostLease
     {
-        private string robots = robots;
+        private string _robots = robots;
 
         /// <inheritdoc />
         public NpgsqlConnection? Connection => connection;
@@ -118,11 +118,11 @@ internal sealed class PostgresFetchHostRepository(
             command.Parameters.AddWithValue(State.ConsecutiveFailures);
             command.Parameters.AddWithValue(State.AdaptiveDelayMilliseconds);
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (object?)State.CrawlDelaySeconds ?? DBNull.Value });
-            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = current == robots ? DBNull.Value : current });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = current == _robots ? DBNull.Value : current });
             command.Parameters.AddWithValue(clock.UtcNow);
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)State.PauseChallengeType?.ToString() ?? DBNull.Value });
             await command.ExecuteNonQueryAsync(cancellationToken);
-            robots = current;
+            _robots = current;
         }
 
         /// <inheritdoc />

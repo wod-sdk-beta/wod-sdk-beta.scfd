@@ -21,10 +21,10 @@ internal sealed class PostgresContentSourceAssetRepository(
     IUtcClock clock) : IContentSourceAssetRepository
 {
     /// <summary>Holds the platforms that sign their media's addresses.</summary>
-    private readonly PlatformInstanceType[] signedPlatforms = [.. signedMediaHosts.Select(hosts => hosts.PlatformInstanceType)];
+    private readonly PlatformInstanceType[] _signedPlatforms = [.. signedMediaHosts.Select(hosts => hosts.PlatformInstanceType)];
 
-    /// <summary>Holds the pattern of a signed address per item of <see cref="signedPlatforms"/>: https on its hosts.</summary>
-    private readonly string[] signedPatterns = [.. signedMediaHosts.Select(hosts =>
+    /// <summary>Holds the pattern of a signed address per item of <see cref="_signedPlatforms"/>: https on its hosts.</summary>
+    private readonly string[] _signedPatterns = [.. signedMediaHosts.Select(hosts =>
         $@"^https://([a-z0-9-]+\.)+({string.Join('|', hosts.Suffixes.Select(suffix => Regex.Escape(suffix[1..])))})(:443)?/")];
 
     /// <summary>Holds the order jobs are claimed in, over alias <c>a</c>: favicons first, then the longest due.</summary>
@@ -38,7 +38,7 @@ internal sealed class PostgresContentSourceAssetRepository(
     private const int QueuedPerPass = 500;
 
     /// <summary>Holds where the next pass starts; a new host has no pass yet, and its first one reads every link.</summary>
-    private QueuePass? lastPass;
+    private QueuePass? _lastPass;
 
     /// <summary>Holds the active ones of <c>@sources</c>, each with its host and image limit read once.</summary>
     /// <remarks>The terms change with whatever else decides which images of a source are queued.</remarks>
@@ -84,13 +84,13 @@ internal sealed class PostgresContentSourceAssetRepository(
 
         await using var connection = await database.OpenConnectionAsync(ct);
         var pass = await StartPassAsync(connection, rules, eligibleContentSourceIds, ct);
-        var isRead = pass.Terms.ToLookup(source => lastPass?.Terms.GetValueOrDefault(source.Key) == source.Value, source => source.Key);
+        var isRead = pass.Terms.ToLookup(source => _lastPass?.Terms.GetValueOrDefault(source.Key) == source.Value, source => source.Key);
         int whole = await QueueImagesAsync(connection, rules, [.. isRead[false]], readFrom: null, ct);
-        int changed = await QueueImagesAsync(connection, rules, [.. isRead[true]], lastPass?.NextFrom, ct);
+        int changed = await QueueImagesAsync(connection, rules, [.. isRead[true]], _lastPass?.NextFrom, ct);
 
         // A pass cut short is read again: what it queued is no longer missing.
         if (whole < QueuedPerPass && changed < QueuedPerPass)
-            lastPass = pass;
+            _lastPass = pass;
     }
 
     /// <summary>Queues the missing favicons and reads what the sources' images are judged by.</summary>
@@ -181,8 +181,8 @@ internal sealed class PostgresContentSourceAssetRepository(
             """, connection);
         AddSources(command, rules, sources);
         command.Parameters.AddWithValue("queued", QueuedPerPass);
-        command.Parameters.AddWithValue("signed_platforms", signedPlatforms);
-        command.Parameters.AddWithValue("signed_patterns", signedPatterns);
+        command.Parameters.AddWithValue("signed_platforms", _signedPlatforms);
+        command.Parameters.AddWithValue("signed_patterns", _signedPatterns);
         if (readFrom is { } from)
             command.Parameters.AddWithValue("read_from", NpgsqlTypes.NpgsqlDbType.Xid8, from);
 

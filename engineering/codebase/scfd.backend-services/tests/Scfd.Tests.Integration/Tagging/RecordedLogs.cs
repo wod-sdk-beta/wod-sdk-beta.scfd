@@ -6,10 +6,10 @@ namespace Scfd.Tests.Integration.Tagging;
 /// <summary>Keeps every log line a host writes, with its exception's full text.</summary>
 internal sealed class RecordedLogs : ILoggerProvider, ILogger
 {
-    private readonly ConcurrentQueue<string> lines = new();
+    private readonly ConcurrentQueue<string> _lines = new();
 
     /// <summary>Gets the lines so far as one text.</summary>
-    internal string Text => string.Join('\n', lines);
+    internal string Text => string.Join('\n', _lines);
 
     /// <inheritdoc />
     public ILogger CreateLogger(string categoryName) => this;
@@ -27,7 +27,7 @@ internal sealed class RecordedLogs : ILoggerProvider, ILogger
         TState state,
         Exception? exception,
         Func<TState, Exception?, string> formatter) =>
-        lines.Enqueue($"{formatter(state, exception)} {exception}");
+        _lines.Enqueue($"{formatter(state, exception)} {exception}");
 
     /// <inheritdoc />
     public void Dispose()

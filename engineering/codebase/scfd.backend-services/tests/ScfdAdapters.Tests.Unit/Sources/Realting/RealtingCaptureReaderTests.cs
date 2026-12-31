@@ -9,12 +9,12 @@ namespace ScfdAdapters.Tests.Unit.Sources.Realting;
 
 public sealed class RealtingCaptureReaderTests
 {
-    private readonly RealtingCaptureReader reader = new();
+    private readonly RealtingCaptureReader _reader = new();
 
     [Fact]
     public async Task Discover_ShouldListDistinctCardsOfTheCatalogsDealAndTheNextPageOfTheSameCatalog()
     {
-        var result = await reader.ReadAsync(Page(RealtingSourceAdapter.SaleCatalog, SaleCatalogPage));
+        var result = await _reader.ReadAsync(Page(RealtingSourceAdapter.SaleCatalog, SaleCatalogPage));
 
         var read = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
         read.Discovered.Should().Equal(
@@ -28,7 +28,7 @@ public sealed class RealtingCaptureReaderTests
     [Fact]
     public async Task Discover_ShouldFollowQueryPagingFromAMiddlePage()
     {
-        var result = await reader.ReadAsync(Page(RealtingSourceAdapter.RentCatalog + "?page=2", RentCatalogSecondPage));
+        var result = await _reader.ReadAsync(Page(RealtingSourceAdapter.RentCatalog + "?page=2", RentCatalogSecondPage));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Discovered.Should().Equal(
             new DiscoveredUrl { Url = "https://realting.uz/property-to-rent/21", ExternalKey = "21", Title = "Офис 120 м²" },
@@ -38,7 +38,7 @@ public sealed class RealtingCaptureReaderTests
     [Fact]
     public async Task Discover_ShouldStopAtTheLastPage()
     {
-        var result = await reader.ReadAsync(Page(RealtingSourceAdapter.RentCatalog + "?page=138", RentCatalogLastPage));
+        var result = await _reader.ReadAsync(Page(RealtingSourceAdapter.RentCatalog + "?page=138", RentCatalogLastPage));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Discovered.Should().Equal(
             new DiscoveredUrl { Url = "https://realting.uz/property-to-rent/31", ExternalKey = "31", Title = "Склад" });
@@ -47,7 +47,7 @@ public sealed class RealtingCaptureReaderTests
     [Fact]
     public async Task Discover_ShouldRejectAPageWithoutCards()
     {
-        var result = await reader.ReadAsync(Page(RealtingSourceAdapter.RentCatalog + "?page=139", EmptyCatalogPage));
+        var result = await _reader.ReadAsync(Page(RealtingSourceAdapter.RentCatalog + "?page=139", EmptyCatalogPage));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -55,7 +55,7 @@ public sealed class RealtingCaptureReaderTests
     [Fact]
     public async Task Read_ShouldKeepEveryPublishedFieldOfASaleAd()
     {
-        var result = await reader.ReadAsync(Page(SaleAd, SaleDetail));
+        var result = await _reader.ReadAsync(Page(SaleAd, SaleDetail));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Should().ContainSingle().Subject;
         capture.ExternalKey.Should().Be("1001");
@@ -139,7 +139,7 @@ public sealed class RealtingCaptureReaderTests
     [Fact]
     public async Task Read_ShouldReadARentalAdFromItsPageWhenItCarriesNoPropertyJsonLd()
     {
-        var result = await reader.ReadAsync(Page(RentAd, RentDetail));
+        var result = await _reader.ReadAsync(Page(RentAd, RentDetail));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Should().ContainSingle().Subject;
         var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
@@ -174,7 +174,7 @@ public sealed class RealtingCaptureReaderTests
         string page = SaleDetail.Replace(published, altered, StringComparison.Ordinal);
         page.Should().NotBe(SaleDetail);
 
-        var result = await reader.ReadAsync(Page(SaleAd, page));
+        var result = await _reader.ReadAsync(Page(SaleAd, page));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -186,7 +186,7 @@ public sealed class RealtingCaptureReaderTests
             .Replace("\"name\":\"Квартира 3 комнаты 70 м² Ташкент, Узбекистан\",", "", StringComparison.Ordinal);
         page.Should().NotBe(SaleDetail);
 
-        var result = await reader.ReadAsync(Page(SaleAd, page));
+        var result = await _reader.ReadAsync(Page(SaleAd, page));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -194,7 +194,7 @@ public sealed class RealtingCaptureReaderTests
     [Fact]
     public async Task Read_ShouldRejectARedirectToAnotherListing()
     {
-        var result = await reader.ReadAsync(Page(SaleAd, SaleDetail, requestUrl: "https://realting.uz/property/1000"));
+        var result = await _reader.ReadAsync(Page(SaleAd, SaleDetail, requestUrl: "https://realting.uz/property/1000"));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -217,7 +217,7 @@ public sealed class RealtingCaptureReaderTests
     [InlineData("https://realting.com/property/4032963", false)]
     public void Allows_ShouldAdmitOnlyTheTashkentCatalogsAndPropertyPages(string url, bool allowed)
     {
-        reader.IsAllowed(new Uri(url)).Should().Be(allowed);
+        _reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }
 
     [Fact]

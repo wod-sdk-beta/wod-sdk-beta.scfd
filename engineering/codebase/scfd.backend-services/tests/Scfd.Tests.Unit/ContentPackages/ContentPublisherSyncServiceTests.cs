@@ -30,9 +30,9 @@ namespace Scfd.Tests.Unit.ContentPackages;
 /// <summary>The publisher sync: every declaration goes in, absence writes nothing, ids come from the store.</summary>
 public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
 {
-    private readonly MemoryContentPublisherRepository store = new() { Clock = new FakeTimeProvider(SyncSamples.Now) };
-    private readonly MemoryContentPublisherTextRepository texts = new();
-    private readonly ServiceProvider files = new ServiceCollection().AddFakeFiles().BuildServiceProvider();
+    private readonly MemoryContentPublisherRepository _store = new() { Clock = new FakeTimeProvider(SyncSamples.Now) };
+    private readonly MemoryContentPublisherTextRepository _texts = new();
+    private readonly ServiceProvider _files = new ServiceCollection().AddFakeFiles().BuildServiceProvider();
 
     [Fact]
     public async Task SyncAsync_ShouldUpsertEveryDeclaredPublisherInOneRange_InDeclarationOrder()
@@ -41,7 +41,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
 
         Applied(await Sync().SyncAsync([SyncSamples.Publisher("market"), SyncSamples.Publisher("fair", name: "Fair")], logos));
 
-        var sent = store.UpsertCalls.Should().ContainSingle().Subject;
+        var sent = _store.UpsertCalls.Should().ContainSingle().Subject;
         sent.Should().BeEquivalentTo([Expected("market", "Market", logos), Expected("fair", "Fair", logos)],
             options => options.WithStrictOrdering().Excluding(row => row.Id));
         sent.Select(row => row.Id).Should().OnlyHaveUniqueItems().And.NotContain(Guid.Empty);
@@ -56,8 +56,8 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
 
         outcome.StoredIds.Should().BeEmpty();
         (outcome.Added + outcome.Updated).Should().Be(0);
-        store.UpsertCalls.Should().BeEmpty();
-        store.Rows.Should().ContainSingle().Which.Should().BeSameAs(gone);
+        _store.UpsertCalls.Should().BeEmpty();
+        _store.Rows.Should().ContainSingle().Which.Should().BeSameAs(gone);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
 
         outcome.Added.Should().Be(1);
         outcome.Updated.Should().Be(0);
-        outcome.StoredIds[new OrganizationKey("market")].Should().Be(store.Rows.Single().Id);
+        outcome.StoredIds[new OrganizationKey("market")].Should().Be(_store.Rows.Single().Id);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         outcome.Updated.Should().Be(1);
         outcome.Added.Should().Be(0);
         outcome.StoredIds[row.Key].Should().Be(row.Id);
-        store.Rows.Single().Should().Match<ContentPublisherEntity>(next => next.Id == row.Id && next.Name == "Renamed");
+        _store.Rows.Single().Should().Match<ContentPublisherEntity>(next => next.Id == row.Id && next.Name == "Renamed");
     }
 
     [Fact]
@@ -90,11 +90,11 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
 
         var outcome = Applied(await Sync().SyncAsync([SyncSamples.Publisher("market")], Logos("market", row.LogoFileId)));
 
-        store.UpsertCalls.Single().Single().Id.Should().NotBe(row.Id, "a candidate id is only a proposal");
+        _store.UpsertCalls.Single().Single().Id.Should().NotBe(row.Id, "a candidate id is only a proposal");
         outcome.Added.Should().Be(0);
         outcome.Updated.Should().Be(0);
         outcome.StoredIds[row.Key].Should().Be(row.Id);
-        store.Writes.Should().Be(0);
+        _store.Writes.Should().Be(0);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         {
             [unchanged.Key] = unchanged.Id,
             [changed.Key] = changed.Id,
-            [new OrganizationKey("stall")] = store.Rows.Single(row => row.Key.Value == "stall").Id,
+            [new OrganizationKey("stall")] = _store.Rows.Single(row => row.Key.Value == "stall").Id,
         });
     }
 
@@ -130,9 +130,9 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         outcome.Added.Should().Be(1);
         outcome.Updated.Should().Be(0);
         outcome.StoredIds.Keys.Should().Equal(new OrganizationKey("market"));
-        store.UpsertCalls.Single().Select(row => row.Key.Value).Should().Equal("market");
-        store.Rows.Single(row => row.Key == gone.Key).Should().Be(before);
-        store.Rows.Should().HaveCount(2);
+        _store.UpsertCalls.Single().Select(row => row.Key.Value).Should().Equal("market");
+        _store.Rows.Single(row => row.Key == gone.Key).Should().Be(before);
+        _store.Rows.Should().HaveCount(2);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         var key = new OrganizationKey("market");
         returned.StoredIds[key].Should().Be(first.StoredIds[key]);
         (returned.Added + returned.Updated).Should().Be(0);
-        store.Writes.Should().Be(2, "only the two inserts wrote");
+        _store.Writes.Should().Be(2, "only the two inserts wrote");
     }
 
     [Fact]
@@ -164,13 +164,13 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         error.Failures.Should().ContainSingle().Which.Should().BeOfType<IndexedRangeWriteFailureModel>().Which.InputIndex.Should().Be(1);
         error.Cause.Should().BeNull();
         error.Metadata.Should().BeNull();
-        store.Rows.Should().BeEmpty();
+        _store.Rows.Should().BeEmpty();
     }
 
     [Fact]
     public async Task SyncAsync_ShouldReturnTheStoresFailureWithoutAKey_WhenItNamesNoInput()
     {
-        store.UpsertError = ContentPublisherErrors.RangeNameTaken();
+        _store.UpsertError = ContentPublisherErrors.RangeNameTaken();
 
         var failed = await Sync().SyncAsync([SyncSamples.Publisher("market")], Logos("market"));
 
@@ -178,7 +178,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         error.StageType.Should().Be(ContentPackageSyncStageType.Publishers);
         error.ContentPublisherKey.Should().BeNull();
         error.Type.Should().Be(AppErrorType.Conflict);
-        error.Failures.Should().ContainSingle().Which.Error.Should().BeSameAs(store.UpsertError);
+        error.Failures.Should().ContainSingle().Which.Error.Should().BeSameAs(_store.UpsertError);
     }
 
     [Theory]
@@ -225,12 +225,12 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     {
         var market = new OrganizationKey("market");
         var (id, other) = (Guid.CreateVersion7(), Guid.CreateVersion7());
-        texts.Rows.AddRange([new(id, "kk", "Базар."), new(other, "ru", "Другой.")]);
+        _texts.Rows.AddRange([new(id, "kk", "Базар."), new(other, "ru", "Другой.")]);
 
         var synced = await Sync().SyncTextsAsync([Declared(("ru", "Рынок."), ("uz", "Bozor."))], new Dictionary<OrganizationKey, Guid> { [market] = id });
 
         synced.Should().BeOfType<Result.Success>();
-        texts.Rows.Should().BeEquivalentTo<ContentPublisherTextModel>([new(other, "ru", "Другой."), new(id, "ru", "Рынок."), new(id, "uz", "Bozor.")],
+        _texts.Rows.Should().BeEquivalentTo<ContentPublisherTextModel>([new(other, "ru", "Другой."), new(id, "ru", "Рынок."), new(id, "uz", "Bozor.")],
             "a publisher this host does not declare keeps its texts");
     }
 
@@ -244,7 +244,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         (await Sync().SyncTextsAsync([package], new Dictionary<OrganizationKey, Guid> { [market] = Guid.CreateVersion7() }))
             .Should().BeOfType<Result.Success>();
 
-        texts.Rows.Should().BeEmpty();
+        _texts.Rows.Should().BeEmpty();
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         var error = synced.Should().BeOfType<Result.Failure>().Subject.Error.Should().BeOfType<ContentPackageSyncError>().Subject;
         (error.StageType, error.ContentPublisherKey?.Value).Should().Be((ContentPackageSyncStageType.Publishers, "market"));
         ((ValidationError)error.Cause!).Failures.Should().ContainSingle().Which.Message.Should().Contain("'ru'").And.NotContain(tooLong);
-        texts.Rows.Should().BeEmpty();
+        _texts.Rows.Should().BeEmpty();
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     [Fact]
     public async Task UploadLogosAsync_ShouldAcceptAndKeepTheFile_WhenFilesSpellsItsHashInTheOtherLetterCase()
     {
-        var upperCase = new UpperCaseHashFiles(files.CreateScope().ServiceProvider);
+        var upperCase = new UpperCaseHashFiles(_files.CreateScope().ServiceProvider);
         var first = await Sync(upperCase, upperCase).UploadLogosAsync([SyncSamples.Publisher("market")]);
         var fileId = first.Should().BeOfType<Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Success>()
             .Subject.Value[new OrganizationKey("market")];
@@ -310,12 +310,12 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         uploads.Specs.Should().BeEmpty("the stored file holds the declared bytes");
     }
 
-    public async ValueTask DisposeAsync() => await files.DisposeAsync();
+    public async ValueTask DisposeAsync() => await _files.DisposeAsync();
 
     private ContentPublisherSyncService Sync(IFileUploadsBroker? uploads = null, IFileStoreBroker? reads = null)
     {
-        var scope = files.CreateScope();
-        return new(store, texts, reads ?? scope.ServiceProvider.GetRequiredService<IFileStoreBroker>(),
+        var scope = _files.CreateScope();
+        return new(_store, _texts, reads ?? scope.ServiceProvider.GetRequiredService<IFileStoreBroker>(),
             uploads ?? scope.ServiceProvider.GetRequiredService<IFileUploadsBroker>(), Options.Create(new ScfdModuleOptions()),
             new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
     }
@@ -336,7 +336,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
             Id = Guid.CreateVersion7(), Key = new OrganizationKey(key), Name = "Market", Description = $"The {key} market.",
             LogoFileId = logoFileId ?? Guid.CreateVersion7(), CreatedAt = SyncSamples.Now, UpdatedAt = SyncSamples.Now,
         };
-        store.Rows.Add(row);
+        _store.Rows.Add(row);
         return row;
     }
 
@@ -380,44 +380,44 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     /// <summary>Answers as the fake Files does, with every hash in upper case.</summary>
     private sealed class UpperCaseHashFiles(IServiceProvider services) : IFileUploadsBroker, IFileStoreBroker
     {
-        private readonly IFileUploadsBroker uploads = services.GetRequiredService<IFileUploadsBroker>();
-        private readonly IFileStoreBroker inner = services.GetRequiredService<IFileStoreBroker>();
+        private readonly IFileUploadsBroker _uploads = services.GetRequiredService<IFileUploadsBroker>();
+        private readonly IFileStoreBroker _inner = services.GetRequiredService<IFileStoreBroker>();
 
         public async Task<Result<FileModel>> UploadAsync(
             Stream content,
             UploadSpec spec,
             CancellationToken cancellationToken = default) =>
-            Upper(await uploads.UploadAsync(content, spec, cancellationToken));
+            Upper(await _uploads.UploadAsync(content, spec, cancellationToken));
 
         public async Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default) =>
-            Upper(await inner.GetAsync(id, cancellationToken));
+            Upper(await _inner.GetAsync(id, cancellationToken));
 
         public Task<Result<FileContent>> OpenReadAsync(
             FileId id,
             ByteRange? range = null,
             CancellationToken cancellationToken = default) =>
-            inner.OpenReadAsync(id, range, cancellationToken);
+            _inner.OpenReadAsync(id, range, cancellationToken);
 
         public Task<Result<FileContent>> OpenImageAsync(
             FileId id,
             string preset,
             CancellationToken cancellationToken = default) =>
-            inner.OpenImageAsync(id, preset, cancellationToken);
+            _inner.OpenImageAsync(id, preset, cancellationToken);
 
         public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default) =>
-            inner.ListAsync(query, cancellationToken);
+            _inner.ListAsync(query, cancellationToken);
 
         public Task<Result<FileModel>> UpdateAsync(
             FileId id,
             FilePatch patch,
             CancellationToken cancellationToken = default) =>
-            inner.UpdateAsync(id, patch, cancellationToken);
+            _inner.UpdateAsync(id, patch, cancellationToken);
 
         public Task<Result<FileModel>> DeleteAsync(FileId id, CancellationToken cancellationToken = default) =>
-            inner.DeleteAsync(id, cancellationToken);
+            _inner.DeleteAsync(id, cancellationToken);
 
         public Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default) =>
-            inner.RestoreAsync(id, cancellationToken);
+            _inner.RestoreAsync(id, cancellationToken);
 
         private static Result<FileModel> Upper(Result<FileModel> answer) => answer is Result<FileModel>.Success { Value: var file }
             ? Result<FileModel>.Ok(file with { Sha256 = file.Sha256!.ToUpperInvariant() })

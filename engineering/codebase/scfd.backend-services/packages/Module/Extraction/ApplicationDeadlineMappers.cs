@@ -10,7 +10,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 /// <remarks>A later mapper for one namespace wins. A date is only copied; the reader's evidence stays.</remarks>
 public sealed class ApplicationDeadlineMappers
 {
-    private readonly Dictionary<string, IApplicationDeadlineMapper> mappers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IApplicationDeadlineMapper> _mappers = new(StringComparer.Ordinal);
 
     /// <summary>Initializes the set from its mappers.</summary>
     /// <param name="mappers">The mappers, in registration order.</param>
@@ -19,7 +19,7 @@ public sealed class ApplicationDeadlineMappers
         ArgumentNullException.ThrowIfNull(mappers);
 
         foreach (var mapper in mappers)
-            this.mappers[mapper.Reader] = mapper;
+            _mappers[mapper.Reader] = mapper;
     }
 
     /// <summary>Gets the set with no mappers.</summary>
@@ -39,7 +39,7 @@ public sealed class ApplicationDeadlineMappers
     {
         if (schemaOrg.ValueKind != JsonValueKind.Object) return null;
 
-        foreach (var (reader, mapper) in mappers)
+        foreach (var (reader, mapper) in _mappers)
         {
             if (schemaOrg.TryGetProperty(reader, out var evidence) && evidence.ValueKind == JsonValueKind.Object)
                 return mapper.Map(evidence) is { } stated && ExtractionRules.Date(stated.Date, DateRoleType.Deadline) is { } date

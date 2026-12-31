@@ -21,8 +21,8 @@ internal sealed class ComparedSection : IAsyncDisposable
 {
     private static readonly TimeSpan PreviewEvery = TimeSpan.FromHours(1), FollowUpEvery = TimeSpan.FromMinutes(1);
 
-    private readonly List<(StepItem Item, StepResult Result)> steps = [];
-    private readonly List<FetchRequest> fetches = [];
+    private readonly List<(StepItem Item, StepResult Result)> _steps = [];
+    private readonly List<FetchRequest> _fetches = [];
 
     private ComparedSection(RecordedOrigin origin) => Origin = origin;
 
@@ -36,10 +36,10 @@ internal sealed class ComparedSection : IAsyncDisposable
     internal Guid PipelineId { get; private set; }
 
     /// <summary>Gets what each step returned to the engine, in order.</summary>
-    internal IReadOnlyList<(StepItem Item, StepResult Result)> Steps => steps;
+    internal IReadOnlyList<(StepItem Item, StepResult Result)> Steps => _steps;
 
     /// <summary>Gets what each step asked the fetch for, in order.</summary>
-    internal IReadOnlyList<FetchRequest> Fetches => fetches;
+    internal IReadOnlyList<FetchRequest> Fetches => _fetches;
 
     /// <summary>Plays one scenario with the engine's broker and with the typed one, each over an origin of its own.</summary>
     /// <typeparam name="T">What the scenario leaves.</typeparam>
@@ -137,7 +137,7 @@ internal sealed class ComparedSection : IAsyncDisposable
     internal async Task<SectionReadings> ReadAsync() => new()
     {
         Requests = [.. Origin.Requests],
-        Returned = [.. steps.SelectMany(step => step.Result.Captures).Select(SectionReadings.Text).Order(StringComparer.Ordinal)],
+        Returned = [.. _steps.SelectMany(step => step.Result.Captures).Select(SectionReadings.Text).Order(StringComparer.Ordinal)],
         Captures = await LinesAsync("""
             SELECT concat_ws(' ', l.external_key, l.url, l.origin_key, c.request_url, c.final_url, c.http_status, c.body_bytes,
                 encode(c.raw_hash, 'hex'), encode(sha256(c.body_inline), 'hex'), encode(c.content_hash, 'hex'), c.warnings) AS line
@@ -193,11 +193,11 @@ internal sealed class ComparedSection : IAsyncDisposable
                 var broker = (IStepBroker)item.ImplementationFactory!(provider);
                 bool isReplaced = isTyped && broker.AdapterKey == pair.AdapterKey && broker.StepKey is "enumerate" or "detail";
 
-                return new RecordingStepBroker(isReplaced ? new CollectionStepBroker(broker.AdapterKey, broker.StepKey, pair.Broker(provider)) : broker, steps);
+                return new RecordingStepBroker(isReplaced ? new CollectionStepBroker(broker.AdapterKey, broker.StepKey, pair.Broker(provider)) : broker, _steps);
             });
         var fetcher = services.Single(item => item.ServiceType == typeof(IPageFetcher));
         services.Replace(ServiceDescriptor.Singleton<IPageFetcher>(provider =>
-            new RecordingPageFetcher((IPageFetcher)ActivatorUtilities.CreateInstance(provider, fetcher.ImplementationType!), fetches)));
+            new RecordingPageFetcher((IPageFetcher)ActivatorUtilities.CreateInstance(provider, fetcher.ImplementationType!), _fetches)));
     }
 
     private sealed class RecordingStepBroker(IStepBroker inner, List<(StepItem, StepResult)> steps) : IStepBroker

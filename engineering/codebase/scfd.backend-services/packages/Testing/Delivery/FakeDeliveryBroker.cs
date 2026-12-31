@@ -24,16 +24,16 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 /// <summary>Implements pull subscriptions over a <see cref="FakePostBroker"/>, by the module's rules.</summary>
 public sealed class FakeDeliveryBroker : IDeliveryBroker
 {
-    private readonly FakePostBroker posts;
-    private readonly IRegistrationBroker registry;
-    private readonly IUtcClock clock;
-    private readonly Dictionary<string, IDeliveryPostFilter> postFilters;
-    private readonly Dictionary<Guid, Entry> subscriptions = [];
-    private readonly Dictionary<Guid, PostModel> known;
-    private readonly IValidator<SubscriptionDeclaration> declarationValidator;
-    private readonly IValidator<SelectorUpdate> updateValidator;
-    private readonly IValidator<SubscriptionStateUpdate> stateValidator = Adapt(new SubscriptionStateUpdateValidator());
-    private readonly IValidator<DeliveryEventPage> pageValidator = Adapt(new DeliveryEventPageValidator());
+    private readonly FakePostBroker _posts;
+    private readonly IRegistrationBroker _registry;
+    private readonly IUtcClock _clock;
+    private readonly Dictionary<string, IDeliveryPostFilter> _postFilters;
+    private readonly Dictionary<Guid, Entry> _subscriptions = [];
+    private readonly Dictionary<Guid, PostModel> _known;
+    private readonly IValidator<SubscriptionDeclaration> _declarationValidator;
+    private readonly IValidator<SelectorUpdate> _updateValidator;
+    private readonly IValidator<SubscriptionStateUpdate> _stateValidator = Adapt(new SubscriptionStateUpdateValidator());
+    private readonly IValidator<DeliveryEventPage> _pageValidator = Adapt(new DeliveryEventPageValidator());
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
     public FakeDeliveryBroker(
@@ -49,12 +49,12 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         IUtcClock clock,
         IEnumerable<IDeliveryPostFilter>? filters)
     {
-        this.posts = posts; this.registry = registry; this.clock = clock;
-        postFilters = (filters ?? []).ToDictionary(filter => filter.Key, StringComparer.Ordinal);
-        declarationValidator = Adapt(new SubscriptionDeclarationValidator(clock, new FakeDeliveryCapabilities(postFilters)));
-        updateValidator = Adapt(new SelectorUpdateValidator(clock));
+        _posts = posts; _registry = registry; _clock = clock;
+        _postFilters = (filters ?? []).ToDictionary(filter => filter.Key, StringComparer.Ordinal);
+        _declarationValidator = Adapt(new SubscriptionDeclarationValidator(clock, new FakeDeliveryCapabilities(_postFilters)));
+        _updateValidator = Adapt(new SelectorUpdateValidator(clock));
 
-        lock (posts.Gate) known = posts.Snapshot().ToDictionary(post => post.Id);
+        lock (posts.Gate) _known = posts.Snapshot().ToDictionary(post => post.Id);
 
         posts.Updated += (post, before, type, runId, linkId) => Observe(post, before, type, runId, linkId);
         posts.Captured += ObserveCapture;
@@ -64,21 +64,21 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     public async Task<Result<SubscriptionModel>> SubscribeAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken = default)
     {
         if (declaration is null) return Result<SubscriptionModel>.Fail(SubscriptionErrors.DeclarationRequired());
-        if (declarationValidator.Check(declaration) is { } invalid) return Result<SubscriptionModel>.Fail(invalid);
+        if (_declarationValidator.Check(declaration) is { } invalid) return Result<SubscriptionModel>.Fail(invalid);
         if (declaration.Selector is not null) return await SubscribeSelectorAsync(declaration, cancellationToken);
 
         var pipelineId = declaration.PipelineId!.Value;
-        if (await registry.GetTenantAsync(declaration.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
+        if (await _registry.GetTenantAsync(declaration.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
             return Result<SubscriptionModel>.Fail(SubscriptionErrors.TenantInactive());
-        if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
+        if (await _registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<SubscriptionModel>.Fail(SubscriptionErrors.PipelineNotFound());
 
-        lock (posts.Gate)
+        lock (_posts.Gate)
         {
-            if (subscriptions.Values.Any(entry => IsSameChannel(entry.Subscription, declaration)))
+            if (_subscriptions.Values.Any(entry => IsSameChannel(entry.Subscription, declaration)))
                 return Result<SubscriptionModel>.Fail(SubscriptionErrors.ChannelTaken());
 
-            var now = clock.UtcNow;
+            var now = _clock.UtcNow;
             var subscription = new SubscriptionModel
             {
                 Id = Guid.CreateVersion7(now), TenantId = declaration.TenantId, PipelineId = pipelineId, Type = SubscriptionType.Channel,
@@ -86,9 +86,9 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 Schema = declaration.Schema, FilterKey = declaration.FilterKey, BackfillModeType = declaration.BackfillModeType, Status = SubscriptionStatus.Active, CreatedAtUtc = now,
             };
             var entry = new Entry(subscription);
-            subscriptions.Add(subscription.Id, entry);
+            _subscriptions.Add(subscription.Id, entry);
             if (declaration.BackfillModeType != BackfillModeType.None)
-                foreach (var post in posts.Snapshot().Where(post => IsDeliverable(post) && posts.LinkIds(post, pipeline).Any()
+                foreach (var post in _posts.Snapshot().Where(post => IsDeliverable(post) && _posts.LinkIds(post, pipeline).Any()
                              && (declaration.BackfillSinceUtc is null || post.FirstSeenAtUtc >= declaration.BackfillSinceUtc)).OrderBy(post => post.Id))
                     AppendChannel(entry, post, DeliveryEventType.PostNew, isArriving: true, null, null, "backfill");
 
@@ -101,7 +101,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        lock (posts.Gate) return Task.FromResult(subscriptions.TryGetValue(subscriptionId, out var entry)
+        lock (_posts.Gate) return Task.FromResult(_subscriptions.TryGetValue(subscriptionId, out var entry)
             ? Result<SubscriptionModel>.Ok(WithLag(entry)) : Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound()));
     }
 
@@ -110,7 +110,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        lock (posts.Gate) return Task.FromResult(Result<IReadOnlyList<SubscriptionModel>>.Ok(subscriptions.Values.Select(WithLag)
+        lock (_posts.Gate) return Task.FromResult(Result<IReadOnlyList<SubscriptionModel>>.Ok(_subscriptions.Values.Select(WithLag)
             .Where(subscription => tenantId is null || subscription.TenantId == tenantId).OrderBy(subscription => subscription.CreatedAtUtc).ThenBy(subscription => subscription.Id).ToArray()));
     }
 
@@ -123,17 +123,17 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        lock (posts.Gate)
+        lock (_posts.Gate)
         {
-            if (!subscriptions.TryGetValue(subscriptionId, out var entry))
+            if (!_subscriptions.TryGetValue(subscriptionId, out var entry))
                 return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrors.NotFound()));
-            if (pageValidator.Check(new DeliveryEventPage(limit)) is { } invalid)
+            if (_pageValidator.Check(new DeliveryEventPage(limit)) is { } invalid)
                 return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(invalid));
             if (!TryCursor(subscriptionId, cursor, out var offset))
                 return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrorTexts.CursorInvalid.ToFieldError("Cursor")));
 
             var data = entry.Events.Skip(offset).Take(limit).Select(item => Rendered(entry, item)).ToArray();
-            entry.LastReadAtUtc = clock.UtcNow;
+            entry.LastReadAtUtc = _clock.UtcNow;
             entry.Read = Math.Max(entry.Read, Math.Min(offset + data.Length, entry.Events.Count));
             return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Ok(new CursorPage<DeliveryEvent>
             {
@@ -153,33 +153,33 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
         Entry? found;
 
-        lock (posts.Gate) subscriptions.TryGetValue(subscriptionId, out found);
+        lock (_posts.Gate) _subscriptions.TryGetValue(subscriptionId, out found);
 
         if (found is null) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.NotFound());
         if (found.Subscription.Type != SubscriptionType.Selector) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.NotASelector());
         if (found.Subscription.Status == SubscriptionStatus.Archived)
             return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.ArchivedSelectorLocked());
-        if (updateValidator.Check(update) is { } invalid) return Result<SelectorUpdateModel>.Fail(invalid);
+        if (_updateValidator.Check(update) is { } invalid) return Result<SelectorUpdateModel>.Fail(invalid);
 
         var selector = SelectorRules.Normalize(update.Selector);
 
-        if (await FindUnknownReferenceAsync(registry, selector, cancellationToken) is { } unknown)
+        if (await FindUnknownReferenceAsync(_registry, selector, cancellationToken) is { } unknown)
             return Result<SelectorUpdateModel>.Fail(unknown);
 
-        lock (posts.Gate)
+        lock (_posts.Gate)
         {
             var entry = found;
 
             if (entry.Subscription.Status == SubscriptionStatus.Archived)
                 return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.ArchivedSelectorLocked());
 
-            var now = clock.UtcNow;
+            var now = _clock.UtcNow;
             var window = update.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
 
             if (IsSame(selector, entry.Subscription.Selector!))
                 return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel { Subscription = entry.Subscription, IsUpdated = false });
 
-            var candidates = posts.Snapshot().Where(post => post.MergedInto is null
+            var candidates = _posts.Snapshot().Where(post => post.MergedInto is null
                     && (entry.Events.Any(item => item.PostId == post.Id) || (IsDeliverable(post) && post.LastUpdatedAtUtc >= window)))
                 .OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id).ToList();
 
@@ -188,7 +188,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
             int version = entry.Subscription.SelectorVersion!.Value + 1;
             entry.Subscription = entry.Subscription with { Selector = selector, SelectorVersion = version };
-            var scope = ReadScope(registry, posts, [selector], candidates);
+            var scope = ReadScope(_registry, _posts, [selector], candidates);
             string suffix = $":s{version}";
             int considered = 0, newMatches = 0, unmatched = 0, rematched = 0, pending = 0;
             foreach (var post in candidates)
@@ -225,12 +225,12 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (stateValidator.Check(new SubscriptionStateUpdate { Status = state }) is { } invalid)
+        if (_stateValidator.Check(new SubscriptionStateUpdate { Status = state }) is { } invalid)
             return Task.FromResult(Result<SubscriptionModel>.Fail(invalid));
 
-        lock (posts.Gate)
+        lock (_posts.Gate)
         {
-            if (!subscriptions.TryGetValue(subscriptionId, out var entry))
+            if (!_subscriptions.TryGetValue(subscriptionId, out var entry))
                 return Task.FromResult(Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound()));
 
             if (entry.Subscription.Status != state)
@@ -250,22 +250,22 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         var selector = SelectorRules.Normalize(declaration.Selector!);
 
-        if (await registry.GetTenantAsync(declaration.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
+        if (await _registry.GetTenantAsync(declaration.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
             return Result<SubscriptionModel>.Fail(SubscriptionErrors.TenantInactive());
 
-        lock (posts.Gate)
+        lock (_posts.Gate)
             if (IsNameTaken(declaration.TenantId, declaration.Name!))
                 return Result<SubscriptionModel>.Fail(SubscriptionErrors.NameTaken(declaration.Name!));
 
-        if (await FindUnknownReferenceAsync(registry, selector, cancellationToken) is { } unknown)
+        if (await FindUnknownReferenceAsync(_registry, selector, cancellationToken) is { } unknown)
             return Result<SubscriptionModel>.Fail(unknown);
 
-        lock (posts.Gate)
+        lock (_posts.Gate)
         {
             if (IsNameTaken(declaration.TenantId, declaration.Name!))
                 return Result<SubscriptionModel>.Fail(SubscriptionErrors.NameTaken(declaration.Name!));
 
-            var now = clock.UtcNow;
+            var now = _clock.UtcNow;
             var subscription = new SubscriptionModel
             {
                 Id = Guid.CreateVersion7(now), TenantId = declaration.TenantId, Type = SubscriptionType.Selector, PipelineId = null, Name = declaration.Name,
@@ -273,13 +273,13 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 Schema = declaration.Schema, BackfillModeType = declaration.BackfillModeType, Status = SubscriptionStatus.Active, CreatedAtUtc = now,
             };
             var entry = new Entry(subscription);
-            subscriptions.Add(subscription.Id, entry);
+            _subscriptions.Add(subscription.Id, entry);
             if (declaration.BackfillModeType != BackfillModeType.None)
             {
                 var since = declaration.BackfillModeType == BackfillModeType.Since ? declaration.BackfillSinceUtc : null;
-                var candidates = posts.Snapshot().Where(post => IsDeliverable(post) && (since is null || post.FirstSeenAtUtc >= since))
+                var candidates = _posts.Snapshot().Where(post => IsDeliverable(post) && (since is null || post.FirstSeenAtUtc >= since))
                     .OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id).ToList();
-                var scope = ReadScope(registry, posts, [selector], candidates);
+                var scope = ReadScope(_registry, _posts, [selector], candidates);
                 foreach (var post in candidates)
                 {
                     var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, Facts(post, scope.ContentPublishers), scope.Sections, subscription.Schema, subscription.Context);
@@ -304,7 +304,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         };
     }
 
-    private bool IsNameTaken(Guid tenantId, string name) => subscriptions.Values.Any(entry => entry.Subscription.TenantId == tenantId
+    private bool IsNameTaken(Guid tenantId, string name) => _subscriptions.Values.Any(entry => entry.Subscription.TenantId == tenantId
         && entry.Subscription.Name == name && entry.Subscription.Status != SubscriptionStatus.Archived);
 
     /// <summary>Tells whether a post a subscription never held may be delivered now.</summary>
@@ -321,14 +321,14 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         Guid? runId,
         Guid? linkId)
     {
-        lock (posts.Gate)
+        lock (_posts.Gate)
         {
-            var previous = known.GetValueOrDefault(post.Id);
+            var previous = _known.GetValueOrDefault(post.Id);
             AppendWrite(post, before, type, [], runId, linkId);
             // A post an unmerge gives back was out of sight, so nothing of it counts as known.
             if (type is DeliveryEventType.LinkState or DeliveryEventType.PostUnmerged)
                 AppendVerdicts(post, previous is { MergedInto: null } ? previous : null, runId, linkId);
-            known[post.Id] = post;
+            _known[post.Id] = post;
         }
     }
 
@@ -340,11 +340,11 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         Guid? runId,
         Guid? linkId)
     {
-        lock (posts.Gate)
+        lock (_posts.Gate)
         {
             if (type is { } appended) AppendWrite(post, before, appended, foundBy, runId, linkId);
             else if (foundBy.Count > 0 && IsDeliverable(post)) AppendFound(post, foundBy, runId, linkId);
-            known[post.Id] = post;
+            _known[post.Id] = post;
         }
     }
 
@@ -423,8 +423,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <summary>Lists the active channels that hold the post or whose pipeline found it.</summary>
-    private List<Entry> Channels(PostModel post) => [.. subscriptions.Values.Where(entry => entry.Subscription is { Type: SubscriptionType.Channel, Status: SubscriptionStatus.Active }
-        && (entry.Events.Any(item => item.PostId == post.Id) || posts.LinkIds(post, PipelineOf(entry)).Any()))];
+    private List<Entry> Channels(PostModel post) => [.. _subscriptions.Values.Where(entry => entry.Subscription is { Type: SubscriptionType.Channel, Status: SubscriptionStatus.Active }
+        && (entry.Events.Any(item => item.PostId == post.Id) || _posts.LinkIds(post, PipelineOf(entry)).Any()))];
 
     /// <summary>Judges a post, and the one before the write, by the active selectors that name a given finder.</summary>
     private List<(Entry Entry, SelectorEvaluation Evaluation, bool WasPassing)> JudgeSelectors(
@@ -432,13 +432,13 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         PostModel? before,
         IReadOnlyCollection<Guid>? foundBy)
     {
-        var selectors = subscriptions.Values.Where(entry => entry.Subscription is { Type: SubscriptionType.Selector, Status: SubscriptionStatus.Active }
+        var selectors = _subscriptions.Values.Where(entry => entry.Subscription is { Type: SubscriptionType.Selector, Status: SubscriptionStatus.Active }
                 && (foundBy is null || Refs(entry.Subscription.Selector!).Any(reference => reference.PipelineId is { } id && foundBy.Contains(id))))
             .OrderBy(entry => entry.Subscription.CreatedAtUtc).ThenBy(entry => entry.Subscription.Id).ToList();
 
         if (selectors.Count == 0) return [];
 
-        var scope = ReadScope(registry, posts, selectors.Select(entry => entry.Subscription.Selector!), before is null ? [post] : [post, before]);
+        var scope = ReadScope(_registry, _posts, selectors.Select(entry => entry.Subscription.Selector!), before is null ? [post] : [post, before]);
         SelectorEvaluation Evaluate(Entry entry, PostModel judged) => SubscriptionSelectorMatcher.Evaluate(
             entry.Subscription.Selector!, Facts(judged, scope.ContentPublishers), scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
 
@@ -448,7 +448,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     /// <summary>Reads a channel's pipeline as it stands now, so an edited section moves what the channel passes.</summary>
     /// <remarks>Runs under the post store's lock, where nothing can await; the registry fake answers at once.</remarks>
     private PipelineModel PipelineOf(Entry entry) =>
-        ((Result<PipelineModel>.Success)registry.GetPipelineAsync(entry.Subscription.PipelineId!.Value).GetAwaiter().GetResult()).Value;
+        ((Result<PipelineModel>.Success)_registry.GetPipelineAsync(entry.Subscription.PipelineId!.Value).GetAwaiter().GetResult()).Value;
 
     /// <summary>Judges a post by a channel's section and filter; null when the filter is absent or threw.</summary>
     private bool? Judge(Entry entry, PostModel post)
@@ -485,7 +485,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
         entry.Events.Add(new DeliveryEvent
         {
-            EventId = Guid.CreateVersion7(clock.UtcNow), ItemId = itemId, SubscriptionId = entry.Subscription.Id, PipelineId = entry.Subscription.PipelineId, Type = type, OccurredAtUtc = clock.UtcNow,
+            EventId = Guid.CreateVersion7(_clock.UtcNow), ItemId = itemId, SubscriptionId = entry.Subscription.Id, PipelineId = entry.Subscription.PipelineId, Type = type, OccurredAtUtc = _clock.UtcNow,
             PostId = post.Id, Revision = post.Revision, LinkId = linkId, RunId = runId, Reason = reason, Context = entry.Subscription.Context,
             Data = JsonSerializer.SerializeToElement(post, TestWireJson.Options),
         });
@@ -507,10 +507,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
         if (entry.Events.Any(item => item.ItemId == itemId && item.Type == type)) return false;
 
-        var eventId = Guid.CreateVersion7(clock.UtcNow);
+        var eventId = Guid.CreateVersion7(_clock.UtcNow);
         entry.Events.Add(new DeliveryEvent
         {
-            EventId = eventId, ItemId = itemId, SubscriptionId = entry.Subscription.Id, Type = type, OccurredAtUtc = clock.UtcNow,
+            EventId = eventId, ItemId = itemId, SubscriptionId = entry.Subscription.Id, Type = type, OccurredAtUtc = _clock.UtcNow,
             PostId = post.Id, Revision = post.Revision, LinkId = linkId, RunId = runId, Reason = reason, Context = entry.Subscription.Context,
             Match = new SubscriptionMatch { SelectorVersion = version, VerdictType = evaluation.VerdictType, Clauses = evaluation.Clauses },
             Data = JsonSerializer.SerializeToElement(post, TestWireJson.Options),
@@ -532,13 +532,13 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private bool? IsPassing(string? key, PostEnvelope envelope)
     {
         if (key is null) return true;
-        if (!postFilters.TryGetValue(key, out var filter)) return DeliveryTagFilter.IsValid(key) ? DeliveryTagFilter.IsMatch(key, envelope) : null;
+        if (!_postFilters.TryGetValue(key, out var filter)) return DeliveryTagFilter.IsValid(key) ? DeliveryTagFilter.IsMatch(key, envelope) : null;
 
         try { return filter.IsMatch(envelope); }
         catch (Exception) { return null; }
     }
 
-    private bool ShouldIgnoreTagOnlyUpdate(string? key) => key is not null && postFilters.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
+    private bool ShouldIgnoreTagOnlyUpdate(string? key) => key is not null && _postFilters.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
 
     private static bool IsTagOnlyUpdate(JsonElement received, PostModel current) =>
         ChannelDeliveryRules.IsTagOnlyUpdate(JsonObject.Create(received), JsonSerializer.SerializeToNode(current, TestWireJson.Options));

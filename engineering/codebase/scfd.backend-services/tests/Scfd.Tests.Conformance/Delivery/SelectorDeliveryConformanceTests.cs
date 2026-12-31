@@ -21,14 +21,14 @@ public sealed class SelectorModuleFixture : IAsyncLifetime
 {
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
     public ServiceProvider Services { get; private set; } = null!;
-    public string ConnectionString => database;
-    private TestDatabase database = null!;
+    public string ConnectionString => _database;
+    private TestDatabase _database = null!;
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = await ScfdTestDatabase.CreateMigratedAsync("selector_conformance");
+        _database = await ScfdTestDatabase.CreateMigratedAsync("selector_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
-        services.AddScfd().Configure(options => options.ConnectionString = database);
+        services.AddScfd().Configure(options => options.ConnectionString = _database);
         services.AddFakeFiles();
         services.AddScfdPosts().AddScfdDelivery().AddScfdSubscriptionPreview();
         Services = services.BuildServiceProvider(validateScopes: true);
@@ -37,25 +37,25 @@ public sealed class SelectorModuleFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Services.DisposeAsync();
-        await database.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }
 
 /// <summary>Runs the shared selector rules over the PostgreSQL module.</summary>
 public sealed class ModuleSelectorDeliveryConformanceTests : SelectorDeliveryConformance, IClassFixture<SelectorModuleFixture>, IDisposable
 {
-    private readonly SelectorModuleFixture fixture;
-    private readonly AsyncServiceScope scope;
+    private readonly SelectorModuleFixture _fixture;
+    private readonly AsyncServiceScope _scope;
     public ModuleSelectorDeliveryConformanceTests(SelectorModuleFixture fixture)
     {
-        this.fixture = fixture; scope = fixture.Services.CreateAsyncScope();
+        _fixture = fixture; _scope = fixture.Services.CreateAsyncScope();
     }
-    protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
-    protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
-    protected override IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
-    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
-    public void Dispose() => scope.Dispose();
+    protected override IRegistrationBroker Registry => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(_scope.ServiceProvider);
+    protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
+    protected override IDeliveryBroker Delivery => _scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+    protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
+    public void Dispose() => _scope.Dispose();
 }
 
 /// <summary>Runs the same rules through the HTTP client and operator-authorized service routes.</summary>

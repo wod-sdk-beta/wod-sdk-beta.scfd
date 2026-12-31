@@ -7,16 +7,16 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 /// <remarks>Described in <c>packages/Module/Engine/engine.md</c>, under Reader binding.</remarks>
 public sealed class SourceReaders
 {
-    private readonly SourceReaderBinding[] shared;
-    private readonly ILookup<string, ISourceAdapter> named;
+    private readonly SourceReaderBinding[] _shared;
+    private readonly ILookup<string, ISourceAdapter> _named;
 
     /// <summary>Builds the table from the host's bindings, whatever order they were registered in.</summary>
     /// <param name="bindings">The registered bindings; the same one registered twice counts once.</param>
     public SourceReaders(IEnumerable<SourceReaderBinding> bindings)
     {
         Bindings = [.. bindings.Distinct()];
-        shared = [.. Bindings.Where(binding => binding.ContentSourceKey is null)];
-        named = Bindings.Where(binding => binding.ContentSourceKey is not null)
+        _shared = [.. Bindings.Where(binding => binding.ContentSourceKey is null)];
+        _named = Bindings.Where(binding => binding.ContentSourceKey is not null)
             .ToLookup(binding => binding.ContentSourceKey!.Value.Value, binding => binding.Adapter, StringComparer.Ordinal);
     }
 
@@ -31,7 +31,7 @@ public sealed class SourceReaders
 
     /// <summary>Lists the readers bound to a source: those that name it, else the shared ones that can read it.</summary>
     /// <param name="source">The source.</param>
-    internal IReadOnlyList<ISourceAdapter> BoundTo(ContentSourceModel source) => named.Contains(source.Key)
-        ? [.. named[source.Key]]
-        : [.. shared.Where(binding => binding.ReadMethod == source.ReadMethod && binding.Adapter.CanServe(source)).Select(binding => binding.Adapter)];
+    internal IReadOnlyList<ISourceAdapter> BoundTo(ContentSourceModel source) => _named.Contains(source.Key)
+        ? [.. _named[source.Key]]
+        : [.. _shared.Where(binding => binding.ReadMethod == source.ReadMethod && binding.Adapter.CanServe(source)).Select(binding => binding.Adapter)];
 }

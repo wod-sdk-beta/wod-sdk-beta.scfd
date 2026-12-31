@@ -21,7 +21,7 @@ internal sealed class IntegrationFetchLease(
     bool isRobotsCachedByRoute = false,
     bool canStopBodyEarly = false) : IFetchTransportLease
 {
-    private int disposed;
+    private int _disposed;
     /// <inheritdoc />
     public HttpClient Client { get; } = client;
     /// <inheritdoc />
@@ -38,7 +38,7 @@ internal sealed class IntegrationFetchLease(
     /// <inheritdoc />
     public bool IsAllowed(Uri destination)
     {
-        return Volatile.Read(ref disposed) == 0 && IntegrationValidation.IsSameOrigin(origin, destination)
+        return Volatile.Read(ref _disposed) == 0 && IntegrationValidation.IsSameOrigin(origin, destination)
             && (account is null || account.ExpiresAtUtc > clock.UtcNow)
             && (proxy is null || proxy.IsActive);
     }
@@ -46,7 +46,7 @@ internal sealed class IntegrationFetchLease(
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref disposed, 1) != 0)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
 
         try

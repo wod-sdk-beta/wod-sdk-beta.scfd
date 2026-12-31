@@ -9,10 +9,10 @@ internal sealed class RangeEventRecorder : ILoggerProvider, ILogger
 {
     private const int RangeUpsertedId = 2101;
 
-    private readonly ConcurrentQueue<(LogLevel Level, IReadOnlyDictionary<string, object?> Properties)> events = new();
+    private readonly ConcurrentQueue<(LogLevel Level, IReadOnlyDictionary<string, object?> Properties)> _events = new();
 
     /// <summary>Gets the recorded events in order.</summary>
-    internal IReadOnlyList<(LogLevel Level, IReadOnlyDictionary<string, object?> Properties)> Events => [.. events];
+    internal IReadOnlyList<(LogLevel Level, IReadOnlyDictionary<string, object?> Properties)> Events => [.. _events];
 
     /// <inheritdoc />
     public ILogger CreateLogger(string categoryName) => this;
@@ -32,7 +32,7 @@ internal sealed class RangeEventRecorder : ILoggerProvider, ILogger
         Func<TState, Exception?, string> formatter)
     {
         if (eventId.Id == RangeUpsertedId && state is IReadOnlyList<KeyValuePair<string, object?>> properties)
-            events.Enqueue((logLevel, properties.ToDictionary()));
+            _events.Enqueue((logLevel, properties.ToDictionary()));
     }
 
     /// <inheritdoc />

@@ -16,7 +16,7 @@ internal sealed class OlxSection : CollectedSection
     /// <summary>Holds the second search page of the apartments section.</summary>
     internal const string SecondPage = Catalog + "?page=2";
 
-    private readonly MarketplaceSetup setup;
+    private readonly MarketplaceSetup _setup;
 
     private OlxSection(
         SetupHost host,
@@ -25,7 +25,7 @@ internal sealed class OlxSection : CollectedSection
         MarketplaceSearchRegistration search)
         : base(host, origin, search.PipelineId, search.SubscriptionId)
     {
-        this.setup = setup;
+        _setup = setup;
         Listing = search.Url;
     }
 
@@ -33,7 +33,7 @@ internal sealed class OlxSection : CollectedSection
     internal override string Listing { get; }
 
     /// <inheritdoc />
-    internal override CollectedSection Neighbour => new OlxSection(Host, Origin, setup, Search(setup, OlxSourceAdapter.HouseRentCatalog));
+    internal override CollectedSection Neighbour => new OlxSection(Host, Origin, _setup, Search(_setup, OlxSourceAdapter.HouseRentCatalog));
 
     /// <summary>Boots a host with the listing sources and returns the apartments section of Haven's setup.</summary>
     internal static async Task<OlxSection> StartAsync()

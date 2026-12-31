@@ -14,9 +14,9 @@ public sealed class RenderedPageCollector(
     IBrowserRenderer renderer,
     IUtcClock clock)
 {
-    private readonly IFetchHostGate gate = gate ?? throw new ArgumentNullException(nameof(gate));
-    private readonly IBrowserRenderer renderer = renderer ?? throw new ArgumentNullException(nameof(renderer));
-    private readonly IUtcClock clock = clock ?? throw new ArgumentNullException(nameof(clock));
+    private readonly IFetchHostGate _gate = gate ?? throw new ArgumentNullException(nameof(gate));
+    private readonly IBrowserRenderer _renderer = renderer ?? throw new ArgumentNullException(nameof(renderer));
+    private readonly IUtcClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
     /// <summary>Reads one page.</summary>
     /// <remarks>Supply an absolute HTTP or HTTPS page URL without user credentials.</remarks>
@@ -29,7 +29,7 @@ public sealed class RenderedPageCollector(
         if (PageReading.Refuse(request, out var destinations) is { } refused)
             return refused;
 
-        var response = await gate.ReadAsync(new FetchRequest
+        var response = await _gate.ReadAsync(new FetchRequest
         {
             Uri = request.Url, RobotsPolicyType = request.RobotsPolicyType, MinDelay = request.MinDelay, Pace = request.Pace,
             DestinationPolicy = destinations,
@@ -40,7 +40,7 @@ public sealed class RenderedPageCollector(
 
     private async Task<FetchedDocument> RenderAsync(Uri url, CancellationToken cancellationToken)
     {
-        var result = await renderer.RenderAsync(new RenderRequest { Url = url }, cancellationToken);
+        var result = await _renderer.RenderAsync(new RenderRequest { Url = url }, cancellationToken);
         if (result is not Result<RenderResult>.Success rendered)
             throw new FetchTransportUnavailableException(result is Result<RenderResult>.Failure failure
                 ? $"The browser renderer failed: {failure.Error.Message}" : "The browser renderer failed.");
@@ -49,7 +49,7 @@ public sealed class RenderedPageCollector(
         {
             RequestUrl = url, FinalUrl = rendered.Value.FinalUrl, StatusCode = rendered.Value.StatusCode,
             ContentType = "text/html", Charset = "utf-8", Body = Encoding.UTF8.GetBytes(rendered.Value.Html),
-            FetchedAtUtc = clock.UtcNow,
+            FetchedAtUtc = _clock.UtcNow,
         };
     }
 }

@@ -17,7 +17,7 @@ public sealed class ContentPublisherTextSyncTests
     private const string Texts = "SELECT coalesce(string_agg(concat_ws(':', p.key, t.language, t.description), '|' ORDER BY p.key, t.language), '')"
         + " FROM scfd.content_publisher_texts t JOIN scfd.content_publishers p ON p.id = t.content_publisher_id";
 
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public async Task Sync_ShouldFollowTheDeclaration_WhenATextIsAddedChangedAndDropped()
@@ -66,7 +66,7 @@ public sealed class ContentPublisherTextSyncTests
     }
 
     private Task<SyncHost> StartAsync(string database, ContentPackageDeclaration package) =>
-        SyncHost.StartAsync(database, olx: false, afisha: false, clock, configure: services => services.AddSingleton(package));
+        SyncHost.StartAsync(database, olx: false, afisha: false, _clock, configure: services => services.AddSingleton(package));
 
     private static ContentPackageDeclaration Market(params (string Language, string Text)[] translations)
     {

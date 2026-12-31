@@ -10,7 +10,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 /// <remarks>A later map for the same schema wins; a post whose schema no map names has no listing facts.</remarks>
 public sealed class ListingFieldMaps
 {
-    private readonly Dictionary<string, IListingFieldMap> maps = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IListingFieldMap> _maps = new(StringComparer.Ordinal);
 
     /// <summary>Initializes the set from its maps.</summary>
     /// <param name="maps">The maps, in registration order.</param>
@@ -19,7 +19,7 @@ public sealed class ListingFieldMaps
         ArgumentNullException.ThrowIfNull(maps);
 
         foreach (var map in maps)
-            this.maps[map.FieldSchema] = map;
+            _maps[map.FieldSchema] = map;
     }
 
     /// <summary>Gets the set with no maps.</summary>
@@ -37,7 +37,7 @@ public sealed class ListingFieldMaps
     internal (IListingFieldMap Map, JsonElement ContentSource, JsonElement Fields)? Find(PostEnvelope envelope) =>
         envelope.Extras.TryGetValue("source", out var source) && source.ValueKind == JsonValueKind.Object
         && source.TryGetProperty("schema", out var schema) && schema.ValueKind == JsonValueKind.String
-        && maps.TryGetValue(schema.GetString()!, out var map)
+        && _maps.TryGetValue(schema.GetString()!, out var map)
         && source.TryGetProperty("fields", out var fields) && fields.ValueKind == JsonValueKind.Object
             ? (map, source, fields) : null;
 }

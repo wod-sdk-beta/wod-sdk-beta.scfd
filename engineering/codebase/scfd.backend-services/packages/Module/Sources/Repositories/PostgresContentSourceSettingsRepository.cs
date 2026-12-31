@@ -17,9 +17,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext context, IValidator<ContentSourceSettingsEntity> validator)
     : PostgresContentRepository<ContentSourceSettingsEntity>(context), IContentSourceSettingsRepository
 {
-    private readonly ScfdDbContext store = context;
+    private readonly ScfdDbContext _context = context;
 
-    private readonly EfRepository<ContentSourceSettingsEntity, Guid> writer = new(context, validator);
+    private readonly EfRepository<ContentSourceSettingsEntity, Guid> _writer = new(context, validator);
 
     /// <inheritdoc />
     public Task<ContentSourceSettingsEntity?> GetByContentSourceIdAsync(Guid contentSourceId, CancellationToken cancellationToken = default) =>
@@ -52,12 +52,12 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
 
         try
         {
-            return await writer.CreateRangeAsync(batch, cancellationToken);
+            return await _writer.CreateRangeAsync(batch, cancellationToken);
         }
         finally
         {
             foreach (var row in batch)
-                store.Entry(row).State = EntityState.Detached;
+                _context.Entry(row).State = EntityState.Detached;
         }
     }
 
@@ -97,7 +97,7 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
     }
 
     private ValidationError? DetachedError(ContentSourceSettingsEntity row) =>
-        store.Entry(row).State == EntityState.Detached ? null : Invalid(nameof(row.Id), "Supply a detached content row.");
+        _context.Entry(row).State == EntityState.Detached ? null : Invalid(nameof(row.Id), "Supply a detached content row.");
 
     private static ValidationError Invalid(string property, string message) =>
         ValidationError.From([new FieldError { Property = property, Code = "ContentRow", Message = message }]);

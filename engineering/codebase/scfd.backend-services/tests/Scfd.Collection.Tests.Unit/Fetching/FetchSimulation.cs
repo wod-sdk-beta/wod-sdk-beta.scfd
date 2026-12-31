@@ -8,8 +8,8 @@ namespace Scfd.Collection.Tests.Unit.Fetching;
 /// <summary>Runs real fetches over a virtual clock that moves only while every actor waits.</summary>
 internal sealed class FetchSimulation
 {
-    private int actors;
-    private int parked;
+    private int _actors;
+    private int _parked;
 
     internal FetchSimulation()
     {
@@ -29,12 +29,12 @@ internal sealed class FetchSimulation
     /// <summary>Starts an actor; the clock waits for it whenever it runs.</summary>
     internal Task Start(Func<Task> actor)
     {
-        Interlocked.Increment(ref actors);
+        Interlocked.Increment(ref _actors);
 
         return Task.Run(async () =>
         {
             try { await actor(); }
-            finally { Interlocked.Decrement(ref actors); }
+            finally { Interlocked.Decrement(ref _actors); }
         });
     }
 
@@ -43,9 +43,9 @@ internal sealed class FetchSimulation
     {
         while (true)
         {
-            if (!SpinWait.SpinUntil(() => Volatile.Read(ref parked) >= Volatile.Read(ref actors), TimeSpan.FromSeconds(20)))
+            if (!SpinWait.SpinUntil(() => Volatile.Read(ref _parked) >= Volatile.Read(ref _actors), TimeSpan.FromSeconds(20)))
                 throw new TimeoutException("An actor neither ended nor waited on the simulation.");
-            if (Volatile.Read(ref actors) == 0)
+            if (Volatile.Read(ref _actors) == 0)
                 return;
             if (!Clock.FireNext())
                 throw new InvalidOperationException("Every actor waits and no timer is due: the simulation is stuck.");
@@ -73,24 +73,24 @@ internal sealed class FetchSimulation
         await ended.Task;
     }
 
-    internal void Park() => Interlocked.Increment(ref parked);
+    internal void Park() => Interlocked.Increment(ref _parked);
 
-    internal void Unpark() => Interlocked.Decrement(ref parked);
+    internal void Unpark() => Interlocked.Decrement(ref _parked);
 
     /// <summary>Keeps virtual time; a delay parks its actor, a deadline's timer only fires.</summary>
     internal sealed class SimClock(FetchSimulation simulation) : TimeProvider
     {
-        private readonly FetchSimulation simulation = simulation;
-        private readonly Lock gate = new();
-        private readonly List<Timer> timers = [];
-        private DateTimeOffset now = new(2026, 10, 27, 10, 0, 0, TimeSpan.Zero);
+        private readonly FetchSimulation _simulation = simulation;
+        private readonly Lock _gate = new();
+        private readonly List<Timer> _timers = [];
+        private DateTimeOffset _now = new(2026, 10, 27, 10, 0, 0, TimeSpan.Zero);
 
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
         public override DateTimeOffset GetUtcNow()
         {
-            lock (gate)
-                return now;
+            lock (_gate)
+                return _now;
         }
 
         public override long GetTimestamp() => GetUtcNow().UtcTicks;
@@ -113,15 +113,15 @@ internal sealed class FetchSimulation
         {
             Timer? next;
 
-            lock (gate)
+            lock (_gate)
             {
-                next = timers.MinBy(timer => timer.Due);
+                next = _timers.MinBy(timer => timer.Due);
                 if (next is null)
                     return false;
 
-                timers.Remove(next);
-                if (next.Due > now)
-                    now = next.Due;
+                _timers.Remove(next);
+                if (next.Due > _now)
+                    _now = next.Due;
             }
 
             next.Fire();
@@ -135,23 +135,23 @@ internal sealed class FetchSimulation
             object? state,
             bool isWait) : ITimer
         {
-            private bool isSet;
+            private bool _isSet;
 
             internal DateTimeOffset Due { get; private set; }
 
             public bool Change(TimeSpan dueTime, TimeSpan period)
             {
-                lock (clock.gate)
+                lock (clock._gate)
                 {
                     Clear();
                     if (dueTime == Timeout.InfiniteTimeSpan)
                         return true;
 
-                    Due = clock.now + dueTime;
-                    isSet = true;
-                    clock.timers.Add(this);
+                    Due = clock._now + dueTime;
+                    _isSet = true;
+                    clock._timers.Add(this);
                     if (isWait)
-                        clock.simulation.Park();
+                        clock._simulation.Park();
                 }
 
                 return true;
@@ -159,14 +159,14 @@ internal sealed class FetchSimulation
 
             internal void Fire()
             {
-                lock (clock.gate)
+                lock (clock._gate)
                 {
-                    if (!isSet)
+                    if (!_isSet)
                         return;
 
-                    isSet = false;
+                    _isSet = false;
                     if (isWait)
-                        clock.simulation.Unpark();
+                        clock._simulation.Unpark();
                 }
 
                 callback(state);
@@ -174,7 +174,7 @@ internal sealed class FetchSimulation
 
             public void Dispose()
             {
-                lock (clock.gate)
+                lock (clock._gate)
                     Clear();
             }
 
@@ -187,13 +187,13 @@ internal sealed class FetchSimulation
 
             private void Clear()
             {
-                if (!isSet)
+                if (!_isSet)
                     return;
 
-                isSet = false;
-                clock.timers.Remove(this);
+                _isSet = false;
+                clock._timers.Remove(this);
                 if (isWait)
-                    clock.simulation.Unpark();
+                    clock._simulation.Unpark();
             }
         }
     }
@@ -202,12 +202,12 @@ internal sealed class FetchSimulation
     /// <remarks>Only the caller's token ends a wait, however long; a lease reads a copy that only a save keeps.</remarks>
     internal sealed class SimHosts(FetchSimulation simulation) : IFetchHostRepository
     {
-        private readonly Lock gate = new();
-        private readonly Dictionary<string, Host> hosts = [];
+        private readonly Lock _gate = new();
+        private readonly Dictionary<string, Host> _hosts = [];
 
         internal FetchHostState State(string host)
         {
-            lock (gate)
+            lock (_gate)
                 return Entry(host).State;
         }
 
@@ -216,7 +216,7 @@ internal sealed class FetchSimulation
         {
             var now = simulation.Clock.GetUtcNow();
 
-            lock (gate)
+            lock (_gate)
                 return Entry(host) is { PausedSince: { } since } entry && since < now && now < entry.State.PausedUntil;
         }
 
@@ -226,7 +226,7 @@ internal sealed class FetchSimulation
             Host entry;
             var waiter = new TaskCompletionSource<IFetchHostLease>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            lock (gate)
+            lock (_gate)
             {
                 entry = Entry(host);
                 if (!entry.IsHeld)
@@ -241,7 +241,7 @@ internal sealed class FetchSimulation
 
             var registration = cancellationToken.Register(() =>
             {
-                lock (gate)
+                lock (_gate)
                 {
                     if (!entry.Waiters.Remove(waiter))
                         return;
@@ -260,15 +260,15 @@ internal sealed class FetchSimulation
 
         private Host Entry(string host)
         {
-            if (!hosts.TryGetValue(host, out var entry))
-                hosts[host] = entry = new Host();
+            if (!_hosts.TryGetValue(host, out var entry))
+                _hosts[host] = entry = new Host();
 
             return entry;
         }
 
         private void Save(Host entry, FetchHostState state)
         {
-            lock (gate)
+            lock (_gate)
             {
                 if (state.PausedUntil != entry.State.PausedUntil)
                     entry.PausedSince = simulation.Clock.GetUtcNow();
@@ -280,7 +280,7 @@ internal sealed class FetchSimulation
         {
             TaskCompletionSource<IFetchHostLease>? next = null;
 
-            lock (gate)
+            lock (_gate)
             {
                 if (entry.Waiters.Count == 0)
                     entry.IsHeld = false;
@@ -305,7 +305,7 @@ internal sealed class FetchSimulation
 
         private sealed class Lease(SimHosts hosts, Host host) : IFetchHostLease
         {
-            private int disposed;
+            private int _disposed;
 
             public FetchHostState State { get; } = host.State.CopyTo(new());
 
@@ -324,7 +324,7 @@ internal sealed class FetchSimulation
 
             public ValueTask DisposeAsync()
             {
-                if (Interlocked.Exchange(ref disposed, 1) == 0)
+                if (Interlocked.Exchange(ref _disposed, 1) == 0)
                     hosts.Release(host);
 
                 return ValueTask.CompletedTask;
@@ -335,8 +335,8 @@ internal sealed class FetchSimulation
     /// <summary>Records each request's start in virtual time and answers by its script.</summary>
     internal sealed class SimTransport(FetchSimulation simulation) : HttpMessageHandler, IFetchTransportFactory
     {
-        private readonly Lock gate = new();
-        private readonly List<(Uri Uri, DateTimeOffset At, bool WasPaused)> starts = [];
+        private readonly Lock _gate = new();
+        private readonly List<(Uri Uri, DateTimeOffset At, bool WasPaused)> _starts = [];
 
         /// <summary>Gets or sets what a URL answers: its body, how long the reply takes and where it redirects.</summary>
         internal Func<Uri, (string Body, TimeSpan Latency, string? Location)> Reply { get; set; } = _ => ("content", TimeSpan.Zero, null);
@@ -351,8 +351,8 @@ internal sealed class FetchSimulation
         {
             get
             {
-                lock (gate)
-                    return [.. starts];
+                lock (_gate)
+                    return [.. _starts];
             }
         }
 
@@ -364,8 +364,8 @@ internal sealed class FetchSimulation
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            lock (gate)
-                starts.Add((request.RequestUri!, simulation.Clock.GetUtcNow(), simulation.Hosts.WasPaused(request.RequestUri!.IdnHost)));
+            lock (_gate)
+                _starts.Add((request.RequestUri!, simulation.Clock.GetUtcNow(), simulation.Hosts.WasPaused(request.RequestUri!.IdnHost)));
 
             var (body, latency, location) = Reply(request.RequestUri!);
             if (latency > TimeSpan.Zero)

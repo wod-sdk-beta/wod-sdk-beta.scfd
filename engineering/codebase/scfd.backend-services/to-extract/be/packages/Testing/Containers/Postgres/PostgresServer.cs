@@ -16,12 +16,12 @@ public sealed class PostgresServer
 
     private static readonly Lazy<Task<PostgresServer>> SharedServer = new(StartAsync);
 
-    private readonly PostgreSqlContainer container;
+    private readonly PostgreSqlContainer _container;
 
-    private PostgresServer(PostgreSqlContainer container) => this.container = container;
+    private PostgresServer(PostgreSqlContainer container) => _container = container;
 
     /// <summary>Gets the connection string of the server's own database.</summary>
-    public string ConnectionString => container.GetConnectionString();
+    public string ConnectionString => _container.GetConnectionString();
 
     /// <summary>Returns the assembly's server, starting it on first use.</summary>
     /// <returns>The server.</returns>

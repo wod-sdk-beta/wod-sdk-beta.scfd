@@ -23,12 +23,12 @@ internal sealed partial class RunChangeBroadcaster(
 
     private readonly FailureStreak _cycleFailures = new(clock);
     private readonly FailureStreak _readerFailures = new(clock);
-    private readonly Lock gate = new();
-    // The runs whose change already went out in the open window; a further change of theirs waits in pending.
-    private readonly HashSet<Guid> sent = [];
-    private Dictionary<Guid, RunChange> pending = [];
-    private bool isResyncSent;
-    private bool isResyncPending;
+    private readonly Lock _gate = new();
+    // The runs whose change already went out in the open window; a further change of theirs waits in _pending.
+    private readonly HashSet<Guid> _sent = [];
+    private Dictionary<Guid, RunChange> _pending = [];
+    private bool _isResyncSent;
+    private bool _isResyncPending;
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -40,8 +40,8 @@ internal sealed partial class RunChangeBroadcaster(
             try
             {
                 // A restart follows a failure that lost what was gathered, so every console reads again.
-                lock (gate)
-                    isResyncPending |= isRestart;
+                lock (_gate)
+                    _isResyncPending |= isRestart;
                 await RunAsync(stoppingToken);
                 return;
             }
@@ -132,28 +132,28 @@ internal sealed partial class RunChangeBroadcaster(
     /// <summary>Takes one change in and returns what goes out at once: a resync, a run's change, or nothing.</summary>
     private (bool IsResync, RunChange? Run) Accept(RunChange change)
     {
-        lock (gate)
+        lock (_gate)
         {
             if (change.IsResync)
             {
                 // The console reads everything again, so what was gathered is moot.
-                pending.Clear();
-                if (isResyncSent)
+                _pending.Clear();
+                if (_isResyncSent)
                 {
-                    isResyncPending = true;
+                    _isResyncPending = true;
                     return default;
                 }
 
-                isResyncSent = true;
-                isResyncPending = false;
+                _isResyncSent = true;
+                _isResyncPending = false;
                 return (true, null);
             }
 
             // A change behind a waiting resync waits with it, so the resync goes out first.
-            if (!isResyncPending && sent.Add(change.RunId))
+            if (!_isResyncPending && _sent.Add(change.RunId))
                 return (false, change);
 
-            pending[change.RunId] = change;
+            _pending[change.RunId] = change;
             return default;
         }
     }
@@ -171,17 +171,17 @@ internal sealed partial class RunChangeBroadcaster(
         Dictionary<Guid, RunChange> batch;
         bool isResync;
 
-        lock (gate)
+        lock (_gate)
         {
-            batch = pending;
-            pending = [];
-            isResync = isResyncPending;
-            isResyncPending = false;
+            batch = _pending;
+            _pending = [];
+            isResync = _isResyncPending;
+            _isResyncPending = false;
 
             // What goes out now is the first send of the window that opens, so a run that keeps changing is sent once per window.
-            sent.Clear();
-            sent.UnionWith(batch.Keys);
-            isResyncSent = isResync;
+            _sent.Clear();
+            _sent.UnionWith(batch.Keys);
+            _isResyncSent = isResync;
         }
 
         if (isResync)

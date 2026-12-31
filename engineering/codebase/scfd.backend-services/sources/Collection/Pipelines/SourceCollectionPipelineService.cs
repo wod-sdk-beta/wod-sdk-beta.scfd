@@ -17,7 +17,7 @@ internal sealed partial class SourceCollectionPipelineService(
     TimeProvider timeProvider,
     ILogger<SourceCollectionPipelineService>? logger = null) : BackgroundService
 {
-    private readonly ILogger log = logger ?? NullLogger<SourceCollectionPipelineService>.Instance;
+    private readonly ILogger _logger = logger ?? NullLogger<SourceCollectionPipelineService>.Instance;
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {

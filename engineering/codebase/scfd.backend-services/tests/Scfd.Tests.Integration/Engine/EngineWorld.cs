@@ -39,38 +39,38 @@ internal sealed class EngineWorld : IAsyncDisposable
     /// <summary>Holds the sites each host loads; the second host resumes a capture its site rate limited.</summary>
     private static readonly string[][] SitesOfHosts = [[North, South], [North], [South]];
 
-    private readonly TestDatabase database;
-    private readonly NpgsqlDataSource rows;
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 11, 2, 6, 0, 0, TimeSpan.Zero));
-    private readonly EngineHost.FixtureFetcher fetcher;
-    private readonly InMemoryFiles files;
-    private readonly Random random;
-    private readonly int failureRate;
-    private readonly Lock gate = new();
-    private readonly SyncHost[] hosts = new SyncHost[SitesOfHosts.Length];
-    private readonly List<(WorkClaim Claim, SyncHost Host)> held = [];
-    private readonly HashSet<string> stopped = [];
-    private readonly List<string> log = [];
-    private readonly ConcurrentDictionary<string, int> versions = new();
-    private int[] live = [0, 1, 2];
-    private int failures;
-    private int lateResults;
-    private long sent;
-    private bool isAlone;
+    private readonly TestDatabase _database;
+    private readonly NpgsqlDataSource _rows;
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 2, 6, 0, 0, TimeSpan.Zero));
+    private readonly EngineHost.FixtureFetcher _fetcher;
+    private readonly InMemoryFiles _files;
+    private readonly Random _random;
+    private readonly int _failureRate;
+    private readonly Lock _gate = new();
+    private readonly SyncHost[] _hosts = new SyncHost[SitesOfHosts.Length];
+    private readonly List<(WorkClaim Claim, SyncHost Host)> _held = [];
+    private readonly HashSet<string> _stopped = [];
+    private readonly List<string> _log = [];
+    private readonly ConcurrentDictionary<string, int> _versions = new();
+    private int[] _live = [0, 1, 2];
+    private int _failures;
+    private int _lateResults;
+    private long _sent;
+    private bool _isAlone;
 
     private EngineWorld(int seed, TestDatabase database)
     {
-        this.database = database;
-        rows = NpgsqlDataSource.Create(database.ConnectionString);
-        random = new Random(seed);
-        failureRate = (seed % 3) switch { 0 => 10, 1 => 20, _ => 35 };
-        failures = seed * 5;
-        fetcher = new EngineHost.FixtureFetcher(clock);
-        files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        _database = database;
+        _rows = NpgsqlDataSource.Create(database.ConnectionString);
+        _random = new Random(seed);
+        _failureRate = (seed % 3) switch { 0 => 10, 1 => 20, _ => 35 };
+        _failures = seed * 5;
+        _fetcher = new EngineHost.FixtureFetcher(_clock);
+        _files = new InMemoryFiles(new FakeFilesOptions(), _clock);
     }
 
     /// <summary>Gets the last writes, the newest last.</summary>
-    internal string LastWrites => string.Join("\n    ", log.TakeLast(12));
+    internal string LastWrites => string.Join("\n    ", _log.TakeLast(12));
 
     private (int Weight, Func<Task<string>> Make)[] EngineWrites =>
         [(20, TickAsync), (40, ClaimAsync), (50, FinishAsync), (8, StartRunAsync), (2, async () => await TurnOnAsync(Pick(await PlannedAsync()))), (2, CancelAsync)];
@@ -90,7 +90,7 @@ internal sealed class EngineWorld : IAsyncDisposable
         await world.DeclareSouthAsync();
         foreach (var pipeline in await world.PlannedAsync())
             await world.TurnOnAsync(pipeline);
-        await ContentStoreProbe.ExecuteAsync(world.database, EngineRules.CreateMemory);
+        await ContentStoreProbe.ExecuteAsync(world._database, EngineRules.CreateMemory);
 
         return world;
     }
@@ -98,9 +98,9 @@ internal sealed class EngineWorld : IAsyncDisposable
     /// <summary>Makes one random write while nothing else writes; returns the rules it broke.</summary>
     internal async Task<IReadOnlyList<string>> WriteAloneAsync()
     {
-        isAlone = true;
-        clock.Advance(TimeSpan.FromSeconds(1));
-        await MakeAsync(Pick([.. EngineWrites, .. OperatorWrites, (16, WaitAsync), (3, () => RestartAsync(Next(hosts.Length))), (6, ChangePageAsync)]));
+        _isAlone = true;
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await MakeAsync(Pick([.. EngineWrites, .. OperatorWrites, (16, WaitAsync), (3, () => RestartAsync(Next(_hosts.Length))), (6, ChangePageAsync)]));
 
         return await BrokenAsync();
     }
@@ -116,15 +116,15 @@ internal sealed class EngineWorld : IAsyncDisposable
         if (Next(4) == 0)
             writes.Add(JumpAsync);
         // A host that restarts leaves the round before it starts, so no other write runs on a stopped host.
-        live = [.. Enumerable.Range(0, hosts.Length).OrderBy(_ => Next(100)).Skip(Next(10) switch { < 6 => 0, < 9 => 1, _ => 2 })];
-        writes.AddRange(Enumerable.Range(0, hosts.Length).Except(live).Select<int, Func<Task<string>>>(host => () => RestartAsync(host)));
+        _live = [.. Enumerable.Range(0, _hosts.Length).OrderBy(_ => Next(100)).Skip(Next(10) switch { < 6 => 0, < 9 => 1, _ => 2 })];
+        writes.AddRange(Enumerable.Range(0, _hosts.Length).Except(_live).Select<int, Func<Task<string>>>(host => () => RestartAsync(host)));
         await Task.WhenAll(writes.Select(write => Task.Run(() => MakeAsync(write))));
 
         return await BrokenAsync();
     }
 
     /// <summary>Reads what the play reached: runs by kind and status, attempts by outcome and results that came late.</summary>
-    internal async Task<string[]> ReachedAsync() => [.. await ReadAsync<string[]>(EngineRules.Reached), lateResults > 0 ? "a late result" : "no late result"];
+    internal async Task<string[]> ReachedAsync() => [.. await ReadAsync<string[]>(EngineRules.Reached), _lateResults > 0 ? "a late result" : "no late result"];
 
     /// <summary>Runs one write and keeps what it did, or what it threw, in the log.</summary>
     private async Task MakeAsync(Func<Task<string>> write)
@@ -140,18 +140,18 @@ internal sealed class EngineWorld : IAsyncDisposable
             var frames = error.ToString().Split('\n').Where(frame => frame.Contains("at WoD.Sdk", StringComparison.Ordinal)).Take(4).Select(frame => frame.Trim().Split('(')[0]);
             line = $"{Thrown}{error.GetBaseException().Message} {string.Join(" < ", frames)}";
         }
-        lock (gate)
-            log.Add($"{clock.GetUtcNow():dd HH:mm:ss} {line}");
+        lock (_gate)
+            _log.Add($"{_clock.GetUtcNow():dd HH:mm:ss} {line}");
     }
 
     private async Task<IReadOnlyList<string>> BrokenAsync()
     {
-        var broken = new List<string>(log.Where(line => line.Contains(Thrown, StringComparison.Ordinal)));
+        var broken = new List<string>(_log.Where(line => line.Contains(Thrown, StringComparison.Ordinal)));
         // A tick keeps a schedule that threw to itself: it only logs the slot it lost.
-        broken.AddRange(hosts.SelectMany(host => host.Parts.Events.Events).Where(entry => entry.Id == 1011).Select(entry => "a tick lost a slot: " + entry.Message));
-        if (await ReadAsync<long>("SELECT COALESCE(sum(requests),0)::bigint FROM scfd.runs") is var counted && counted != sent)
-            broken.Add($"the hosts sent {sent} requests and their runs count {counted}");
-        broken.AddRange(await ReadAsync<string[]>(EngineRules.Broken(isAlone), ("now", clock.GetUtcNow()), ("stopped", stopped.ToArray())));
+        broken.AddRange(_hosts.SelectMany(host => host.Parts.Events.Events).Where(entry => entry.Id == 1011).Select(entry => "a tick lost a slot: " + entry.Message));
+        if (await ReadAsync<long>("SELECT COALESCE(sum(requests),0)::bigint FROM scfd.runs") is var counted && counted != _sent)
+            broken.Add($"the hosts sent {_sent} requests and their runs count {counted}");
+        broken.AddRange(await ReadAsync<string[]>(EngineRules.Broken(_isAlone), ("now", _clock.GetUtcNow()), ("stopped", _stopped.ToArray())));
 
         return broken;
     }
@@ -165,8 +165,8 @@ internal sealed class EngineWorld : IAsyncDisposable
                 ?? await engine.ClaimAsync(ClaimPoolType.Parallel, CancellationToken.None)) is not { } claim)
             return "a claim finds nothing";
 
-        lock (gate)
-            held.Add((claim, host));
+        lock (_gate)
+            _held.Add((claim, host));
 
         return $"a claim takes {Name(claim)}";
     }
@@ -175,19 +175,19 @@ internal sealed class EngineWorld : IAsyncDisposable
     private async Task<string> FinishAsync()
     {
         (WorkClaim Claim, SyncHost Host) entry;
-        lock (gate)
+        lock (_gate)
         {
-            var ready = held.Where(one => live.Any(host => hosts[host] == one.Host)).ToList();
-            entry = ready.Count == 0 ? default : ready[random.Next(ready.Count)];
-            held.Remove(entry);
+            var ready = _held.Where(one => _live.Any(host => _hosts[host] == one.Host)).ToList();
+            entry = ready.Count == 0 ? default : ready[_random.Next(ready.Count)];
+            _held.Remove(entry);
         }
         if (entry == default)
             return await ClaimAsync();
 
-        bool isLate = isAlone && await ReadAsync<bool>("""
+        bool isLate = _isAlone && await ReadAsync<bool>("""
             SELECT NOT EXISTS(SELECT 1 FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id WHERE w.id=@id AND w.state='running'
               AND w.lease_owner=@owner AND w.lease_until>@now AND r.status IN ('queued','running'))
-            """, ("id", entry.Claim.Item.WorkItemId), ("owner", entry.Claim.Owner), ("now", clock.GetUtcNow()));
+            """, ("id", entry.Claim.Item.WorkItemId), ("owner", entry.Claim.Owner), ("now", _clock.GetUtcNow()));
         string before = isLate ? await ReadAsync<string>(EngineRules.Digest) : string.Empty;
         await using (var scope = entry.Host.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ExecuteAsync(entry.Claim, CancellationToken.None);
@@ -196,7 +196,7 @@ internal sealed class EngineWorld : IAsyncDisposable
         if (await ReadAsync<string>(EngineRules.Digest) != before)
             throw new InvalidOperationException($"the late result of {Name(entry.Claim)} changed a row");
 
-        lateResults++;
+        _lateResults++;
 
         return $"a late result of {Name(entry.Claim)}";
     }
@@ -295,7 +295,7 @@ internal sealed class EngineWorld : IAsyncDisposable
     private Task<string> WaitAsync()
     {
         var by = Next(10) switch { < 5 => TimeSpan.FromSeconds(Next(25)), < 9 => TimeSpan.FromMinutes(Next(40)), _ => TimeSpan.FromHours(1 + Next(5)) };
-        clock.Advance(by);
+        _clock.Advance(by);
 
         return Task.FromResult($"{by} pass");
     }
@@ -303,7 +303,7 @@ internal sealed class EngineWorld : IAsyncDisposable
     private async Task<string> JumpAsync()
     {
         await Task.Delay(Next(25));
-        clock.Advance(TimeSpan.FromSeconds(31 + Next(40)));
+        _clock.Advance(TimeSpan.FromSeconds(31 + Next(40)));
 
         return "every lease runs out";
     }
@@ -312,7 +312,7 @@ internal sealed class EngineWorld : IAsyncDisposable
     {
         string page = $"https://{Pick([North, South])}.example/item/{1 + Next(Ads)}";
         // Every fourth version of an advertisement is its page gone.
-        int version = versions.AddOrUpdate(page, 1, (_, known) => known + 1);
+        int version = _versions.AddOrUpdate(page, 1, (_, known) => known + 1);
 
         return Task.FromResult($"{page} is at version {version}");
     }
@@ -320,9 +320,9 @@ internal sealed class EngineWorld : IAsyncDisposable
     /// <summary>Stops a host, whose claims are lost with it, and boots it with another release of the plan.</summary>
     private async Task<string> RestartAsync(int host)
     {
-        var stopping = hosts[host];
-        lock (gate)
-            held.RemoveAll(entry => entry.Host == stopping);
+        var stopping = _hosts[host];
+        lock (_gate)
+            _held.RemoveAll(entry => entry.Host == stopping);
         await stopping.DisposeAsync();
         int release = 1 + Next(3);
         await BootAsync(host, release);
@@ -332,7 +332,7 @@ internal sealed class EngineWorld : IAsyncDisposable
 
     private async Task BootAsync(int host, int release)
     {
-        var booted = await SyncHost.StartAsync(database, olx: false, afisha: false, clock, files, services =>
+        var booted = await SyncHost.StartAsync(_database, olx: false, afisha: false, _clock, _files, services =>
         {
             services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
             foreach (string site in SitesOfHosts[host])
@@ -340,7 +340,7 @@ internal sealed class EngineWorld : IAsyncDisposable
                     [PackageSamples.Source(site, site) with { ReadMethod = ContentSourceReadMethod.Sitemap }]));
             if (SitesOfHosts[host].Contains(North))
                 services.AddSingleton(NorthPlan(release));
-            EngineHost.AddOfflineEngine(services, fetcher);
+            EngineHost.AddOfflineEngine(services, _fetcher);
             services.Configure<ScfdEngineOptions>(options => options.AutoOffAfter = 2);
             if (host == 1)
                 services.ReplaceStepBrokers([.. new[] { "enumerate", "detail" }.Select(step => (Func<IServiceProvider, IStepBroker>)(provider =>
@@ -348,7 +348,7 @@ internal sealed class EngineWorld : IAsyncDisposable
                         provider.GetRequiredService<IPageFetcher>(), provider.GetServices<ICaptureReader>()))))]);
         });
         await booted.SyncedAsync();
-        hosts[host] = booted;
+        _hosts[host] = booted;
     }
 
     /// <summary>Builds a release of the plan: the second has other limits, the third another cadence and URL.</summary>
@@ -374,7 +374,7 @@ internal sealed class EngineWorld : IAsyncDisposable
     /// <summary>Declares the southern site's pipelines: two that walk its catalog in their own lanes, and a capture.</summary>
     private async Task DeclareSouthAsync()
     {
-        var host = hosts[0];
+        var host = _hosts[0];
         var source = await ReadAsync<Guid>("SELECT id FROM scfd.content_sources WHERE key=@key", ("key", South));
         ScheduleDeclaration[] stages =
             [Every(WorkType.PostPreviewCapture, 30) with { Stage = new() }, Every(WorkType.PostFollowUpCapture, 10) with { Stage = new() { BatchSize = 4, Parallel = 3 } }];
@@ -395,10 +395,10 @@ internal sealed class EngineWorld : IAsyncDisposable
         void Set(
             string path,
             string contentType,
-            Func<string?> body) => fetcher.Set(root + path, (_, _) => Task.FromResult(Answer(root + path, contentType, body())));
+            Func<string?> body) => _fetcher.Set(root + path, (_, _) => Task.FromResult(Answer(root + path, contentType, body())));
         string List(params int[] ads) => "<urlset>" + string.Concat(ads.Select(ad =>
             $"<url><loc>{root}item/{ad}</loc><lastmod>{new DateTime(2026, 11, 1).AddMinutes(Version(ad)):yyyy-MM-ddTHH:mm:ssZ}</lastmod></url>")) + "</urlset>";
-        int Version(int ad) => versions.GetValueOrDefault($"{root}item/{ad}");
+        int Version(int ad) => _versions.GetValueOrDefault($"{root}item/{ad}");
 
         int[] pages = [1, 4, 7];
         Set("sitemap.xml", "application/xml", () =>
@@ -421,7 +421,7 @@ internal sealed class EngineWorld : IAsyncDisposable
         string? body)
     {
         var response = Script(url, contentType, body);
-        Interlocked.Add(ref sent, response.ResourceUsage.Requests);
+        Interlocked.Add(ref _sent, response.ResourceUsage.Requests);
 
         return response;
     }
@@ -431,10 +431,10 @@ internal sealed class EngineWorld : IAsyncDisposable
         string contentType,
         string? body)
     {
-        if (Next(100) >= failureRate)
-            return fetcher.Response(url, body ?? string.Empty, contentType, body is null ? 404 : 200);
+        if (Next(100) >= _failureRate)
+            return _fetcher.Response(url, body ?? string.Empty, contentType, body is null ? 404 : 200);
 
-        var type = Failures[(uint)Interlocked.Increment(ref failures) % Failures.Length];
+        var type = Failures[(uint)Interlocked.Increment(ref _failures) % Failures.Length];
         bool isDeferred = type == FetchOutcomeType.FetchTimeout && Next(2) == 0;
 
         return new()
@@ -450,11 +450,11 @@ internal sealed class EngineWorld : IAsyncDisposable
         bool isStopped,
         string answer)
     {
-        lock (gate)
+        lock (_gate)
             if (answer == Done && isStopped)
-                stopped.Add(name);
+                _stopped.Add(name);
             else if (answer == Done)
-                stopped.Remove(name);
+                _stopped.Remove(name);
 
         return $"an operator turns {name} {(isStopped ? "off" : "on")}: {answer}";
     }
@@ -474,12 +474,12 @@ internal sealed class EngineWorld : IAsyncDisposable
     private static async Task<PipelineModel> PipelineAsync(SyncHost host, Guid id) =>
         EngineHost.Data(await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.GetPipelineAsync(id)));
 
-    private SyncHost Live() => hosts[Pick(live)];
+    private SyncHost Live() => _hosts[Pick(_live)];
 
     private int Next(int limit)
     {
-        lock (gate)
-            return random.Next(limit);
+        lock (_gate)
+            return _random.Next(limit);
     }
 
     private T Pick<T>(IReadOnlyList<T> items) => items[Next(items.Count)];
@@ -493,17 +493,17 @@ internal sealed class EngineWorld : IAsyncDisposable
 
     private async Task<T> ReadAsync<T>(string sql, params (string Name, object? Value)[] values)
     {
-        await using var connection = await rows.OpenConnectionAsync();
+        await using var connection = await _rows.OpenConnectionAsync();
 
         return (T)(await connection.ScalarAsync(null, sql, CancellationToken.None, values))!;
     }
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var host in hosts)
+        foreach (var host in _hosts)
             await host.DisposeAsync();
-        await rows.DisposeAsync();
-        await database.DisposeAsync();
+        await _rows.DisposeAsync();
+        await _database.DisposeAsync();
     }
 
     /// <summary>Plays a generic step as one that resumes after a rate limit.</summary>

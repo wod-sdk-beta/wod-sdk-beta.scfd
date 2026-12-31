@@ -152,7 +152,7 @@ public abstract class PostDeliveryBrokerConformance
     public async Task SaveCapture_ShouldKeepEqualTextsApart_WhenTheirPostTypesDiffer()
     {
         var context = await ContextAsync();
-        string text = $"The autumn market returns to the old square with forty stalls, music and a workshop for children. {run}";
+        string text = $"The autumn market returns to the old square with forty stalls, music and a workshop for children. {_run}";
         async Task<Guid> SaveAsync(string key, PostType type) => (await Posts.SaveCaptureAsync(context.ContentSource, null,
             Capture(key) with { ContentProjection = text }, Envelope(text) with { Type = type })).ValueOrThrow().Post.Id;
 
@@ -169,7 +169,7 @@ public abstract class PostDeliveryBrokerConformance
     public async Task SaveCapture_ShouldKeepEqualTextsApart_WhenTheirDatesPricesOrContactsDiffer()
     {
         var context = await ContextAsync();
-        string text = $"The community choir rehearses in the old library hall and welcomes new voices of any age. {run}";
+        string text = $"The community choir rehearses in the old library hall and welcomes new voices of any age. {_run}";
         async Task<Guid> SaveAsync(
             string key,
             string day = "2026-11-05",
@@ -200,7 +200,7 @@ public abstract class PostDeliveryBrokerConformance
     public async Task SaveCapture_ShouldKeepAPartOrAReplyApart_WhenItsTextIsEqual(LinkRoleType role)
     {
         var context = await ContextAsync();
-        string text = $"The autumn market returns to the old square with forty stalls, music and a workshop for children. {run}";
+        string text = $"The autumn market returns to the old square with forty stalls, music and a workshop for children. {_run}";
         async Task<Guid> SaveAsync(string key, LinkRoleType roleType) => (await Posts.SaveCaptureAsync(context.ContentSource, null,
             Capture(key) with { ContentProjection = text, RoleType = roleType }, Envelope(text))).ValueOrThrow().Post.Id;
 
@@ -217,8 +217,8 @@ public abstract class PostDeliveryBrokerConformance
     public async Task SaveCapture_ShouldShareOnePost_WhenTheTextIsEqualAndThePagesWrapItDifferently()
     {
         var context = await ContextAsync();
-        string full = $"The community garden opens its gates on Sunday with seed swaps, soup and a tour of the beds. {run}";
-        string brief = $"Seed swap {run[..8]}";
+        string full = $"The community garden opens its gates on Sunday with seed swaps, soup and a tour of the beds. {_run}";
+        string brief = $"Seed swap {_run[..8]}";
         async Task<Guid> SaveAsync(string key, string text) => (await Posts.SaveCaptureAsync(context.ContentSource, null,
             Capture(key) with { ContentProjection = $"{key}: {text}" }, Envelope(text))).ValueOrThrow().Post.Id;
 
@@ -231,8 +231,8 @@ public abstract class PostDeliveryBrokerConformance
     public async Task SaveCapture_ShouldShareOnePost_WhenThePostHoldsTheTextInAnotherLanguage()
     {
         var context = await ContextAsync();
-        var english = $"Two-room flat for rent near the central park, furnished, long term only, call after six. {run}";
-        var uzbek = $"Markaziy bog' yonida ikki xonali kvartira ijaraga beriladi, mebeli bilan, uzoq muddatga. {run}";
+        var english = $"Two-room flat for rent near the central park, furnished, long term only, call after six. {_run}";
+        var uzbek = $"Markaziy bog' yonida ikki xonali kvartira ijaraga beriladi, mebeli bilan, uzoq muddatga. {_run}";
         var origin = "urn:ad:" + Guid.NewGuid().ToString("N");
         PostEnvelope In(string code, string text) => Envelope(text) with { Language = new PostLanguage { Code = code } };
         var first = (await Posts.SaveCaptureAsync(context.ContentSource, null,
@@ -258,7 +258,7 @@ public abstract class PostDeliveryBrokerConformance
         foreach (var (minute, image) in new[] { (1, "first"), (2, "second") })
         {
             var repeated = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(minute) },
-                Envelope("Evidence") with { Media = [new() { Type = MediaType.Image, Url = $"https://fixture.example/{run}/{image}.jpg" }], Flags = [$"source_warning:{image}"] })).ValueOrThrow();
+                Envelope("Evidence") with { Media = [new() { Type = MediaType.Image, Url = $"https://fixture.example/{_run}/{image}.jpg" }], Flags = [$"source_warning:{image}"] })).ValueOrThrow();
 
             repeated.IsUpdated.Should().BeFalse(); repeated.Post.Revision.Should().Be(saved.Post.Revision);
             repeated.Post.Base.Media.Should().ContainSingle().Which.Url.Should().EndWith($"/{image}.jpg");
@@ -622,8 +622,8 @@ public abstract class PostDeliveryBrokerConformance
     public async Task SaveCapture_ShouldNotJoinAPost_ThatOnlyOnceHeldItsText()
     {
         var context = await ContextAsync();
-        var former = $"Two-room flat for rent near the park, furnished, long term only, call after six in the evening. {run}";
-        var current = $"Парк ёнида икки хонали квартира ижарага берилади, мебели билан, фақат узоқ муддатга. {run}";
+        var former = $"Two-room flat for rent near the park, furnished, long term only, call after six in the evening. {_run}";
+        var current = $"Парк ёнида икки хонали квартира ижарага берилади, мебели билан, фақат узоқ муддатга. {_run}";
         var capture = Capture("left-language") with { ContentProjection = former };
         var first = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope(former) with { Language = new PostLanguage { Code = "en" } })).ValueOrThrow();
         (await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = current },
@@ -1234,11 +1234,11 @@ public abstract class PostDeliveryBrokerConformance
         }
     }
 
-    private readonly string run = Guid.NewGuid().ToString("N");
+    private readonly string _run = Guid.NewGuid().ToString("N");
 
     private Capture Capture(string key) => new()
     {
-        ExternalKey = key, Url = $"https://fixture.example/{run}/{key}", RequestUrl = $"https://fixture.example/{run}/{key}", FinalUrl = $"https://fixture.example/{run}/{key}",
+        ExternalKey = key, Url = $"https://fixture.example/{_run}/{key}", RequestUrl = $"https://fixture.example/{_run}/{key}", FinalUrl = $"https://fixture.example/{_run}/{key}",
         CapturedAtUtc = Clock.UtcNow.AddMinutes(-30), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
     };
     private static Capture Later(Capture capture, string content) => capture with { ContentProjection = content, CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) };

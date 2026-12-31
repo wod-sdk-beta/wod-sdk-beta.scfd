@@ -5,11 +5,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 /// <param name="collector">The static page collector.</param>
 public abstract class StaticSourceCollectionBroker(StaticPageCollector collector) : SourceCollectionBroker
 {
-    private readonly StaticPageCollector collector = collector ?? throw new ArgumentNullException(nameof(collector));
+    private readonly StaticPageCollector _collector = collector ?? throw new ArgumentNullException(nameof(collector));
 
     /// <inheritdoc />
     public sealed override SourceCollectionModeType ModeType => SourceCollectionModeType.Static;
 
     private protected sealed override Task<CollectedPage> CollectAsync(PageCollectionRequest request, CancellationToken cancellationToken) =>
-        collector.CollectAsync(request, cancellationToken);
+        _collector.CollectAsync(request, cancellationToken);
 }

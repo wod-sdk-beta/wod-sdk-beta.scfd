@@ -49,22 +49,22 @@ public sealed class CallerKeyReadTests
     /// <summary>Passes every call on and notes each key read.</summary>
     public class KeyReadCounter : DispatchProxy
     {
-        private IRegistrationBroker inner = null!;
-        private ConcurrentQueue<string> reads = null!;
+        private IRegistrationBroker _inner = null!;
+        private ConcurrentQueue<string> _reads = null!;
 
         internal static IRegistrationBroker Over(IRegistrationBroker inner, ConcurrentQueue<string> reads)
         {
             var proxy = Create<IRegistrationBroker, KeyReadCounter>();
             var counter = (KeyReadCounter)(object)proxy;
-            (counter.inner, counter.reads) = (inner, reads);
+            (counter._inner, counter._reads) = (inner, reads);
             return proxy;
         }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             if (targetMethod!.Name == nameof(IRegistrationBroker.GetApiKeyAsync))
-                reads.Enqueue(targetMethod.Name);
-            return targetMethod.Invoke(inner, args);
+                _reads.Enqueue(targetMethod.Name);
+            return targetMethod.Invoke(_inner, args);
         }
     }
 }

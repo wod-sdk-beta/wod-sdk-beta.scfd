@@ -8,16 +8,16 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 /// <summary>Leases existing HTTPS account sessions to one in-process fetch at a time.</summary>
 public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options, IUtcClock clock)
 {
-    private readonly Lock gate = new();
-    private readonly Dictionary<string, Entry> sessions = new(StringComparer.Ordinal);
-    private int next;
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, Entry> _sessions = new(StringComparer.Ordinal);
+    private int _next;
 
     internal AccountSessionLease Acquire(Uri origin, IReadOnlyList<string> allowedIds)
     {
         if (origin.Scheme != "https")
             throw new FetchTransportUnavailableException("Account sessions require an HTTPS source origin.");
 
-        lock (gate)
+        lock (_gate)
         {
             if (options.Value.Sessions is null || options.Value.Sessions.Any(session => session is null))
                 throw new FetchTransportUnavailableException("Account-session settings are missing.");
@@ -32,18 +32,18 @@ public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options,
                 .OrderBy(session => session.Id, StringComparer.Ordinal).ToList();
             for (int offset = 0; offset < candidates.Count; offset++)
             {
-                AccountSessionOptions session = candidates[(next + offset) % candidates.Count];
-                if (!sessions.TryGetValue(session.Id, out Entry? entry))
+                AccountSessionOptions session = candidates[(_next + offset) % candidates.Count];
+                if (!_sessions.TryGetValue(session.Id, out Entry? entry))
                 {
                     entry = Create(session, origin);
-                    sessions.Add(session.Id, entry);
+                    _sessions.Add(session.Id, entry);
                 }
 
                 if (entry.IsBusy)
                     continue;
 
                 entry.IsBusy = true;
-                next = (next + offset + 1) % candidates.Count;
+                _next = (_next + offset + 1) % candidates.Count;
                 return new AccountSessionLease(entry.Cookies, session.ExpiresAtUtc, () => Release(entry));
             }
             throw new FetchTransportUnavailableException("No unexpired account session is available for this source.");
@@ -82,7 +82,7 @@ public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options,
 
     private void Release(Entry entry)
     {
-        lock (gate)
+        lock (_gate)
             entry.IsBusy = false;
     }
 

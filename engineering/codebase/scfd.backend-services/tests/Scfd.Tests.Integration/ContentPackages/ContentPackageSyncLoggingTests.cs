@@ -19,13 +19,13 @@ namespace Scfd.Tests.Integration.ContentPackages;
 /// <summary>The sync boundary reports each outcome as one event, with codes and counts and no error text.</summary>
 public sealed class ContentPackageSyncLoggingTests
 {
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public async Task Sync_ShouldLogOneInformationEventWithTheCounts_OnEverySuccessfulSync()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
 
         await host.SyncedAsync();
         var first = host.Parts.Events.SyncEvents.Should().ContainSingle().Subject;
@@ -48,7 +48,7 @@ public sealed class ContentPackageSyncLoggingTests
     public async Task Sync_ShouldLogOneErrorEventWithTheStageKeyTypeAndCodes_AndNoErrorText_WhenARangeFails()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await host.SyncedAsync();
         await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_sources SET url = 'https://moved.example/' WHERE key = @key", ("key", OlxConstants.SourceKey));
         var eventsBefore = host.Parts.Events.SyncEvents.Count;
@@ -74,7 +74,7 @@ public sealed class ContentPackageSyncLoggingTests
     public async Task Sync_ShouldLogExactlyOneCommitStageErrorWithNoRowValueAndNoSummary_WhenTwoRoutesCollideAtCommit()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await host.SyncedAsync();
         // A stale row under another member name keeps the route the declared member re-inserts.
         await ContentStoreProbe.ExecuteAsync(connectionString,
@@ -106,7 +106,7 @@ public sealed class ContentPackageSyncLoggingTests
     public async Task Sync_ShouldKeepAnErrorMessageOutOfTheEvent_WhenFilesFailsWithAMarker()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock);
         host.Parts.FileUploads.Failure = AppErrorFactory.ExternalUnavailable("planted-marker-7f3a");
 
         (await host.SyncAsync()).ShouldFail();
@@ -122,7 +122,7 @@ public sealed class ContentPackageSyncLoggingTests
     public async Task Sync_ShouldLogOneErrorEventWithTheExceptionsTypeAndNoMessage_AndRethrow_WhenTheSyncThrows()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, configure: services =>
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock, configure: services =>
             services.AddSingleton<IContentPackageSyncHook>(new ThrowingHook()));
 
         var sync = () => host.SyncAsync();
@@ -141,7 +141,7 @@ public sealed class ContentPackageSyncLoggingTests
     public async Task Sync_ShouldLogTheCompositionCodes_WhenTheDeclarationsBreakARule()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, configure: services =>
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock, configure: services =>
             services.AddSingleton(OlxContentPackage.Declaration with { }));
 
         (await host.SyncAsync()).ShouldFail();
@@ -155,7 +155,7 @@ public sealed class ContentPackageSyncLoggingTests
     public async Task Sync_ShouldLogAtMostTenFailures_AndTheTotalCount()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, configure: services =>
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock, configure: services =>
         {
             for (var index = 0; index < 12; index++)
                 services.AddSingleton(PackageSamples.Package([PackageSamples.Publisher($"market_{index:D2}", string.Empty)], []));
@@ -185,12 +185,12 @@ public sealed class ContentPackageSyncLoggingTests
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         if (breakage == "another category set")
         {
-            await using var first = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            await using var first = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock,
                 configure: services => services.AddSingleton(Coded("coded_categories")));
             await first.SyncedAsync();
         }
 
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock,
             configure: services => services.AddSingleton(breakage switch
             {
                 "a logo the allow-list refuses" => PackageSamples.Package(

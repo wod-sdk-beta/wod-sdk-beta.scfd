@@ -25,44 +25,44 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
 
     private static IReadOnlyList<string> Names => ScfdTestMigrations.Names;
 
-    private readonly ThroughBroker release = new(Names[0]);
-    private TestDatabase database = null!;
-    private NpgsqlDataSource data = null!;
-    private ServiceProvider services = null!;
+    private readonly ThroughBroker _release = new(Names[0]);
+    private TestDatabase _database = null!;
+    private NpgsqlDataSource _data = null!;
+    private ServiceProvider _services = null!;
 
-    private IMigrationRunnerService Runner => services.GetRequiredService<IMigrationSetRegistry>().GetRunner(Set);
+    private IMigrationRunnerService Runner => _services.GetRequiredService<IMigrationSetRegistry>().GetRunner(Set);
 
     public async Task InitializeAsync()
     {
-        database = (await PostgresServer.SharedAsync()).NewDatabase("rollbacks");
-        data = NpgsqlDataSource.Create(database);
+        _database = (await PostgresServer.SharedAsync()).NewDatabase("rollbacks");
+        _data = NpgsqlDataSource.Create(_database);
         var collection = new ServiceCollection().AddLogging();
-        collection.AddKeyedSingleton<IDbConnectionFactory>(Set, (_, _) => new DataSourceConnectionFactory(data));
-        collection.AddDatabaseBespokeMigrationSet(Set, _ => release);
+        collection.AddKeyedSingleton<IDbConnectionFactory>(Set, (_, _) => new DataSourceConnectionFactory(_data));
+        collection.AddDatabaseBespokeMigrationSet(Set, _ => _release);
         collection.Configure<MigrationOptions>(Set, options => options.AllowRollback = true);
-        services = collection.BuildServiceProvider();
-        await services.GetRequiredKeyedService<IMigrationDialect>(Set).EnsureDatabaseExistsAsync(database);
+        _services = collection.BuildServiceProvider();
+        await _services.GetRequiredKeyedService<IMigrationDialect>(Set).EnsureDatabaseExistsAsync(_database);
     }
 
     public async Task DisposeAsync()
     {
-        await services.DisposeAsync();
-        await data.DisposeAsync();
-        await database.DisposeAsync();
+        await _services.DisposeAsync();
+        await _data.DisposeAsync();
+        await _database.DisposeAsync();
     }
 
     [Fact]
     public async Task EachFile_ShouldRunTwiceAndRollBackToTheLevelBelow_WhenRowsStandInEveryColumn()
     {
         var forward = new List<List<SchemaLine>>();
-        var fresh = await SchemaDump.ReadAsync(database);
+        var fresh = await SchemaDump.ReadAsync(_database);
 
         foreach (var name in Names)
         {
             await ApplyAsync(name);
             if (RowsAfterApply.TryGetValue(name, out var rowsSql))
                 await ExecuteAsync(rowsSql);
-            forward.Add(await SchemaDump.ReadAsync(database));
+            forward.Add(await SchemaDump.ReadAsync(_database));
         }
 
         var rows = await ReadRowsAsync();
@@ -86,21 +86,21 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
                 SchemaDump.Differences(expected, read).Where(line => !standing.Contains(line)).Select(line => what + " " + line);
 
             await RunAsync(name, "Apply");
-            found.AddRange(News(forward[at], await SchemaDump.ReadAsync(database), "a second apply gives"));
+            found.AddRange(News(forward[at], await SchemaDump.ReadAsync(_database), "a second apply gives"));
             found.AddRange(Lost(rows, await ReadRowsAsync(), []).Select(line => "after a second apply " + line));
 
             await RollbackAsync(at);
-            var lowered = await SchemaDump.ReadAsync(database);
+            var lowered = await SchemaDump.ReadAsync(_database);
             found.AddRange(News(below, lowered, "the rollback leaves"));
             await RunAsync(name, "Rollback");
-            found.AddRange(SchemaDump.Differences(lowered, await SchemaDump.ReadAsync(database)).Select(line => "a second rollback gives " + line));
+            found.AddRange(SchemaDump.Differences(lowered, await SchemaDump.ReadAsync(_database)).Select(line => "a second rollback gives " + line));
 
             await ApplyAsync(name);
-            found.AddRange(News(forward[at], await SchemaDump.ReadAsync(database), "applying again gives"));
+            found.AddRange(News(forward[at], await SchemaDump.ReadAsync(_database), "applying again gives"));
             found.AddRange(Lost(rows, await ReadRowsAsync(), added));
 
             await RollbackAsync(at);
-            schema = await SchemaDump.ReadAsync(database);
+            schema = await SchemaDump.ReadAsync(_database);
             rows = await ReadRowsAsync();
         }
 
@@ -108,12 +108,12 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
             .SelectMany(name => report[name].Select(line => new SchemaLine(name, "  " + line)).Prepend(new SchemaLine(name, name)))]);
 
         // The whole set down and up again in one run each, as an operator runs them.
-        release.Last = Names[^1];
+        _release.Last = Names[^1];
         (await Runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(Names);
         (await Runner.RollbackAsync(0, CancellationToken.None)).ValueOrThrow().Should().Equal(Names.Reverse());
-        SchemaDump.Differences(schema, await SchemaDump.ReadAsync(database)).Should().BeEmpty();
+        SchemaDump.Differences(schema, await SchemaDump.ReadAsync(_database)).Should().BeEmpty();
         (await Runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(Names);
-        SchemaDump.Differences(forward[^1], await SchemaDump.ReadAsync(database)).Should().BeEmpty();
+        SchemaDump.Differences(forward[^1], await SchemaDump.ReadAsync(_database)).Should().BeEmpty();
         var status = (await Runner.GetStatusAsync(CancellationToken.None)).ValueOrThrow();
         status.Applied.Select(migration => migration.Ordinal).Should().Equal(Names.Select(name => int.Parse(name[..3], CultureInfo.InvariantCulture)));
         status.Pending.Should().BeEmpty();
@@ -170,7 +170,7 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
             WHERE n.nspname = 'scfd' AND c.relkind IN ('r', 'p') AND NOT c.relispartition ORDER BY 1, 2
             """;
         var unfilled = new List<string>();
-        await using var command = data.CreateCommand(Columns);
+        await using var command = _data.CreateCommand(Columns);
         await using var reader = await command.ExecuteReaderAsync();
 
         while (await reader.ReadAsync())
@@ -197,7 +197,7 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
             """;
         var keys = new Dictionary<string, string[]>();
 
-        await using (var command = data.CreateCommand(Tables))
+        await using (var command = _data.CreateCommand(Tables))
         await using (var reader = await command.ExecuteReaderAsync())
             while (await reader.ReadAsync())
                 keys.Add(reader.GetString(0), reader.GetFieldValue<string[]>(1));
@@ -207,7 +207,7 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
         if (keys.Count == 0)
             return rows;
 
-        await using var read = data.CreateCommand(string.Join(" UNION ALL ", keys.Keys.Select(table => $"SELECT '{table}', to_jsonb(t)::text FROM {table} t")));
+        await using var read = _data.CreateCommand(string.Join(" UNION ALL ", keys.Keys.Select(table => $"SELECT '{table}', to_jsonb(t)::text FROM {table} t")));
         await using var values = await read.ExecuteReaderAsync();
         while (await values.ReadAsync())
         {
@@ -222,7 +222,7 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
 
     private async Task ApplyAsync(string name)
     {
-        release.Last = name;
+        _release.Last = name;
         (await Runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(name);
     }
 
@@ -244,7 +244,7 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
 
     private async Task ExecuteAsync(string sql)
     {
-        await using var command = data.CreateCommand(sql);
+        await using var command = _data.CreateCommand(sql);
         await command.ExecuteNonQueryAsync();
     }
 

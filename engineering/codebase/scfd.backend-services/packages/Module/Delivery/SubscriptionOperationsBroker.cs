@@ -39,7 +39,7 @@ internal sealed class SubscriptionOperationsBroker(
     private static readonly IReadOnlyDictionary<string, string> NoContext = new Dictionary<string, string>();
     private static readonly PostEnvelope AdmissionEnvelope = new() { Extraction = new ExtractionStamp { NormVersion = "operations", RulesVersion = "operations" } };
 
-    private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
+    private readonly DeliveryPostFilters _postFilters = new(filters, logger, clock);
 
     /// <inheritdoc />
     public async Task<Result<SelectorDiffModel>> DiffAsync(SelectorDiffRequest request, CancellationToken cancellationToken = default)
@@ -93,7 +93,7 @@ internal sealed class SubscriptionOperationsBroker(
             Guid? primary = provenance.TryGetValue("title", out var titleLink) ? titleLink : null;
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector,
                 new SelectorPostFacts { Envelope = envelope, Links = postLinks, PrimaryLinkId = primary }, sections, subscription.Schema, subscription.Context);
-            bool? filter = postFilters.IsPassing(request.FilterKey, envelope);
+            bool? filter = _postFilters.IsPassing(request.FilterKey, envelope);
             bool selectorPasses = evaluation.VerdictType == SelectorVerdictType.Match;
             if (selectorPasses) passed.Add((postId, envelope.Tags));
 

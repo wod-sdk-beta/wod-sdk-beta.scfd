@@ -16,9 +16,9 @@ internal sealed class ContentSourceMediaRules(
     IUtcClock clock)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
-    private readonly SemaphoreSlim gate = new(1, 1);
-    private IReadOnlyDictionary<Guid, ContentSourceMediaRule> rules = new Dictionary<Guid, ContentSourceMediaRule>();
-    private DateTimeOffset expiresAt = DateTimeOffset.MinValue;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private IReadOnlyDictionary<Guid, ContentSourceMediaRule> _rules = new Dictionary<Guid, ContentSourceMediaRule>();
+    private DateTimeOffset _expiresAt = DateTimeOffset.MinValue;
 
     /// <summary>Gets all sources whose adapter declares media hosts.</summary>
     public async Task<IReadOnlyCollection<ContentSourceMediaRule>> GetAllAsync(CancellationToken ct) => (await LoadAsync(ct)).Values.ToArray();
@@ -29,23 +29,23 @@ internal sealed class ContentSourceMediaRules(
 
     private async Task<IReadOnlyDictionary<Guid, ContentSourceMediaRule>> LoadAsync(CancellationToken ct)
     {
-        if (clock.UtcNow < expiresAt)
-            return rules;
+        if (clock.UtcNow < _expiresAt)
+            return _rules;
 
-        await gate.WaitAsync(ct);
+        await _gate.WaitAsync(ct);
 
         try
         {
-            if (clock.UtcNow < expiresAt)
-                return rules;
+            if (clock.UtcNow < _expiresAt)
+                return _rules;
 
-            rules = await ResolveAsync(ct);
-            expiresAt = clock.UtcNow + Lifetime;
-            return rules;
+            _rules = await ResolveAsync(ct);
+            _expiresAt = clock.UtcNow + Lifetime;
+            return _rules;
         }
         finally
         {
-            gate.Release();
+            _gate.Release();
         }
     }
 

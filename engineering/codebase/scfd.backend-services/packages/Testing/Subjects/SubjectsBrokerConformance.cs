@@ -23,9 +23,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Subjects;
 /// <summary>Specifies the subject reads shared by the in-process module, the HTTP form and the fake.</summary>
 public abstract class SubjectsBrokerConformance
 {
-    private readonly string run = Guid.NewGuid().ToString("N")[..8];
-    private string Visa => $"Visa Fashion Week Tashkent {run}";
-    private string Fair => $"Samarkand Craft Fair {run}";
+    private readonly string _run = Guid.NewGuid().ToString("N")[..8];
+    private string Visa => $"Visa Fashion Week Tashkent {_run}";
+    private string Fair => $"Samarkand Craft Fair {_run}";
     private const string FashionDomain = "style-fashion/womens-fashion";
     private const string CraftDomain = "hobbies-interests/arts-and-crafts";
 
@@ -89,7 +89,7 @@ public abstract class SubjectsBrokerConformance
         // Older than every other subject and the only one of 2019, so a limit cut before the year filter loses it.
         var old = new SubjectSeed
         {
-            Name = $"Silk Road Expo {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.UtcNow.AddDays(-30),
+            Name = $"Silk Road Expo {_run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.UtcNow.AddDays(-30),
             Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(2019, 6, 1), OccurrenceStatus.Held, null)],
         };
         await SeedAsync(old);
@@ -131,7 +131,7 @@ public abstract class SubjectsBrokerConformance
         var added = Seen(newest.AddMinutes(1));
         await SeedAsync(added);
         // Shares the time of the last subject read and sorts before it, so no later page shows it.
-        await SeedAsync(Seen(newest.AddMinutes(-1)) with { Id = new Guid($"00000000-0000-0000-0000-0000{run}") });
+        await SeedAsync(Seen(newest.AddMinutes(-1)) with { Id = new Guid($"00000000-0000-0000-0000-0000{_run}") });
         var second = await PageAsync(first.Next);
         var third = await PageAsync(second.Next);
         var end = await PageAsync(third.Next);
@@ -185,15 +185,15 @@ public abstract class SubjectsBrokerConformance
     public async Task Search_ShouldAnswerOnePage_WhenItSeeksAName()
     {
         foreach (string edition in new[] { "First", "Second", "Third" })
-            await SeedAsync(new SubjectSeed { Name = $"{edition} Lantern Parade {run}", SeenAtUtc = Clock.UtcNow });
+            await SeedAsync(new SubjectSeed { Name = $"{edition} Lantern Parade {_run}", SeenAtUtc = Clock.UtcNow });
 
-        var page = (await Subjects.SearchAsync($"Lantern Parade {run}", year: null, limit: 2)).ValueOrThrow();
+        var page = (await Subjects.SearchAsync($"Lantern Parade {_run}", year: null, limit: 2)).ValueOrThrow();
         var list = (await Subjects.SearchAsync("  ", year: null, limit: 2)).ValueOrThrow();
 
         page.Data.Should().HaveCount(2);
         (page.HasMore, page.Next).Should().Be((false, ""));
         (list.HasMore, list.Data.Count).Should().Be((true, 2), "a blank text lists");
-        Refused(await Subjects.SearchAsync($"Lantern Parade {run}", year: null, cursor: list.Next), "cursor subjects.cursor_with_query");
+        Refused(await Subjects.SearchAsync($"Lantern Parade {_run}", year: null, cursor: list.Next), "cursor subjects.cursor_with_query");
     }
 
     /// <summary>An occurrence that runs over New Year belongs to both years in every read, and so do its posts.</summary>
@@ -205,7 +205,7 @@ public abstract class SubjectsBrokerConformance
         var occurrence = Guid.NewGuid();
         var fair = new SubjectSeed
         {
-            Name = $"New Year Fair {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.UtcNow,
+            Name = $"New Year Fair {_run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.UtcNow,
             Occurrences = [Occurrence(occurrence, new DateOnly(2017, 12, 28), OccurrenceStatus.Held, null) with { Ends = new DateOnly(2018, 1, 5) }],
             Relations = [Relation(opens, occurrence, SubjectRoleType.Announcement, Clock.UtcNow)],
         };
@@ -213,7 +213,7 @@ public abstract class SubjectsBrokerConformance
         // A fair with no post, so only its dates can keep it in a year's search.
         var unposted = new SubjectSeed
         {
-            Name = $"Unposted New Year Fair {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.UtcNow,
+            Name = $"Unposted New Year Fair {_run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.UtcNow,
             Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(2017, 12, 28), OccurrenceStatus.Held, null) with { Ends = new DateOnly(2018, 1, 5) }],
         };
         await SeedAsync(unposted);
@@ -277,8 +277,8 @@ public abstract class SubjectsBrokerConformance
         var report = first.Data.Should().ContainSingle().Which;
         var announcement = second.Data.Should().ContainSingle().Which;
         (report.PostId, report.RoleType, report.Year, report.Title, report.PostedAt, report.OccurrenceId)
-            .Should().Be((context.ReportB, SubjectRoleType.Report, 2024, $"Visa Fashion Week 2024: the shows {run}", "2024-10-20", context.Occurrences[2024]));
-        (announcement.PostId, announcement.RoleType, announcement.Title).Should().Be((context.AnnounceA, SubjectRoleType.Announcement, $"Visa Fashion Week 2024 opens {run}"));
+            .Should().Be((context.ReportB, SubjectRoleType.Report, 2024, $"Visa Fashion Week 2024: the shows {_run}", "2024-10-20", context.Occurrences[2024]));
+        (announcement.PostId, announcement.RoleType, announcement.Title).Should().Be((context.AnnounceA, SubjectRoleType.Announcement, $"Visa Fashion Week 2024 opens {_run}"));
         new[] { report.ContentSource, announcement.ContentSource }.Should().BeEquivalentTo(context.ContentSourceB.Url.IdnHost, context.ContentSourceA.Url.IdnHost);
         new[] { report.ContentSourceId, announcement.ContentSourceId }.Should().BeEquivalentTo([context.ContentSourceB.Id, context.ContentSourceA.Id]);
         report.Link.Should().Be($"https://{context.ContentSourceB.Url.IdnHost}/shows-2024");
@@ -542,7 +542,7 @@ public abstract class SubjectsBrokerConformance
         string title,
         string? postedAt)
     {
-        title = $"{title} {run}";
+        title = $"{title} {_run}";
         string url = $"https://{source.Url.IdnHost}/{key}";
         var capture = new Capture
         {
@@ -564,7 +564,7 @@ public abstract class SubjectsBrokerConformance
     /// <summary>Seeds a bare marker subject and reads the change feed until its head is found.</summary>
     private async Task<string?> FeedHeadAsync()
     {
-        var marker = new SubjectSeed { Name = $"Feed marker {run}", SeenAtUtc = Clock.UtcNow };
+        var marker = new SubjectSeed { Name = $"Feed marker {_run}", SeenAtUtc = Clock.UtcNow };
         await SeedAsync(marker);
 
         var elapsed = System.Diagnostics.Stopwatch.StartNew();

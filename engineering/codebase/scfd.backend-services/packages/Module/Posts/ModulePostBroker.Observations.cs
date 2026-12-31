@@ -92,9 +92,9 @@ internal sealed partial class ModulePostBroker
             await PostgresLinkRepository.SetStateAsync(connection, transaction, link.Id, link.Status, next, observation.Reason, runId, now, cancellationToken);
             await ResolveAsync(connection, transaction, link.PostId, now, true, cancellationToken);
             var changed = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, changed, before.Status, DeliveryEventType.LinkState, runId, link.Id, now, postFilters, [], cancellationToken);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, changed, before.Status, DeliveryEventType.LinkState, runId, link.Id, now, _postFilters, [], cancellationToken);
             // Live links resolve the post first, so a link's state can change what the post says.
-            await DeliveryEventWriter.AppendVerdictsAsync(connection, transaction, changed, before, runId, link.Id, now, postFilters, cancellationToken);
+            await DeliveryEventWriter.AppendVerdictsAsync(connection, transaction, changed, before, runId, link.Id, now, _postFilters, cancellationToken);
         }
 
         return Result<Guid>.Ok(link.PostId);

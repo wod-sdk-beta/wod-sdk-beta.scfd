@@ -14,7 +14,7 @@ internal sealed partial class CapturePartitions(
 {
     private const int MonthsAhead = 3;
 
-    private IReadOnlyCollection<string> reported = [];
+    private IReadOnlyCollection<string> _reported = [];
 
     /// <summary>Creates the missing partitions; a month left without one is logged once.</summary>
     /// <param name="cancellationToken">Cancels the statement.</param>
@@ -26,10 +26,10 @@ internal sealed partial class CapturePartitions(
         connection.Notice += (_, raised) => warnings.Add(raised.Notice.MessageText);
         await PostgresLinkRepository.EnsureCapturePartitionsAsync(connection, MonthsAhead, clock.UtcNow, cancellationToken);
 
-        foreach (var warning in warnings.Except(reported))
+        foreach (var warning in warnings.Except(_reported))
             LogPartitionWarningRaised(warning);
 
-        reported = warnings;
+        _reported = warnings;
     }
 
     [LoggerMessage(EventId = 1306, Level = LogLevel.Warning, Message = "Capture partitions: {Reason}")]

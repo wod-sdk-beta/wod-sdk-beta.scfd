@@ -32,7 +32,7 @@ namespace Scfd.Tests.Integration.ContentPackages;
 /// <summary>The startup sync writes the declared pipeline plans and leaves every value and switch of an operator.</summary>
 public sealed class PipelinePlanSyncTests
 {
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public async Task Sync_ShouldInsertEachTargetWithItsSchedulesOff_WhenTheDatabaseIsFresh()
@@ -62,11 +62,11 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldChangeNoRow_WhenItRunsTwice()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
             await first.SyncedAsync();
         var rows = await PipelinePlanSnapshot.RowsAsync(connectionString);
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
         await using var second = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Fruit, PlanSamples.Stalls));
 
         var summary = await second.SyncedAsync();
@@ -109,7 +109,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldKeepTheOperatorsValue_WhenTheDeclarationChanges()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
         {
             await first.SyncedAsync();
@@ -141,7 +141,7 @@ public sealed class PipelinePlanSyncTests
             (WorkType.Check, null, "0 4 * * *", false));
         (await ColumnsAsync(connectionString)).Should().Be(stored, "ids, the switches, the threshold and the due times stay");
 
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
         var rows = await PipelinePlanSnapshot.RowsAsync(connectionString);
         await second.SyncedAsync();
         (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows, "the changed declaration is applied once");
@@ -151,7 +151,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldFollowTheDeclaration_WhenTheRowStillHoldsTheOldValue()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
             await first.SyncedAsync();
         await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET is_enabled = true, next_due_at = '2026-12-15T00:00:00Z'");
@@ -186,7 +186,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldAdoptTheLegacyRow_AndKeepItsIdAndSwitch_WhenItHoldsTheRoute()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         Guid sourceId;
         PipelineModel legacy;
         await using (var before = await StartAsync(connectionString, files))
@@ -218,7 +218,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldGiveANewTargetTheImportedPosts_AndLinkNothingTwice()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         Guid sourceId, imported;
         await using (var before = await StartAsync(connectionString, files, services => LoadWithPosts(services, PlanSamples.Stalls)))
         {
@@ -240,7 +240,7 @@ public sealed class PipelinePlanSyncTests
         }
         const string owned = "SELECT string_agg(row_to_json(f)::text, E'\n' ORDER BY f.link_id, f.pipeline_id) FROM scfd.post_link_pipelines f";
         var rows = await ScalarAsync<string>(connectionString, owned);
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
         await using var again = await StartAsync(connectionString, files, services => LoadWithPosts(services, PlanSamples.Stalls, PlanSamples.Fruit));
 
         await again.SyncedAsync();
@@ -275,7 +275,7 @@ public sealed class PipelinePlanSyncTests
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         PipelineTargetSpec[] targets = [.. new[] { PlanSamples.Stalls, PlanSamples.Fruit, PlanSamples.Target("tools") }
             .Select(target => target with { Operations = [target.Operations[0]] })];
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         Guid sourceId;
         await using (var before = await StartAsync(connectionString, files, services => LoadWithPosts(services, targets)))
             sourceId = (await before.SyncedAsync()).AcceptedContentSourceIds.Single();
@@ -308,7 +308,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldNotWaitForACompletingItem_ThatHoldsItsPipelinesKey()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var before = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
             await before.SyncedAsync();
         await using var host = await StartAsync(connectionString, files, PlanSamples.Plan(Changed(PlanSamples.Stalls)));
@@ -330,7 +330,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldMakeStoredLinksCheckable_WhenThePlanAddsACheckSchedule(string path)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         // The target adopts the row at its own URL; beside another URL it is a new row of the same source.
         await using (var before = await StartAsync(connectionString, files, services => LoadWithPosts(services)))
         {
@@ -350,7 +350,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldWriteNothingAndWarnOnce_WhenAStoredTargetIsNoLongerDeclared()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
         {
             await first.SyncedAsync();
@@ -384,7 +384,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldCountEveryUndeclaredTargetAndNameTheFirstTen_WhenMoreAreStored()
     {
         var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         string[] keys = [.. Enumerable.Range(1, 12).Select(number => $"section_{number:00}")];
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan([.. keys.Select(PlanSamples.Target)])))
             await first.SyncedAsync();
@@ -409,7 +409,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldFailAndRollBack_WhenATargetCannotBeApplied(string broken, string code)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
         {
             var sourceId = (await first.SyncedAsync()).AcceptedContentSourceIds.Single();
@@ -455,7 +455,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldNameTheSourceAndWriteNothing_WhenTwoReadersAreBoundToIt()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using var host = await StartAsync(connectionString, files, services =>
         {
             PlanSamples.Load(services, PlanSamples.Plan(PlanSamples.Stalls));
@@ -482,7 +482,7 @@ public sealed class PipelinePlanSyncTests
         string? taker)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         IReadOnlyList<PipelineModel> stored;
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
         {
@@ -603,7 +603,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldMakeStoredLinksCheckable_WhenAStandingCheckScheduleLeftThemUnchecked(bool isPlanned)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         if (isPlanned)
         {
             await using var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls));
@@ -642,7 +642,7 @@ public sealed class PipelinePlanSyncTests
         string queued)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
             await first.SyncedAsync();
         await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET is_enabled = true, next_due_at = '2026-12-14T03:00:00Z'");
@@ -665,7 +665,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldGiveARestoredOperationTheDeclaredCadence_AndKeepItsSwitch(bool isTurnedOff)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
             await first.SyncedAsync();
         await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET is_enabled = true");
@@ -689,7 +689,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldKeepAnOperatorsCadence_WhenThePlanDropsAnOperationAndDeclaresItAgain()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
             await first.SyncedAsync();
         await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET cron = '0 5 * * *' WHERE type = 'check'");
@@ -706,7 +706,7 @@ public sealed class PipelinePlanSyncTests
     public async Task TurnOn_ShouldLeaveADroppedOperationOff_WhenNobodyTurnedItOffBefore()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
             await first.SyncedAsync();
         await using var second = await StartAsync(connectionString, files, LoadWithoutCheck);
@@ -733,7 +733,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldRefuseANewKey_WhenADroppedTargetHasItsSelection(string path)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
             await first.SyncedAsync();
         await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET is_enabled = true");
@@ -769,7 +769,7 @@ public sealed class PipelinePlanSyncTests
     public async Task Sync_ShouldInsertTheTargetsOwnPipeline_WhenAParameterNamedUrlWasAskedForAtItsAddress()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
         await using (var before = await StartAsync(connectionString, files))
         {
             var sourceId = (await before.SyncedAsync()).AcceptedContentSourceIds.Single();
@@ -802,7 +802,7 @@ public sealed class PipelinePlanSyncTests
         var url = PlanSamples.Origin + path;
         var saved = await host.RunAsync<IPostBroker, Result<CaptureSaveResult>>(posts => posts.SaveCaptureAsync(sourceId, runId, new Capture
         {
-            ExternalKey = path, Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = clock.GetUtcNow(),
+            ExternalKey = path, Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = _clock.GetUtcNow(),
             Body = "text"u8.ToArray(), ContentProjection = path, HttpStatus = 200, ContentType = "text/html",
         }, PostStoreTests.Envelope(path, "text")));
 
@@ -855,7 +855,7 @@ public sealed class PipelinePlanSyncTests
         string connectionString,
         InMemoryFiles? files,
         Action<IServiceCollection> configure) =>
-        SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, files, configure);
+        SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock, files, configure);
 
     private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SyncHost host) => ValueAsync(host, registry => registry.GetAllPipelinesAsync());
 

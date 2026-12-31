@@ -23,23 +23,23 @@ namespace Scfd.Tests.Conformance.Posts;
 /// <summary>Runs the shared post and pull rules over the PostgreSQL module.</summary>
 public sealed class ModulePostDeliveryConformanceTests : PostDeliveryBrokerConformance, IClassFixture<PostModuleFixture>, IDisposable
 {
-    private readonly PostModuleFixture fixture;
-    private readonly AsyncServiceScope scope;
+    private readonly PostModuleFixture _fixture;
+    private readonly AsyncServiceScope _scope;
     public ModulePostDeliveryConformanceTests(PostModuleFixture fixture)
     {
-        this.fixture = fixture; scope = fixture.Services.CreateAsyncScope();
+        _fixture = fixture; _scope = fixture.Services.CreateAsyncScope();
     }
-    protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
-    protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
-    protected override IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
-    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
+    protected override IRegistrationBroker Registry => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(_scope.ServiceProvider);
+    protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
+    protected override IDeliveryBroker Delivery => _scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+    protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
     protected override Task<Guid> AddRunAsync(
         Guid contentSourceId,
         Guid pipelineId,
-        WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
-    protected override Task AnswerTagsAsync(Guid postId) => PostStoreSteps.AnswerTagsAsync(scope.ServiceProvider, postId);
-    public void Dispose() => scope.Dispose();
+        WorkType type) => PostStoreSteps.AddRunAsync(_fixture.ConnectionString, pipelineId, type, Clock);
+    protected override Task AnswerTagsAsync(Guid postId) => PostStoreSteps.AnswerTagsAsync(_scope.ServiceProvider, postId);
+    public void Dispose() => _scope.Dispose();
 }
 
 /// <summary>Runs the same rules through the HTTP client and operator-authorized service routes.</summary>

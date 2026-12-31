@@ -33,9 +33,9 @@ namespace Scfd.Tests.Integration.Engine;
 /// <summary>Wires the real engine, PostgreSQL, parsers, posts and delivery while all fetches stay in memory.</summary>
 internal sealed class EngineHost : IAsyncDisposable
 {
-    private readonly Action<IServiceCollection>? configure;
+    private readonly Action<IServiceCollection>? _configure;
 
-    private readonly TestDatabase database;
+    private readonly TestDatabase _database;
 
     private EngineHost(
         ServiceProvider services,
@@ -45,14 +45,14 @@ internal sealed class EngineHost : IAsyncDisposable
         Action<IServiceCollection>? configure)
     {
         Services = services;
-        this.database = database;
+        _database = database;
         Clock = clock;
         Fetcher = fetcher;
-        this.configure = configure;
+        _configure = configure;
     }
 
     internal ServiceProvider Services { get; private set; }
-    internal string ConnectionString => database.ConnectionString;
+    internal string ConnectionString => _database.ConnectionString;
     internal FakeTimeProvider Clock { get; }
     internal FixtureFetcher Fetcher { get; }
 
@@ -72,7 +72,7 @@ internal sealed class EngineHost : IAsyncDisposable
         // A restarted host loads the same packages, so the sources it could collect from stay eligible.
         var eligible = Services.GetRequiredService<EligibleContentSources>().Ids;
         await Services.DisposeAsync();
-        Services = BuildServices(ConnectionString, Clock, Fetcher, configure);
+        Services = BuildServices(ConnectionString, Clock, Fetcher, _configure);
         await Services.MigrateScfdOnStartupAsync("engine-fixtures");
         foreach (var contentSourceId in eligible)
             Services.MakeContentSourceEligible(contentSourceId);
@@ -83,7 +83,7 @@ internal sealed class EngineHost : IAsyncDisposable
     /// <returns>The services, with the sources of this host eligible; the caller disposes them.</returns>
     internal ServiceProvider NewProcess(string name)
     {
-        var services = BuildServices(new NpgsqlConnectionStringBuilder(ConnectionString) { ApplicationName = name }.ConnectionString, Clock, Fetcher, configure);
+        var services = BuildServices(new NpgsqlConnectionStringBuilder(ConnectionString) { ApplicationName = name }.ConnectionString, Clock, Fetcher, _configure);
         foreach (var contentSourceId in Services.GetRequiredService<EligibleContentSources>().Ids)
             services.MakeContentSourceEligible(contentSourceId);
 
@@ -191,15 +191,15 @@ internal sealed class EngineHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
-        await database.DisposeAsync();
+        await _database.DisposeAsync();
     }
 
     internal sealed class FixtureFetcher(TimeProvider clock) : IPageFetcher
     {
-        private readonly ConcurrentDictionary<string, Func<FetchRequest, CancellationToken, Task<FetchResponse>>> responses = new();
+        private readonly ConcurrentDictionary<string, Func<FetchRequest, CancellationToken, Task<FetchResponse>>> _responses = new();
         internal ConcurrentQueue<string> Calls { get; } = [];
 
-        internal void Set(string url, Func<FetchRequest, CancellationToken, Task<FetchResponse>> response) => responses[url] = response;
+        internal void Set(string url, Func<FetchRequest, CancellationToken, Task<FetchResponse>> response) => _responses[url] = response;
         internal void Set(
             string url,
             string body,
@@ -227,7 +227,7 @@ internal sealed class EngineHost : IAsyncDisposable
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
         {
             Calls.Enqueue(request.Uri.AbsoluteUri);
-            return responses.TryGetValue(request.Uri.AbsoluteUri, out var response) ? response(request, cancellationToken)
+            return _responses.TryGetValue(request.Uri.AbsoluteUri, out var response) ? response(request, cancellationToken)
                 : throw new InvalidOperationException("Unexpected fixture fetch: " + request.Uri.AbsoluteUri);
         }
     }

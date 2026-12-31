@@ -20,21 +20,21 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 /// <summary>Implements the post contract in memory for consumer tests; no database or transport is involved.</summary>
 public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock) : IPostBroker
 {
-    private readonly IValidator<SaveCaptureRequest> captureValidator = Adapt(new SaveCaptureRequestValidator());
-    private readonly IValidator<LinkObservation> observationValidator = Adapt(new LinkObservationValidator(clock));
-    private readonly IValidator<MergePostsRequest> mergeValidator = Adapt(new MergePostsRequestValidator());
-    private readonly IValidator<PostListPage> listValidator = Adapt(new PostListPageValidator());
-    private readonly Dictionary<Guid, PostModel> posts = [];
+    private readonly IValidator<SaveCaptureRequest> _captureValidator = Adapt(new SaveCaptureRequestValidator());
+    private readonly IValidator<LinkObservation> _observationValidator = Adapt(new LinkObservationValidator(clock));
+    private readonly IValidator<MergePostsRequest> _mergeValidator = Adapt(new MergePostsRequestValidator());
+    private readonly IValidator<PostListPage> _listValidator = Adapt(new PostListPageValidator());
+    private readonly Dictionary<Guid, PostModel> _posts = [];
     // When each gone post was found gone, as the module's state_since keeps it.
-    private readonly Dictionary<Guid, DateTimeOffset> goneSince = [];
-    private readonly Dictionary<Guid, LinkEntry> links = [];
-    private readonly Dictionary<Guid, (PostMergeModel Merge, Guid[] Links)> merges = [];
-    private readonly HashSet<(Guid, Guid)> keptApart = [];
+    private readonly Dictionary<Guid, DateTimeOffset> _goneSince = [];
+    private readonly Dictionary<Guid, LinkEntry> _links = [];
+    private readonly Dictionary<Guid, (PostMergeModel Merge, Guid[] Links)> _merges = [];
+    private readonly HashSet<(Guid, Guid)> _keptApart = [];
     // What a post is matched by in each language it holds, as the module's post_texts keeps it.
-    private readonly Dictionary<(Guid Post, string Language), (string Text, byte[] Numbers, Guid Link)> texts = [];
-    private readonly HashSet<(Guid Link, Guid Run)> observed = [];
-    private readonly Dictionary<Guid, (Guid ContentSource, Guid Pipeline, WorkType Type)> runs = [];
-    private readonly Dictionary<Guid, List<PostRevisionModel>> revisions = [];
+    private readonly Dictionary<(Guid Post, string Language), (string Text, byte[] Numbers, Guid Link)> _texts = [];
+    private readonly HashSet<(Guid Link, Guid Run)> _observed = [];
+    private readonly Dictionary<Guid, (Guid ContentSource, Guid Pipeline, WorkType Type)> _runs = [];
+    private readonly Dictionary<Guid, List<PostRevisionModel>> _revisions = [];
     internal object Gate { get; } = new();
 
     /// <summary>Raised by every write but a capture, with the post's status before it.</summary>
@@ -56,7 +56,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
         Guid pipelineId,
         WorkType type)
     {
-        lock (Gate) runs[runId] = (contentSourceId, pipelineId, type);
+        lock (Gate) _runs[runId] = (contentSourceId, pipelineId, type);
     }
 
     /// <inheritdoc />
@@ -68,7 +68,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (captureValidator.Check(new SaveCaptureRequest { ContentSourceId = contentSourceId, RunId = runId, Capture = capture, Envelope = envelope })
+        if (_captureValidator.Check(new SaveCaptureRequest { ContentSourceId = contentSourceId, RunId = runId, Capture = capture, Envelope = envelope })
             is { } invalid)
             return Result<CaptureSaveResult>.Fail(invalid);
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success)
@@ -83,31 +83,31 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
 
             var now = clock.UtcNow;
             capture = capture with { CapturedAtUtc = capture.CapturedAtUtc.ToMicroseconds() };
-            var entry = links.Values.SingleOrDefault(link => link.ContentSourceId == contentSourceId && link.Key == capture.ExternalKey);
+            var entry = _links.Values.SingleOrDefault(link => link.ContentSourceId == contentSourceId && link.Key == capture.ExternalKey);
             var isNew = entry is null;
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(capture.ContentProjection)));
             var isNewPost = false;
             if (entry is null)
             {
-                var candidates = links.Values.Where(link => PostDuplicateRules.CanJoin(capture.RoleType) && PostDuplicateRules.CanJoin(link.RoleType)
-                    && !keptApart.Any(pair => pair.Item1 == link.PostId || pair.Item2 == link.PostId)
+                var candidates = _links.Values.Where(link => PostDuplicateRules.CanJoin(capture.RoleType) && PostDuplicateRules.CanJoin(link.RoleType)
+                    && !_keptApart.Any(pair => pair.Item1 == link.PostId || pair.Item2 == link.PostId)
                     && (string.IsNullOrWhiteSpace(capture.OriginKey) || link.Origin is null || link.Origin == capture.OriginKey)
                     && (NormalizeUrl(link.Url) == NormalizeUrl(capture.Url) || (capture.OriginKey is not null && link.Origin == capture.OriginKey)
                         || HasSameReading(link, envelope,
                             isSameProjection: capture.ContentProjection.Length >= PostDuplicateRules.MinJoinTextLength && link.Hash == hash)))
                     .Select(link => link.PostId).Distinct().Take(2).ToArray();
                 var postId = candidates.Length == 1 ? candidates[0] : Guid.CreateVersion7(now);
-                isNewPost = !posts.ContainsKey(postId);
+                isNewPost = !_posts.ContainsKey(postId);
                 if (isNewPost)
-                    posts[postId] = new PostModel { Id = postId, Status = PostStatus.Live, Revision = 1,
+                    _posts[postId] = new PostModel { Id = postId, Status = PostStatus.Live, Revision = 1,
                         Base = envelope, FirstSeenAtUtc = now, LastUpdatedAtUtc = now };
                 entry = new LinkEntry { Id = Guid.CreateVersion7(now), PostId = postId, ContentSourceId = contentSourceId, Key = capture.ExternalKey,
                     Url = capture.Url, Status = LinkStatus.Live, StateSince = now, RoleType = capture.RoleType, Envelope = envelope, IsCheckable = hasCheckSchedule,
                     FirstSeen = now, FirstRun = runId };
-                links.Add(entry.Id, entry);
+                _links.Add(entry.Id, entry);
             }
             var foundBy = RecordFound(entry, isNew, runId, pipelines);
-            var before = posts[entry.PostId].Status;
+            var before = _posts[entry.PostId].Status;
 
             var isMissing = entry.Status is LinkStatus.Suspect or LinkStatus.Gone;
             var isOutdated = isMissing && capture.CapturedAtUtc <= entry.EvidenceAt;
@@ -150,20 +150,20 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (observationValidator.Check(observation) is { } invalid)
+        if (_observationValidator.Check(observation) is { } invalid)
             return Result<PostModel>.Fail(invalid);
 
         var contentSourceResult = await registry.GetContentSourceAsync(contentSourceId, cancellationToken);
 
         lock (Gate)
         {
-            var entry = links.Values.SingleOrDefault(link => link.ContentSourceId == contentSourceId && link.Key == observation.ExternalKey);
+            var entry = _links.Values.SingleOrDefault(link => link.ContentSourceId == contentSourceId && link.Key == observation.ExternalKey);
 
             if (entry is null) return Result<PostModel>.Fail(PostErrors.LinkNotFound());
             if (!IsValidRun(runId, contentSourceId)) return Result<PostModel>.Fail(PostErrors.ObservationRunForeign());
             if (observation.SignalType != LinkSignalType.Present && (!entry.IsCheckable || contentSourceResult is not Result<ContentSourceModel>.Success { Value.Status: ContentSourceStatus.Active }))
                 return Result<PostModel>.Ok(Read(entry.PostId));
-            if (runId is { } run && !observed.Add((entry.Id, run))) return Result<PostModel>.Ok(Read(entry.PostId));
+            if (runId is { } run && !_observed.Add((entry.Id, run))) return Result<PostModel>.Ok(Read(entry.PostId));
 
             var now = clock.UtcNow;
             var newest = entry.EvidenceAt;
@@ -192,7 +192,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
             };
             if (entry.Status != next)
             {
-                var before = posts[entry.PostId].Status;
+                var before = _posts[entry.PostId].Status;
                 entry.Status = next; entry.StateSince = clock.UtcNow; Resolve(entry.PostId, true);
                 Updated?.Invoke(Read(entry.PostId), before, DeliveryEventType.LinkState, runId, entry.Id);
             }
@@ -206,14 +206,14 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        lock (Gate) return Task.FromResult(posts.ContainsKey(postId)
+        lock (Gate) return Task.FromResult(_posts.ContainsKey(postId)
             ? Result<PostModel>.Ok(Read(postId)) : Result<PostModel>.Fail(PostErrors.NotFound()));
     }
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<PostModel>>> GetAllPostsAsync(int limit = 100, CancellationToken cancellationToken = default)
     {
-        if (listValidator.Check(new PostListPage(limit)) is { } invalid) return Result<IReadOnlyList<PostModel>>.Fail(invalid);
+        if (_listValidator.Check(new PostListPage(limit)) is { } invalid) return Result<IReadOnlyList<PostModel>>.Fail(invalid);
 
         lock (Gate) return Result<IReadOnlyList<PostModel>>.Ok(Snapshot().Where(post => post.MergedInto is null)
             .OrderByDescending(post => post.LastUpdatedAtUtc).ThenByDescending(post => post.Id).Take(limit).ToArray());
@@ -229,24 +229,24 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
 
         lock (Gate)
         {
-            if (mergeValidator.Check(new MergePostsRequest { SurvivorId = survivorId, LoserId = loserId }) is { } invalid)
+            if (_mergeValidator.Check(new MergePostsRequest { SurvivorId = survivorId, LoserId = loserId }) is { } invalid)
                 return Task.FromResult(Result<PostMergeModel>.Fail(invalid));
-            if (!posts.TryGetValue(survivorId, out var survivor) || !posts.TryGetValue(loserId, out var loser))
+            if (!_posts.TryGetValue(survivorId, out var survivor) || !_posts.TryGetValue(loserId, out var loser))
                 return Task.FromResult(Result<PostMergeModel>.Fail(PostErrors.MergePostsNotFound()));
             if (survivor.MergedInto is not null || loser.MergedInto is not null)
                 return Task.FromResult(Result<PostMergeModel>.Fail(PostErrors.MergePostMerged()));
-            if (merges.Values.Any(value => !value.Merge.IsUndone
+            if (_merges.Values.Any(value => !value.Merge.IsUndone
                     && (value.Merge.SurvivorId == survivorId || value.Merge.LoserId == survivorId || value.Merge.SurvivorId == loserId || value.Merge.LoserId == loserId)))
                 return Task.FromResult(Result<PostMergeModel>.Fail(PostErrors.MergeOpen()));
 
-            var ids = links.Values.Where(link => link.PostId == loserId).Select(link => link.Id).ToArray();
-            foreach (var id in ids) links[id].PostId = survivorId;
-            keptApart.Remove(Pair(survivorId, loserId));
-            posts[loserId] = loser with { MergedInto = survivorId, Revision = loser.Revision + 1, LastUpdatedAtUtc = clock.UtcNow };
+            var ids = _links.Values.Where(link => link.PostId == loserId).Select(link => link.Id).ToArray();
+            foreach (var id in ids) _links[id].PostId = survivorId;
+            _keptApart.Remove(Pair(survivorId, loserId));
+            _posts[loserId] = loser with { MergedInto = survivorId, Revision = loser.Revision + 1, LastUpdatedAtUtc = clock.UtcNow };
             Record(loserId, loser.Base);
             Resolve(survivorId, true);
             var merge = new PostMergeModel { Id = Guid.CreateVersion7(clock.UtcNow), SurvivorId = survivorId, LoserId = loserId, IsUndone = false };
-            merges.Add(merge.Id, (merge, ids));
+            _merges.Add(merge.Id, (merge, ids));
             Updated?.Invoke(Read(loserId), loser.Status, DeliveryEventType.PostMerged, null, null);
             Updated?.Invoke(Read(survivorId), survivor.Status, DeliveryEventType.PostChanged, null, null);
             return Task.FromResult(Result<PostMergeModel>.Ok(merge));
@@ -260,15 +260,15 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
 
         lock (Gate)
         {
-            if (!merges.TryGetValue(mergeId, out var state)) return Task.FromResult(Result<PostMergeModel>.Fail(PostErrors.MergeNotFound()));
+            if (!_merges.TryGetValue(mergeId, out var state)) return Task.FromResult(Result<PostMergeModel>.Fail(PostErrors.MergeNotFound()));
             if (state.Merge.IsUndone) return Task.FromResult(Result<PostMergeModel>.Ok(state.Merge));
 
-            foreach (var id in state.Links) links[id].PostId = state.Merge.LoserId;
-            posts[state.Merge.LoserId] = posts[state.Merge.LoserId] with { MergedInto = null };
-            keptApart.Add(Pair(state.Merge.SurvivorId, state.Merge.LoserId));
-            var survivorBefore = posts[state.Merge.SurvivorId].Status;
+            foreach (var id in state.Links) _links[id].PostId = state.Merge.LoserId;
+            _posts[state.Merge.LoserId] = _posts[state.Merge.LoserId] with { MergedInto = null };
+            _keptApart.Add(Pair(state.Merge.SurvivorId, state.Merge.LoserId));
+            var survivorBefore = _posts[state.Merge.SurvivorId].Status;
             Resolve(state.Merge.SurvivorId, true); Resolve(state.Merge.LoserId, true);
-            var undone = state.Merge with { IsUndone = true }; merges[mergeId] = (undone, state.Links);
+            var undone = state.Merge with { IsUndone = true }; _merges[mergeId] = (undone, state.Links);
             Updated?.Invoke(Read(undone.SurvivorId), survivorBefore, DeliveryEventType.PostUnmerged, null, null);
             // A merged post was out of sight, so it returns as a gone one does.
             Updated?.Invoke(Read(undone.LoserId), PostStatus.Gone, DeliveryEventType.PostUnmerged, null, null);
@@ -281,8 +281,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     {
         lock (Gate)
         {
-            foreach (var link in links.Values.Where(link => link.PostId == postId)) link.Envelope = link.Envelope with { Tags = tags };
-            var before = posts[postId].Status;
+            foreach (var link in _links.Values.Where(link => link.PostId == postId)) link.Envelope = link.Envelope with { Tags = tags };
+            var before = _posts[postId].Status;
             Resolve(postId, true);
             Updated?.Invoke(Read(postId), before, DeliveryEventType.PostChanged, null, null);
         }
@@ -290,7 +290,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
 
     /// <summary>Returns the links of a post that a pipeline found, or owns because they were only imported.</summary>
     internal IEnumerable<Guid> LinkIds(PostModel post, PipelineModel pipeline) => post.Links.Select(link => link.Id)
-        .Where(id => links.TryGetValue(id, out var link)
+        .Where(id => _links.TryGetValue(id, out var link)
             && (link.FoundBy.Contains(pipeline.Id) || (link.IsImported && link.ContentSourceId == pipeline.ContentSourceId)));
 
     /// <summary>Records the pipelines a capture of the link counts for and returns those that are new to it.</summary>
@@ -306,8 +306,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
 
         Guid[] found = runId is { } id
             // A run of any type finds the link its capture brought.
-            ? !isNewLink && runs[id].Type is WorkType.Check or WorkType.Refresh or WorkType.Metrics or WorkType.PostContentProcessing
-                ? [] : [runs[id].Pipeline]
+            ? !isNewLink && _runs[id].Type is WorkType.Check or WorkType.Refresh or WorkType.Metrics or WorkType.PostContentProcessing
+                ? [] : [_runs[id].Pipeline]
             : entry.FoundBy.Count > 0 && !entry.IsImported ? [] : [.. pipelines.Select(pipeline => pipeline.Id)];
         if (entry.FoundBy.Count == 0 && found is [var only])
             entry.FoundFirstBy = only;
@@ -317,41 +317,41 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     }
 
     /// <summary>Gets the links with when each was first seen and the run of its first capture.</summary>
-    internal IReadOnlyList<LinkView> Links() => [.. links.Values
+    internal IReadOnlyList<LinkView> Links() => [.. _links.Values
         .Select(link => new LinkView(link.Id, link.PostId, link.ContentSourceId, link.Url, link.FirstSeen, link.FirstRun, link.FoundFirstBy,
             link.Status == LinkStatus.Gone ? link.StateSince : null))];
 
     /// <summary>Gets when a post was found gone; null while it is not gone.</summary>
     internal DateTimeOffset? GoneSince(Guid postId)
     {
-        lock (Gate) return goneSince.TryGetValue(postId, out var since) ? since : null;
+        lock (Gate) return _goneSince.TryGetValue(postId, out var since) ? since : null;
     }
 
     /// <summary>Gets a post as stored, or null when the fake holds none.</summary>
-    internal PostModel? Find(Guid postId) => posts.TryGetValue(postId, out var post) ? post : null;
+    internal PostModel? Find(Guid postId) => _posts.TryGetValue(postId, out var post) ? post : null;
 
     /// <summary>Gets a post's recorded revisions, oldest first.</summary>
-    internal IReadOnlyList<PostRevisionModel> Revisions(Guid postId) => revisions.TryGetValue(postId, out var list) ? [.. list] : [];
+    internal IReadOnlyList<PostRevisionModel> Revisions(Guid postId) => _revisions.TryGetValue(postId, out var list) ? [.. list] : [];
 
-    internal IReadOnlyList<PostModel> Snapshot() => posts.Values.Select(post => Read(post.Id)).ToArray();
-    internal Guid? PipelineFor(Guid? runId) => runId is { } id && runs.TryGetValue(id, out var run) ? run.Pipeline : null;
+    internal IReadOnlyList<PostModel> Snapshot() => _posts.Values.Select(post => Read(post.Id)).ToArray();
+    internal Guid? PipelineFor(Guid? runId) => runId is { } id && _runs.TryGetValue(id, out var run) ? run.Pipeline : null;
 
-    private PostModel Read(Guid id) => posts[id] with { Links = links.Values.Where(link => link.PostId == id).Select(link => new PostLinkModel
+    private PostModel Read(Guid id) => _posts[id] with { Links = _links.Values.Where(link => link.PostId == id).Select(link => new PostLinkModel
     {
         Id = link.Id, ContentSourceId = link.ContentSourceId, ExternalKey = link.Key, Url = link.Url, Status = link.Status, RoleType = link.RoleType, CaptureId = link.CaptureId, CapturedAtUtc = link.At,
         LastCheckedAtUtc = link.CheckedAt, LastSeenAtUtc = link.LastSeen, NextCheckEligibleAtUtc = link.NextCheck,
         LastCheckOutcomeType = link.OutcomeType, LastCheckHttpStatus = link.CheckHttpStatus,
         LastCheckRunId = link.CheckRunId, CheckCount = link.CheckCount,
-        LastCheckRunType = link.CheckRunId is { } checkedBy && runs.TryGetValue(checkedBy, out var run) ? run.Type : null,
+        LastCheckRunType = link.CheckRunId is { } checkedBy && _runs.TryGetValue(checkedBy, out var run) ? run.Type : null,
         SourceFields = link.Envelope.Extras.TryGetValue("source", out var native) ? native : null,
     }).ToArray() };
 
     /// <summary>Records the post's revision: <c>created</c> when new, else its changed top-level base fields.</summary>
     private void Record(Guid postId, PostEnvelope? before)
     {
-        var post = posts[postId];
-        if (!revisions.TryGetValue(postId, out var list))
-            revisions[postId] = list = [];
+        var post = _posts[postId];
+        if (!_revisions.TryGetValue(postId, out var list))
+            _revisions[postId] = list = [];
 
         if (list.Any(revision => revision.Revision == post.Revision))
             return;
@@ -378,7 +378,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
 
     private void Resolve(Guid postId, bool bump)
     {
-        var before = posts[postId].Base;
+        var before = _posts[postId].Base;
         var rows = Ranked(postId);
 
         if (rows.Length == 0) return;
@@ -397,17 +397,17 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
             }
         fields["fieldSources"] = JsonSerializer.SerializeToElement(extractionSources, TestWireJson.Options);
         var checkable = rows.Where(row => row.IsCheckable).ToArray();
-        posts[postId] = posts[postId] with
+        _posts[postId] = _posts[postId] with
         {
             Base = JsonSerializer.Deserialize<PostEnvelope>(JsonSerializer.Serialize(fields), TestWireJson.Options)!, FieldSources = provenance,
-            Revision = posts[postId].Revision + (bump ? 1 : 0), LastUpdatedAtUtc = clock.UtcNow,
+            Revision = _posts[postId].Revision + (bump ? 1 : 0), LastUpdatedAtUtc = clock.UtcNow,
             Status = checkable.Length == 0 || checkable.Any(row => row.Status is LinkStatus.Live or LinkStatus.Relisted) ? PostStatus.Live
                 : checkable.Any(row => row.Status == LinkStatus.Suspect) ? PostStatus.Suspect : PostStatus.Gone,
         };
-        if (posts[postId].Status == PostStatus.Gone)
-            goneSince.TryAdd(postId, clock.UtcNow);
+        if (_posts[postId].Status == PostStatus.Gone)
+            _goneSince.TryAdd(postId, clock.UtcNow);
         else
-            goneSince.Remove(postId);
+            _goneSince.Remove(postId);
         Record(postId, bump ? before : null);
         RecordText(postId, rows[0].Id);
     }
@@ -415,14 +415,14 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     /// <summary>Records the text the post is matched by, and drops one in a language its link has left.</summary>
     private void RecordText(Guid postId, Guid linkId)
     {
-        var post = posts[postId].Base;
+        var post = _posts[postId].Base;
         var language = LanguageOf(post);
 
-        foreach (var (key, row) in texts.Where(text => text.Key.Post == postId && text.Key.Language != language).ToArray())
-            if (!(links.TryGetValue(row.Link, out var writer) && writer.PostId == postId && LanguageOf(writer.Envelope) == key.Language))
-                texts.Remove(key);
+        foreach (var (key, row) in _texts.Where(text => text.Key.Post == postId && text.Key.Language != language).ToArray())
+            if (!(_links.TryGetValue(row.Link, out var writer) && writer.PostId == postId && LanguageOf(writer.Envelope) == key.Language))
+                _texts.Remove(key);
 
-        texts[(postId, language)] = (PostDuplicateRules.NormalizeText(post), PostDuplicateRules.NumberSignature(post, TestWireJson.Options), linkId);
+        _texts[(postId, language)] = (PostDuplicateRules.NormalizeText(post), PostDuplicateRules.NumberSignature(post, TestWireJson.Options), linkId);
     }
 
     /// <summary>Takes an unchanged reading's source warnings and media; the post keeps its revision.</summary>
@@ -433,16 +433,16 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
         if (envelope.Media.Count == 0) return;
 
         entry.Envelope = entry.Envelope with { Media = envelope.Media };
-        var post = posts[entry.PostId];
+        var post = _posts[entry.PostId];
 
         if (post.FieldSources.TryGetValue("media", out var provider))
         {
-            if (provider == entry.Id) posts[entry.PostId] = post with { Base = post.Base with { Media = envelope.Media } };
+            if (provider == entry.Id) _posts[entry.PostId] = post with { Base = post.Base with { Media = envelope.Media } };
         }
         else if (post.Base.Media.Count == 0)
         {
             var best = Ranked(entry.PostId).First(row => row.Envelope.Media.Count > 0);
-            posts[entry.PostId] = post with
+            _posts[entry.PostId] = post with
             {
                 Base = post.Base with { Media = best.Envelope.Media },
                 FieldSources = new Dictionary<string, Guid>(post.FieldSources) { ["media"] = best.Id },
@@ -456,25 +456,25 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
         PostEnvelope envelope,
         bool isSameProjection)
     {
-        if (posts[link.PostId].Base.Type != envelope.Type || !PostDuplicateRules.HasSameContacts(link.Envelope, envelope))
+        if (_posts[link.PostId].Base.Type != envelope.Type || !PostDuplicateRules.HasSameContacts(link.Envelope, envelope))
             return false;
 
         var text = PostDuplicateRules.NormalizeText(envelope);
         var numbers = PostDuplicateRules.NumberSignature(envelope, TestWireJson.Options);
 
-        return texts.Any(row => row.Key.Post == link.PostId && row.Value.Numbers.AsSpan().SequenceEqual(numbers)
+        return _texts.Any(row => row.Key.Post == link.PostId && row.Value.Numbers.AsSpan().SequenceEqual(numbers)
             && (isSameProjection || (text.Length >= PostDuplicateRules.MinJoinTextLength && row.Value.Text == text)));
     }
 
     /// <summary>Lists a post's links in the order their readings resolve it: live first, then newest.</summary>
-    private LinkEntry[] Ranked(Guid postId) => [.. links.Values.Where(link => link.PostId == postId)
+    private LinkEntry[] Ranked(Guid postId) => [.. _links.Values.Where(link => link.PostId == postId)
         .OrderBy(link => link.Status is LinkStatus.Live or LinkStatus.Relisted ? 0 : 1).ThenByDescending(link => link.At).ThenBy(link => link.Id)];
 
     private static bool IsSourceWarning(string flag) => flag.StartsWith("source_warning:", StringComparison.Ordinal);
     private static string NormalizeUrl(string value) => new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
     private static string LanguageOf(PostEnvelope envelope) => envelope.Language?.Code ?? "und";
     private static (Guid, Guid) Pair(Guid first, Guid second) => first.CompareTo(second) < 0 ? (first, second) : (second, first);
-    private bool IsValidRun(Guid? runId, Guid contentSourceId) => runId is null || runs.TryGetValue(runId.Value, out var run) && run.ContentSource == contentSourceId;
+    private bool IsValidRun(Guid? runId, Guid contentSourceId) => runId is null || _runs.TryGetValue(runId.Value, out var run) && run.ContentSource == contentSourceId;
     private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
     private sealed class LinkEntry
     {

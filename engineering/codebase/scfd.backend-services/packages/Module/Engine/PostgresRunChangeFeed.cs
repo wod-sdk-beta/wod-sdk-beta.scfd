@@ -18,11 +18,11 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
     /// <summary>Holds the channel the <c>084</c> trigger notifies.</summary>
     internal const string ChannelName = "scfd_run_changed";
 
-    private readonly ConcurrentDictionary<Subscriber, byte> subscribers = new();
-    private readonly TaskCompletionSource listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly PostgresNotificationListenerBackgroundService listener;
-    private readonly int subscriberCapacity;
-    private readonly ILogger logger;
+    private readonly ConcurrentDictionary<Subscriber, byte> _subscribers = new();
+    private readonly TaskCompletionSource _listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly PostgresNotificationListenerBackgroundService _listener;
+    private readonly int _subscriberCapacity;
+    private readonly ILogger _logger;
 
     /// <summary>Creates the feed over the module's database.</summary>
     /// <param name="store">The module's store.</param>
@@ -35,19 +35,19 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
         TimeProvider timeProvider,
         ILoggerFactory loggers)
     {
-        subscriberCapacity = options.Value.SubscriberCapacity;
-        logger = loggers.CreateLogger<PostgresRunChangeFeed>();
+        _subscriberCapacity = options.Value.SubscriberCapacity;
+        _logger = loggers.CreateLogger<PostgresRunChangeFeed>();
         // The feed runs a listener of its own: the host's shared one is on the host's database, which may be another.
-        listener = new(
+        _listener = new(
             new PostgresNotificationOptions { ConnectionString = store.Value.ConnectionString, ReconnectDelay = options.Value.ReconnectDelay },
             [this], timeProvider, loggers.CreateLogger<PostgresNotificationListenerBackgroundService>());
     }
 
     /// <summary>Gets a task that completes once the listener holds its <c>LISTEN</c>.</summary>
-    internal Task Listening => listening.Task;
+    internal Task Listening => _listening.Task;
 
     /// <summary>Gets the number of subscribers that hold a buffer.</summary>
-    internal int SubscriberCount => subscribers.Count;
+    internal int SubscriberCount => _subscribers.Count;
 
     /// <inheritdoc />
     string IPostgresNotificationHandler.Channel => ChannelName;
@@ -56,35 +56,35 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
     public IAsyncEnumerable<RunChange> SubscribeAsync(CancellationToken cancellationToken)
     {
         // Registered now, not on the first read, so a write that follows this call is never missed.
-        var subscriber = new Subscriber(subscriberCapacity);
-        subscribers.TryAdd(subscriber, 0);
+        var subscriber = new Subscriber(_subscriberCapacity);
+        _subscribers.TryAdd(subscriber, 0);
 
         // A caller that never enumerates still gives its buffer back when the token is cancelled; the enumeration disposes this.
-        var release = cancellationToken.Register(() => subscribers.TryRemove(subscriber, out _));
+        var release = cancellationToken.Register(() => _subscribers.TryRemove(subscriber, out _));
 
         return ReadAsync(subscriber, release, cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task StartAsync(CancellationToken cancellationToken) => listener.StartAsync(cancellationToken);
+    public Task StartAsync(CancellationToken cancellationToken) => _listener.StartAsync(cancellationToken);
 
     /// <inheritdoc />
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        await listener.StopAsync(cancellationToken);
-        foreach (var subscriber in subscribers.Keys)
+        await _listener.StopAsync(cancellationToken);
+        foreach (var subscriber in _subscribers.Keys)
             subscriber.Complete();
     }
 
     /// <inheritdoc />
-    public void Dispose() => listener.Dispose();
+    public void Dispose() => _listener.Dispose();
 
     /// <inheritdoc />
     public ValueTask OnSubscribedAsync(CancellationToken cancellationToken)
     {
         // Whatever was written before this LISTEN reached no one, so a subscriber that was already there reads everything again.
         Publish(RunChange.Resync);
-        listening.TrySetResult();
+        _listening.TrySetResult();
 
         return ValueTask.CompletedTask;
     }
@@ -114,7 +114,7 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
 
     private void Publish(RunChange change)
     {
-        foreach (var subscriber in subscribers.Keys)
+        foreach (var subscriber in _subscribers.Keys)
             subscriber.Write(change);
     }
 
@@ -136,7 +136,7 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
         }
         finally
         {
-            subscribers.TryRemove(subscriber, out _);
+            _subscribers.TryRemove(subscriber, out _);
             await release.DisposeAsync();
         }
     }
@@ -145,39 +145,39 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
     private sealed class Subscriber
     {
         // The writer holds this across its write and the drop callback, so a reader that takes a change also sees its drop.
-        private readonly Lock gate = new();
-        private readonly Channel<RunChange> channel;
-        private bool isOverflowed;
+        private readonly Lock _gate = new();
+        private readonly Channel<RunChange> _channel;
+        private bool _isOverflowed;
 
         internal Subscriber(int capacity) =>
-            channel = Channel.CreateBounded<RunChange>(new BoundedChannelOptions(capacity)
+            _channel = Channel.CreateBounded<RunChange>(new BoundedChannelOptions(capacity)
             {
                 FullMode = BoundedChannelFullMode.DropOldest,
                 SingleReader = true,
             }, _ =>
             {
-                lock (gate)
-                    isOverflowed = true;
+                lock (_gate)
+                    _isOverflowed = true;
             });
 
         internal void Write(RunChange change)
         {
-            lock (gate)
-                channel.Writer.TryWrite(change);
+            lock (_gate)
+                _channel.Writer.TryWrite(change);
         }
 
-        internal void Complete() => channel.Writer.TryComplete();
+        internal void Complete() => _channel.Writer.TryComplete();
 
         internal IAsyncEnumerable<RunChange> ReadAllAsync(CancellationToken cancellationToken) =>
-            channel.Reader.ReadAllAsync(cancellationToken);
+            _channel.Reader.ReadAllAsync(cancellationToken);
 
         /// <summary>Returns whether a change was dropped since the last call, and clears that.</summary>
         internal bool TakeOverflow()
         {
-            lock (gate)
+            lock (_gate)
             {
-                var wasOverflowed = isOverflowed;
-                isOverflowed = false;
+                var wasOverflowed = _isOverflowed;
+                _isOverflowed = false;
                 return wasOverflowed;
             }
         }

@@ -38,7 +38,7 @@ public abstract class SelectorDeliveryConformance
     private static readonly SubscriptionSelector EveryFashion = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "style-fashion" }] };
     private static readonly SubscriptionSelector EverySports = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "sports" }] };
 
-    private readonly List<Guid> ownContentSources = [];
+    private readonly List<Guid> _ownContentSources = [];
 
     /// <summary>The fashion selector over this case's own sources; the pool holds other cases' posts too.</summary>
     private SubscriptionSelector Fashion => Own(EveryFashion);
@@ -46,12 +46,12 @@ public abstract class SelectorDeliveryConformance
     /// <summary>The sports selector over this case's own sources.</summary>
     private SubscriptionSelector Sports => Own(EverySports);
 
-    private readonly Dictionary<(SubscriptionSelector, int), SubscriptionSelector> scoped = [];
+    private readonly Dictionary<(SubscriptionSelector, int), SubscriptionSelector> _scoped = [];
 
     private SubscriptionSelector Own(SubscriptionSelector selector)
     {
-        if (!scoped.TryGetValue((selector, ownContentSources.Count), out var own))
-            scoped[(selector, ownContentSources.Count)] = own = selector with { ContentSources = new SelectorContentSources { Include = [.. ownContentSources.Select(id => new SelectorContentSourceRef { ContentSourceId = id })] } };
+        if (!_scoped.TryGetValue((selector, _ownContentSources.Count), out var own))
+            _scoped[(selector, _ownContentSources.Count)] = own = selector with { ContentSources = new SelectorContentSources { Include = [.. _ownContentSources.Select(id => new SelectorContentSourceRef { ContentSourceId = id })] } };
 
         return own;
     }
@@ -560,7 +560,7 @@ public abstract class SelectorDeliveryConformance
             Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
         })).ValueOrThrow();
 
-        ownContentSources.Add(source.Id);
+        _ownContentSources.Add(source.Id);
 
         return new Context(unique, tenant.Id, source.Id, pipeline.Id);
     }
@@ -574,7 +574,7 @@ public abstract class SelectorDeliveryConformance
         {
             Spec = ContentSourceSpecs.Web($"{name}.{context.Unique}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = publisherKey ?? await Declarer.PublisherKeyAsync($"{name}.{context.Unique}.example") },
         })).ValueOrThrow().Id;
-        ownContentSources.Add(id);
+        _ownContentSources.Add(id);
 
         return id;
     }

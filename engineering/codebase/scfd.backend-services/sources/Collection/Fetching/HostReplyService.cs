@@ -8,7 +8,7 @@ internal sealed class HostReplyService(
     IUtcClock clock,
     TimeProvider timeProvider)
 {
-    private readonly HostPacingPolicy pacing = new(options, clock);
+    private readonly HostPacingPolicy _pacing = new(options, clock);
 
     /// <summary>Records a page's reply under the host's lock and names its outcome on the request.</summary>
     /// <param name="fetch">The fetch.</param>
@@ -33,9 +33,9 @@ internal sealed class HostReplyService(
         {
             TimeSpan? backoff = verdict.RetryAfter;
             if (HostPauseRules.ShouldPauseHost(verdict.OutcomeType, status, backoff))
-                backoff = pacing.Pause(lease.State, verdict.OutcomeType, verdict.Type, backoff);
+                backoff = _pacing.Pause(lease.State, verdict.OutcomeType, verdict.Type, backoff);
             else if (backoff is { } asked)
-                pacing.HoldBack(lease.State, asked, fetch.Counters);
+                _pacing.HoldBack(lease.State, asked, fetch.Counters);
             fetch.Request.Options.Set(SourceFetchMetadata.ResponseKey, new(verdict.OutcomeType, verdict.Type, backoff, verdict.Evidence));
             return;
         }
@@ -45,11 +45,11 @@ internal sealed class HostReplyService(
         var retryAfter = response.RetryAfter(clock.UtcNow);
         if (HostPauseRules.ShouldPauseHost(outcome, status, retryAfter))
         {
-            retryAfter = pacing.Pause(lease.State, outcome, null, retryAfter);
+            retryAfter = _pacing.Pause(lease.State, outcome, null, retryAfter);
         }
         else
         {
-            pacing.Clear(lease.State, turn.Start, retryAfter);
+            _pacing.Clear(lease.State, turn.Start, retryAfter);
             if (response.IsSuccessStatusCode && fetch.Request.Method == HttpMethod.Get && turn.IsSharedCache && fetch.Policy.ShouldCacheResponse)
                 await SaveValidatorsAsync(lease, uri, response, body);
         }

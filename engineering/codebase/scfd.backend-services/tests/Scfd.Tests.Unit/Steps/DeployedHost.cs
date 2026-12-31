@@ -9,8 +9,8 @@ namespace Scfd.Tests.Unit.Steps;
 /// <summary>Builds the deployed host's service registrations once, with nothing started.</summary>
 public sealed class DeployedHost : IDisposable
 {
-    private readonly ServiceProvider root;
-    private readonly IServiceScope scope;
+    private readonly ServiceProvider _root;
+    private readonly IServiceScope _scope;
 
     /// <summary>Builds the registrations <c>Scfd.Api</c> composes at startup and resolves its step seams.</summary>
     public DeployedHost()
@@ -21,11 +21,11 @@ public sealed class DeployedHost : IDisposable
         builder.Configure();
         builder.Services.AddFakeFiles();
         Registrations = [.. builder.Services];
-        root = builder.Services.BuildServiceProvider();
-        scope = root.CreateScope();
-        Adapters = [.. scope.ServiceProvider.GetServices<ISourceAdapter>()];
-        Brokers = [.. scope.ServiceProvider.GetServices<IStepBroker>()];
-        Processors = [.. scope.ServiceProvider.GetKeyedServices<ICaptureProcessor>(KeyedService.AnyKey)];
+        _root = builder.Services.BuildServiceProvider();
+        _scope = _root.CreateScope();
+        Adapters = [.. _scope.ServiceProvider.GetServices<ISourceAdapter>()];
+        Brokers = [.. _scope.ServiceProvider.GetServices<IStepBroker>()];
+        Processors = [.. _scope.ServiceProvider.GetKeyedServices<ICaptureProcessor>(KeyedService.AnyKey)];
     }
 
     /// <summary>Gets every service registration the host composes.</summary>
@@ -41,13 +41,13 @@ public sealed class DeployedHost : IDisposable
     public IReadOnlyList<ICaptureProcessor> Processors { get; }
 
     /// <summary>Gets the services the host resolves from.</summary>
-    public IServiceProvider Services => scope.ServiceProvider;
+    public IServiceProvider Services => _scope.ServiceProvider;
 
     /// <inheritdoc />
     public void Dispose()
     {
         // The host registers services that dispose only asynchronously, which the synchronous disposal refuses.
-        ((IAsyncDisposable)scope).DisposeAsync().AsTask().GetAwaiter().GetResult();
-        root.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        ((IAsyncDisposable)_scope).DisposeAsync().AsTask().GetAwaiter().GetResult();
+        _root.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 }

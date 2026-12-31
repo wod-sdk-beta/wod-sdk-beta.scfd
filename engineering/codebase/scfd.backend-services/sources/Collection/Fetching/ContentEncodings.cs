@@ -11,8 +11,8 @@ internal sealed class ContentDecoder : IAsyncDisposable
 {
     private const int GzipTrailerBytes = 8;
     private const int GzipMinimumBytes = 18;
-    private readonly MeteredStream wire;
-    private readonly bool gzip;
+    private readonly MeteredStream _wire;
+    private readonly bool _gzip;
 
     private ContentDecoder(
         Stream stream,
@@ -20,8 +20,8 @@ internal sealed class ContentDecoder : IAsyncDisposable
         bool gzip)
     {
         Stream = stream;
-        this.wire = wire;
-        this.gzip = gzip;
+        _wire = wire;
+        _gzip = gzip;
     }
 
     /// <summary>The <c>Accept-Encoding</c> tokens every Post FollowUp Capture fetch sends, robots included.</summary>
@@ -62,13 +62,13 @@ internal sealed class ContentDecoder : IAsyncDisposable
     /// <param name="decodedBytes">How many decoded bytes were read.</param>
     internal bool IsComplete(long decodedBytes)
     {
-        if (!gzip)
+        if (!_gzip)
             return true;
-        if (wire.Total == 0)
+        if (_wire.Total == 0)
             return decodedBytes == 0;
 
-        return wire.Total >= GzipMinimumBytes
-            && BinaryPrimitives.ReadUInt32LittleEndian(wire.Tail[(GzipTrailerBytes - sizeof(uint))..]) == (uint)decodedBytes;
+        return _wire.Total >= GzipMinimumBytes
+            && BinaryPrimitives.ReadUInt32LittleEndian(_wire.Tail[(GzipTrailerBytes - sizeof(uint))..]) == (uint)decodedBytes;
     }
 
     /// <inheritdoc />
@@ -78,12 +78,12 @@ internal sealed class ContentDecoder : IAsyncDisposable
 /// <summary>Reads a Brotli stream through the decoder's own status, so a cut-short stream fails.</summary>
 internal sealed class BrotliDecodingStream(Stream wire) : Stream
 {
-    private readonly byte[] input = new byte[16 * 1024];
-    private BrotliDecoder decoder;
-    private int consumed;
-    private int available;
-    private bool started;
-    private bool finished;
+    private readonly byte[] _input = new byte[16 * 1024];
+    private BrotliDecoder _decoder;
+    private int _consumed;
+    private int _available;
+    private bool _started;
+    private bool _finished;
 
     public override bool CanRead => true;
     public override bool CanSeek => false;
@@ -97,15 +97,15 @@ internal sealed class BrotliDecodingStream(Stream wire) : Stream
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        while (!finished && !buffer.IsEmpty)
+        while (!_finished && !buffer.IsEmpty)
         {
             // The decoder holds output of its own, so it is asked again before more input is read.
-            OperationStatus status = decoder.Decompress(input.AsSpan(consumed, available - consumed), buffer.Span, out int used, out int written);
-            consumed += used;
+            OperationStatus status = _decoder.Decompress(_input.AsSpan(_consumed, _available - _consumed), buffer.Span, out int used, out int written);
+            _consumed += used;
             switch (status)
             {
                 case OperationStatus.Done:
-                    finished = true;
+                    _finished = true;
                     return written;
                 case OperationStatus.InvalidData:
                     throw new InvalidDataException("The Brotli stream is corrupt.");
@@ -118,17 +118,17 @@ internal sealed class BrotliDecodingStream(Stream wire) : Stream
             if (status != OperationStatus.NeedMoreData)
                 continue;
 
-            available = await wire.ReadAsync(input, cancellationToken);
-            consumed = 0;
-            if (available == 0)
+            _available = await wire.ReadAsync(_input, cancellationToken);
+            _consumed = 0;
+            if (_available == 0)
             {
                 // A body with nothing on the wire is an empty body; a stream that ends mid-way is not.
-                if (started)
+                if (_started)
                     throw new InvalidDataException("The Brotli stream ended before its last block.");
 
-                finished = true;
+                _finished = true;
             }
-            started = true;
+            _started = true;
         }
 
         return 0;
@@ -162,7 +162,7 @@ internal sealed class BrotliDecodingStream(Stream wire) : Stream
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            decoder.Dispose();
+            _decoder.Dispose();
         base.Dispose(disposing);
     }
 }

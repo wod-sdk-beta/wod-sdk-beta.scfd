@@ -9,8 +9,8 @@ namespace ScfdAdapters.Tests.Integration.Comparison;
 /// <remarks>It opens no connection; a request for a URL it holds no answer for throws.</remarks>
 internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactory
 {
-    private readonly Dictionary<string, Func<HttpResponseMessage>> answers = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, TaskCompletionSource> held = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<HttpResponseMessage>> _answers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TaskCompletionSource> _held = new(StringComparer.Ordinal);
 
     /// <summary>Gets the requested URLs, robots and redirect hops included, in order.</summary>
     internal List<string> Requests { get; } = [];
@@ -43,13 +43,13 @@ internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactor
     /// <returns>A task that ends when the first such request arrives.</returns>
     internal Task Hold(string url)
     {
-        held[url] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _held[url] = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        return held[url].Task;
+        return _held[url].Task;
     }
 
     /// <summary>Answers a held URL again.</summary>
-    internal void Release(string url) => held.Remove(url);
+    internal void Release(string url) => _held.Remove(url);
 
     /// <inheritdoc />
     public ValueTask<IFetchTransportLease> AcquireAsync(
@@ -63,13 +63,13 @@ internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactor
     {
         string url = request.RequestUri!.AbsoluteUri;
         Requests.Add(url);
-        if (held.TryGetValue(url, out var arrived))
+        if (_held.TryGetValue(url, out var arrived))
         {
             arrived.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
 
-        var response = answers.TryGetValue(url, out var answer) ? answer() : throw new InvalidOperationException("Unexpected request: " + url);
+        var response = _answers.TryGetValue(url, out var answer) ? answer() : throw new InvalidOperationException("Unexpected request: " + url);
         response.RequestMessage = request;
 
         return response;
@@ -81,7 +81,7 @@ internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactor
         string body,
         Action<HttpResponseMessage> describe)
     {
-        answers[url] = () =>
+        _answers[url] = () =>
         {
             var response = new HttpResponseMessage(status) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body)) };
             response.Content.Headers.ContentType = new MediaTypeHeaderValue(url.EndsWith(".txt", StringComparison.Ordinal) ? "text/plain" : "text/html", "utf-8");

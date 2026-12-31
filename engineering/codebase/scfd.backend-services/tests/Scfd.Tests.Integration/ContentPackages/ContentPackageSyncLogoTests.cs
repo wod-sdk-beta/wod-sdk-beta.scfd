@@ -24,18 +24,18 @@ namespace Scfd.Tests.Integration.ContentPackages;
 /// <summary>Logos are checked in Files before the transaction: kept, restored, replaced or a stop.</summary>
 public sealed class ContentPackageSyncLogoTests
 {
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public async Task Sync_ShouldKeepTheStoredLogoAndUploadNothing_WhenTheFileHoldsTheSameBytes()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await host.SyncedAsync();
         var uploadsAfterFirst = host.Parts.FileUploads.Uploads;
         var lookupsAfterFirst = host.Parts.FileStore.Lookups;
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
 
         var replay = await host.SyncedAsync();
 
@@ -51,13 +51,13 @@ public sealed class ContentPackageSyncLogoTests
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         Guid oldLogo;
         SyncHost first;
-        await using (first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
+        await using (first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock))
         {
             await first.SyncedAsync();
             oldLogo = await LogoOfAsync(connectionString);
         }
 
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, first.Parts.Files,
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock, first.Parts.Files,
             services => services.AddSingleton(WithChangedLogo()));
 
         var summary = await host.SyncedAsync();
@@ -72,14 +72,14 @@ public sealed class ContentPackageSyncLogoTests
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         Guid oldLogo;
-        await using (var first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
+        await using (var first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock))
         {
             await first.SyncedAsync();
             oldLogo = await LogoOfAsync(connectionString);
         }
 
         // A new host holds an empty Files store, so the stored file is confirmed missing.
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock);
 
         var summary = await host.SyncedAsync();
 
@@ -96,7 +96,7 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldUploadAgainOnce_WhenFilesNoLongerServesTheStoredFile(string lost)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock);
         await host.SyncedAsync();
         var logo = await LogoOfAsync(connectionString);
         var other = new MemoryStream(Encoding.UTF8.GetBytes("<svg/>"));
@@ -106,7 +106,7 @@ public sealed class ContentPackageSyncLogoTests
                 await host.Parts.Files.Store.UpdateAsync(new FileId(logo), new FilePatch { Visibility = FileVisibility.Private });
                 break;
             case "expired":
-                await host.Parts.Files.Store.UpdateAsync(new FileId(logo), new FilePatch { ExpiresAtUtc = clock.GetUtcNow() });
+                await host.Parts.Files.Store.UpdateAsync(new FileId(logo), new FilePatch { ExpiresAtUtc = _clock.GetUtcNow() });
                 break;
             case "unreadable":
                 host.Parts.FileStore.OpenScript = id => id.Value == logo ? Result<FileContent>.Fail(FilesErrors.FileNotFound()) : null;
@@ -118,7 +118,7 @@ public sealed class ContentPackageSyncLogoTests
                 break;
         }
 
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
         var summary = await host.SyncedAsync();
 
         summary.ContentPublishersUpdated.Should().Be(1);
@@ -138,7 +138,7 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldStopBeforeAnyWrite_WhenFilesCannotOpenAReplacementEither()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock);
         await host.SyncedAsync();
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
         host.Parts.FileStore.OpenScript = _ => Result<FileContent>.Fail(FilesErrors.FileNotFound());
@@ -155,9 +155,9 @@ public sealed class ContentPackageSyncLogoTests
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         SyncHost first;
-        await using (first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
+        await using (first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock))
             await first.SyncedAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, first.Parts.Files,
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock, first.Parts.Files,
             services => services.AddSingleton(WithChangedLogo()));
         host.Parts.FileUploads.Failure = AppErrorFactory.ExternalUnavailable("Files is down.");
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
@@ -173,13 +173,13 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldRestoreTheStoredLogoAndUploadNothing_WhenItsFileWasDeleted()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await host.SyncedAsync();
         var logo = await LogoOfAsync(connectionString);
         await DeleteFileAsync(host, logo);
         var uploadsAfterFirst = host.Parts.FileUploads.Uploads;
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
 
         await host.SyncedAsync();
 
@@ -192,12 +192,12 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldRestoreTheUploadedFile_WhenAFreshDatabaseMeetsTheSameLogoDeleted()
     {
         await using var earlierConnectionString = await SyncHost.CreateDatabaseAsync();
-        await using var earlier = await SyncHost.StartAsync(earlierConnectionString, olx: true, afisha: false, clock);
+        await using var earlier = await SyncHost.StartAsync(earlierConnectionString, olx: true, afisha: false, _clock);
         await earlier.SyncedAsync();
         var logo = await LogoOfAsync(earlierConnectionString);
         await DeleteFileAsync(earlier, logo);
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, earlier.Parts.Files);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock, earlier.Parts.Files);
 
         await host.SyncedAsync();
 
@@ -210,13 +210,13 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldUploadAgain_WhenAFirstUploadIsAnsweredWithAnExpiredFile()
     {
         await using var earlierConnectionString = await SyncHost.CreateDatabaseAsync();
-        await using var earlier = await SyncHost.StartAsync(earlierConnectionString, olx: true, afisha: false, clock);
+        await using var earlier = await SyncHost.StartAsync(earlierConnectionString, olx: true, afisha: false, _clock);
         await earlier.SyncedAsync();
         var dead = await LogoOfAsync(earlierConnectionString);
-        await earlier.Parts.Files.Store.UpdateAsync(new FileId(dead), new FilePatch { ExpiresAtUtc = clock.GetUtcNow() });
-        clock.Advance(TimeSpan.FromHours(1));
+        await earlier.Parts.Files.Store.UpdateAsync(new FileId(dead), new FilePatch { ExpiresAtUtc = _clock.GetUtcNow() });
+        _clock.Advance(TimeSpan.FromHours(1));
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, earlier.Parts.Files);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock, earlier.Parts.Files);
 
         await host.SyncedAsync();
 
@@ -234,7 +234,7 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldStopBeforeAnyWrite_WhenFilesDoesNotServeAFirstUpload()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock);
         host.Parts.FileStore.OpenScript = _ => Result<FileContent>.Fail(FilesErrors.FileNotFound());
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
 
@@ -251,7 +251,7 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldStopBeforeAnyWrite_WhenADeletedLogoCannotBeRestored()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         var first = await host.SyncedAsync();
         await DeleteFileAsync(host, await LogoOfAsync(connectionString));
         host.Parts.FileStore.RestoreFailure = AppErrorFactory.ExternalUnavailable("Files refused the restore.");
@@ -273,11 +273,11 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldMakeItsLastFilesCallBeforeItsTransactionBegins_WhenItLooksUpRestoresAndUploads()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var earlier = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await using var earlier = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock);
         await earlier.SyncedAsync();
         await DeleteFileAsync(earlier, await LogoOfAsync(connectionString));
         ConcurrentQueue<string> order = new();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock, earlier.Parts.Files,
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock, earlier.Parts.Files,
             services => services.ConfigureDbContext<ScfdDbContext>(options => options.AddInterceptors(new BeginRecorder(order))));
         host.Parts.FileStore.Called = () => order.Enqueue("files");
         host.Parts.FileUploads.Called = () => order.Enqueue("files");
@@ -292,7 +292,7 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldStopWithoutAnUpload_WhenTheLogoLookupFailsForAnotherReason()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         var first = await host.SyncedAsync();
         var uploadsAfterFirst = host.Parts.FileUploads.Uploads;
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
@@ -315,7 +315,7 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldStopWithoutAnUpload_WhenTheLogoLookupIsRefused()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         var first = await host.SyncedAsync();
         var uploadsAfterFirst = host.Parts.FileUploads.Uploads;
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
@@ -338,7 +338,7 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldStopBeforeAnyWrite_WhenTheLogoUploadFails()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         host.Parts.FileUploads.Failure = AppErrorFactory.ExternalUnavailable("Files refused the upload.");
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
 
@@ -358,7 +358,7 @@ public sealed class ContentPackageSyncLogoTests
     public async Task Sync_ShouldStopAndRestoreNothing_WhenTheUploadAnswersWithOtherBytes(bool isDeleted)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock);
         var publisher = OlxContentPackage.Declaration.ContentPublishers[0];
         var hash = Convert.ToHexStringLower(SHA256.HashData(publisher.Logo.Content.Span));
         using var content = new MemoryStream(Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"other\"/>"));

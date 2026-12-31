@@ -7,9 +7,9 @@ namespace ScfdSources.Tests.E2E;
 /// <summary>Holds every row of every table of the store schema at one moment, to compare it with another moment.</summary>
 internal sealed class StoreSnapshot
 {
-    private readonly IReadOnlyDictionary<string, IReadOnlyList<StoreRow>> tables;
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<StoreRow>> _tables;
 
-    private StoreSnapshot(IReadOnlyDictionary<string, IReadOnlyList<StoreRow>> tables) => this.tables = tables;
+    private StoreSnapshot(IReadOnlyDictionary<string, IReadOnlyList<StoreRow>> tables) => _tables = tables;
 
     /// <summary>Reads every row of every table in the <c>scfd</c> schema of the database a host runs over.</summary>
     /// <param name="host">The host.</param>
@@ -40,10 +40,10 @@ internal sealed class StoreSnapshot
 
     /// <summary>Gets the rows of one table.</summary>
     /// <param name="table">The table's name.</param>
-    internal IReadOnlyList<StoreRow> Rows(string table) => tables[table];
+    internal IReadOnlyList<StoreRow> Rows(string table) => _tables[table];
 
     /// <summary>Lists the tables whose rows differ from an earlier snapshot, by row version or by any column.</summary>
     /// <param name="earlier">The snapshot to compare with.</param>
     internal IReadOnlyList<string> ChangedSince(StoreSnapshot earlier) =>
-        [.. tables.Keys.Where(table => !tables[table].Select(row => row.Signature).SequenceEqual(earlier.tables[table].Select(row => row.Signature)))];
+        [.. _tables.Keys.Where(table => !_tables[table].Select(row => row.Signature).SequenceEqual(earlier._tables[table].Select(row => row.Signature)))];
 }

@@ -15,25 +15,25 @@ namespace Scfd.Collection.Tests.Unit.Olx;
 
 public sealed class OlxSourceCollectionBrokerTests
 {
-    private readonly FakePageFetcher pages = new FakePageFetcher(SystemUtcClock.Instance)
+    private readonly FakePageFetcher _pages = new FakePageFetcher(SystemUtcClock.Instance)
         .Page(OlxPages.SaleInTashkent, OlxPages.Catalog)
         .Page(OlxPages.Sale, OlxPages.Catalog);
 
-    private readonly OlxSourceCollectionBroker broker;
+    private readonly OlxSourceCollectionBroker _broker;
 
     public OlxSourceCollectionBrokerTests() =>
-        broker = new OlxSourceCollectionBroker(new StaticPageCollector(pages), new OlxCaptureReader());
+        _broker = new OlxSourceCollectionBroker(new StaticPageCollector(_pages), new OlxCaptureReader());
 
     [Theory]
     [InlineData("tashkent", "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/")]
     [InlineData(null, "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/")]
     public async Task GetAll_ShouldReadTheCategorysPlainAddress(string? region, string route)
     {
-        var page = (await broker.GetAllAsync(new OlxGetAllRequest { ExternalCategory = OlxExternalCategoryType.RealEstateApartmentsSale, Region = region })).ValueOrThrow();
+        var page = (await _broker.GetAllAsync(new OlxGetAllRequest { ExternalCategory = OlxExternalCategoryType.RealEstateApartmentsSale, Region = region })).ValueOrThrow();
 
         page.RequestUrl.AbsoluteUri.Should().Be(route);
         page.Items.Select(item => item.ExternalKey).Should().Equal("Ab12", "Cd34");
-        var sent = pages.Requests.Should().ContainSingle().Which;
+        var sent = _pages.Requests.Should().ContainSingle().Which;
         sent.Uri.AbsoluteUri.Should().Be(route);
         sent.MinDelay.Should().Be(TimeSpan.FromSeconds(2));
     }
@@ -42,12 +42,12 @@ public sealed class OlxSourceCollectionBrokerTests
     public async Task GetAll_ShouldReadTheSavedUrlAsItIs()
     {
         var url = new Uri("https://olx.uz/oz/nedvizhimost/kvartiry/?q=studio");
-        pages.Page(url, OlxPages.Catalog);
+        _pages.Page(url, OlxPages.Catalog);
 
-        var page = (await broker.GetAllAsync(new OlxGetAllRequest { Url = url })).ValueOrThrow();
+        var page = (await _broker.GetAllAsync(new OlxGetAllRequest { Url = url })).ValueOrThrow();
 
         page.Items.Should().HaveCount(2);
-        pages.Requests.Should().ContainSingle().Which.Uri.Should().Be(url);
+        _pages.Requests.Should().ContainSingle().Which.Uri.Should().Be(url);
     }
 
     [Theory]
@@ -57,7 +57,7 @@ public sealed class OlxSourceCollectionBrokerTests
     {
         var request = new OlxGetAllRequest { Url = OlxPages.Sale, Region = region, Query = query };
 
-        ShouldBeRefused(await broker.GetAllAsync(request));
+        ShouldBeRefused(await _broker.GetAllAsync(request));
     }
 
     [Theory]
@@ -75,7 +75,7 @@ public sealed class OlxSourceCollectionBrokerTests
             ExternalCategory = OlxExternalCategoryType.RealEstateApartmentsSale, Region = region, Query = query,
         };
 
-        ShouldBeRefused(await broker.GetAllAsync(request));
+        ShouldBeRefused(await _broker.GetAllAsync(request));
     }
 
     [Theory]
@@ -89,7 +89,7 @@ public sealed class OlxSourceCollectionBrokerTests
     {
         var request = new OlxGetAllRequest { ExternalCategory = external, InternalCategory = inner };
 
-        ShouldBeRefused(await broker.GetAllAsync(request)).Message.Should().Be(message);
+        ShouldBeRefused(await _broker.GetAllAsync(request)).Message.Should().Be(message);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class OlxSourceCollectionBrokerTests
     {
         var request = new SourceGetAllRequest<AppErrorType, AppErrorType> { ExternalCategory = AppErrorType.Validation };
 
-        ShouldBeRefused(await broker.GetAllAsync(request)).Message.Should().Be("The request names a category of another registry than olx_uz_website.");
+        ShouldBeRefused(await _broker.GetAllAsync(request)).Message.Should().Be("The request names a category of another registry than olx_uz_website.");
     }
 
     [Fact]
@@ -112,27 +112,27 @@ public sealed class OlxSourceCollectionBrokerTests
             "posutochno_pochasovo/hostel", "posutochno_pochasovo/oteli", "posutochno_pochasovo/sanatorii",
         }.Select(route => new Uri($"https://www.olx.uz/nedvizhimost/{route}/")).ToList();
         foreach (var route in routes)
-            pages.Page(route, OlxPages.Catalog);
+            _pages.Page(route, OlxPages.Catalog);
         var request = new OlxGetAllRequest { InternalCategory = OlxInternalCategoryType.RealEstate };
 
         var read = new List<Uri>();
         string? cursor = null;
         do
         {
-            var page = (await broker.GetAllAsync(request with { Cursor = cursor })).ValueOrThrow();
+            var page = (await _broker.GetAllAsync(request with { Cursor = cursor })).ValueOrThrow();
             read.Add(page.RequestUrl);
             cursor = page.Next;
         }
         while (cursor is not null);
 
         read.Should().Equal(routes);
-        pages.Requests.Select(sent => sent.Uri).Should().Equal(routes);
+        _pages.Requests.Select(sent => sent.Uri).Should().Equal(routes);
     }
 
     [Fact]
     public async Task GetAll_ShouldAddTheRegionToTheRoutesOfAnInternalCategory()
     {
-        var page = (await broker.GetAllAsync(new OlxGetAllRequest
+        var page = (await _broker.GetAllAsync(new OlxGetAllRequest
         {
             InternalCategory = OlxInternalCategoryType.RealEstateApartmentsSale, Region = "tashkent",
         })).ValueOrThrow();
@@ -179,7 +179,7 @@ public sealed class OlxSourceCollectionBrokerTests
     [Fact]
     public async Task GetById_ShouldFailValidation_WhenTheAdIsNamedById()
     {
-        ShouldBeRefused(await broker.GetByIdAsync(new SourceGetByIdRequest { Id = "Ab12" }));
+        ShouldBeRefused(await _broker.GetByIdAsync(new SourceGetByIdRequest { Id = "Ab12" }));
     }
 
     [Theory]
@@ -195,9 +195,9 @@ public sealed class OlxSourceCollectionBrokerTests
         OlxExternalCategoryType? external,
         OlxInternalCategoryType? inner)
     {
-        pages.Page(OlxPages.Ad, OlxPages.AdPage(published));
+        _pages.Page(OlxPages.Ad, OlxPages.AdPage(published));
 
-        var item = (await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad })).ValueOrThrow();
+        var item = (await _broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad })).ValueOrThrow();
 
         item.Capture.ExternalKey.Should().Be("Ab12");
         var placed = item.Should().BeOfType<SourceCollectionItem<OlxExternalCategoryType, OlxInternalCategoryType>>().Which;
@@ -208,9 +208,9 @@ public sealed class OlxSourceCollectionBrokerTests
     [Fact]
     public async Task GetById_ShouldLeaveTheAdUnplaced_WhenItsPagePublishesNoRealEstateCategory()
     {
-        pages.Page(OlxPages.Ad, OlxPages.AdPage("/elektronika/telefony/"));
+        _pages.Page(OlxPages.Ad, OlxPages.AdPage("/elektronika/telefony/"));
 
-        var item = (await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad })).ValueOrThrow();
+        var item = (await _broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad })).ValueOrThrow();
 
         var placed = item.Should().BeOfType<SourceCollectionItem<OlxExternalCategoryType, OlxInternalCategoryType>>().Which;
         placed.ExternalCategory.Should().BeNull();
@@ -227,9 +227,9 @@ public sealed class OlxSourceCollectionBrokerTests
         bool price,
         string missing)
     {
-        pages.Page(OlxPages.Ad, OlxPages.AdPage(published, photo, price));
+        _pages.Page(OlxPages.Ad, OlxPages.AdPage(published, photo, price));
 
-        var result = await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
+        var result = await _broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
 
         var error = result.Should().BeOfType<Result<SourceCollectionItem>.Failure>().Which.Error;
         SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcomeType.UnexpectedContent);
@@ -242,9 +242,9 @@ public sealed class OlxSourceCollectionBrokerTests
     [InlineData("/nedvizhimost/kvartiry/prodazha/")]
     public async Task GetById_ShouldReadAnAdWithNoPhotoOrPrice_WhenItsCategoryIsNotListed(string published)
     {
-        pages.Page(OlxPages.Ad, OlxPages.AdPage(published, photo: false, price: false));
+        _pages.Page(OlxPages.Ad, OlxPages.AdPage(published, photo: false, price: false));
 
-        var item = (await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad })).ValueOrThrow();
+        var item = (await _broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad })).ValueOrThrow();
 
         item.Capture.Warnings.Should().Contain(["photos_not_extracted", "price_not_extracted"]);
     }
@@ -254,9 +254,9 @@ public sealed class OlxSourceCollectionBrokerTests
     [InlineData("<h1>Объявление больше недоступно</h1>")]
     public async Task GetById_ShouldReportGone_WhenA200PageSaysTheAdWasRemoved(string body)
     {
-        pages.Page(OlxPages.Ad, "<html lang='ru'>" + body + "</html>");
+        _pages.Page(OlxPages.Ad, "<html lang='ru'>" + body + "</html>");
 
-        var result = await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
+        var result = await _broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
 
         var error = result.Should().BeOfType<Result<SourceCollectionItem>.Failure>().Which.Error;
         error.Type.Should().Be(AppErrorType.NotFound);
@@ -266,9 +266,9 @@ public sealed class OlxSourceCollectionBrokerTests
     [Fact]
     public async Task GetById_ShouldReportUnexpectedContent_WhenA200PageIsNotRecognized()
     {
-        pages.Page(OlxPages.Ad, "<html lang='ru'><h1>Something else</h1></html>");
+        _pages.Page(OlxPages.Ad, "<html lang='ru'><h1>Something else</h1></html>");
 
-        var result = await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
+        var result = await _broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad });
 
         var error = result.Should().BeOfType<Result<SourceCollectionItem>.Failure>().Which.Error;
         SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcomeType.UnexpectedContent);
@@ -296,7 +296,7 @@ public sealed class OlxSourceCollectionBrokerTests
         var error = result.Should().BeOfType<Result<T>.Failure>().Which.Error;
         error.Type.Should().Be(AppErrorType.Validation);
         SourceCollectionErrors.Code(error).Should().Be(SourceCollectionErrors.InvalidRequestCode);
-        pages.Requests.Should().BeEmpty("a refused request sends nothing");
+        _pages.Requests.Should().BeEmpty("a refused request sends nothing");
         return error;
     }
 }

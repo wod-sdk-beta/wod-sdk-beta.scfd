@@ -3,13 +3,13 @@ namespace Scfd.Tests.Integration.Engine;
 /// <summary>Moves on by each wait that starts on it, so a paced fetch waits no real time.</summary>
 internal sealed class SkippingClock(DateTimeOffset start) : TimeProvider
 {
-    private DateTimeOffset now = start;
+    private DateTimeOffset _now = start;
 
-    public override DateTimeOffset GetUtcNow() => now;
+    public override DateTimeOffset GetUtcNow() => _now;
 
-    internal void Set(DateTimeOffset moment) => now = moment;
+    internal void Set(DateTimeOffset moment) => _now = moment;
 
-    internal void Advance(TimeSpan step) => now += step;
+    internal void Advance(TimeSpan step) => _now += step;
 
     public override ITimer CreateTimer(
         TimerCallback callback,

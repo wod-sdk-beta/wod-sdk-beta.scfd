@@ -17,19 +17,19 @@ namespace Scfd.Tests.Conformance.Subjects;
 /// <summary>Forms 2 and 3: the client against the in-process service host, worker off; never a running image.</summary>
 public sealed class SubjectClientFixture : IAsyncLifetime
 {
-    private WebApiTestHost<Program> host = null!;
-    private TestDatabase database = null!;
+    private WebApiTestHost<Program> _host = null!;
+    private TestDatabase _database = null!;
 
     /// <summary>Gets the declarations of the in-process host's code: no route registers a source.</summary>
-    public IContentSourceDeclarer Declarer => new HostSourceDeclarer(host.Services);
-    public TimeProvider Clock => host.Clock;
+    public IContentSourceDeclarer Declarer => new HostSourceDeclarer(_host.Services);
+    public TimeProvider Clock => _host.Clock;
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        ConnectionString = database = await ScfdTestDatabase.CreateMigratedAsync("subject_client_conformance");
-        host = new WebApiTestHost<Program>
+        ConnectionString = _database = await ScfdTestDatabase.CreateMigratedAsync("subject_client_conformance");
+        _host = new WebApiTestHost<Program>
         {
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -40,7 +40,7 @@ public sealed class SubjectClientFixture : IAsyncLifetime
             }),
             ConfigureServicesHook = own => own.AddFakeFiles().BindEveryGenericReader(),
         };
-        var server = host.Server;
+        var server = _host.Server;
         var services = new ServiceCollection().AddLogging();
         services.AddScfdClient(options => { options.BaseAddress = server.BaseAddress; options.ApiKey = ServiceFixture.OperatorKey; });
         services.AddScfdDataClient().AddScfdSubjectClient();
@@ -51,7 +51,7 @@ public sealed class SubjectClientFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Services.DisposeAsync();
-        await host.DisposeAsync();
-        await database.DisposeAsync();
+        await _host.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }

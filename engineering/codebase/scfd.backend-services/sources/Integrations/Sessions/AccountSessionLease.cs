@@ -8,13 +8,13 @@ internal sealed class AccountSessionLease(
     DateTimeOffset expiresAtUtc,
     Action release) : IDisposable
 {
-    private Action? release = release;
+    private Action? _release = release;
     internal CookieContainer Cookies { get; } = cookies;
     internal DateTimeOffset ExpiresAtUtc { get; } = expiresAtUtc;
 
     /// <inheritdoc />
     public void Dispose()
     {
-        Interlocked.Exchange(ref release, null)?.Invoke();
+        Interlocked.Exchange(ref _release, null)?.Invoke();
     }
 }

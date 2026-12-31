@@ -26,17 +26,17 @@ internal sealed partial class StepTrace(
     /// <summary>Holds how many refused captures a trace names, and how much of each address it keeps.</summary>
     private const int MaxRefusedShown = 10, MaxRefusedAddress = 300;
 
-    private readonly List<RunOperationModel> operations = [];
-    private readonly List<string> refused = [];
-    private bool isEndUnpublished;
+    private readonly List<RunOperationModel> _operations = [];
+    private readonly List<string> _refused = [];
+    private bool _isEndUnpublished;
 
     /// <summary>Gets or sets the connection of the step's last request lease, which holds a host's lock while open.</summary>
     internal NpgsqlConnection? LeaseConnection { get; set; }
 
     /// <summary>Gets which captures the store refused and the kind of each refusal, or null when it took all.</summary>
-    internal LocalizableText? Refused => refused.Count == 0 ? null
-        : RunStepTexts.CapturesRefused.ToText([("count", refused.Count),
-            ("captures", string.Join(", ", refused.Take(MaxRefusedShown)) + (refused.Count > MaxRefusedShown ? ", …" : ""))]);
+    internal LocalizableText? Refused => _refused.Count == 0 ? null
+        : RunStepTexts.CapturesRefused.ToText([("count", _refused.Count),
+            ("captures", string.Join(", ", _refused.Take(MaxRefusedShown)) + (_refused.Count > MaxRefusedShown ? ", …" : ""))]);
 
     /// <summary>Notes a capture the store refused, by its address or key and the refusal's kind alone.</summary>
     internal void Refuse(Capture capture, Exception refusal)
@@ -45,22 +45,22 @@ internal sealed partial class StepTrace(
         string name = Uri.TryCreate(capture.Url, UriKind.Absolute, out Uri? url) && url.Scheme is "http" or "https"
             ? url.GetComponents(UriComponents.AbsoluteUri & ~UriComponents.UserInfo, UriFormat.UriEscaped) : capture.ExternalKey;
         string kind = refusal is WorkCompletion.StoreRefusalException { Error.Type: var type } ? type.ToString() : ExceptionNames.NameOf(refusal);
-        refused.Add($"{(name.Length > MaxRefusedAddress ? TextExtensions.Cut(name, MaxRefusedAddress) + "…" : name)} ({kind})");
+        _refused.Add($"{(name.Length > MaxRefusedAddress ? TextExtensions.Cut(name, MaxRefusedAddress) + "…" : name)} ({kind})");
     }
 
-    internal string Snapshot() => StoredText.CleanJson(StoredOperation.Write(operations));
+    internal string Snapshot() => StoredText.CleanJson(StoredOperation.Write(_operations));
 
     internal async Task<int> BeginAsync(string key)
     {
-        int index = operations.Count;
-        operations.Add(new(key, clock.UtcNow));
+        int index = _operations.Count;
+        _operations.Add(new(key, clock.UtcNow));
         await PublishAsync();
 
         return index;
     }
 
     internal void End(int index, StepOperationResult result)
-        => operations[index] = operations[index] with { FinishedAtUtc = clock.UtcNow, Result = result };
+        => _operations[index] = _operations[index] with { FinishedAtUtc = clock.UtcNow, Result = result };
 
     /// <inheritdoc />
     async Task<T> ICaptureProcessTrace.RunOperationAsync<T>(
@@ -96,17 +96,17 @@ internal sealed partial class StepTrace(
             throw;
         }
 
-        isEndUnpublished = true;
+        _isEndUnpublished = true;
 
         return value;
     }
 
     /// <summary>Publishes the last operation's end now, before the step waits for something else.</summary>
-    internal Task PublishEndAsync() => isEndUnpublished ? PublishAsync() : Task.CompletedTask;
+    internal Task PublishEndAsync() => _isEndUnpublished ? PublishAsync() : Task.CompletedTask;
 
     internal async Task PublishAsync()
     {
-        isEndUnpublished = false;
+        _isEndUnpublished = false;
 
         try
         {

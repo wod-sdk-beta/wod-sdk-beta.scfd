@@ -11,7 +11,7 @@ namespace Scfd.Collection.Tests.Unit.Collection;
 
 public sealed class TypedSourceCollectionBrokerTests
 {
-    private readonly FakePageFetcher pages = new FakePageFetcher(SystemUtcClock.Instance).Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")}");
+    private readonly FakePageFetcher _pages = new FakePageFetcher(SystemUtcClock.Instance).Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")}");
 
     [Fact]
     public async Task AddSourceCollectionBroker_ShouldResolveTheTypedInterfaceToTheKeyedInstance()
@@ -66,7 +66,7 @@ public sealed class TypedSourceCollectionBrokerTests
     private ServiceCollection Services()
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IPageFetcher>(pages);
+        services.AddSingleton<IPageFetcher>(_pages);
         return services;
     }
 

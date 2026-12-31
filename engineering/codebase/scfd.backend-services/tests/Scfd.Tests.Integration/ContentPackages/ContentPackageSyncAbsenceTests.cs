@@ -38,12 +38,12 @@ public sealed class ContentPackageSyncAbsenceTests
 {
     private const string CatalogKey = "test.absent";
 
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
-    private readonly EngineHost.FixtureFetcher fetcher;
+    private readonly EngineHost.FixtureFetcher _fetcher;
 
     /// <summary>Creates the fetcher every start of a test shares.</summary>
-    public ContentPackageSyncAbsenceTests() => fetcher = new(clock);
+    public ContentPackageSyncAbsenceTests() => _fetcher = new(_clock);
 
     [Theory]
     [InlineData(true)]
@@ -76,7 +76,7 @@ public sealed class ContentPackageSyncAbsenceTests
         foreach (var (isPresentLoaded, reason) in new[] { (true, "one package is loaded"), (false, "no package is loaded") })
         {
             Guid[] loaded = isPresentLoaded ? [presentId] : [];
-            clock.Advance(TimeSpan.FromHours(1));
+            _clock.Advance(TimeSpan.FromHours(1));
             await using var host = await StartAsync(connectionString, isPresentLoaded && !olxIsAbsent, isPresentLoaded && olxIsAbsent, both.Parts.Files);
 
             var summary = await host.SyncedAsync();
@@ -93,11 +93,11 @@ public sealed class ContentPackageSyncAbsenceTests
             (await engine.ProcessNextAsync()).Should().BeFalse();
             await Assets(host).QueueMissingAsync([], host.Eligible.Ids, CancellationToken.None);
             (await Assets(host).ClaimAsync([], host.Eligible.Ids, CancellationToken.None)).Should().BeNull("the due copy's source is away");
-            fetcher.Calls.Should().BeEmpty();
+            _fetcher.Calls.Should().BeEmpty();
             (await ContentStoreProbe.SchemaRowVersionsAsync(connectionString)).Should().Equal(everythingBefore, "no worker found work: " + reason);
         }
 
-        clock.Advance(TimeSpan.FromHours(1));
+        _clock.Advance(TimeSpan.FromHours(1));
         await using var returned = await StartAsync(connectionString, olx: true, afisha: true, both.Parts.Files);
         var back = await returned.SyncedAsync();
 
@@ -115,9 +115,9 @@ public sealed class ContentPackageSyncAbsenceTests
         bool olx,
         bool afisha,
         InMemoryFiles? files = null) =>
-        SyncHost.StartAsync(connectionString, olx, afisha, clock, files, services =>
+        SyncHost.StartAsync(connectionString, olx, afisha, _clock, files, services =>
         {
-            EngineHost.AddOfflineEngine(services, fetcher);
+            EngineHost.AddOfflineEngine(services, _fetcher);
             if (olx)
                 services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(new ContentSourceKey(OlxConstants.SourceKey)).AddSingleton(OlxPipelinePlan.Declaration);
             if (afisha)
@@ -153,7 +153,7 @@ public sealed class ContentPackageSyncAbsenceTests
         var id = await ContentStoreProbe.ScalarAsync<Guid>(connectionString,
             "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", sourceKey));
         (await host.RunAsync<IContentSourceSettingsRepository, Result>(repository =>
-            repository.UpdateModelProcessingModeAsync(id, ModelProcessingModeType.Manual, clock.GetUtcNow()))).IsSuccess.Should().BeTrue();
+            repository.UpdateModelProcessingModeAsync(id, ModelProcessingModeType.Manual, _clock.GetUtcNow()))).IsSuccess.Should().BeTrue();
         await ContentStoreProbe.ExecuteAsync(connectionString,
             "UPDATE scfd.content_source_settings SET catalog_key = @key WHERE content_source_id = @id", ("key", CatalogKey), ("id", id));
     }
@@ -176,13 +176,13 @@ public sealed class ContentPackageSyncAbsenceTests
         (await schedules.ChangeAsync(scheduled.Id, WorkType.Capture, row => row with { IsEnabled = true })).IsSuccess.Should().BeTrue();
         (await schedules.ChangeAsync(scheduled.Id, WorkType.Check, row => row with { IsEnabled = false })).IsSuccess.Should().BeTrue();
         await ContentStoreProbe.ExecuteAsync(connectionString,
-            "UPDATE scfd.schedules SET next_due_at = @due WHERE pipeline_id = @id", ("due", clock.GetUtcNow().AddHours(-1)), ("id", scheduled.Id));
+            "UPDATE scfd.schedules SET next_due_at = @due WHERE pipeline_id = @id", ("due", _clock.GetUtcNow().AddHours(-1)), ("id", scheduled.Id));
 
         string url = new Uri(source.Url, "/history/1").AbsoluteUri;
         PostMedia[] images = [.. new[] { "copied", "missing" }.Select(name => new PostMedia { Type = MediaType.Image, Url = $"{url}/{name}.jpg" })];
         EngineHost.Data(await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(source.Id, null, new Capture
         {
-            ExternalKey = "history-1", Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = clock.GetUtcNow(),
+            ExternalKey = "history-1", Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = _clock.GetUtcNow(),
             Body = "text"u8.ToArray(), ContentProjection = "text", HttpStatus = 200, ContentType = "text/html",
         }, PostStoreTests.Envelope("History", "text") with { Media = images }));
         var tenant = EngineHost.Data(await registry.RegisterTenantAsync(new() { Slug = "history", Name = "History" }));

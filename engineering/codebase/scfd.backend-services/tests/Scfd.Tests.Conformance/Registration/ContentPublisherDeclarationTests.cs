@@ -86,24 +86,24 @@ public abstract class ContentPublisherDeclarationRules
 /// <summary>The declaration rules over the module's PostgreSQL store, written through its range upsert.</summary>
 public sealed class ModuleContentPublisherDeclarationTests : ContentPublisherDeclarationRules, IClassFixture<ModuleFixture>, IDisposable
 {
-    private readonly AsyncServiceScope scope;
+    private readonly AsyncServiceScope _scope;
 
-    public ModuleContentPublisherDeclarationTests(ModuleFixture fixture) => scope = fixture.Services.CreateAsyncScope();
+    public ModuleContentPublisherDeclarationTests(ModuleFixture fixture) => _scope = fixture.Services.CreateAsyncScope();
 
-    protected override IRegistrationBroker Broker => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IRegistrationBroker Broker => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
 
     protected override Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec) =>
-        ModuleSourceDeclarer.From(scope.ServiceProvider).DeclareContentPublisherAsync(spec);
+        ModuleSourceDeclarer.From(_scope.ServiceProvider).DeclareContentPublisherAsync(spec);
 
-    public void Dispose() => scope.Dispose();
+    public void Dispose() => _scope.Dispose();
 }
 
 /// <summary>The same rules over the test kit's fake, which the provisioners' unit tests declare through.</summary>
 public sealed class FakeContentPublisherDeclarationTests : ContentPublisherDeclarationRules
 {
-    private readonly FakeRegistrationBroker registry = new(SystemUtcClock.Instance);
+    private readonly FakeRegistrationBroker _registry = new(SystemUtcClock.Instance);
 
-    protected override IRegistrationBroker Broker => registry;
+    protected override IRegistrationBroker Broker => _registry;
 
-    protected override Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec) => registry.DeclareContentPublisherAsync(spec);
+    protected override Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec) => _registry.DeclareContentPublisherAsync(spec);
 }

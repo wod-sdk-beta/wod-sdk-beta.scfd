@@ -14,8 +14,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 public sealed class GenericStepBroker : IStepBroker
 {
 
-    private readonly IPageFetcher fetcher;
-    private readonly IReadOnlyList<ICaptureReader> readers;
+    private readonly IPageFetcher _fetcher;
+    private readonly IReadOnlyList<ICaptureReader> _readers;
 
     /// <summary>Creates a broker for one adapter step.</summary>
     /// <param name="adapterKey">The generic family adapter's key.</param>
@@ -30,8 +30,8 @@ public sealed class GenericStepBroker : IStepBroker
     {
         AdapterKey = adapterKey;
         StepKey = stepKey;
-        this.fetcher = fetcher;
-        this.readers = readers.ToList();
+        _fetcher = fetcher;
+        _readers = readers.ToList();
     }
 
     /// <inheritdoc />
@@ -57,16 +57,16 @@ public sealed class GenericStepBroker : IStepBroker
         if (!Uri.TryCreate(item.Target, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = PageTexts.AddressNotAbsolute.ToText() };
 
-        var destinations = new StepDestinationPolicy(context, readers.OfType<IFetchDestinationPolicy>().FirstOrDefault());
+        var destinations = new StepDestinationPolicy(context, _readers.OfType<IFetchDestinationPolicy>().FirstOrDefault());
 
         if (!destinations.IsAllowed(uri))
             return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = PageTexts.AddressOffRoute.ToText() };
 
-        var response = await context.RunOperationAsync("fetch", () => fetcher.FetchAsync(new FetchRequest
+        var response = await context.RunOperationAsync("fetch", () => _fetcher.FetchAsync(new FetchRequest
         {
             Uri = uri, RobotsPolicyType = context.ContentSource.RobotsPolicyType, MinDelay = context.Plan.Requirements.MinDelay, DestinationPolicy = destinations,
             Pace = context.Plan.Requirements.Pace, MaxRequests = context.RequestsLeft,
-            HtmlPrefixPolicy = StepKey == "enumerate" ? readers.OfType<IFetchHtmlPrefixPolicy>().FirstOrDefault() : null,
+            HtmlPrefixPolicy = StepKey == "enumerate" ? _readers.OfType<IFetchHtmlPrefixPolicy>().FirstOrDefault() : null,
         }, cancellationToken), answer => new(
             answer.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone ? StepOperationStatus.Completed : StepOperationStatus.Failed,
             Input: 1, Output: answer.Document is null ? 0 : 1,
@@ -87,7 +87,7 @@ public sealed class GenericStepBroker : IStepBroker
         var externalKey = item.Payload is { ValueKind: System.Text.Json.JsonValueKind.Object } payload
             && payload.TryGetProperty("externalKey", out var key) && key.ValueKind == System.Text.Json.JsonValueKind.String
             ? key.GetString()! : item.Target;
-        ILinkAvailabilityReader? availability = document is null ? null : readers.OfType<ILinkAvailabilityReader>()
+        ILinkAvailabilityReader? availability = document is null ? null : _readers.OfType<ILinkAvailabilityReader>()
             .FirstOrDefault(candidate => candidate.CanCheck(document));
 
         if (response.OutcomeType == FetchOutcomeType.Gone && document?.StatusCode is 404 or 410 && availability is not null)
@@ -146,7 +146,7 @@ public sealed class GenericStepBroker : IStepBroker
 
         var parsed = await context.RunOperationAsync("parse-response", async () =>
         {
-            var reader = readers.FirstOrDefault(candidate => candidate.CanRead(document));
+            var reader = _readers.FirstOrDefault(candidate => candidate.CanRead(document));
 
             return reader is null ? null : await reader.ReadWithRequiredFieldsAsync(document, cancellationToken);
         }, result => result switch

@@ -7,18 +7,18 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Testing;
 /// <summary>Answers renders from registered pages in memory; an unknown URL renders a <c>404</c>.</summary>
 public sealed class FakeBrowserRenderer : IBrowserRenderer
 {
-    private readonly Lock gate = new();
-    private readonly Dictionary<string, RenderResult> pages = new(StringComparer.Ordinal);
-    private readonly List<RenderRequest> requests = [];
-    private AppError? failure;
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, RenderResult> _pages = new(StringComparer.Ordinal);
+    private readonly List<RenderRequest> _requests = [];
+    private AppError? _failure;
 
     /// <summary>Gets the renders requested so far, in order.</summary>
     public IReadOnlyList<RenderRequest> Requests
     {
         get
         {
-            lock (gate)
-                return [.. requests];
+            lock (_gate)
+                return [.. _requests];
         }
     }
 
@@ -36,8 +36,8 @@ public sealed class FakeBrowserRenderer : IBrowserRenderer
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(html);
-        lock (gate)
-            pages[url.AbsoluteUri] = new RenderResult { FinalUrl = finalUrl ?? url, StatusCode = statusCode, Html = html };
+        lock (_gate)
+            _pages[url.AbsoluteUri] = new RenderResult { FinalUrl = finalUrl ?? url, StatusCode = statusCode, Html = html };
 
         return this;
     }
@@ -47,8 +47,8 @@ public sealed class FakeBrowserRenderer : IBrowserRenderer
     /// <returns>The same fake.</returns>
     public FakeBrowserRenderer Fail(AppError? error = null)
     {
-        lock (gate)
-            failure = error ?? AppErrorFactory.ExternalUnavailable("The fake browser is unavailable.");
+        lock (_gate)
+            _failure = error ?? AppErrorFactory.ExternalUnavailable("The fake browser is unavailable.");
 
         return this;
     }
@@ -59,13 +59,13 @@ public sealed class FakeBrowserRenderer : IBrowserRenderer
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
 
-        lock (gate)
+        lock (_gate)
         {
-            requests.Add(request);
-            if (failure is { } error)
+            _requests.Add(request);
+            if (_failure is { } error)
                 return Task.FromResult(Result<RenderResult>.Fail(error));
 
-            return Task.FromResult(Result<RenderResult>.Ok(pages.TryGetValue(request.Url.AbsoluteUri, out var page)
+            return Task.FromResult(Result<RenderResult>.Ok(_pages.TryGetValue(request.Url.AbsoluteUri, out var page)
                 ? page : new RenderResult { FinalUrl = request.Url, StatusCode = 404, Html = "<html><body></body></html>" }));
         }
     }

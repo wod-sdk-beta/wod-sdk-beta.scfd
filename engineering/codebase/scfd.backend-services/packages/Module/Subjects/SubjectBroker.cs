@@ -36,7 +36,7 @@ internal sealed partial class SubjectBroker(
     private const int MaxMergeHops = 10;
 
     /// <summary>Holds the host's advisor on an event's identity; none on a host without one.</summary>
-    private readonly IEventMatchAdvisor? advisor = services.GetService<IEventMatchAdvisor>();
+    private readonly IEventMatchAdvisor? _advisor = services.GetService<IEventMatchAdvisor>();
 
     /// <inheritdoc />
     public async Task<Result<SubjectResolveModel>> ResolveAsync(
@@ -44,8 +44,8 @@ internal sealed partial class SubjectBroker(
         bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
-        var advice = dryRun || advisor is null ? null
-            : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, options.CurrentValue, clock, timeProvider, logger, postId, null,
+        var advice = dryRun || _advisor is null ? null
+            : await SubjectMatchLookup.AdviseAsync(dataSource, _advisor, budget, options.CurrentValue, clock, timeProvider, logger, postId, null,
                 cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -248,7 +248,7 @@ internal sealed partial class SubjectBroker(
         var settings = options.CurrentValue;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
         // A model call may take most of a lease, so an advised host claims one row at a time.
-        int batch = advisor is null ? settings.BatchSize : 1;
+        int batch = _advisor is null ? settings.BatchSize : 1;
         var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, [SubjectConstants.WorkKind], owner, clock.UtcNow,
             settings.LeaseDuration, batch, cancellationToken);
         // The claim's statement returns them in no set order; a batch is worked oldest queued first, then by post.
@@ -258,8 +258,8 @@ internal sealed partial class SubjectBroker(
 
             try
             {
-                var advice = advisor is null ? null
-                    : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, settings, clock, timeProvider, logger, claim.PostId,
+                var advice = _advisor is null ? null
+                    : await SubjectMatchLookup.AdviseAsync(dataSource, _advisor, budget, settings, clock, timeProvider, logger, claim.PostId,
                         claim.ContentHash, cancellationToken);
                 await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
                 await using var transaction = await connection.BeginTransactionAsync(cancellationToken);

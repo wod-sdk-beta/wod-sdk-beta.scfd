@@ -7,17 +7,17 @@ namespace Scfd.Tests.Integration.ContentPackages;
 /// <remarks>Swap in <c>FakeLogCollector</c> once the tests reference its package.</remarks>
 internal sealed class SyncEventRecorder : ILoggerProvider
 {
-    private readonly ConcurrentQueue<RecordedEvent> events = new();
+    private readonly ConcurrentQueue<RecordedEvent> _events = new();
 
     /// <summary>Gets the recorded events in order.</summary>
-    internal IReadOnlyList<RecordedEvent> Events => [.. events];
+    internal IReadOnlyList<RecordedEvent> Events => [.. _events];
 
     /// <summary>Gets the events of the sync boundary and coordinator at <c>Information</c> or above.</summary>
     internal IReadOnlyList<RecordedEvent> SyncEvents =>
-        [.. events.Where(item => item.Level >= LogLevel.Information && item.Category.Contains("ContentPackageSync", StringComparison.Ordinal))];
+        [.. _events.Where(item => item.Level >= LogLevel.Information && item.Category.Contains("ContentPackageSync", StringComparison.Ordinal))];
 
     /// <inheritdoc />
-    public ILogger CreateLogger(string categoryName) => new Recorder(categoryName, events);
+    public ILogger CreateLogger(string categoryName) => new Recorder(categoryName, _events);
 
     /// <inheritdoc />
     public void Dispose()

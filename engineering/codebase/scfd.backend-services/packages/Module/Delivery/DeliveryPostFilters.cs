@@ -19,7 +19,7 @@ internal sealed partial class DeliveryPostFilters(
     // Keyed by registered filter keys only, so it stays as small as the filter set.
     private static readonly ConcurrentDictionary<string, long> LastFailureLogged = new(StringComparer.Ordinal);
 
-    private readonly Dictionary<string, IDeliveryPostFilter> byKey = filters.ToDictionary(filter => filter.Key, StringComparer.Ordinal);
+    private readonly Dictionary<string, IDeliveryPostFilter> _byKey = filters.ToDictionary(filter => filter.Key, StringComparer.Ordinal);
 
     internal bool IsMatch(string? key, PostEnvelope envelope) => IsPassing(key, envelope) == true;
 
@@ -27,7 +27,7 @@ internal sealed partial class DeliveryPostFilters(
     internal bool? IsPassing(string? key, PostEnvelope envelope)
     {
         if (key is null) return true;
-        if (!byKey.TryGetValue(key, out var filter)) return DeliveryTagFilter.IsValid(key) ? DeliveryTagFilter.IsMatch(key, envelope) : null;
+        if (!_byKey.TryGetValue(key, out var filter)) return DeliveryTagFilter.IsValid(key) ? DeliveryTagFilter.IsMatch(key, envelope) : null;
 
         try { return filter.IsMatch(envelope); }
         catch (Exception exception)
@@ -38,7 +38,7 @@ internal sealed partial class DeliveryPostFilters(
     }
 
     /// <summary>Tells whether the filter withholds the <c>post.changed</c> of a tags-only revision.</summary>
-    internal bool ShouldIgnoreTagOnlyUpdate(string? key) => key is not null && byKey.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
+    internal bool ShouldIgnoreTagOnlyUpdate(string? key) => key is not null && _byKey.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
 
     private void LogFailure(string key, Exception exception)
     {

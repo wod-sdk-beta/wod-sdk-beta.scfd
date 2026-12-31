@@ -35,7 +35,7 @@ internal sealed partial class ModulePostBroker
             && await ResolveAsync(connection, transaction, record.PostId, now, true, ct, onlyIfChanged: true) is { } before)
         {
             var updated = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, updated, before, DeliveryEventType.PostChanged, null, null, now, postFilters, [], ct);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, updated, before, DeliveryEventType.PostChanged, null, null, now, _postFilters, [], ct);
             revised = updated.Revision;
         }
         else if (record is { Status: ExtractionStatus.Done, Answer: not null, UseCase: PostExtractionConstants.ListingUseCase }
@@ -43,7 +43,7 @@ internal sealed partial class ModulePostBroker
             && PostTagsContent.Hash(listed.Base).AsSpan().SequenceEqual(record.ContentHash))
         {
             await DeliveryEventWriter.AppendExtractedAsync(connection, transaction, listed, ListingAiExtras.Key, ListingAiExtras.Build(record),
-                ListingAiExtras.ItemSuffix(record, listed.Revision), now, postFilters, ct);
+                ListingAiExtras.ItemSuffix(record, listed.Revision), now, _postFilters, ct);
         }
         await transaction.CommitAsync(ct);
 

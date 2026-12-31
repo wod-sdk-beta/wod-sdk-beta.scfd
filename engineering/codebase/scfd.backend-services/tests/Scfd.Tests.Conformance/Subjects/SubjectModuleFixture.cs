@@ -15,11 +15,11 @@ public sealed class SubjectModuleFixture : IAsyncLifetime
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;
 
-    private TestDatabase database = null!;
+    private TestDatabase _database = null!;
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        ConnectionString = database = await ScfdTestDatabase.CreateMigratedAsync("subject_conformance");
+        ConnectionString = _database = await ScfdTestDatabase.CreateMigratedAsync("subject_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = ConnectionString);
         services.AddFakeFiles();
@@ -31,6 +31,6 @@ public sealed class SubjectModuleFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Services.DisposeAsync();
-        await database.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }

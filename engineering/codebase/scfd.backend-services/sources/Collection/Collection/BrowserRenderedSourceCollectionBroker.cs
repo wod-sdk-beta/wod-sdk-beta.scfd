@@ -5,11 +5,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 /// <param name="collector">The rendered page collector.</param>
 public abstract class BrowserRenderedSourceCollectionBroker(RenderedPageCollector collector) : SourceCollectionBroker
 {
-    private readonly RenderedPageCollector collector = collector ?? throw new ArgumentNullException(nameof(collector));
+    private readonly RenderedPageCollector _collector = collector ?? throw new ArgumentNullException(nameof(collector));
 
     /// <inheritdoc />
     public sealed override SourceCollectionModeType ModeType => SourceCollectionModeType.BrowserRendered;
 
     private protected sealed override Task<CollectedPage> CollectAsync(PageCollectionRequest request, CancellationToken cancellationToken) =>
-        collector.CollectAsync(request, cancellationToken);
+        _collector.CollectAsync(request, cancellationToken);
 }

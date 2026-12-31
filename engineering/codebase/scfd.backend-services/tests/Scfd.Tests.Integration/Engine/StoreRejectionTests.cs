@@ -408,11 +408,11 @@ public sealed class StoreRejectionTests
     /// <summary>Keeps every line the engine logs, with the whole exception a sink would print.</summary>
     private sealed class CapturedLogs : ILoggerProvider
     {
-        private readonly ConcurrentQueue<string> lines = [];
+        private readonly ConcurrentQueue<string> _lines = [];
 
-        internal string Text => string.Join('\n', lines);
+        internal string Text => string.Join('\n', _lines);
 
-        public ILogger CreateLogger(string categoryName) => new Sink(lines);
+        public ILogger CreateLogger(string categoryName) => new Sink(_lines);
 
         public void Dispose()
         {

@@ -25,10 +25,10 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     private static readonly IValidator<SubjectPostsPage> PostsRules = Adapt(new SubjectPostsPageValidator());
     private static readonly IValidator<SubjectCalendarWindow> CalendarRules = Adapt(new SubjectCalendarWindowValidator());
     private static readonly IValidator<SubjectFeedPage> FeedRules = Adapt(new SubjectFeedPageValidator());
-    private readonly object gate = new();
-    private readonly Dictionary<Guid, SubjectSeed> subjects = [];
-    private readonly List<(long Sequence, SubjectEvent Event)> log = [];
-    private long sequence;
+    private readonly object _gate = new();
+    private readonly Dictionary<Guid, SubjectSeed> _subjects = [];
+    private readonly List<(long Sequence, SubjectEvent Event)> _log = [];
+    private long _sequence;
 
     /// <summary>Stores a subject as resolution would have left it and appends its creation events.</summary>
     /// <param name="seed">The subject, its occurrences and its bound posts.</param>
@@ -36,9 +36,9 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     {
         ArgumentNullException.ThrowIfNull(seed);
 
-        lock (gate)
+        lock (_gate)
         {
-            subjects[seed.Id] = seed;
+            _subjects[seed.Id] = seed;
             Append(Event(seed, SubjectEventType.SubjectCreated, null));
             foreach (var occurrence in seed.Occurrences.OrderBy(occurrence => occurrence.Starts).ThenBy(occurrence => occurrence.Id))
                 Append(Event(seed, occurrence.IsPredicted ? SubjectEventType.OccurrencePredicted : SubjectEventType.OccurrenceAdded, occurrence));
@@ -51,8 +51,8 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        lock (gate)
-            log.Add((++sequence, change));
+        lock (_gate)
+            _log.Add((++_sequence, change));
     }
 
     /// <inheritdoc />
@@ -218,8 +218,8 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
 
         List<(long Sequence, SubjectEvent Event)> rows;
 
-        lock (gate)
-            rows = [.. log.Where(row => row.Sequence > after && IsMatch(type, row.Event.SubjectType)
+        lock (_gate)
+            rows = [.. _log.Where(row => row.Sequence > after && IsMatch(type, row.Event.SubjectType)
                 && SubjectQueryRules.IsAtOrUnder(row.Event.PrimaryDomain, key))];
 
         var page = rows.Take(limit).ToList();
@@ -231,15 +231,15 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
 
     private async Task<Result<SubjectSeed>> FindAsync(Guid subjectId, CancellationToken ct)
     {
-        lock (gate)
-            return subjects.TryGetValue(subjectId, out var subject)
+        lock (_gate)
+            return _subjects.TryGetValue(subjectId, out var subject)
                 ? Result<SubjectSeed>.Ok(subject) : Result<SubjectSeed>.Fail(SubjectErrors.SubjectNotFound(subjectId));
     }
 
     private List<SubjectSeed> Snapshot()
     {
-        lock (gate)
-            return [.. subjects.Values];
+        lock (_gate)
+            return [.. _subjects.Values];
     }
 
     /// <summary>Reads the subject's surviving posts as the module shows them, with sort keys and sources.</summary>

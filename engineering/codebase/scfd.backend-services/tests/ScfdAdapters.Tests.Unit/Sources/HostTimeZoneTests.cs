@@ -16,11 +16,11 @@ public sealed class HostTimeZoneTests : IDisposable
 
     private static readonly DateTimeOffset Instant = new(2026, 10, 14, 11, 27, 28, TimeSpan.Zero);
 
-    private readonly string? zone = Environment.GetEnvironmentVariable("TZ");
+    private readonly string? _zone = Environment.GetEnvironmentVariable("TZ");
 
     public HostTimeZoneTests() => Enter("Pacific/Auckland");
 
-    public void Dispose() => Enter(zone);
+    public void Dispose() => Enter(_zone);
 
     [Fact]
     public async Task Afisha_ShouldReadTashkentTime_WhenTheTimestampNamesNoOffset()

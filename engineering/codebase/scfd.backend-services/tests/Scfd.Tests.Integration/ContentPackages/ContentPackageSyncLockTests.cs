@@ -19,13 +19,13 @@ public sealed class ContentPackageSyncLockTests
     private const string StaleName = "Old OLX name";
     private const string ExtraSourceKey = "extra_site";
 
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public async Task Sync_ShouldWaitForTheSyncLockAndWriteOnlyAfterItsRelease_WhenAnotherConnectionHoldsIt()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await using var rival = await SyncLockHolder.AcquireAsync(connectionString);
 
         var pending = host.SyncAsync();
@@ -50,7 +50,7 @@ public sealed class ContentPackageSyncLockTests
     public async Task Sync_ShouldComplete_WhenAnotherConnectionHoldsTheSchedulerLock()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await using var scheduler = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
         await scheduler.OpenAsync();
         await using var held = await scheduler.BeginTransactionAsync();
@@ -109,7 +109,7 @@ public sealed class ContentPackageSyncLockTests
     {
         var database = await SyncHost.CreateDatabaseAsync();
         var connectionString = database.ConnectionString;
-        var first = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        var first = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await first.SyncedAsync();
         var olxSourceId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey));
         var identities = await IdentitiesAsync(connectionString);
@@ -117,7 +117,7 @@ public sealed class ContentPackageSyncLockTests
         // The sync has a publisher to write back and a package to insert while the operator changes the mode.
         await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_publishers SET name = @name WHERE key = @key",
             ("name", StaleName), ("key", OlxConstants.OrganizationKey));
-        var second = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock, first.Parts.Files, services =>
+        var second = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock, first.Parts.Files, services =>
             services.AddSingleton(PackageSamples.Package([PackageSamples.Publisher("extra_publisher", "Extra")], [PackageSamples.Source(ExtraSourceKey, "extra_publisher")])));
 
         return new World(database, first, second, olxSourceId, identities);

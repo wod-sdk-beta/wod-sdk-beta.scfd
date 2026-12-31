@@ -19,12 +19,12 @@ public sealed class RunModuleFixture : IAsyncLifetime
     /// <summary>Gets the fixture database, where the history cases seed runs.</summary>
     public string ConnectionString { get; private set; } = null!;
 
-    private TestDatabase database = null!;
+    private TestDatabase _database = null!;
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = await ScfdTestDatabase.CreateMigratedAsync("run_conformance");
-        string connectionString = ConnectionString = database;
+        _database = await ScfdTestDatabase.CreateMigratedAsync("run_conformance");
+        string connectionString = ConnectionString = _database;
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
@@ -38,6 +38,6 @@ public sealed class RunModuleFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Services.DisposeAsync();
-        await database.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }

@@ -18,10 +18,10 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 {
     private const string PostTagsExtras = "postTags";
 
-    private readonly FakePostBroker posts;
-    private readonly IRegistrationBroker registry;
-    private readonly IUtcClock clock;
-    private readonly IValidator<SubscriptionPreviewRequest> previewValidator;
+    private readonly FakePostBroker _posts;
+    private readonly IRegistrationBroker _registry;
+    private readonly IUtcClock _clock;
+    private readonly IValidator<SubscriptionPreviewRequest> _previewValidator;
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
     public FakeSubscriptionPreviewBroker(
@@ -29,8 +29,8 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         IRegistrationBroker registry,
         IUtcClock clock)
     {
-        this.posts = posts; this.registry = registry; this.clock = clock;
-        previewValidator = new FluentValidationAdapter<SubscriptionPreviewRequest>([new SubscriptionPreviewRequestValidator(clock)]);
+        _posts = posts; _registry = registry; _clock = clock;
+        _previewValidator = new FluentValidationAdapter<SubscriptionPreviewRequest>([new SubscriptionPreviewRequestValidator(clock)]);
     }
 
     /// <inheritdoc />
@@ -38,25 +38,25 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (request is null) return Result<SubscriptionPreviewModel>.Fail(SubscriptionErrors.PreviewSelectorRequired());
-        if (previewValidator.Check(request) is { } invalid) return Result<SubscriptionPreviewModel>.Fail(invalid);
+        if (_previewValidator.Check(request) is { } invalid) return Result<SubscriptionPreviewModel>.Fail(invalid);
 
-        var (selector, since) = SubscriptionPreviewRules.Read(request, clock.UtcNow);
+        var (selector, since) = SubscriptionPreviewRules.Read(request, _clock.UtcNow);
 
-        if (await registry.GetTenantAsync(request.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
+        if (await _registry.GetTenantAsync(request.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
             return Result<SubscriptionPreviewModel>.Fail(SubscriptionErrors.TenantInactive());
-        if (await FakeDeliveryBroker.FindUnknownReferenceAsync(registry, selector, cancellationToken) is { } unknown)
+        if (await FakeDeliveryBroker.FindUnknownReferenceAsync(_registry, selector, cancellationToken) is { } unknown)
             return Result<SubscriptionPreviewModel>.Fail(unknown);
 
-        var sources = await registry.GetAllContentSourcesAsync(cancellationToken) is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var listed }
+        var sources = await _registry.GetAllContentSourcesAsync(cancellationToken) is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var listed }
             ? listed.ToDictionary(source => source.Id, source => new PreviewContentSource(source.Name, source.ContentPublisherId)) : [];
         List<PostModel> window;
         (IReadOnlyDictionary<Guid, Guid> ContentPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) scope;
 
-        lock (posts.Gate)
+        lock (_posts.Gate)
         {
-            window = [.. posts.Snapshot().Where(post => post.MergedInto is null && post.Status != PostStatus.Gone && post.LastUpdatedAtUtc >= since)
+            window = [.. _posts.Snapshot().Where(post => post.MergedInto is null && post.Status != PostStatus.Gone && post.LastUpdatedAtUtc >= since)
                 .OrderByDescending(post => post.LastUpdatedAtUtc).ThenByDescending(post => post.Id).Take(SubscriptionPreviewRules.MaxPosts + 1)];
-            scope = FakeDeliveryBroker.ReadScope(registry, posts, [selector], window);
+            scope = FakeDeliveryBroker.ReadScope(_registry, _posts, [selector], window);
         }
 
         bool truncated = window.Count > SubscriptionPreviewRules.MaxPosts;

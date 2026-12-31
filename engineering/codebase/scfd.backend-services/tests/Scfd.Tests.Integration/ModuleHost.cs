@@ -10,7 +10,7 @@ namespace Scfd.Tests.Integration;
 /// <summary>The module wired as a Form 1 consumer wires it, over a fresh database on the tier's server.</summary>
 public sealed class ModuleHost : IAsyncDisposable
 {
-    private TestDatabase? owned;
+    private TestDatabase? _owned;
 
     private ModuleHost(
         ServiceProvider services,
@@ -47,7 +47,7 @@ public sealed class ModuleHost : IAsyncDisposable
         });
         services.AddFakeFiles();
         services.AddScfdApiKeys();
-        return new ModuleHost(services.BuildServiceProvider(validateScopes: true), connectionString, clock) { owned = fresh };
+        return new ModuleHost(services.BuildServiceProvider(validateScopes: true), connectionString, clock) { _owned = fresh };
     }
 
     /// <summary>Builds the host over a fresh database and boots its store.</summary>
@@ -56,7 +56,7 @@ public sealed class ModuleHost : IAsyncDisposable
     {
         var database = await ScfdTestDatabase.CreateMigratedAsync("integration");
         var host = await CreateAsync(database, operatorKey);
-        host.owned = database;
+        host._owned = database;
         await host.Services.MigrateScfdOnStartupAsync("test");
 
         return host;
@@ -78,7 +78,7 @@ public sealed class ModuleHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
-        if (owned is not null)
-            await owned.DisposeAsync();
+        if (_owned is not null)
+            await _owned.DisposeAsync();
     }
 }

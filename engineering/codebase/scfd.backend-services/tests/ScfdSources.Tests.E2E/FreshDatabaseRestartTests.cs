@@ -94,10 +94,10 @@ public sealed class FreshDatabaseRestartTests
 
     private sealed class CountedUploads(IFileUploadsBroker inner) : IFileUploadsBroker
     {
-        private int count;
+        private int _count;
 
         /// <summary>Gets how many uploads the hosts attempted.</summary>
-        internal int Count => Volatile.Read(ref count);
+        internal int Count => Volatile.Read(ref _count);
 
         /// <inheritdoc />
         public Task<Result<FileModel>> UploadAsync(
@@ -105,7 +105,7 @@ public sealed class FreshDatabaseRestartTests
             UploadSpec spec,
             CancellationToken cancellationToken = default)
         {
-            Interlocked.Increment(ref count);
+            Interlocked.Increment(ref _count);
 
             return inner.UploadAsync(content, spec, cancellationToken);
         }

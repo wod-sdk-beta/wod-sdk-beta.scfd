@@ -12,7 +12,7 @@ internal static class RunSeedWriter
     /// <summary>Holds the first schedule slot handed out; each seed takes the next second.</summary>
     private static readonly DateTimeOffset FirstSlot = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private static long slots;
+    private static long _slots;
 
     internal static async Task WriteAsync(string connectionString, IReadOnlyList<RunModel> runs)
     {
@@ -31,7 +31,7 @@ internal static class RunSeedWriter
             command.Parameters.AddWithValue("kind", SnakeCaseEnum<WorkType>.ToText(run.Type));
             command.Parameters.AddWithValue("trigger", SnakeCaseEnum<RunTriggerType>.ToText(run.TriggerType));
             // The store keeps one run per pipeline, kind and schedule slot, so each seed takes a slot of its own.
-            command.Parameters.AddWithValue("slot", FirstSlot.AddSeconds(Interlocked.Increment(ref slots)));
+            command.Parameters.AddWithValue("slot", FirstSlot.AddSeconds(Interlocked.Increment(ref _slots)));
             command.Parameters.AddWithValue("queued", run.QueuedAtUtc);
             command.Parameters.AddWithValue("status", SnakeCaseEnum<RunStatus>.ToText(run.Status));
             command.Parameters.AddWithValue("reason", run.CompletionReasonType is { } reason ? SnakeCaseEnum<RunReasonType>.ToText(reason) : DBNull.Value);

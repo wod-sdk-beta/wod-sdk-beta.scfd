@@ -15,13 +15,13 @@ internal sealed class SyncLockHolder : IAsyncDisposable
             AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
         """;
 
-    private readonly string connectionString;
-    private readonly DbContext context;
+    private readonly string _connectionString;
+    private readonly DbContext _context;
 
     private SyncLockHolder(string connectionString, DbContext context)
     {
-        this.connectionString = connectionString;
-        this.context = context;
+        _connectionString = connectionString;
+        _context = context;
     }
 
     /// <summary>Takes the sync's lock in a transaction that stays open until <see cref="ReleaseAsync"/>.</summary>
@@ -42,7 +42,7 @@ internal sealed class SyncLockHolder : IAsyncDisposable
     internal async Task WaitForWaitersAsync(int waiters, params Task[] contenders)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        while (await ContentStoreProbe.ScalarAsync<long>(connectionString, WaitingForAnAdvisoryLock) < waiters)
+        while (await ContentStoreProbe.ScalarAsync<long>(_connectionString, WaitingForAnAdvisoryLock) < waiters)
         {
             contenders.Should().OnlyContain(contender => !contender.IsCompleted, "a contender waits behind the sync lock");
             await Task.Delay(10, deadline.Token);
@@ -52,14 +52,14 @@ internal sealed class SyncLockHolder : IAsyncDisposable
     /// <summary>Commits the holder's transaction, which releases the lock to the first waiter.</summary>
     internal async Task ReleaseAsync()
     {
-        if (context.Database.CurrentTransaction is not null)
-            await context.Database.CommitTransactionAsync();
+        if (_context.Database.CurrentTransaction is not null)
+            await _context.Database.CommitTransactionAsync();
     }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         await ReleaseAsync();
-        await context.DisposeAsync();
+        await _context.DisposeAsync();
     }
 }

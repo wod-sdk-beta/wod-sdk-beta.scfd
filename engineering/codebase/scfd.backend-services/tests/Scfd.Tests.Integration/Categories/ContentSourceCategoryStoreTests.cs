@@ -310,7 +310,7 @@ public sealed class ContentSourceCategoryStoreTests
     /// <summary>The module over a fresh database, composed with OLX's categories and the test source's.</summary>
     private sealed class CategoryHost : IAsyncDisposable
     {
-        private readonly TestDatabase database;
+        private readonly TestDatabase _database;
 
         private CategoryHost(
             ServiceProvider services,
@@ -318,7 +318,7 @@ public sealed class ContentSourceCategoryStoreTests
             FakeTimeProvider clock)
         {
             Services = services;
-            this.database = database;
+            _database = database;
             Clock = clock;
         }
 
@@ -385,7 +385,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         public async Task<List<(string ContentSourceKey, string ExternalKey, string Route)>> RowsAsync()
         {
-            await using var connection = new NpgsqlConnection(database);
+            await using var connection = new NpgsqlConnection(_database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(
                 "SELECT content_source_key, external_key, route FROM scfd.content_source_categories ORDER BY content_source_key, external_key", connection);
@@ -399,7 +399,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         public async Task<List<string>> ColumnAsync(string sql)
         {
-            await using var connection = new NpgsqlConnection(database);
+            await using var connection = new NpgsqlConnection(_database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
             await using var reader = await command.ExecuteReaderAsync();
@@ -412,7 +412,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         public async Task<T> ScalarAsync<T>(string sql)
         {
-            await using var connection = new NpgsqlConnection(database);
+            await using var connection = new NpgsqlConnection(_database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
 
@@ -422,7 +422,7 @@ public sealed class ContentSourceCategoryStoreTests
         public async ValueTask DisposeAsync()
         {
             await Services.DisposeAsync();
-            await database.DisposeAsync();
+            await _database.DisposeAsync();
         }
     }
 }

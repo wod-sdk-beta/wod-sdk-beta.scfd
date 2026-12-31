@@ -188,13 +188,13 @@ public sealed class MigrationTests(MigrationTests.AppliedDatabase fresh) : IClas
     /// <summary>Runs a callback before it opens the first connection.</summary>
     private sealed class CallbackConnectionFactory(IDbConnectionFactory inner, Func<Task> onFirstOpen) : IDbConnectionFactory
     {
-        private Func<Task>? pending = onFirstOpen;
+        private Func<Task>? _onFirstOpen = onFirstOpen;
 
         public DbConnection Create() => inner.Create();
 
         public async ValueTask<DbConnection> CreateOpenAsync(CancellationToken cancellationToken = default)
         {
-            if (Interlocked.Exchange(ref pending, null) is { } callback)
+            if (Interlocked.Exchange(ref _onFirstOpen, null) is { } callback)
                 await callback();
 
             return await inner.CreateOpenAsync(cancellationToken);
@@ -216,33 +216,33 @@ public sealed class MigrationTests(MigrationTests.AppliedDatabase fresh) : IClas
     /// <summary>Holds a database the set was applied to as the migrate step does it, with no host start.</summary>
     public sealed class AppliedDatabase : IAsyncLifetime
     {
-        private TestDatabase database = null!;
-        private ServiceProvider services = null!;
+        private TestDatabase _database = null!;
+        private ServiceProvider _services = null!;
 
         /// <summary>Gets the labels the first apply answered with.</summary>
         public IReadOnlyList<string> Applied { get; private set; } = [];
 
         /// <summary>Gets the set's runner over this database.</summary>
-        public IMigrationRunnerService Runner => MigrationTests.Runner(services);
+        public IMigrationRunnerService Runner => MigrationTests.Runner(_services);
 
         public async Task InitializeAsync()
         {
-            database = (await PostgresServer.SharedAsync()).NewDatabase("fresh");
-            services = Services(database);
-            await services.GetRequiredKeyedService<IMigrationDialect>(Set).EnsureDatabaseExistsAsync(database);
+            _database = (await PostgresServer.SharedAsync()).NewDatabase("fresh");
+            _services = Services(_database);
+            await _services.GetRequiredKeyedService<IMigrationDialect>(Set).EnsureDatabaseExistsAsync(_database);
             Applied = (await Runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow();
         }
 
         public async Task DisposeAsync()
         {
-            await services.DisposeAsync();
-            await database.DisposeAsync();
+            await _services.DisposeAsync();
+            await _database.DisposeAsync();
         }
 
         /// <summary>Opens a connection to the database.</summary>
         public async Task<NpgsqlConnection> OpenAsync()
         {
-            var connection = new NpgsqlConnection(database);
+            var connection = new NpgsqlConnection(_database);
             await connection.OpenAsync();
 
             return connection;

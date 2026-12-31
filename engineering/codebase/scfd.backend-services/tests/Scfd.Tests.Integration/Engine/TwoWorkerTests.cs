@@ -291,18 +291,18 @@ public sealed class TwoWorkerTests
     /// <summary>Counts how many fetches are under way at once, and holds them until that many were.</summary>
     private sealed class Gauge(int reach)
     {
-        private readonly ConcurrentBag<int> seen = [];
-        private int current;
+        private readonly ConcurrentBag<int> _seen = [];
+        private int _current;
 
-        internal int Peak => seen.Max();
+        internal int Peak => _seen.Max();
 
         internal async Task HoldAsync(TimeSpan time, CancellationToken token)
         {
-            seen.Add(Interlocked.Increment(ref current));
+            _seen.Add(Interlocked.Increment(ref _current));
             do
                 await Task.Delay(time, token);
             while (Peak < reach);
-            Interlocked.Decrement(ref current);
+            Interlocked.Decrement(ref _current);
         }
     }
 }

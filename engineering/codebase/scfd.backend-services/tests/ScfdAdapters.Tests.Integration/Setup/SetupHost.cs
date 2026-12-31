@@ -35,7 +35,7 @@ internal sealed class SetupHost : IAsyncDisposable
     /// <summary>Holds the key of the publisher of the two sources no setup provisions.</summary>
     internal const string UnrelatedPublisher = "unrelated";
 
-    private TestDatabase? owned;
+    private TestDatabase? _owned;
 
     private SetupHost(
         ServiceProvider provider,
@@ -95,7 +95,7 @@ internal sealed class SetupHost : IAsyncDisposable
     {
         var database = await NewDatabaseAsync();
         var host = await StartAsync(database, clock, compose);
-        host.owned = database;
+        host._owned = database;
 
         return host;
     }
@@ -257,8 +257,8 @@ internal sealed class SetupHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Provider.DisposeAsync();
-        if (owned is not null)
-            await owned.DisposeAsync();
+        if (_owned is not null)
+            await _owned.DisposeAsync();
     }
 
     private async Task<string[]> RunLinesAsync(string filter) => (await ScalarAsync<string>($"""

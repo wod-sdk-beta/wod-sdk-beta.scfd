@@ -358,7 +358,7 @@ public abstract class DeliveryVerdictConformance
     /// <summary>Declares a checked source with two pipelines, the second limited to the <c>second/</c> path.</summary>
     private async Task<Context> ContextAsync()
     {
-        var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "verdicts-" + unique, Name = "Verdict conformance" })).ValueOrThrow().Id;
+        var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "verdicts-" + _unique, Name = "Verdict conformance" })).ValueOrThrow().Id;
         var source = await SourceAsync();
         async Task<Guid> DeclareAsync(string name, bool isRestricted) => (await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -461,14 +461,14 @@ public abstract class DeliveryVerdictConformance
         }
     }
 
-    private readonly string unique = Guid.NewGuid().ToString("N");
+    private readonly string _unique = Guid.NewGuid().ToString("N");
 
-    private string Address(string path) => $"https://fixture.example/{unique}/{path}";
+    private string Address(string path) => $"https://fixture.example/{_unique}/{path}";
 
     private Capture Capture(string key) => new()
     {
         ExternalKey = key, Url = Address(key), RequestUrl = Address(key), FinalUrl = Address(key), CapturedAtUtc = Clock.UtcNow.AddMinutes(-30),
-        Body = Encoding.UTF8.GetBytes(key), ContentProjection = $"{key} {unique}", ContentType = "text/html", HttpStatus = 200,
+        Body = Encoding.UTF8.GetBytes(key), ContentProjection = $"{key} {_unique}", ContentType = "text/html", HttpStatus = 200,
     };
 
     private static Capture Later(Capture capture, int minutes) =>

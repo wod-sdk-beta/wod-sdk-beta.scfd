@@ -5,7 +5,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 /// <param name="fetcher">The robots-aware, paced fetcher.</param>
 public sealed class StaticPageCollector(IPageFetcher fetcher)
 {
-    private readonly IPageFetcher fetcher = fetcher ?? throw new ArgumentNullException(nameof(fetcher));
+    private readonly IPageFetcher _fetcher = fetcher ?? throw new ArgumentNullException(nameof(fetcher));
 
     /// <summary>Reads one page.</summary>
     /// <remarks>Supply an absolute HTTP or HTTPS page URL without user credentials.</remarks>
@@ -18,7 +18,7 @@ public sealed class StaticPageCollector(IPageFetcher fetcher)
         if (PageReading.Refuse(request, out var destinations) is { } refused)
             return refused;
 
-        var response = await fetcher.FetchAsync(new FetchRequest
+        var response = await _fetcher.FetchAsync(new FetchRequest
         {
             Uri = request.Url, RobotsPolicyType = request.RobotsPolicyType, MinDelay = request.MinDelay, Pace = request.Pace,
             DestinationPolicy = destinations,

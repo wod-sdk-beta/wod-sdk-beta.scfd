@@ -12,11 +12,11 @@ public sealed record ListingNativeValue(string Raw, string Path);
 /// <summary>Reads a post's native fields for an <see cref="IListingFieldMap"/>, recording evidence.</summary>
 public sealed partial class ListingFieldInput
 {
-    private readonly JsonElement fields;
-    private readonly Dictionary<string, ListingNativeValue> attributes;
-    private readonly List<ListingEvidence> evidence = [];
-    private readonly List<ListingUnknownValue> unknown = [];
-    private readonly HashSet<string> flags = new(StringComparer.Ordinal);
+    private readonly JsonElement _fields;
+    private readonly Dictionary<string, ListingNativeValue> _attributes;
+    private readonly List<ListingEvidence> _evidence = [];
+    private readonly List<ListingUnknownValue> _unknown = [];
+    private readonly HashSet<string> _flags = new(StringComparer.Ordinal);
 
     /// <summary>Initializes the input over one post's native fields.</summary>
     /// <param name="fields">The <c>fields</c> object of the post's <c>source</c> extra.</param>
@@ -29,11 +29,11 @@ public sealed partial class ListingFieldInput
         string? sourceUrl,
         ListingMapping mapping)
     {
-        this.fields = fields;
+        _fields = fields;
         Envelope = envelope;
         SourceUrl = sourceUrl;
         Mapping = mapping;
-        attributes = ReadAttributes(fields);
+        _attributes = ReadAttributes(fields);
     }
 
     /// <summary>Gets the post the fields belong to.</summary>
@@ -46,20 +46,20 @@ public sealed partial class ListingFieldInput
     public ListingMapping Mapping { get; }
 
     /// <summary>Gets each recorded value's source within the capture, in the order recorded.</summary>
-    public IReadOnlyList<ListingEvidence> Evidence => evidence;
+    public IReadOnlyList<ListingEvidence> Evidence => _evidence;
 
     /// <summary>Gets the present native values that could not be normalized, in the order rejected.</summary>
-    public IReadOnlyList<ListingUnknownValue> UnknownValues => unknown;
+    public IReadOnlyList<ListingUnknownValue> UnknownValues => _unknown;
 
     /// <summary>Gets the quality flags raised, in ordinal order.</summary>
-    public IReadOnlyList<string> QualityFlags => flags.Order(StringComparer.Ordinal).ToArray();
+    public IReadOnlyList<string> QualityFlags => _flags.Order(StringComparer.Ordinal).ToArray();
 
     /// <summary>Reads the native value at a path of keys under the fields.</summary>
     /// <param name="keys">The keys from the fields' root, such as <c>price</c>, <c>value</c>.</param>
     /// <returns>The value when it is a non-blank string, a number or a boolean; otherwise null.</returns>
     public ListingNativeValue? Native(params string[] keys)
     {
-        var node = fields;
+        var node = _fields;
         foreach (var key in keys) node = Child(node, key);
 
         return Value(node, "/fields/" + string.Join('/', keys.Select(Pointer)));
@@ -71,7 +71,7 @@ public sealed partial class ListingFieldInput
     public ListingNativeValue? Attribute(params string[] aliases)
     {
         foreach (var alias in aliases)
-            if (attributes.TryGetValue(AliasKey(alias), out var found)) return found;
+            if (_attributes.TryGetValue(AliasKey(alias), out var found)) return found;
 
         return null;
     }
@@ -85,7 +85,7 @@ public sealed partial class ListingFieldInput
         ListingNativeValue? input,
         string method)
     {
-        if (input is not null) evidence.Add(new(path, input.Path, input.Raw, method));
+        if (input is not null) _evidence.Add(new(path, input.Path, input.Raw, method));
     }
 
     /// <summary>Records a present native value that could not be normalized.</summary>
@@ -97,12 +97,12 @@ public sealed partial class ListingFieldInput
         ListingNativeValue? input,
         string reason)
     {
-        if (input is not null) unknown.Add(new(path, input.Path, input.Raw, reason));
+        if (input is not null) _unknown.Add(new(path, input.Path, input.Raw, reason));
     }
 
     /// <summary>Raises a quality flag.</summary>
     /// <param name="reason">The flag, such as <c>unconfirmedZeroPrice</c>.</param>
-    public void Flag(string reason) => flags.Add(reason);
+    public void Flag(string reason) => _flags.Add(reason);
 
     /// <summary>Raises a conflict flag and records the conflicting value as evidence.</summary>
     /// <param name="reason">The flag, such as <c>priceAmountConflict</c>.</param>

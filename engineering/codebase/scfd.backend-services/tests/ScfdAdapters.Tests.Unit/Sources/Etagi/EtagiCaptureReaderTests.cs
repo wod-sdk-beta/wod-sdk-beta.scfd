@@ -14,12 +14,12 @@ public sealed class EtagiCaptureReaderTests
     private const string SaleAd = "https://tashkent.etagi.com/realty/100/";
     private const string RentAd = "https://tashkent.etagi.com/realty_rent/200/";
     private const string AgentName = "Тестов Агент Тестович";
-    private readonly EtagiCaptureReader reader = new();
+    private readonly EtagiCaptureReader _reader = new();
 
     [Fact]
     public async Task ReadAsync_ShouldDiscoverAdsAndNextPage_WhenPageIsASaleCatalog()
     {
-        var result = await reader.ReadAsync(Page(EtagiSourceAdapter.SaleCatalog,
+        var result = await _reader.ReadAsync(Page(EtagiSourceAdapter.SaleCatalog,
             Catalog("sale", page: 1, count: 3530, """
                 {"object_id":301,"action_sl":"sale","class":"flats"},
                 {"object_id":302,"action_sl":"sale","class":"flats"},
@@ -38,7 +38,7 @@ public sealed class EtagiCaptureReaderTests
     [Fact]
     public async Task ReadAsync_ShouldDiscoverTheNextPage_WhenCatalogPageIsInTheMiddle()
     {
-        var result = await reader.ReadAsync(Page(EtagiSourceAdapter.SaleCatalog + "?page=2",
+        var result = await _reader.ReadAsync(Page(EtagiSourceAdapter.SaleCatalog + "?page=2",
             Catalog("sale", page: 2, count: 3530, """{"object_id":311,"action_sl":"sale","class":"flats"}""")));
 
         var read = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
@@ -51,7 +51,7 @@ public sealed class EtagiCaptureReaderTests
     public async Task ReadAsync_ShouldDiscoverNoNextPage_WhenCatalogPageIsTheLast()
     {
         // 74 rent ads at 30 a page: page 3 holds the last 14.
-        var result = await reader.ReadAsync(Page(EtagiSourceAdapter.RentCatalog + "?page=3",
+        var result = await _reader.ReadAsync(Page(EtagiSourceAdapter.RentCatalog + "?page=3",
             Catalog("lease", page: 3, count: 74, """{"object_id":401,"action_sl":"lease","class":"flats"}""")));
 
         var read = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
@@ -69,7 +69,7 @@ public sealed class EtagiCaptureReaderTests
         int page,
         string items)
     {
-        var result = await reader.ReadAsync(Page(url, Catalog(deal, page, count: 3530, items)));
+        var result = await _reader.ReadAsync(Page(url, Catalog(deal, page, count: 3530, items)));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -77,7 +77,7 @@ public sealed class EtagiCaptureReaderTests
     [Fact]
     public async Task ReadAsync_ShouldReadEveryStructuredField_WhenPageIsASaleAd()
     {
-        var result = await reader.ReadAsync(Page(SaleAd, SaleDetail));
+        var result = await _reader.ReadAsync(Page(SaleAd, SaleDetail));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures
             .Should().ContainSingle().Subject;
@@ -204,7 +204,7 @@ public sealed class EtagiCaptureReaderTests
     public async Task ReadAsync_ShouldReadUpdateTimeAsTashkentTime_WhenOffsetIsMissing()
     {
         // The page says the ad changed on 27.11.26; 12:18 in Tashkent is 07:18 UTC.
-        var result = await reader.ReadAsync(Page(SaleAd, SaleDetail.Replace("07:18:18.955Z", "12:18:18.955", StringComparison.Ordinal)));
+        var result = await _reader.ReadAsync(Page(SaleAd, SaleDetail.Replace("07:18:18.955Z", "12:18:18.955", StringComparison.Ordinal)));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
         capture.Structured[1].GetProperty("sourceFields").GetProperty("fields").GetProperty("updatedAtUtc").GetDateTimeOffset()
@@ -214,7 +214,7 @@ public sealed class EtagiCaptureReaderTests
     [Fact]
     public async Task ReadAsync_ShouldReadRentTerms_WhenPageIsARentAd()
     {
-        var result = await reader.ReadAsync(Page(RentAd, RentDetail));
+        var result = await _reader.ReadAsync(Page(RentAd, RentDetail));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures
             .Should().ContainSingle().Subject;
@@ -280,7 +280,7 @@ public sealed class EtagiCaptureReaderTests
     public async Task ReadAsync_ShouldFail_WhenAdIsOutsideTheTashkentApartmentScope(string published, string replacement)
     {
         SaleDetail.Should().Contain(published);
-        var result = await reader.ReadAsync(Page(SaleAd, SaleDetail.Replace(published, replacement, StringComparison.Ordinal)));
+        var result = await _reader.ReadAsync(Page(SaleAd, SaleDetail.Replace(published, replacement, StringComparison.Ordinal)));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -288,7 +288,7 @@ public sealed class EtagiCaptureReaderTests
     [Fact]
     public async Task ReadAsync_ShouldFail_WhenAdIsReadUnderTheOtherCatalogPath()
     {
-        var result = await reader.ReadAsync(Page("https://tashkent.etagi.com/realty_rent/100/", SaleDetail));
+        var result = await _reader.ReadAsync(Page("https://tashkent.etagi.com/realty_rent/100/", SaleDetail));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -311,7 +311,7 @@ public sealed class EtagiCaptureReaderTests
     [InlineData("https://www.etagi.com/realty/14889707/", false)]
     public void IsAllowed_ShouldAllowOnlyTheTwoCatalogsAndAdPages(string url, bool allowed)
     {
-        reader.IsAllowed(new Uri(url)).Should().Be(allowed);
+        _reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }
 
     private static IEnumerable<string> Strings(JsonElement node)

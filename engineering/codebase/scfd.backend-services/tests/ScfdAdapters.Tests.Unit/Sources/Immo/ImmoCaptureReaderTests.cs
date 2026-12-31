@@ -12,12 +12,12 @@ namespace ScfdAdapters.Tests.Unit.Sources.Immo;
 public sealed class ImmoCaptureReaderTests
 {
     private const string Complex = "https://immo.uz/novostroyki/zhk-oz-makon__109";
-    private readonly ImmoCaptureReader reader = new();
+    private readonly ImmoCaptureReader _reader = new();
 
     [Fact]
     public async Task ReadAsync_ShouldCaptureTashkentApartmentsAndFollowTheNextPage_WhenPageIsACatalog()
     {
-        var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog,
+        var result = await _reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog,
             Apartments(page: 1, next: true, ApartmentItem, MinimalItem("101", "tashkent"), ApartmentItem,
                 MinimalItem("102", "samarkandskaya-oblast"))));
 
@@ -30,7 +30,7 @@ public sealed class ImmoCaptureReaderTests
     public async Task ReadAsync_ShouldDiscoverNothing_WhenApartmentCatalogPageIsTheLast()
     {
         string last = ImmoSourceAdapter.ApartmentCatalog + "?page=43";
-        var result = await reader.ReadAsync(Page(last, Apartments(page: 43, next: false, MinimalItem("301", "tashkent"))));
+        var result = await _reader.ReadAsync(Page(last, Apartments(page: 43, next: false, MinimalItem("301", "tashkent"))));
 
         var read = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
         read.Captures.Should().ContainSingle().Which.ExternalKey.Should().Be("apartment:301");
@@ -47,7 +47,7 @@ public sealed class ImmoCaptureReaderTests
     {
         string html = Apartments(page, next: true, MinimalItem("201", "tashkent"))
             .Replace("path:\"" + Escaped(PathOf(page)) + "\"", "path:\"" + renderedPath + "\"", StringComparison.Ordinal);
-        var result = await reader.ReadAsync(Page(url, html));
+        var result = await _reader.ReadAsync(Page(url, html));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -55,7 +55,7 @@ public sealed class ImmoCaptureReaderTests
     [Fact]
     public async Task ReadAsync_ShouldReadEveryStructuredField_WhenCatalogHoldsAnApartment()
     {
-        var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog, Apartments(page: 1, next: false, ApartmentItem)));
+        var result = await _reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog, Apartments(page: 1, next: false, ApartmentItem)));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures
             .Should().ContainSingle().Subject;
@@ -143,7 +143,7 @@ public sealed class ImmoCaptureReaderTests
     public async Task ReadAsync_ShouldKeepPriceNullWithAWarning_WhenApartmentPriceIsZero()
     {
         string item = ApartmentItem.Replace("price:129000,price_per_meter:1925", "price:0,price_per_meter:0", StringComparison.Ordinal);
-        var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog, Apartments(page: 1, next: false, item)));
+        var result = await _reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog, Apartments(page: 1, next: false, item)));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
         var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
@@ -156,7 +156,7 @@ public sealed class ImmoCaptureReaderTests
     [Fact]
     public async Task ReadAsync_ShouldDiscoverComplexesAndNextPage_WhenPageIsAComplexCatalog()
     {
-        var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ComplexCatalog, Complexes(page: 1, next: true)));
+        var result = await _reader.ReadAsync(Page(ImmoSourceAdapter.ComplexCatalog, Complexes(page: 1, next: true)));
 
         var read = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
         read.Captures.Should().BeEmpty();
@@ -169,7 +169,7 @@ public sealed class ImmoCaptureReaderTests
     [Fact]
     public async Task ReadAsync_ShouldDiscoverNoNextPage_WhenComplexCatalogPageIsTheLast()
     {
-        var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ComplexCatalog + "?page=58", Complexes(page: 58, next: false)));
+        var result = await _reader.ReadAsync(Page(ImmoSourceAdapter.ComplexCatalog + "?page=58", Complexes(page: 58, next: false)));
 
         var read = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
         read.Discovered.Should().NotContain(target => target.IsListing);
@@ -179,7 +179,7 @@ public sealed class ImmoCaptureReaderTests
     [Fact]
     public async Task ReadAsync_ShouldReadLayoutsOffersAndPromotions_WhenPageIsAComplex()
     {
-        var result = await reader.ReadAsync(Page(Complex, ComplexPage));
+        var result = await _reader.ReadAsync(Page(Complex, ComplexPage));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures
             .Should().ContainSingle().Subject;
@@ -270,7 +270,7 @@ public sealed class ImmoCaptureReaderTests
     [Fact]
     public async Task ReadAsync_ShouldReadTimeAsTashkentTime_WhenOffsetIsMissing()
     {
-        var result = await reader.ReadAsync(Page(Complex,
+        var result = await _reader.ReadAsync(Page(Complex,
             ComplexPage.Replace("2027-12-30T00:00:00.000Z", "2027-12-30T05:00:00", StringComparison.Ordinal)));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
@@ -285,7 +285,7 @@ public sealed class ImmoCaptureReaderTests
             .Replace("min_price:60004,", "min_price:0,", StringComparison.Ordinal)
             .Replace("\"lowPrice\": 60004", "\"lowPrice\": 0", StringComparison.Ordinal)
             .Replace("от 60 004 у.е. до 65 000 у.е.", "от 0 у.е. до 0 у.е.", StringComparison.Ordinal);
-        var result = await reader.ReadAsync(Page(Complex, html));
+        var result = await _reader.ReadAsync(Page(Complex, html));
 
         var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
         var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
@@ -307,7 +307,7 @@ public sealed class ImmoCaptureReaderTests
     [InlineData("{data:{id:109,", "{data:{id:110,")]
     public async Task ReadAsync_ShouldFail_WhenComplexIsOutsideTheRequestedTashkentPage(string published, string replacement)
     {
-        var result = await reader.ReadAsync(Page(Complex, ComplexPage.Replace(published, replacement, StringComparison.Ordinal)));
+        var result = await _reader.ReadAsync(Page(Complex, ComplexPage.Replace(published, replacement, StringComparison.Ordinal)));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -319,7 +319,7 @@ public sealed class ImmoCaptureReaderTests
     public async Task ReadAsync_ShouldFail_WhenStateScriptIsMoreThanLiterals(string published, string replacement)
     {
         string html = Apartments(page: 1, next: false, ApartmentItem).Replace(published, replacement, StringComparison.Ordinal);
-        var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog, html));
+        var result = await _reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog, html));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -353,7 +353,7 @@ public sealed class ImmoCaptureReaderTests
     [InlineData("https://example.org/tashkent/kupit-kvartiru", false)]
     public void IsAllowed_ShouldAllowOnlyTheTwoCatalogsAndComplexPages(string url, bool allowed)
     {
-        reader.IsAllowed(new Uri(url)).Should().Be(allowed);
+        _reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }
 
     private static FetchedDocument Page(string url, string html)

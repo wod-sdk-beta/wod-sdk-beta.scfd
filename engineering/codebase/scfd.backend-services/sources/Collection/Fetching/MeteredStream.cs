@@ -4,13 +4,13 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 /// <remarks>Keeps the last eight bytes read, where a gzip stream holds its trailer.</remarks>
 internal sealed class MeteredStream(Stream inner, FetchResourceUsageCounters resourceUsage) : Stream
 {
-    private readonly byte[] tail = new byte[8];
+    private readonly byte[] _tail = new byte[8];
 
     /// <summary>Gets how many bytes this stream has read.</summary>
     internal long Total { get; private set; }
 
     /// <summary>Gets the last eight bytes read, the earlier ones zero while fewer have been read.</summary>
-    internal ReadOnlySpan<byte> Tail => tail;
+    internal ReadOnlySpan<byte> Tail => _tail;
 
     public override bool CanRead => true;
     public override bool CanSeek => false;
@@ -74,14 +74,14 @@ internal sealed class MeteredStream(Stream inner, FetchResourceUsageCounters res
     {
         resourceUsage.Bytes += read.Length;
         Total += read.Length;
-        if (read.Length >= tail.Length)
+        if (read.Length >= _tail.Length)
         {
-            read[^tail.Length..].CopyTo(tail);
+            read[^_tail.Length..].CopyTo(_tail);
         }
         else if (read.Length > 0)
         {
-            tail.AsSpan(read.Length).CopyTo(tail);
-            read.CopyTo(tail.AsSpan(tail.Length - read.Length));
+            _tail.AsSpan(read.Length).CopyTo(_tail);
+            read.CopyTo(_tail.AsSpan(_tail.Length - read.Length));
         }
     }
 }

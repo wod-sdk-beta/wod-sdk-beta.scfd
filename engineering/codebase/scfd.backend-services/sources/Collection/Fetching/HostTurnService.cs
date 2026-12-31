@@ -15,8 +15,8 @@ internal sealed class HostTurnService(
     CookieContainer? cookies,
     RouteRobotsCache robotsByRoute)
 {
-    private readonly HostPacingPolicy pacing = new(options, clock);
-    private readonly RobotsTxtService robots = new(options, challenges, clock, robotsByRoute);
+    private readonly HostPacingPolicy _pacing = new(options, clock);
+    private readonly RobotsTxtService _robots = new(options, challenges, clock, robotsByRoute);
 
     /// <summary>Waits for the request's turn under the model's rules, reading <c>robots.txt</c> first when it is due.</summary>
     /// <returns>The turn, with the host's lock still held, or the refusal that ends the fetch.</returns>
@@ -49,7 +49,7 @@ internal sealed class HostTurnService(
                     return new(SyntheticResponseFactory.Create(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest,
                         FetchTexts.RouteForbidden.ToText()));
 
-                var kept = robots.AnswersFor(fetch, state);
+                var kept = _robots.AnswersFor(fetch, state);
                 DateTimeOffset? robotsReadAt = null;
 
                 while (true)
@@ -57,14 +57,14 @@ internal sealed class HostTurnService(
                     var now = clock.UtcNow;
                     var answer = obeys && kept.ByOrigin.TryGetValue(origin, out var known) ? known : null;
                     var rules = answer is { RedirectsTo: null } ? RobotsRules.Parse(answer.Body ?? string.Empty, options.UserAgent) : null;
-                    TimeSpan gap = pacing.Gap(state, policy, rules?.CrawlDelay);
-                    Uri? robotsUrl = obeys ? robots.NextRead(origin, answer, gap, now) : null;
+                    TimeSpan gap = _pacing.Gap(state, policy, rules?.CrawlDelay);
+                    Uri? robotsUrl = obeys ? _robots.NextRead(origin, answer, gap, now) : null;
 
                     // A robots answer counts its gap, the delay it asked for included, from its reply.
                     if (robotsReadAt is { } read)
                         state.NextAllowedAt = WaitRules.Later(state.NextAllowedAt, read + gap);
 
-                    if (obeys && robotsUrl is null && robots.Refuse(fetch, uri, state, answer!, rules!, kept.IsShared, gap, now) is { } closed)
+                    if (obeys && robotsUrl is null && _robots.Refuse(fetch, uri, state, answer!, rules!, kept.IsShared, gap, now) is { } closed)
                         return new(closed);
 
                     // Asked once a request is due, so a path the robots rules close is refused for them.
@@ -103,7 +103,7 @@ internal sealed class HostTurnService(
                     }
 
                     counters.IsCommitted |= !kept.IsKept;
-                    if (await robots.ReadAsync(fetch, robotsUrl, origin, answer, kept.ByOrigin, state, cancellationToken) is { } failure)
+                    if (await _robots.ReadAsync(fetch, robotsUrl, origin, answer, kept.ByOrigin, state, cancellationToken) is { } failure)
                         return new(failure);
 
                     counters.HasKeptRobots |= kept.IsKept;
@@ -114,13 +114,13 @@ internal sealed class HostTurnService(
             catch (OperationCanceledException) when (counters.SentAt is not null && !counters.Caller.IsCancellationRequested)
             {
                 // robots.txt was asked for and got no reply: the read failed, as one whose page gets none.
-                counters.PausedFor = pacing.IsHostSilent(counters) ? pacing.Pause(lease.State, FetchOutcomeType.FetchTimeout, null, null) : null;
+                counters.PausedFor = _pacing.IsHostSilent(counters) ? _pacing.Pause(lease.State, FetchOutcomeType.FetchTimeout, null, null) : null;
                 return new(SyntheticResponseFactory.Create(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout,
                     FetchTexts.RobotsSilent.ToText(), counters.PausedFor));
             }
-            catch (Exception error) when (pacing.FailureOf(error, counters) is { } failure)
+            catch (Exception error) when (_pacing.FailureOf(error, counters) is { } failure)
             {
-                counters.PausedFor = pacing.Pause(lease.State, failure, null, null);
+                counters.PausedFor = _pacing.Pause(lease.State, failure, null, null);
                 throw;
             }
             finally

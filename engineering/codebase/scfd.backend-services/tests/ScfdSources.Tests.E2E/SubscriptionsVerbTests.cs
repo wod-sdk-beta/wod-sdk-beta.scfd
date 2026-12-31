@@ -633,10 +633,10 @@ public sealed class SubscriptionsVerbTests
 
     private sealed class World : IAsyncDisposable
     {
-        private readonly Guid contentSourceId;
-        private readonly Guid secondContentSourceId;
-        private readonly Guid pipelineId;
-        private Guid? channelId;
+        private readonly Guid _contentSourceId;
+        private readonly Guid _secondContentSourceId;
+        private readonly Guid _pipelineId;
+        private Guid? _channelId;
 
         private World(
             WebApplication host,
@@ -651,16 +651,16 @@ public sealed class SubscriptionsVerbTests
             ConnectionString = connectionString;
             Tenant = tenant;
             ContentPublisherId = contentPublisherId;
-            this.contentSourceId = contentSourceId;
-            this.secondContentSourceId = secondContentSourceId;
-            this.pipelineId = pipelineId;
+            _contentSourceId = contentSourceId;
+            _secondContentSourceId = secondContentSourceId;
+            _pipelineId = pipelineId;
         }
 
         internal WebApplication Host { get; }
         internal string ConnectionString { get; }
         internal TenantModel Tenant { get; }
         internal Guid ContentPublisherId { get; }
-        internal Guid ChannelId => channelId ?? throw new InvalidOperationException("No channel subscription was made.");
+        internal Guid ChannelId => _channelId ?? throw new InvalidOperationException("No channel subscription was made.");
 
         internal static async Task<World> StartAsync()
         {
@@ -719,9 +719,9 @@ public sealed class SubscriptionsVerbTests
             await using var scope = Host.Services.CreateAsyncScope();
             var channel = (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
             {
-                TenantId = Tenant.Id, PipelineId = pipelineId, FilterKey = FilterKey, Schema = PostEnvelopeConstants.EventSchema,
+                TenantId = Tenant.Id, PipelineId = _pipelineId, FilterKey = FilterKey, Schema = PostEnvelopeConstants.EventSchema,
             })).ValueOrThrow();
-            channelId = channel.Id;
+            _channelId = channel.Id;
             return channel;
         }
 
@@ -748,7 +748,7 @@ public sealed class SubscriptionsVerbTests
             Texworld: await SaveAsync("texworld", "Texworld", "A textile trade fair.", TradeTags),
             Marathon: await SaveAsync("marathon", "City marathon", "A marathon through the old town.", SportsTags),
             Waiting: await SaveAsync("waiting", "Fashion news", "A fashion show next week.", null),
-            Outside: await SaveAsync("outside", "Fashion fair elsewhere", "A fashion fair.", WeekTags, secondContentSourceId));
+            Outside: await SaveAsync("outside", "Fashion fair elsewhere", "A fashion fair.", WeekTags, _secondContentSourceId));
 
         internal async Task<Guid> SaveAsync(
             string key,
@@ -770,7 +770,7 @@ public sealed class SubscriptionsVerbTests
                 Tags = [.. (tags ?? []).Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
             };
 
-            return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(from ?? contentSourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
+            return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(from ?? _contentSourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
         }
 
         internal Task<long> EventCountAsync(Guid subscriptionId) =>

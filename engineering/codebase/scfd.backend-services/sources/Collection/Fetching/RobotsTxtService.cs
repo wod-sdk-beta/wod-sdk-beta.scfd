@@ -11,8 +11,8 @@ internal sealed class RobotsTxtService(
     IUtcClock clock,
     RouteRobotsCache robotsByRoute)
 {
-    private readonly FetchRouteClient client = new(options, challenges, clock);
-    private readonly HostPacingPolicy pacing = new(options, clock);
+    private readonly FetchRouteClient _client = new(options, challenges, clock);
+    private readonly HostPacingPolicy _pacing = new(options, clock);
 
     /// <summary>Gets the answers the fetch reads and writes: the host's, its route's or the fetch's own.</summary>
     internal RobotsAnswers AnswersFor(RunningFetch fetch, FetchHostState state)
@@ -52,7 +52,7 @@ internal sealed class RobotsTxtService(
         if (answer.Status >= 500)
         {
             TimeSpan asked = state.RetryAfterUntil - now ?? TimeSpan.Zero;
-            TimeSpan delay = pacing.Pause(state, FetchOutcomeType.HttpError, null, WaitRules.Longer(TimeSpan.FromMinutes(5), asked));
+            TimeSpan delay = _pacing.Pause(state, FetchOutcomeType.HttpError, null, WaitRules.Longer(TimeSpan.FromMinutes(5), asked));
             return SyntheticResponseFactory.Create(fetch.Request, FetchOutcomeType.HttpError, HttpStatusCode.ServiceUnavailable,
                 FetchTexts.RobotsUnavailable.ToText(), delay);
         }
@@ -86,15 +86,15 @@ internal sealed class RobotsTxtService(
             throw new FetchTransportUnavailableException("The configured route does not allow this origin.");
 
         int redirects = followed?.RedirectsTo == target ? followed.Redirects : 0;
-        using var message = client.CreateMessage(target, route, HttpMethod.Get, null, null);
+        using var message = _client.CreateMessage(target, route, HttpMethod.Get, null, null);
         message.Options.Set(SourceFetchMetadata.RobotsKey, true);
-        using var response = await client.SendAsync(message, target, route, HttpMethod.Get, null, fetch.Counters, cancellationToken);
+        using var response = await _client.SendAsync(message, target, route, HttpMethod.Get, null, fetch.Counters, cancellationToken);
         int status = (int)response.StatusCode;
         TimeSpan? retryAfter = response.RetryAfter(clock.UtcNow);
 
         // Whatever robots.txt answers, the wait it asks for holds back the next request.
         if (retryAfter is { } asked)
-            pacing.HoldBack(state, asked, fetch.Counters);
+            _pacing.HoldBack(state, asked, fetch.Counters);
 
         if (DestinationRules.ShouldFollowRedirect(response))
         {
@@ -117,14 +117,14 @@ internal sealed class RobotsTxtService(
         if (verdict is not null && HostPauseRules.ShouldPauseHost(verdict.OutcomeType, status, verdict.RetryAfter)
             && (verdict.OutcomeType != FetchOutcomeType.Blocked || status is not (401 or 403)))
         {
-            TimeSpan wait = pacing.Pause(state, verdict.OutcomeType, verdict.Type, verdict.RetryAfter);
+            TimeSpan wait = _pacing.Pause(state, verdict.OutcomeType, verdict.Type, verdict.RetryAfter);
             return SyntheticResponseFactory.Create(fetch.Request, verdict.OutcomeType, response.StatusCode, FetchTexts.RobotsRefused.ToText(), wait, verdict.Type);
         }
 
         robots[origin] = new(status, status is 401 or 403 ? "User-agent: *\nDisallow: /"
             : status is >= 400 and < 500 ? string.Empty : response.DecodeText(body), clock.UtcNow, null, redirects);
         if (status is 401 or 403)
-            pacing.Pause(state, FetchOutcomeType.RobotsDisallowed, null, retryAfter);
+            _pacing.Pause(state, FetchOutcomeType.RobotsDisallowed, null, retryAfter);
 
         return null;
     }

@@ -8,10 +8,10 @@ namespace Scfd.Tests.Integration.ContentPackages;
 /// <summary>Counts the uploads of a Files store and fails them when a test says so.</summary>
 internal sealed class ScriptedFileUploads(IFileUploadsBroker inner) : IFileUploadsBroker
 {
-    private int uploads;
+    private int _uploads;
 
     /// <summary>Gets how many uploads the sync attempted.</summary>
-    internal int Uploads => Volatile.Read(ref uploads);
+    internal int Uploads => Volatile.Read(ref _uploads);
 
     /// <summary>Gets or sets the error every upload fails with; null leaves the store to answer.</summary>
     internal AppError? Failure { get; set; }
@@ -28,7 +28,7 @@ internal sealed class ScriptedFileUploads(IFileUploadsBroker inner) : IFileUploa
         UploadSpec spec,
         CancellationToken cancellationToken = default)
     {
-        Interlocked.Increment(ref uploads);
+        Interlocked.Increment(ref _uploads);
         Called?.Invoke();
         if (IsSilent)
             await Task.Delay(Timeout.Infinite, cancellationToken);

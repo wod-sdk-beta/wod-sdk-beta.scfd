@@ -6,16 +6,16 @@ public sealed class InMemorySourceCollectionCheckpointRepository : ISourceCollec
     /// <summary>Holds the maximum number of retained checkpoints.</summary>
     public const int MaximumEntries = 65536;
 
-    private readonly Lock gate = new();
-    private readonly Dictionary<(string Pipeline, string ExternalKey), string> hashes = [];
-    private readonly Queue<(string Pipeline, string ExternalKey)> order = new();
+    private readonly Lock _gate = new();
+    private readonly Dictionary<(string Pipeline, string ExternalKey), string> _hashes = [];
+    private readonly Queue<(string Pipeline, string ExternalKey)> _order = new();
 
     /// <inheritdoc />
     public Task<bool> HasAsync(SourceCollectionCheckpoint checkpoint, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
-        lock (gate)
-            return Task.FromResult(hashes.TryGetValue((checkpoint.Pipeline, checkpoint.ExternalKey), out var hash)
+        lock (_gate)
+            return Task.FromResult(_hashes.TryGetValue((checkpoint.Pipeline, checkpoint.ExternalKey), out var hash)
                 && string.Equals(hash, checkpoint.SummaryHash, StringComparison.Ordinal));
     }
 
@@ -24,15 +24,15 @@ public sealed class InMemorySourceCollectionCheckpointRepository : ISourceCollec
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
         var key = (checkpoint.Pipeline, checkpoint.ExternalKey);
-        lock (gate)
+        lock (_gate)
         {
-            if (!hashes.ContainsKey(key))
+            if (!_hashes.ContainsKey(key))
             {
-                order.Enqueue(key);
-                while (order.Count > MaximumEntries)
-                    hashes.Remove(order.Dequeue());
+                _order.Enqueue(key);
+                while (_order.Count > MaximumEntries)
+                    _hashes.Remove(_order.Dequeue());
             }
-            hashes[key] = checkpoint.SummaryHash;
+            _hashes[key] = checkpoint.SummaryHash;
         }
 
         return Task.CompletedTask;

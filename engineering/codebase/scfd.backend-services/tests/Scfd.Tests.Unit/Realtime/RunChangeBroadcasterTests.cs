@@ -44,13 +44,13 @@ public sealed class RunChangeBroadcasterTests
     /// <summary>Fails its first subscription; the next sends one change once the clients were told to reload.</summary>
     private sealed class FailingOnceFeed(RunChange change, Task resynced) : IRunChangeFeed
     {
-        private int subscriptions;
+        private int _subscriptions;
 
-        internal int Subscriptions => subscriptions;
+        internal int Subscriptions => _subscriptions;
 
         public async IAsyncEnumerable<RunChange> SubscribeAsync([EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            if (Interlocked.Increment(ref subscriptions) == 1)
+            if (Interlocked.Increment(ref _subscriptions) == 1)
                 throw new InvalidOperationException("The feed broke.");
 
             await resynced.WaitAsync(cancellationToken);
@@ -62,11 +62,11 @@ public sealed class RunChangeBroadcasterTests
     /// <summary>A hub that records what every client is sent; the broadcaster addresses no one else.</summary>
     private sealed class RecordingHub : IHubContext<ScfdHub, IScfdHubClient>, IHubClients<IScfdHubClient>, IScfdHubClient
     {
-        private readonly System.Collections.Concurrent.ConcurrentQueue<string> sent = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _sent = new();
 
         internal TaskCompletionSource Resynced { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        internal IReadOnlyCollection<string> Sent => sent;
+        internal IReadOnlyCollection<string> Sent => _sent;
 
         IHubClients<IScfdHubClient> IHubContext<ScfdHub, IScfdHubClient>.Clients => this;
 
@@ -76,13 +76,13 @@ public sealed class RunChangeBroadcasterTests
 
         public Task RunChanged(RunChangedMessage message)
         {
-            sent.Enqueue(message.RunId.ToString());
+            _sent.Enqueue(message.RunId.ToString());
             return Task.CompletedTask;
         }
 
         public Task RunsResync()
         {
-            sent.Enqueue("resync");
+            _sent.Enqueue("resync");
             Resynced.TrySetResult();
             return Task.CompletedTask;
         }

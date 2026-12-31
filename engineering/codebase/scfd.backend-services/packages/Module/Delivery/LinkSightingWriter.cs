@@ -18,7 +18,7 @@ internal sealed class LinkSightingWriter(
     ILogger<LinkSightingWriter> logger,
     IUtcClock clock)
 {
-    private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
+    private readonly DeliveryPostFilters _postFilters = new(filters, logger, clock);
 
     /// <summary>Records the known links among the details a results page lists for the run's pipeline.</summary>
     internal async Task RecordListedAsync(
@@ -75,7 +75,7 @@ internal sealed class LinkSightingWriter(
             var byPost = chunk.ToDictionary(group => group.Key, group => group.ToList());
             foreach (var post in await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, [.. byPost.Keys], ct))
                 await DeliveryEventWriter.AppendFoundAsync(connection, transaction, post, [.. byPost[post.Id].Select(pair => pair.PipelineId).Distinct()],
-                    runId, byPost[post.Id][0].LinkId, now, postFilters, ct);
+                    runId, byPost[post.Id][0].LinkId, now, _postFilters, ct);
         }
     }
 }

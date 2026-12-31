@@ -297,13 +297,13 @@ public sealed class PostDuplicateLookupTests
     /// <summary>Counts the candidate lookups one database ran, from Npgsql's own trace of its commands.</summary>
     private sealed class CandidateLookups : IDisposable
     {
-        private readonly ConcurrentQueue<string> commands = [];
-        private readonly ActivityListener listener;
+        private readonly ConcurrentQueue<string> _commands = [];
+        private readonly ActivityListener _listener;
 
         internal CandidateLookups(string connectionString)
         {
             string database = new NpgsqlConnectionStringBuilder(connectionString).Database!;
-            listener = new ActivityListener
+            _listener = new ActivityListener
             {
                 ShouldListenTo = source => source.Name == "Npgsql",
                 Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
@@ -311,14 +311,14 @@ public sealed class PostDuplicateLookupTests
                 {
                     var tags = activity.TagObjects.Select(tag => tag.Value?.ToString() ?? string.Empty).ToList();
                     if (tags.Contains(database) && tags.FirstOrDefault(tag => tag.Contains("WITH incoming AS", StringComparison.Ordinal)) is { } sql)
-                        commands.Enqueue(sql);
+                        _commands.Enqueue(sql);
                 },
             };
-            ActivitySource.AddActivityListener(listener);
+            ActivitySource.AddActivityListener(_listener);
         }
 
-        internal int Count => commands.Count;
+        internal int Count => _commands.Count;
 
-        public void Dispose() => listener.Dispose();
+        public void Dispose() => _listener.Dispose();
     }
 }

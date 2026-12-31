@@ -16,12 +16,12 @@ public sealed class KestrelApiFixture : IAsyncLifetime
     /// <summary>Gets the API host listening on a free local port.</summary>
     public WebApiTestHost<Program> Host { get; private set; } = null!;
 
-    private TestDatabase database = null!;
+    private TestDatabase _database = null!;
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = await ScfdTestDatabase.CreateMigratedAsync("size_limits");
-        Host = ScfdApiFixture.CreateHost(database);
+        _database = await ScfdTestDatabase.CreateMigratedAsync("size_limits");
+        Host = ScfdApiFixture.CreateHost(_database);
         Host.UseKestrel(0);
         Host.StartServer();
     }
@@ -29,7 +29,7 @@ public sealed class KestrelApiFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Host.DisposeAsync();
-        await database.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }
 

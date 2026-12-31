@@ -232,35 +232,35 @@ public sealed class FetchWireTests
     /// <summary>Answers each request of a keep-alive connection with the bytes the script gives for its path.</summary>
     private sealed class WireServer : IAsyncDisposable
     {
-        private readonly TcpListener listener = new(IPAddress.Loopback, 0);
-        private readonly CancellationTokenSource stop = new();
-        private readonly Func<string, byte[]> respond;
-        private readonly Task accepting;
-        private readonly TaskCompletionSource disconnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int connections;
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Func<string, byte[]> _respond;
+        private readonly Task _accepting;
+        private readonly TaskCompletionSource _disconnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _connections;
 
         internal WireServer(Func<string, byte[]> respond)
         {
-            this.respond = respond;
-            listener.Start();
-            accepting = Task.Run(AcceptAsync);
+            _respond = respond;
+            _listener.Start();
+            _accepting = Task.Run(AcceptAsync);
         }
 
         /// <summary>Gets whether the server drops the connection once it wrote a reply.</summary>
         internal bool IsClosedAfterReply { get; init; }
-        internal int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
-        internal int Connections => Volatile.Read(ref connections);
-        internal Task Disconnected => disconnected.Task;
+        internal int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+        internal int Connections => Volatile.Read(ref _connections);
+        internal Task Disconnected => _disconnected.Task;
         internal ConcurrentQueue<(string Path, string? AcceptEncoding)> Requests { get; } = [];
 
         private async Task AcceptAsync()
         {
             try
             {
-                while (!stop.IsCancellationRequested)
+                while (!_stop.IsCancellationRequested)
                 {
-                    TcpClient connection = await listener.AcceptTcpClientAsync(stop.Token);
-                    Interlocked.Increment(ref connections);
+                    TcpClient connection = await _listener.AcceptTcpClientAsync(_stop.Token);
+                    Interlocked.Increment(ref _connections);
                     _ = Task.Run(() => ServeAsync(connection));
                 }
             }
@@ -278,13 +278,13 @@ public sealed class FetchWireTests
                     NetworkStream stream = connection.GetStream();
                     var head = new List<byte>();
                     byte[] chunk = new byte[4096];
-                    while (!stop.IsCancellationRequested)
+                    while (!_stop.IsCancellationRequested)
                     {
-                        int read = await stream.ReadAsync(chunk, stop.Token);
+                        int read = await stream.ReadAsync(chunk, _stop.Token);
 
                         if (read == 0)
                         {
-                            disconnected.TrySetResult();
+                            _disconnected.TrySetResult();
                             return;
                         }
 
@@ -297,7 +297,7 @@ public sealed class FetchWireTests
                             string path = lines[0].Split(' ')[1];
                             string? accept = lines.Skip(1).Select(line => line.Split(": ", 2)).FirstOrDefault(pair => pair[0].Equals("Accept-Encoding", StringComparison.OrdinalIgnoreCase))?[1];
                             Requests.Enqueue((path, accept));
-                            await stream.WriteAsync(respond(path), stop.Token);
+                            await stream.WriteAsync(_respond(path), _stop.Token);
                             if (IsClosedAfterReply)
                                 return;
                             text = text[(end + 4)..];
@@ -314,10 +314,10 @@ public sealed class FetchWireTests
 
         public async ValueTask DisposeAsync()
         {
-            await stop.CancelAsync();
-            listener.Stop();
-            await accepting;
-            stop.Dispose();
+            await _stop.CancelAsync();
+            _listener.Stop();
+            await _accepting;
+            _stop.Dispose();
         }
     }
 }

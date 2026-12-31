@@ -18,23 +18,23 @@ namespace Scfd.Tests.Conformance.Delivery;
 /// <summary>Runs the shared verdict rules over the PostgreSQL module.</summary>
 public sealed class ModuleDeliveryVerdictConformanceTests(PostModuleFixture fixture) : DeliveryVerdictConformance, IClassFixture<PostModuleFixture>, IDisposable
 {
-    private readonly AsyncServiceScope scope = fixture.Services.CreateAsyncScope();
-    protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
-    protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
-    protected override IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+    private readonly AsyncServiceScope _scope = fixture.Services.CreateAsyncScope();
+    protected override IRegistrationBroker Registry => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(_scope.ServiceProvider);
+    protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
+    protected override IDeliveryBroker Delivery => _scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task<Guid> AddRunAsync(
         Guid contentSourceId,
         Guid pipelineId,
         WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
-    public void Dispose() => scope.Dispose();
+    public void Dispose() => _scope.Dispose();
 }
 
 /// <summary>Runs the same rules through the HTTP client and operator-authorized service routes.</summary>
 public sealed class ClientDeliveryVerdictConformanceTests(PostClientFixture fixture) : DeliveryVerdictConformance, IClassFixture<PostClientFixture>, IDisposable
 {
-    private ServiceProvider? subscriber;
+    private ServiceProvider? _subscriber;
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
@@ -47,11 +47,11 @@ public sealed class ClientDeliveryVerdictConformanceTests(PostClientFixture fixt
     protected override async Task<IDeliveryBroker> SubscriberAsync(Guid tenantId)
     {
         var issued = await Registry.IssueApiKeyAsync(tenantId, new ApiKeyIssue { Name = "reader", Scopes = [ScfdScopeConstants.EventsRead] });
-        subscriber = fixture.BuildClient(issued.Should().BeOfType<Result<IssuedApiKeyModel>.Success>().Subject.Value.Secret);
+        _subscriber = fixture.BuildClient(issued.Should().BeOfType<Result<IssuedApiKeyModel>.Success>().Subject.Value.Secret);
 
-        return subscriber.GetRequiredService<IDeliveryBroker>();
+        return _subscriber.GetRequiredService<IDeliveryBroker>();
     }
-    public void Dispose() => subscriber?.Dispose();
+    public void Dispose() => _subscriber?.Dispose();
 }
 
 /// <summary>Runs the same rules over the test kit's in-memory consumer fakes.</summary>

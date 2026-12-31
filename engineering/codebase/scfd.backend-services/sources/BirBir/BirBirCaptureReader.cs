@@ -18,10 +18,10 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
 {
     private const string ParserVersion = "birbir-html@1";
     private const string Site = "BirBir";
-    private static TimeZoneInfo? tashkent;
+    private static TimeZoneInfo? _tashkent;
 
     // Loaded at first need: a host without zone data then fails only on a date that needs it, naming the zone.
-    private static TimeZoneInfo Tashkent => tashkent ??= TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
+    private static TimeZoneInfo Tashkent => _tashkent ??= TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
 
     /// <inheritdoc />
     public string Key => "birbir-uz";

@@ -10,25 +10,25 @@ namespace Scfd.Tests.Conformance.Runs;
 
 public sealed class ModuleRunConformanceTests : RunBrokerConformance, IClassFixture<RunModuleFixture>, IDisposable
 {
-    private readonly RunModuleFixture fixture;
-    private readonly AsyncServiceScope scope;
+    private readonly RunModuleFixture _fixture;
+    private readonly AsyncServiceScope _scope;
 
     public ModuleRunConformanceTests(RunModuleFixture fixture)
     {
-        this.fixture = fixture;
-        scope = fixture.Services.CreateAsyncScope();
+        _fixture = fixture;
+        _scope = fixture.Services.CreateAsyncScope();
     }
 
-    protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
-    protected override IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();
-    protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
+    protected override IRegistrationBroker Registry => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(_scope.ServiceProvider);
+    protected override IRunBroker Runs => _scope.ServiceProvider.GetRequiredService<IRunBroker>();
+    protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(_fixture.ConnectionString, runs);
     protected override Task SeedAttemptsAsync(Guid runId, IReadOnlyList<RunAttemptModel> attempts) =>
-        RunSeedWriter.WriteAttemptsAsync(fixture.ConnectionString, runId, attempts);
-    protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => fixture.Services.SetContentSourceEligible(contentSourceId, isLoaded);
+        RunSeedWriter.WriteAttemptsAsync(_fixture.ConnectionString, runId, attempts);
+    protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => _fixture.Services.SetContentSourceEligible(contentSourceId, isLoaded);
     protected override Task SeedHostPauseAsync(string hostKey, DateTimeOffset until) =>
-        HostPause.WriteWholeHostAsync(fixture.ConnectionString, hostKey, until);
-    public void Dispose() => scope.Dispose();
+        HostPause.WriteWholeHostAsync(_fixture.ConnectionString, hostKey, until);
+    public void Dispose() => _scope.Dispose();
 }
 
 public sealed class ClientRunConformanceTests(RunClientFixture fixture) : RunBrokerConformance, IClassFixture<RunClientFixture>
@@ -47,11 +47,11 @@ public sealed class ClientRunConformanceTests(RunClientFixture fixture) : RunBro
 
 public sealed class FakeRunConformanceTests : RunBrokerConformance
 {
-    private readonly FakeRegistrationBroker registry = new(SystemUtcClock.Instance);
-    private FakeRunBroker? runs;
-    protected override IRegistrationBroker Registry => registry;
-    protected override IContentSourceDeclarer Declarer => registry;
-    protected override IRunBroker Runs => runs ??= new FakeRunBroker(registry, SystemUtcClock.Instance);
+    private readonly FakeRegistrationBroker _registry = new(SystemUtcClock.Instance);
+    private FakeRunBroker? _runs;
+    protected override IRegistrationBroker Registry => _registry;
+    protected override IContentSourceDeclarer Declarer => _registry;
+    protected override IRunBroker Runs => _runs ??= new FakeRunBroker(_registry, SystemUtcClock.Instance);
 
     protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs)
     {
@@ -65,7 +65,7 @@ public sealed class FakeRunConformanceTests : RunBrokerConformance
         return Task.CompletedTask;
     }
 
-    protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => registry.SetLoaded(contentSourceId, isLoaded);
+    protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => _registry.SetLoaded(contentSourceId, isLoaded);
     protected override Task SeedHostPauseAsync(string hostKey, DateTimeOffset until)
     {
         ((FakeRunBroker)Runs).SeedHostPause(hostKey, until);

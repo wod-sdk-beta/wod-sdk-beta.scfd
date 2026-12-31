@@ -68,8 +68,8 @@ internal static class ScfdHttp
 /// <summary>Holds the credential <c>AddScfdClient</c> chose and the broker clients registered before it.</summary>
 internal sealed class ScfdClientRegistration
 {
-    private readonly List<IHttpClientBuilder> waiting = [];
-    private bool? isUsingIdentity;
+    private readonly List<IHttpClientBuilder> _waiting = [];
+    private bool? _isUsingIdentity;
 
     /// <summary>Returns the collection's one registration, adding it on the first call.</summary>
     /// <param name="services">The consuming host's service collection.</param>
@@ -88,9 +88,9 @@ internal sealed class ScfdClientRegistration
     /// <param name="broker">The broker's HTTP client builder.</param>
     internal void Add(IHttpClientBuilder broker)
     {
-        if (isUsingIdentity is null)
-            waiting.Add(broker);
-        else if (isUsingIdentity is true)
+        if (_isUsingIdentity is null)
+            _waiting.Add(broker);
+        else if (_isUsingIdentity is true)
             broker.WithToken(Options.DefaultName);
     }
 
@@ -98,9 +98,9 @@ internal sealed class ScfdClientRegistration
     /// <param name="identity">Whether the client takes client-credentials tokens.</param>
     internal void Choose(bool identity)
     {
-        isUsingIdentity = identity;
+        _isUsingIdentity = identity;
         if (identity)
-            waiting.ForEach(broker => broker.WithToken(Options.DefaultName));
-        waiting.Clear();
+            _waiting.ForEach(broker => broker.WithToken(Options.DefaultName));
+        _waiting.Clear();
     }
 }

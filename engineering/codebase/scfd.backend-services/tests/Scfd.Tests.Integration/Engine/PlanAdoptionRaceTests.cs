@@ -20,7 +20,7 @@ public sealed class PlanAdoptionRaceTests
 {
     private static readonly TimeSpan OperatorsCadence = TimeSpan.FromMinutes(45);
 
-    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
     [Theory]
     [InlineData("a stage", true)]
@@ -32,8 +32,8 @@ public sealed class PlanAdoptionRaceTests
     public async Task Adoption_ShouldKeepTheOperatorsWrite_WhenBothReachTheSectionAtOnce(string written, bool isOperatorFirst)
     {
         await using var database = await SyncHost.CreateDatabaseAsync();
-        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
-        await using var running = await SyncHost.StartAsync(database, olx: false, afisha: false, clock, files, services => Load(services));
+        var files = new InMemoryFiles(new FakeFilesOptions(), _clock);
+        await using var running = await SyncHost.StartAsync(database, olx: false, afisha: false, _clock, files, services => Load(services));
         var sourceId = (await running.SyncedAsync()).AcceptedContentSourceIds.Single();
         var source = await ReadAsync(running, registry => registry.GetContentSourceAsync(sourceId));
         var section = new PipelineDeclaration
@@ -43,7 +43,7 @@ public sealed class PlanAdoptionRaceTests
         };
         bool isNew = written == "a new section";
         var stored = isNew ? null : await ReadAsync(running, registry => registry.DeclarePipelineAsync(section));
-        await using var starting = await SyncHost.StartAsync(database, olx: false, afisha: false, clock, files,
+        await using var starting = await SyncHost.StartAsync(database, olx: false, afisha: false, _clock, files,
             services => Load(services, PlanSamples.Plan(PlanSamples.Stalls)));
         // A sync takes the scheduler lock and then the posts lock; a new section takes the second one alone.
         await using var rival = new NpgsqlConnection(database.ConnectionString);
@@ -98,7 +98,7 @@ public sealed class PlanAdoptionRaceTests
     private void Load(IServiceCollection services, params PipelinePlanDeclaration[] plans)
     {
         PlanSamples.Load(services, plans);
-        EngineHost.AddOfflineEngine(services, new EngineHost.FixtureFetcher(clock));
+        EngineHost.AddOfflineEngine(services, new EngineHost.FixtureFetcher(_clock));
     }
 
     private static AppError? ErrorOf<T>(Result<T> result) where T : notnull => result is Result<T>.Failure { Error: var error } ? error : null;

@@ -10,7 +10,7 @@ public sealed class SalomUyCaptureReaderTests
 {
     private const string Catalog = SalomUySourceAdapter.SaleCatalog;
     private const string Listing = "https://ikkilamchi.salomuy.uz/ru/prodazha/kvartira/1001";
-    private readonly SalomUyCaptureReader reader = new();
+    private readonly SalomUyCaptureReader _reader = new();
 
     [Fact]
     public async Task Catalog_ShouldOnlyFollowTheNextPageOfTheSameApartmentSearch()
@@ -30,7 +30,7 @@ public sealed class SalomUyCaptureReaderTests
             <a href="{{{Catalog}}}?page=2">Next</a>
             """;
 
-        var result = (await reader.ReadAsync(Page(Catalog, html))).ValueOrThrow();
+        var result = (await _reader.ReadAsync(Page(Catalog, html))).ValueOrThrow();
 
         result.Discovered.Select(item => item.Url).Should().Equal(Listing, Catalog + "?page=2");
         result.Discovered[0].ExternalKey.Should().Be("1001");
@@ -41,7 +41,7 @@ public sealed class SalomUyCaptureReaderTests
     [Fact]
     public async Task Listing_ShouldRetainTheOriginalUrlAndTheFullOrderedGallery()
     {
-        var result = (await reader.ReadAsync(Page(Listing, Detail))).ValueOrThrow();
+        var result = (await _reader.ReadAsync(Page(Listing, Detail))).ValueOrThrow();
         var capture = result.Captures.Should().ContainSingle().Which;
         var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
 
@@ -69,9 +69,9 @@ public sealed class SalomUyCaptureReaderTests
         var wrongPage = Page(Catalog + "?page=2", $"<link rel='canonical' href='{Catalog}'>");
         var outsideTashkent = Page(Listing, Detail.Replace("Ташкент, Мирабадский район", "Самарканд, Сиабский район", StringComparison.Ordinal));
 
-        (await reader.ReadAsync(challenge)).Should().BeOfType<Result<CaptureReadResult>.Failure>();
-        (await reader.ReadAsync(wrongPage)).Should().BeOfType<Result<CaptureReadResult>.Failure>();
-        (await reader.ReadAsync(outsideTashkent)).Should().BeOfType<Result<CaptureReadResult>.Failure>();
+        (await _reader.ReadAsync(challenge)).Should().BeOfType<Result<CaptureReadResult>.Failure>();
+        (await _reader.ReadAsync(wrongPage)).Should().BeOfType<Result<CaptureReadResult>.Failure>();
+        (await _reader.ReadAsync(outsideTashkent)).Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
 
     private static FetchedDocument Page(string url, string html) => new()

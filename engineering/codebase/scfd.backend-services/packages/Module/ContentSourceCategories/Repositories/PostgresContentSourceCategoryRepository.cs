@@ -79,7 +79,7 @@ internal sealed class PostgresContentSourceCategoryRepository(
         ORDER BY i.position
         """;
 
-    private readonly Dictionary<Type, ContentSourceKey> sources = context.Model.FindEntityType(typeof(ContentSourceCategoryEntity))?
+    private readonly Dictionary<Type, ContentSourceKey> _sources = context.Model.FindEntityType(typeof(ContentSourceCategoryEntity))?
         .GetDerivedTypes().ToDictionary(type => type.ClrType, type => (ContentSourceKey)type.GetDiscriminatorValue()!) ?? [];
 
     /// <inheritdoc />
@@ -88,13 +88,13 @@ internal sealed class PostgresContentSourceCategoryRepository(
     /// <inheritdoc />
     protected override string KeyPropertyName => nameof(ContentSourceCategoryEntity.ExternalKey);
 
-    protected override bool IsMapped => sources.Count > 0;
+    protected override bool IsMapped => _sources.Count > 0;
 
     protected override IQueryable<ContentSourceCategoryEntity> Rows
     {
         get
         {
-            ContentSourceKey[] keys = [.. sources.Values];
+            ContentSourceKey[] keys = [.. _sources.Values];
             return base.Rows.Where(row => keys.Contains(row.ContentSourceKey));
         }
     }
@@ -102,7 +102,7 @@ internal sealed class PostgresContentSourceCategoryRepository(
     /// <inheritdoc />
     protected override FieldError? RowError(ContentSourceCategoryEntity row)
     {
-        return sources.TryGetValue(row.GetType(), out var source) && source == row.ContentSourceKey
+        return _sources.TryGetValue(row.GetType(), out var source) && source == row.ContentSourceKey
             ? null
             : ContentSourceCategoryErrors.UnmappedCategory();
     }

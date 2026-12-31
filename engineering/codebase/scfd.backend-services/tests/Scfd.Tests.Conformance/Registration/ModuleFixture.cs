@@ -18,15 +18,15 @@ public sealed class ModuleFixture : IAsyncLifetime
     public ServiceProvider Services { get; private set; } = null!;
 
     /// <summary>Gets the database's connection string, for what only a scheduler writes.</summary>
-    public string ConnectionString => database;
+    public string ConnectionString => _database;
 
-    private TestDatabase database = null!;
+    private TestDatabase _database = null!;
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = await ScfdTestDatabase.CreateMigratedAsync("conformance_module");
+        _database = await ScfdTestDatabase.CreateMigratedAsync("conformance_module");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
-        services.AddScfd().Configure(options => options.ConnectionString = database);
+        services.AddScfd().Configure(options => options.ConnectionString = _database);
         services.AddFakeFiles();
         services.BindGenericReaders(ContentSourceReadMethod.Sitemap);
         Services = services.BuildServiceProvider(validateScopes: true);
@@ -36,6 +36,6 @@ public sealed class ModuleFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Services.DisposeAsync();
-        await database.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }

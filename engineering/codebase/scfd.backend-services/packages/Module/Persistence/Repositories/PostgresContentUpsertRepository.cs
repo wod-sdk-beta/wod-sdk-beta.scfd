@@ -34,9 +34,9 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
     where TEntity : class, IEntityWithId<Guid>
     where TKey : notnull
 {
-    private readonly ScfdDbContext store = context;
+    private readonly ScfdDbContext _context = context;
 
-    private readonly IValidator<TEntity> rowValidator = validator;
+    private readonly IValidator<TEntity> _validator = validator;
 
     /// <summary>Gets the name of the repository's table.</summary>
     protected abstract string TableName { get; }
@@ -57,7 +57,7 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
 
         var started = clock.GetTimestamp();
         var (validIndices, rejections) = UpsertRangeValidator.Validate<TEntity, Guid, TKey>(
-            entities, rowValidator, KeyOf, KeyPropertyName, RowError, options, cancellationToken);
+            entities, _validator, KeyOf, KeyPropertyName, RowError, options, cancellationToken);
         if (rejections.Count > 0 && options.ValidationProcessingMethod == RangeProcessingMethod.Atomic)
             return UpsertRangeResultFactory.Fail<Guid>(entities.Count, rejections);
 
@@ -66,7 +66,7 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
         if (validIndices.Count > 0)
         {
             TEntity[] rows = [.. validIndices.Select(index => entities[index])];
-            isProvisional = store.Database.CurrentTransaction is not null;
+            isProvisional = _context.Database.CurrentTransaction is not null;
             (outcomes, var failures) = await WriteAsync(rows, validIndices, cancellationToken);
             if (failures.Count > 0)
                 return UpsertRangeResultFactory.Fail<Guid>(entities.Count, InInputOrder(rejections, failures));
@@ -166,10 +166,10 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
 
     private void RequireNoPendingChanges()
     {
-        if (!store.ChangeTracker.AutoDetectChangesEnabled)
-            store.ChangeTracker.DetectChanges();
+        if (!_context.ChangeTracker.AutoDetectChangesEnabled)
+            _context.ChangeTracker.DetectChanges();
 
-        if (store.ChangeTracker.HasChanges())
+        if (_context.ChangeTracker.HasChanges())
             throw new InvalidOperationException("Save pending changes before upserting content rows.");
     }
 
@@ -177,7 +177,7 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
     private void RequireUntracked(TEntity[] rows)
     {
         var keys = rows.Select(KeyOf).ToHashSet();
-        if (store.ChangeTracker.Entries<TEntity>().Any(entry => keys.Contains(KeyOf(entry.Entity))))
+        if (_context.ChangeTracker.Entries<TEntity>().Any(entry => keys.Contains(KeyOf(entry.Entity))))
             throw new InvalidOperationException("Upsert content rows from a scope that tracks none of them.");
     }
 
@@ -189,10 +189,11 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
         RequireUntracked(rows);
 
         // READ COMMITTED gives the readback a snapshot of its own, after any concurrent writer committed.
-        var joined = store.Database.CurrentTransaction;
+        var joined = _context.Database.CurrentTransaction;
         await using var owned = joined is null
-            ? await store.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
+            ? await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             : null;
+
         try
         {
             var transaction = (NpgsqlTransaction)(joined ?? owned!).GetDbTransaction();

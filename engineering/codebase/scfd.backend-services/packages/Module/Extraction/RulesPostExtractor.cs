@@ -12,8 +12,8 @@ public sealed class RulesPostExtractor : IPostExtractor
 {
     private const int MaxAttributeDepth = 4;
 
-    private readonly ListingFieldMaps listingMaps;
-    private readonly ApplicationDeadlineMappers deadlineMappers;
+    private readonly ListingFieldMaps _listingMaps;
+    private readonly ApplicationDeadlineMappers _deadlineMappers;
 
     /// <summary>Initializes an extractor with no site rules: no listing projection and no application deadline.</summary>
     public RulesPostExtractor() : this(ListingFieldMaps.None, ApplicationDeadlineMappers.None)
@@ -27,8 +27,8 @@ public sealed class RulesPostExtractor : IPostExtractor
     {
         ArgumentNullException.ThrowIfNull(listingMaps);
         ArgumentNullException.ThrowIfNull(deadlineMappers);
-        this.listingMaps = listingMaps;
-        this.deadlineMappers = deadlineMappers;
+        _listingMaps = listingMaps;
+        _deadlineMappers = deadlineMappers;
     }
 
     /// <inheritdoc />
@@ -82,7 +82,7 @@ public sealed class RulesPostExtractor : IPostExtractor
             {
                 if (ExtractionRules.Date(ReaderSupport.String(schemaOrg, "startDate"), DateRoleType.Start) is { } start) dates.Add(start);
                 if (ExtractionRules.Date(ReaderSupport.String(schemaOrg, "endDate"), DateRoleType.End) is { } end) dates.Add(end);
-                if (deadlineMappers.Read(schemaOrg) is { } deadline) dates.Add(deadline);
+                if (_deadlineMappers.Read(schemaOrg) is { } deadline) dates.Add(deadline);
                 if (dates.Count > 0) fieldSources["dates"] = Deterministic(parser);
             }
             if (schemaOrg.TryGetProperty("location", out var place)) location = Location(place);
@@ -175,9 +175,9 @@ public sealed class RulesPostExtractor : IPostExtractor
                 .Distinct(StringComparer.Ordinal).ToArray(),
             Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@5", TiersRun = [ExtractionTierLevel.Deterministic, ExtractionTierLevel.Rules] },
         };
-        if (EventSchemaMapper.Map(envelope, deadlineMappers) is { } mapped) extras["event"] = mapped;
+        if (EventSchemaMapper.Map(envelope, _deadlineMappers) is { } mapped) extras["event"] = mapped;
 
-        return Task.FromResult(Result<PostEnvelope>.Ok(ListingSchemaMapper.WithProjection(envelope, listingMaps, capture.Url)));
+        return Task.FromResult(Result<PostEnvelope>.Ok(ListingSchemaMapper.WithProjection(envelope, _listingMaps, capture.Url)));
     }
 
     private static string? NullText(string? value, bool preserveLineBreaks = false)

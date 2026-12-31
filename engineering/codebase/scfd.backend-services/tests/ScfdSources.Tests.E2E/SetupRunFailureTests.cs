@@ -95,14 +95,14 @@ public sealed class SetupRunFailureTests
     /// <summary>Answers each start by its call number, from 1; a setup verb starts runs and nothing else.</summary>
     private sealed class ScriptedRunBroker(Func<int, Result<RunModel>> start) : IRunBroker
     {
-        private int calls;
+        private int _calls;
 
         /// <inheritdoc />
         Task<Result<RunModel>> IRunBroker.StartAsync(
             Guid pipelineId,
             WorkType kind,
             CancellationToken cancellationToken) =>
-            Task.FromResult(start(++calls));
+            Task.FromResult(start(++_calls));
 
         /// <inheritdoc />
         Task<Result<RunModel>> IRunBroker.GetAsync(Guid runId, CancellationToken cancellationToken) => throw new NotSupportedException();

@@ -12,7 +12,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Delivery.Validators;
 /// <seealso cref="SelectorContentSourcesValidator"/>
 internal sealed class SubscriptionSelectorValidator : AbstractValidator<SubscriptionSelector>
 {
-    private readonly SelectorDomainValidator domainValidator = new();
+    private readonly SelectorDomainValidator _domainValidator = new();
 
     /// <summary>Creates the validator.</summary>
     public SubscriptionSelectorValidator()
@@ -74,7 +74,7 @@ internal sealed class SubscriptionSelectorValidator : AbstractValidator<Subscrip
     private void ReportDomains(IReadOnlyList<SelectorDomain> domains, ValidationContext<SubscriptionSelector> context)
     {
         foreach (var (index, domain) in DistinctByKey(domains))
-            foreach (var failure in domainValidator.Validate(domain).Errors)
+            foreach (var failure in _domainValidator.Validate(domain).Errors)
             {
                 failure.PropertyName = $"{context.PropertyPath}[{index}].{failure.PropertyName}";
                 context.AddFailure(failure);

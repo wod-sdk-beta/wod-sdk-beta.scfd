@@ -13,7 +13,7 @@ public sealed class UyborCaptureReaderTests
 {
     private const string RentPage2 =
         "https://api.uybor.uz/api/v1/listings?operationType__eq=rent&category__eq=7&region__eq=13&limit=20&page=2";
-    private readonly UyborCaptureReader reader = new();
+    private readonly UyborCaptureReader _reader = new();
 
     [Fact]
     public async Task Read_ShouldCaptureEachItemOnceAndFollowTheNextPage_WhenMorePagesExist()
@@ -200,7 +200,7 @@ public sealed class UyborCaptureReaderTests
     [InlineData("<html></html>")]
     public async Task ReadAsync_ShouldFail_WhenResponseIsNotACatalogPage(string body)
     {
-        var result = await reader.ReadAsync(Document(UyborSourceAdapter.RentCatalog, body));
+        var result = await _reader.ReadAsync(Document(UyborSourceAdapter.RentCatalog, body));
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -210,7 +210,7 @@ public sealed class UyborCaptureReaderTests
     {
         var document = Document(RentPage2, Page(45, Item(301))) with { RequestUrl = new Uri(UyborSourceAdapter.RentCatalog) };
 
-        var result = await reader.ReadAsync(document);
+        var result = await _reader.ReadAsync(document);
 
         result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
@@ -230,7 +230,7 @@ public sealed class UyborCaptureReaderTests
     [InlineData("http://api.uybor.uz/api/v1/listings?operationType__eq=rent&category__eq=7&region__eq=13&limit=20&page=1", false)]
     public void IsAllowed_ShouldAllowOnlyTheTwoTashkentCatalogs(string url, bool allowed)
     {
-        reader.IsAllowed(new Uri(url)).Should().Be(allowed);
+        _reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public sealed class UyborCaptureReaderTests
 
     private async Task<CaptureReadResult> Read(string url, string body)
     {
-        var result = await reader.ReadAsync(Document(url, body));
+        var result = await _reader.ReadAsync(Document(url, body));
 
         return result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
     }
