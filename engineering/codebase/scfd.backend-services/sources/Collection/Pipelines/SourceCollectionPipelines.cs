@@ -35,6 +35,7 @@ internal sealed class SourceCollectionPipelines(
             return Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.NotFound($"No source collection pipeline is named {name}."));
 
         SourceCollectionPipelineOptions settings;
+
         try
         {
             settings = options.Get(name);

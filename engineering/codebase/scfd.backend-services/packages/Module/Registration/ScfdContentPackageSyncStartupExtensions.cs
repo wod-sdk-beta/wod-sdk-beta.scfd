@@ -23,6 +23,7 @@ public static class ScfdContentPackageSyncStartupExtensions
         var clock = scope.ServiceProvider.GetRequiredService<IUtcClock>();
         var started = clock.GetTimestamp();
         Result<ContentPackageSyncSummary> result;
+
         try
         {
             result = await scope.ServiceProvider.GetRequiredService<IContentPackageSyncService>().SyncAsync(ct);

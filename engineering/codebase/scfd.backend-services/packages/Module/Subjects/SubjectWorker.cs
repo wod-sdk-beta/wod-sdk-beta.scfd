@@ -63,6 +63,7 @@ internal sealed partial class SubjectWorker(
             return;
 
         _rolledOn = today;
+
         try
         {
             await using var scope = scopes.CreateAsyncScope();

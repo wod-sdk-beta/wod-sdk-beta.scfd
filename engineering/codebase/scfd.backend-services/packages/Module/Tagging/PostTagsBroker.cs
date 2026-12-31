@@ -136,6 +136,7 @@ internal sealed partial class PostTagsBroker(
         foreach (var claim in claims)
         {
             using var scope = logger.BeginClaimScope(claim);
+
             try
             {
                 // The rows before this one may have used up the batch's lease, and another worker may hold the row by now.

@@ -130,6 +130,7 @@ internal sealed class EngineWorld : IAsyncDisposable
     private async Task MakeAsync(Func<Task<string>> write)
     {
         string line;
+
         try
         {
             line = await write();

@@ -171,6 +171,7 @@ public sealed class TwoWorkerTests
         await using var second = host.NewProcess("second worker");
         ScfdWorker[] workers = [NewWorker(first), NewWorker(second)];
         await Task.WhenAll(workers.Select(worker => worker.StartAsync(CancellationToken.None)));
+
         try
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));

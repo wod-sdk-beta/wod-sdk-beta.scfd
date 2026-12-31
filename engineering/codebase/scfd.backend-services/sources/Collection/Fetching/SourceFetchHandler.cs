@@ -104,6 +104,7 @@ internal sealed class SourceFetchHandler(
                     return refusal;
 
                 var closing = await turns.LockAsync(fetch.Host);
+
                 try { return RefuseAtSignIn(request, closing.State, signIn); }
                 finally { await HostTurnService.ReleaseAsync(closing); }
             }

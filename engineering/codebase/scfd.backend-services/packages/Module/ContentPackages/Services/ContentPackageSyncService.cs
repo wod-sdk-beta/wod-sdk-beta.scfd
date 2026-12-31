@@ -117,6 +117,7 @@ internal sealed class ContentPackageSyncService(
 
         // Checked outside the try: a cancelled start commits nothing and leaves no commit outcome to reconcile.
         cancellationToken.ThrowIfCancellationRequested();
+
         try
         {
             await transaction.CommitAsync(cancellationToken);

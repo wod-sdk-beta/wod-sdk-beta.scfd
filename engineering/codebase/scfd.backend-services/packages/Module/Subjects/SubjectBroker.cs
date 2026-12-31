@@ -255,6 +255,7 @@ internal sealed partial class SubjectBroker(
         foreach (var claim in claims.OrderBy(claim => claim.QueuedAt).ThenBy(claim => claim.PostId))
         {
             using var scope = logger.BeginClaimScope(claim);
+
             try
             {
                 var advice = advisor is null ? null

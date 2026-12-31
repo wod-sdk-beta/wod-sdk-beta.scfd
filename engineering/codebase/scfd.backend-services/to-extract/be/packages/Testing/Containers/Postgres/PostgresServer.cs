@@ -35,6 +35,7 @@ public sealed class PostgresServer
         NpgsqlConnection.ClearPool(pooled);
         using var names = new NpgsqlCommandBuilder();
         var name = names.QuoteIdentifier(pooled.Database);
+
         try
         {
             await (await SharedAsync()).ExecuteAsync($"DROP DATABASE IF EXISTS {name} WITH (FORCE)");

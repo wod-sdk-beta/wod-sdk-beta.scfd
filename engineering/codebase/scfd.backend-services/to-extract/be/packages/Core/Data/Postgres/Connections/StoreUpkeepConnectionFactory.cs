@@ -19,6 +19,7 @@ public sealed class StoreUpkeepConnectionFactory(string connectionString) : IDbC
     public async ValueTask<DbConnection> CreateOpenAsync(CancellationToken cancellationToken = default)
     {
         var connection = Create();
+
         try
         {
             await connection.OpenAsync(cancellationToken);

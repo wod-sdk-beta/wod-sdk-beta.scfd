@@ -390,6 +390,7 @@ internal sealed class WorkCompletion(
     {
         await transaction.SaveAsync(CaptureSavepoint, ct);
         Exception refusal;
+
         try
         {
             Result<CaptureSaveResult> saved = await posts.SaveCaptureAsync(connection, transaction, source, item.ContentSourceId,

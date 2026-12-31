@@ -107,6 +107,7 @@ internal sealed partial class StepTrace(
     internal async Task PublishAsync()
     {
         isEndUnpublished = false;
+
         try
         {
             // A held lease's connection carries the write: a second one could wait for that host lock's own waiters.

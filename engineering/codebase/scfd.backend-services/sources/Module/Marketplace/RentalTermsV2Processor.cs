@@ -100,6 +100,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         using var patience = new CancellationTokenSource(services.GetRequiredService<IOptions<ScfdEngineOptions>>().Value.StepTimeout * MaxWaitShare,
             services.GetService<TimeProvider>() ?? TimeProvider.System);
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, patience.Token);
+
         try
         {
             held = guard is null ? null : await guard.ReserveAsync(RentalTermsDefinition.UseCase, waiting.Token);

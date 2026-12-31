@@ -161,6 +161,7 @@ public sealed class ExceptionMessageTests
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+
         try
         {
             await process.WaitForExitAsync(deadline.Token);

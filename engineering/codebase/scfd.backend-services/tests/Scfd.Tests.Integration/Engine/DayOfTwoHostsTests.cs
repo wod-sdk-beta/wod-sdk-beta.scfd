@@ -83,6 +83,7 @@ public sealed class DayOfTwoHostsTests
         var processes = Enumerable.Range(1, hosts).Select(number => host.NewProcess("host " + number)).ToList();
         var workers = processes.Select(NewWorker).ToList();
         await Task.WhenAll(workers.Select(worker => worker.StartAsync(CancellationToken.None)));
+
         try
         {
             for (int hour = 0; hour < Hours; hour++)

@@ -152,6 +152,7 @@ public sealed class ServiceClientExtensionsTests
             .ValidateOneCredential(options => options.ApiKey, options => options.Identity)
             .ValidateOAuth2Client(options => options.Identity);
         using var provider = services.BuildServiceProvider();
+
         try
         {
             _ = provider.GetRequiredService<IOptions<OrdersClientOptions>>().Value;

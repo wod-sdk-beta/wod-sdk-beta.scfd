@@ -16,6 +16,7 @@ public sealed class ProcessingModelsConfigurationTests
     public void ProcessingModels_ShouldRegister_WhenTheKeyIsInTheTargetSettingsFile(string file)
     {
         var root = Directory.CreateTempSubdirectory("scfd-processing-models-");
+
         try
         {
             File.WriteAllText(Path.Combine(root.FullName, file),

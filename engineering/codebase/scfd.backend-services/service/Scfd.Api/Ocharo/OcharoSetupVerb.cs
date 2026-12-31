@@ -82,6 +82,7 @@ public static class OcharoSetupVerb
 
         var runs = new List<object>();
         bool isEveryRunQueued = true;
+
         // Setup has written by now, so the report prints however the queueing ends.
         try
         {

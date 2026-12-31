@@ -112,6 +112,7 @@ public sealed class PostgresRangeWriter
         CancellationToken cancellationToken)
     {
         Dictionary<NpgsqlBatchCommand, AppError>? failures = null;
+
         try
         {
             await batch.ExecuteNonQueryAsync(cancellationToken);

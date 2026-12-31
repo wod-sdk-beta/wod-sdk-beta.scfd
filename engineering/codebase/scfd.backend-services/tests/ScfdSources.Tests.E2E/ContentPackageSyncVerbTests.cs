@@ -351,6 +351,7 @@ public sealed class ContentPackageSyncVerbTests
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
+
         try
         {
             return (await verb(host.Services, commandLine.Split(' '), output, error, CancellationToken.None), output.ToString(), null);

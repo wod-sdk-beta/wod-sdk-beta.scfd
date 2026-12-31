@@ -92,6 +92,7 @@ public static class AdvisoryLockExtensions
         cancellationToken.ThrowIfCancellationRequested();
 
         bool isHeld;
+
         try
         {
             await using var command = key.Command(connection, transaction: null, "pg_try_advisory_lock");

@@ -55,6 +55,7 @@ internal sealed class ContentPublisherSyncService(
         foreach (var spec in specs)
         {
             Result<Guid> logo;
+
             try
             {
                 logo = await ResolveLogoAsync(spec, cancellationToken);

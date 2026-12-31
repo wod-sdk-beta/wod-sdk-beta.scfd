@@ -77,6 +77,7 @@ public static class MarketplaceSetupVerb
 
         var runs = new List<object>();
         bool isEveryRunQueued = true;
+
         // Setup has written by now, a rotated key included, so the report prints however the queueing ends.
         try
         {
