@@ -2,6 +2,10 @@
 # The analyzer loads in every project (Directory.Build.props); WODDOC001 runs where RequireInheritdoc is true there, which
 # is every project but the test ones.
 [*.cs]
+# Indentation: Rider inserted a tab on a line break while neither key was set.
+indent_style = space
+indent_size = 4
+
 dotnet_diagnostic.WODDOC001.severity = error
 
 # Doc comment budget (comments-to-docs.md): each doc tag on one line of at most 120 characters, in every project; a build
@@ -33,8 +37,9 @@ dotnet_diagnostic.CA1727.severity = warning
 dotnet_diagnostic.CA1848.severity = warning
 dotnet_diagnostic.CA1873.severity = warning
 
-# Private field naming (developer, 2026-12-13): an instance field is _camelCase; a constant and a static readonly field stay
-# PascalCase. Rider and the IDE read these rules; the build does not enforce code style (no EnforceCodeStyleInBuild).
+# Private field names (naming.md § Private fields, developer, 2026-12-31): a private field is _camelCase, a constant and a
+# static readonly field PascalCase. A build fails on any other name, in every project (EnforceCodeStyleInBuild).
+dotnet_diagnostic.IDE1006.severity = error
 dotnet_naming_symbols.private_constants.applicable_kinds = field
 dotnet_naming_symbols.private_constants.applicable_accessibilities = private
 dotnet_naming_symbols.private_constants.required_modifiers = const
