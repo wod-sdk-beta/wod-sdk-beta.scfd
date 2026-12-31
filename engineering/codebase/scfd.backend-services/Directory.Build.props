@@ -151,8 +151,8 @@
   </ItemGroup>
 
   <!-- The staged analyzers load in every project but their own. WODDOC002 (.editorconfig) holds each doc tag to one line
-       of 120 characters, WODNAME001 refuses a folded type suffix and WODFMT001 parameters that do not go one per line,
-       everywhere; WODDOC001 runs where RequireInheritdoc is true above. -->
+       of 120 characters, WODNAME001 refuses a folded type suffix, WODNAME002 a read named 'List' and WODFMT001 parameters
+       that do not go one per line, everywhere; WODDOC001 runs where RequireInheritdoc is true above. -->
   <ItemGroup Condition="'$(DomainProjectFolder)' != 'to-extract/be/packages/Analyzers'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)to-extract/be/packages/Analyzers/WoD.Sdk.Beta.Be.Analyzers.ToExtract.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />

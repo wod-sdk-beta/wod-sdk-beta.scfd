@@ -12,6 +12,10 @@ dotnet_diagnostic.WODDOC002.severity = error
 # project. The names that did before the check are listed in SuffixFoldAllowed.txt, which only ever loses lines.
 dotnet_diagnostic.WODNAME001.severity = error
 
+# Read names (data.md § Shared rules): a read is named GetAll… or Get…, never List…, and a build fails on a request type
+# or a method that returns a task or a sequence under that name, in every project (developer, 2026-12-31).
+dotnet_diagnostic.WODNAME002.severity = error
+
 # Parameter layout (style.md § The signature): a declaration with more than 2 parameters puts each on its own line, one
 # with 2 or fewer may stand on one line, and a build fails on any other shape, in every project (developer, 2026-12-31).
 # The resharper keys give a Rider reformat the same layout.

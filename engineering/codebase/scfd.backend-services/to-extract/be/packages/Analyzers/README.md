@@ -9,6 +9,7 @@ their severity to error. The project takes the SDK's own Roslyn and nothing else
 | `WODDOC001` | a member that implements an interface member and does not carry `<inheritdoc />` | the severity, and the build property `RequireInheritdoc=true` with XML documentation generated |
 | `WODDOC002` | a doc tag over more than one line, or a `///` line over 120 characters | the severity |
 | `WODNAME001` | a type name that ends in a suffix whose role another suffix owns, such as `Store` for `Repository` | the severity |
+| `WODNAME002` | a request type or a read method named `List…`, where the name is `GetAll…` or `Get…` | the severity |
 | `WODFMT001` | declared parameters that are neither at most 2 on one line nor one per line | the severity |
 
 `RequireInheritdoc` is true in every project outside the `tests/` folders (`Directory.Build.props`).
@@ -17,6 +18,9 @@ their severity to error. The project takes the SDK's own Roslyn and nothing else
 - `WODDOC002` reads `///` lines only, not `/** */`; a line of four slashes or more is a plain comment
 - `WODFMT001` reads methods, constructors, local functions, delegates and primary constructors; it skips lambdas,
   anonymous methods, indexers, operators, calls and generated code
+- `WODNAME002` holds wod-ws `data.md` § Shared rules: it reads classes, structs and records ending in `Query`, `Command`
+  or `Request`, and methods named `List…` that return a task or a sequence; it skips overrides, interface implementations
+  (the interface's own member is reported), local functions and generated code
 
 ## Folded suffixes
 
