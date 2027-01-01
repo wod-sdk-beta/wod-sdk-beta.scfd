@@ -10,7 +10,7 @@ internal sealed class PostgresContentSourceImagePolicyRepository(
     IUtcClock clock) : IContentSourceImagePolicyRepository
 {
     /// <inheritdoc />
-    public async Task<string[]> ReadAsync(CancellationToken ct)
+    public async Task<string[]> GetPostPresetsAsync(CancellationToken ct)
     {
         await using var command = database.CreateCommand("SELECT post_presets FROM scfd.source_image_policy WHERE is_singleton");
 

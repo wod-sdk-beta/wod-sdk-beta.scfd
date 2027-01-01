@@ -14,7 +14,7 @@ internal sealed class ContentSourceImagePolicyRequestHandler(IContentSourceImage
     /// <inheritdoc />
     public async ValueTask<AppResult<ContentSourceImagePolicyModel>> HandleAsync(ReadContentSourceImagePolicyQuery query, CancellationToken ct)
     {
-        var presets = await policies.ReadAsync(ct);
+        var presets = await policies.GetPostPresetsAsync(ct);
         return ToResult(presets);
     }
 

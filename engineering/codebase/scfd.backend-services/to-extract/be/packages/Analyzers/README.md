@@ -11,6 +11,7 @@ their severity to error. The project takes the SDK's own Roslyn and nothing else
 | `WODDOC003` | a class or interface named `…Repository` whose own `<summary>` does not start with `Accesses` | the severity |
 | `WODNAME001` | a type name that ends in a suffix whose role another suffix owns, such as `Store` for `Repository` | the severity |
 | `WODNAME002` | a request type or a read method named `List…`, where the name is `GetAll…` or `Get…` | the severity |
+| `WODNAME003` | a method of a `…Repository` type that starts with no accepted verb, is public and starts with `Read` or `Build` or names SQL or a command, or is a helper that names either without `Build` | the severity |
 | `WODFMT001` | declared parameters that are neither at most 2 on one line nor one per line | the severity |
 | `WODFMT002` | a long or multi-line return type that does not take one type argument or tuple element per line | the severity |
 
@@ -26,6 +27,12 @@ their severity to error. The project takes the SDK's own Roslyn and nothing else
 - `WODNAME002` holds wod-ws `data.md` § Shared rules: it reads classes, structs and records ending in `Query`, `Command`
   or `Request`, and methods named `List…` that return a task or a sequence; it skips overrides, interface implementations
   (the interface's own member is reported), local functions and generated code
+- `WODNAME003` holds wod-ws `repository.md` § Method names: it reads the methods of classes, records and interfaces ending
+  in `Repository`; the first word is matched whole against the list in
+  [RepositoryMethodNameAnalyzer](RepositoryMethodNameAnalyzer.cs), and a name ending in `Sql` or `Command`, before an
+  optional `Async`, starts with `Build`. A `public` method, which an interface member is by default, starts with neither
+  `Read` nor `Build` and ends in neither `Sql` nor `Command`: those name non-public helpers. It skips overrides, explicit implementations, members of other interfaces,
+  operators, local functions and generated code; a `…Repository` interface's member in source is reported on the interface
 
 ## Return type layout
 

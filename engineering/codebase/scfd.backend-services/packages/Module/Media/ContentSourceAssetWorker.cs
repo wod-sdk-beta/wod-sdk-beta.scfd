@@ -134,7 +134,7 @@ internal sealed partial class ContentSourceAssetWorker(
             ContentType = format.ContentType,
             Visibility = FileVisibility.Private,
             IdempotencyKey = asset.Id.ToString("D"),
-            VariantPresets = asset.IsFavicon ? [] : await imagePolicy.ReadAsync(deadline.Token),
+            VariantPresets = asset.IsFavicon ? [] : await imagePolicy.GetPostPresetsAsync(deadline.Token),
         }, deadline.Token);
         if (saved is Result<FileModel>.Success success)
             await repository.FinishAsync(asset.Id, success.Value.Id.Value, TimeSpan.Zero, ContentSourceAssetOutcomes.Copied, document.Body.Length, ct);

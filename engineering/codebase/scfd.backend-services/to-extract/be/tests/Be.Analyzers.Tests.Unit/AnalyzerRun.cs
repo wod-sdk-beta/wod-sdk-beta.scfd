@@ -29,16 +29,24 @@ internal static class AnalyzerRun
         string code) =>
         RunAsync(analyzer, code, DocumentationMode.None, [], []);
 
+    /// <summary>Runs the analyzer over a snippet that references a second one as a built assembly.</summary>
+    internal static Task<ImmutableArray<Diagnostic>> WithReferenceAsync(
+        DiagnosticAnalyzer analyzer,
+        string code,
+        string referenced) =>
+        RunAsync(analyzer, code, DocumentationMode.Diagnose, [], [], BuildReference(referenced));
+
     private static Task<ImmutableArray<Diagnostic>> RunAsync(
         DiagnosticAnalyzer analyzer,
         string code,
         DocumentationMode documentation,
         (string Path, string Text)[] files,
-        (string Key, string Value)[] options)
+        (string Key, string Value)[] options,
+        params MetadataReference[] references)
     {
         var parse = new CSharpParseOptions(documentationMode: documentation);
         var compilation = CSharpCompilation.Create("Sample", [CSharpSyntaxTree.ParseText(code, parse)],
-            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location), .. references],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 specificDiagnosticOptions: analyzer.SupportedDiagnostics.Select(rule => KeyValuePair.Create(rule.Id, ReportDiagnostic.Warn))));
         var provider = new Provider(new Options(options.ToDictionary(option => option.Key, option => option.Value)));
@@ -46,6 +54,19 @@ internal static class AnalyzerRun
         var extra = ImmutableArray.CreateRange<AdditionalText>(files.Select(file => new Extra(file.Path, file.Text)));
 
         return compilation.WithAnalyzers([analyzer], new AnalyzerOptions(extra, provider)).GetAnalyzerDiagnosticsAsync();
+    }
+
+    private static MetadataReference BuildReference(string code)
+    {
+        var compilation = CSharpCompilation.Create("Referenced", [CSharpSyntaxTree.ParseText(code)],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var image = new MemoryStream();
+        var emitted = compilation.Emit(image);
+
+        return emitted.Success
+            ? MetadataReference.CreateFromImage(image.ToArray())
+            : throw new InvalidOperationException(string.Join('\n', emitted.Diagnostics));
     }
 
     private sealed class Extra(string path, string text) : AdditionalText

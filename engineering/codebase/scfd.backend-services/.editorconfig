@@ -24,6 +24,11 @@ dotnet_diagnostic.WODNAME001.severity = error
 # or a method that returns a task or a sequence under that name, in every project (developer, 2026-12-31).
 dotnet_diagnostic.WODNAME002.severity = error
 
+# Repository method names (repository.md § Method names): a method of a class, record or interface named …Repository
+# starts with an accepted verb. Read, Build and a name ending in Sql or Command are for non-public helpers, and a helper
+# so ending starts with Build; a build fails on any other name, in every project (developer, 2027-01-01). The verbs are listed in RepositoryMethodNameAnalyzer.
+dotnet_diagnostic.WODNAME003.severity = error
+
 # Parameter layout (style.md § The signature): a declaration with more than 2 parameters puts each on its own line, one
 # with 2 or fewer may stand on one line, and a build fails on any other shape, in every project (developer, 2026-12-31).
 # The resharper keys give a Rider reformat the same layout.

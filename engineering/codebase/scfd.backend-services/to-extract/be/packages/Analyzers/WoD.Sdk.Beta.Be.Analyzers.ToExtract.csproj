@@ -4,10 +4,10 @@
     there yet). WODDOC001: an interface implementation carries <inheritdoc />, where the build property RequireInheritdoc
     is true. WODDOC002: each doc tag on one line, each /// line within 120 characters. WODDOC003: a repository's summary
     starts with Accesses. WODNAME001: no type name ends in a folded suffix. WODNAME002: no request type or read method is
-    named List…. WODFMT001: declared parameters go one per line, or stand on one line when 2 or fewer. WODFMT002: a long
-    or multi-line return type takes one type argument per line. All are off until .editorconfig sets a severity. Every
-    project of this solution loads them (Directory.Build.props); the project takes nothing but the SDK's own Roslyn
-    (CheckBeAnalyzersIsolation).
+    named List…. WODNAME003: a repository's method starts with an accepted verb. WODFMT001: declared parameters go one per
+    line, or stand on one line when 2 or fewer. WODFMT002: a long or multi-line return type takes one type argument per
+    line. All are off until .editorconfig sets a severity. Every project of this solution loads them
+    (Directory.Build.props); the project takes nothing but the SDK's own Roslyn (CheckBeAnalyzersIsolation).
   -->
   <PropertyGroup>
     <RootNamespace>WoD.Sdk.Beta.Be.Analyzers</RootNamespace>
