@@ -20,9 +20,23 @@ internal static class AnalyzerRun
         DiagnosticAnalyzer analyzer,
         string code,
         (string Path, string Text)[] files,
-        params (string Key, string Value)[] options)
+        params (string Key, string Value)[] options) =>
+        RunAsync(analyzer, code, DocumentationMode.Diagnose, files, options);
+
+    /// <summary>Runs the analyzer as a project without a documentation file: <c>///</c> is a plain comment.</summary>
+    internal static Task<ImmutableArray<Diagnostic>> WithoutDocumentationAsync(
+        DiagnosticAnalyzer analyzer,
+        string code) =>
+        RunAsync(analyzer, code, DocumentationMode.None, [], []);
+
+    private static Task<ImmutableArray<Diagnostic>> RunAsync(
+        DiagnosticAnalyzer analyzer,
+        string code,
+        DocumentationMode documentation,
+        (string Path, string Text)[] files,
+        (string Key, string Value)[] options)
     {
-        var parse = new CSharpParseOptions(documentationMode: DocumentationMode.Diagnose);
+        var parse = new CSharpParseOptions(documentationMode: documentation);
         var compilation = CSharpCompilation.Create("Sample", [CSharpSyntaxTree.ParseText(code, parse)],
             [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,

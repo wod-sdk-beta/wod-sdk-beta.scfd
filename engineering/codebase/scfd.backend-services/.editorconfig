@@ -12,6 +12,10 @@ dotnet_diagnostic.WODDOC001.severity = error
 # fails on a line over it (developer, 2026-12-13). Projects without a documentation file are read as plain `///` lines.
 dotnet_diagnostic.WODDOC002.severity = error
 
+# Repository summaries (repository.md § Summary): a class or interface named …Repository that has a summary of its own
+# starts it with 'Accesses', and a build fails on any other start, in every project (developer, 2027-01-01).
+dotnet_diagnostic.WODDOC003.severity = error
+
 # Type suffixes (constructs.md § Folds): a new type name never ends in a suffix whose role another suffix owns, in every
 # project. The names that did before the check are listed in SuffixFoldAllowed.txt, which only ever loses lines.
 dotnet_diagnostic.WODNAME001.severity = error
@@ -30,6 +34,11 @@ resharper_csharp_wrap_parameters_style = chop_if_long
 resharper_csharp_wrap_primary_constructor_parameters_style = chop_if_long
 resharper_csharp_wrap_after_declaration_lpar = true
 resharper_csharp_wrap_after_primary_constructor_declaration_lpar = true
+
+# Return type layout: a return type over several lines, or on a line over 120 characters up to the member's '(', ends that
+# line at its opening bracket, puts each type argument or tuple element on its own line and starts the next with the closing
+# brackets and the name. A build fails on any other shape, in every project (developer, 2027-01-01).
+dotnet_diagnostic.WODFMT002.severity = error
 
 # Logging (wod-ws logging convention § Enforcement): a direct Log* call, a placeholder that is not PascalCase and a costly
 # argument warn. CA2254 and CA2017 are errors (Directory.Build.props).
