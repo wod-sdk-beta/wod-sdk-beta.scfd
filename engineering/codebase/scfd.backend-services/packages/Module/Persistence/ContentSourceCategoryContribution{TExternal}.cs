@@ -17,6 +17,8 @@ internal sealed class ContentSourceCategoryContribution<TExternal>(ContentSource
     public Type ExternalType => typeof(TExternal);
 
     /// <inheritdoc />
-    public void Apply(ModelBuilder modelBuilder) =>
+    public void Apply(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfiguration(new ContentSourceCategoryEntityConfiguration<TExternal>(source));
+    }
 }

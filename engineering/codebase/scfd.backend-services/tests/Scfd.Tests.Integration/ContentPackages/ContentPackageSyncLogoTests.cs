@@ -383,25 +383,34 @@ public sealed class ContentPackageSyncLogoTests
         (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_publishers")).Should().Be(0);
     }
 
-    private static ContentPackageDeclaration WithChangedLogo() => OlxContentPackage.Declaration with
+    private static ContentPackageDeclaration WithChangedLogo()
     {
-        ContentPublishers =
-        [
-            OlxContentPackage.Declaration.ContentPublishers[0] with
-            {
-                Logo = new FileContentSpec { ContentType = "image/svg+xml", Content = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"new\"/>") },
-            },
-        ],
-    };
+        return OlxContentPackage.Declaration with
+        {
+            ContentPublishers =
+            [
+                OlxContentPackage.Declaration.ContentPublishers[0] with
+                {
+                    Logo = new FileContentSpec { ContentType = "image/svg+xml", Content = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"new\"/>") },
+                },
+            ],
+        };
+    }
 
-    private static Task<Guid> LogoOfAsync(string connectionString) =>
-        ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT logo_file_id FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey));
+    private static Task<Guid> LogoOfAsync(string connectionString)
+    {
+        return ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT logo_file_id FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey));
+    }
 
-    private static async Task DeleteFileAsync(SyncHost host, Guid id) =>
+    private static async Task DeleteFileAsync(SyncHost host, Guid id)
+    {
         (await host.Parts.Files.Store.DeleteAsync(new FileId(id))).Should().BeOfType<Result<FileModel>.Success>();
+    }
 
-    private static async Task<FileModel> FileOfAsync(SyncHost host, Guid id) =>
-        (await host.Parts.Files.Store.GetAsync(new FileId(id))).Should().BeOfType<Result<FileModel>.Success>().Subject.Value;
+    private static async Task<FileModel> FileOfAsync(SyncHost host, Guid id)
+    {
+        return (await host.Parts.Files.Store.GetAsync(new FileId(id))).Should().BeOfType<Result<FileModel>.Success>().Subject.Value;
+    }
 
     private sealed class BeginRecorder(ConcurrentQueue<string> order) : DbTransactionInterceptor
     {

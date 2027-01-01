@@ -71,8 +71,15 @@ public sealed class TenantContentSourceAccessTests(ScfdApiFixture fixture)
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         using var manager = fixture.CreateClient(await KeyAsync(admin, tenant.Id, "pipelines:read", "pipelines:manage"));
 
-        object Declaration(string url) => new { contentSourceId = source.Id, scope = new { url } };
-        object Update(string url) => new { scope = new { url }, schedules = Array.Empty<object>() };
+        object Declaration(string url)
+        {
+            return new { contentSourceId = source.Id, scope = new { url } };
+        }
+
+        object Update(string url)
+        {
+            return new { scope = new { url }, schedules = Array.Empty<object>() };
+        }
 
         // The operator alone declares and updates a pipeline; a pipelines:manage key moves none onto any port.
         await ExpectAsync(manager.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}/events")), HttpStatusCode.Forbidden);
@@ -94,11 +101,13 @@ public sealed class TenantContentSourceAccessTests(ScfdApiFixture fixture)
             HttpStatusCode.OK);
     }
 
-    private static async Task<TenantModel> TenantAsync(IRegistrationBroker registry) =>
-        (await registry.RegisterTenantAsync(new TenantRegistration
+    private static async Task<TenantModel> TenantAsync(IRegistrationBroker registry)
+    {
+        return (await registry.RegisterTenantAsync(new TenantRegistration
         {
             Slug = "tenant-access-" + Guid.NewGuid().ToString("N")[..12], Name = "Tenant access fixture",
         })).ValueOrThrow();
+    }
 
     private static async Task<ContentSourceModel> ContentSourceAsync(IRegistrationBroker registry)
     {
@@ -110,8 +119,11 @@ public sealed class TenantContentSourceAccessTests(ScfdApiFixture fixture)
         })).ValueOrThrow();
     }
 
-    private static async Task<PipelineModel> PipelineAsync(IRegistrationBroker registry, ContentSourceModel source) =>
-        (await registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id })).ValueOrThrow();
+    private static async Task<PipelineModel> PipelineAsync(IRegistrationBroker registry, ContentSourceModel source)
+    {
+        return (await registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id }))
+            .ValueOrThrow();
+    }
 
     private static async Task<Guid> CaptureAsync(
         IPostBroker posts,
@@ -160,17 +172,25 @@ public sealed class TenantContentSourceAccessTests(ScfdApiFixture fixture)
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
-    private static string[] Ids(JsonElement array, string property) =>
-        [.. array.EnumerateArray().Select(row => row.GetProperty(property).GetString()!)];
+    private static string[] Ids(JsonElement array, string property)
+    {
+        return [.. array.EnumerateArray().Select(row => row.GetProperty(property).GetString()!)];
+    }
 
-    private static JsonElement Row(JsonElement array, Guid postId) =>
-        array.EnumerateArray().Single(row => row.GetProperty("postId").GetGuid() == postId);
+    private static JsonElement Row(JsonElement array, Guid postId)
+    {
+        return array.EnumerateArray().Single(row => row.GetProperty("postId").GetGuid() == postId);
+    }
 
-    private static bool HasDuplicate(JsonElement row) =>
-        row.TryGetProperty("duplicate", out var duplicate) && duplicate.ValueKind != JsonValueKind.Null;
+    private static bool HasDuplicate(JsonElement row)
+    {
+        return row.TryGetProperty("duplicate", out var duplicate) && duplicate.ValueKind != JsonValueKind.Null;
+    }
 
-    private static string[] FieldLinks(JsonElement post) =>
-        post.TryGetProperty("fieldSources", out var fields) && fields.ValueKind == JsonValueKind.Object
+    private static string[] FieldLinks(JsonElement post)
+    {
+        return post.TryGetProperty("fieldSources", out var fields) && fields.ValueKind == JsonValueKind.Object
             ? [.. fields.EnumerateObject().Select(field => field.Value.GetString()!)]
             : [];
+    }
 }

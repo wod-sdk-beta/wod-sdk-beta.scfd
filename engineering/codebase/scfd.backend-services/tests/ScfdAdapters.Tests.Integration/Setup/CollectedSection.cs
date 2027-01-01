@@ -85,5 +85,8 @@ internal abstract class CollectedSection(
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => Host.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        return Host.DisposeAsync();
+    }
 }

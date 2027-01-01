@@ -25,11 +25,13 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
     public bool IsAiRequired => true;
 
     /// <inheritdoc />
-    public AppError? ValidateConfiguration(PipelineStageOptions options) =>
-        string.IsNullOrWhiteSpace(options.Model)
-        || services.GetService<IServiceProviderIsKeyedService>()?.IsKeyedService(typeof(IChatClient), options.Model) != true
-            ? RentalTermsTexts.ModelRouteUnavailable.ToError(AppErrorType.Conflict)
-            : null;
+    public AppError? ValidateConfiguration(PipelineStageOptions options)
+    {
+        return string.IsNullOrWhiteSpace(options.Model)
+            || services.GetService<IServiceProviderIsKeyedService>()?.IsKeyedService(typeof(IChatClient), options.Model) != true
+                ? RentalTermsTexts.ModelRouteUnavailable.ToError(AppErrorType.Conflict)
+                : null;
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<string> OperationKeys => ["resolve-model", "call-model", "deserialize-result"];
@@ -88,12 +90,17 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
             .Take(20).ToArray();
     }
 
-    private static CaptureProcessResult Completed<T>(T result) => new(new StepResult { OutcomeType = FetchOutcomeType.Ok },
-        JsonSerializer.SerializeToElement(result, JsonOptionsConstants.Default));
+    private static CaptureProcessResult Completed<T>(T result)
+    {
+        return new(new StepResult { OutcomeType = FetchOutcomeType.Ok },
+            JsonSerializer.SerializeToElement(result, JsonOptionsConstants.Default));
+    }
 
-    private static string? Text(JsonElement node, string key) =>
-        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String
+    private static string? Text(JsonElement node, string key)
+    {
+        return node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() : null;
+    }
 
     private sealed record RentalTerm(
         string? Kind,

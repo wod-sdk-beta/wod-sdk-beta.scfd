@@ -152,7 +152,10 @@ public sealed class ContentSourceCatalogTests
         usage.Error.Should().Contain("Usage: sources catalog");
     }
 
-    private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    private static string[] Lines(string text)
+    {
+        return text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
 
     private static JsonElement Parse(string line)
     {
@@ -187,6 +190,8 @@ public sealed class ContentSourceCatalogTests
             new { name = "Reader", scopes = new[] { "posts:read", "pipelines:run" } }))).GetProperty("secret").GetString()!;
     }
 
-    private static Task<(int Exit, string Output, string Error)> VerbAsync(IServiceProvider services, params string[] args) =>
-        VerbOutput.CaptureAsync((output, error) => ContentSourcesVerb.RunAsync(services, args, output, error, CancellationToken.None));
+    private static Task<(int Exit, string Output, string Error)> VerbAsync(IServiceProvider services, params string[] args)
+    {
+        return VerbOutput.CaptureAsync((output, error) => ContentSourcesVerb.RunAsync(services, args, output, error, CancellationToken.None));
+    }
 }

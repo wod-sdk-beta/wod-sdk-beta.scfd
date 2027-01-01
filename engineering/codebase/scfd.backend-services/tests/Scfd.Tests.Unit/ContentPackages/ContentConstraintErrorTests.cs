@@ -18,9 +18,11 @@ public sealed class ContentConstraintErrorTests
     private const string CategorySource = "fk_content_source_categories_content_source";
 
     [Fact]
-    public void ToContentPublisherError_ShouldMapTheNameIndex() =>
+    public void ToContentPublisherError_ShouldMapTheNameIndex()
+    {
         Violation(PostgresErrorCodes.UniqueViolation, PublisherName).ToContentPublisherError()
             .Should().Be(ContentPublisherErrors.RangeNameTaken());
+    }
 
     [Fact]
     public void ToContentSourceError_ShouldMapTheAddressAndThePublisher()
@@ -46,8 +48,10 @@ public sealed class ContentConstraintErrorTests
     [InlineData(PostgresErrorCodes.ProgramLimitExceeded, PublisherName)]
     public void ToContentPublisherError_ShouldReturnNull_WhenTheConstraintOrTheStateIsAnother(
         string state,
-        string? constraint) =>
+        string? constraint)
+    {
         Violation(state, constraint).ToContentPublisherError().Should().BeNull();
+    }
 
     [Theory]
     [InlineData(PostgresErrorCodes.UniqueViolation, "pk_content_sources")]
@@ -55,8 +59,10 @@ public sealed class ContentConstraintErrorTests
     [InlineData(PostgresErrorCodes.UniqueViolation, SourcePublisher)]
     public void ToContentSourceError_ShouldReturnNull_WhenTheConstraintOrTheStateIsAnother(
         string state,
-        string constraint) =>
+        string constraint)
+    {
         Violation(state, constraint).ToContentSourceError().Should().BeNull();
+    }
 
     [Theory]
     [InlineData(PostgresErrorCodes.UniqueViolation, "ux_content_source_categories_source_external")]
@@ -64,9 +70,13 @@ public sealed class ContentConstraintErrorTests
     [InlineData(PostgresErrorCodes.UniqueViolation, CategorySource)]
     public void ToContentSourceCategoryError_ShouldReturnNull_WhenTheConstraintOrTheStateIsAnother(
         string state,
-        string constraint) =>
+        string constraint)
+    {
         Violation(state, constraint).ToContentSourceCategoryError().Should().BeNull();
+    }
 
-    private static PostgresException Violation(string state, string? constraint) =>
-        new("refused", "ERROR", "ERROR", state, constraintName: constraint);
+    private static PostgresException Violation(string state, string? constraint)
+    {
+        return new("refused", "ERROR", "ERROR", state, constraintName: constraint);
+    }
 }

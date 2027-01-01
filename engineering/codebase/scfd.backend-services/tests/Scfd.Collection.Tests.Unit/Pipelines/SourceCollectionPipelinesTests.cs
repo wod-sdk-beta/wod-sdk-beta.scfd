@@ -250,9 +250,12 @@ public sealed class SourceCollectionPipelinesTests
     {
         private readonly HashSet<Uri> _asked = [];
 
-        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) => _asked.Add(request.Uri)
-            ? Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, IsDeferred = true })
-            : pages.FetchAsync(request, cancellationToken);
+        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
+        {
+            return _asked.Add(request.Uri)
+                ? Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, IsDeferred = true })
+                : pages.FetchAsync(request, cancellationToken);
+        }
     }
 
     /// <summary>Times out on its first run, as a handler's own <c>HttpClient</c> does.</summary>
@@ -296,8 +299,16 @@ public sealed class SourceCollectionPipelinesTests
     private sealed class HourlyOptions : IOptionsMonitor<SourceCollectionPipelineOptions>
     {
         public SourceCollectionPipelineOptions CurrentValue => Get(Name);
-        public SourceCollectionPipelineOptions Get(string? name) => new() { Interval = TimeSpan.FromHours(1) };
-        public IDisposable? OnChange(Action<SourceCollectionPipelineOptions, string?> listener) => null;
+
+        public SourceCollectionPipelineOptions Get(string? name)
+        {
+            return new() { Interval = TimeSpan.FromHours(1) };
+        }
+
+        public IDisposable? OnChange(Action<SourceCollectionPipelineOptions, string?> listener)
+        {
+            return null;
+        }
     }
 
     /// <summary>Ticks every few milliseconds, whatever period a timer asks for.</summary>
@@ -307,8 +318,10 @@ public sealed class SourceCollectionPipelinesTests
             TimerCallback callback,
             object? state,
             TimeSpan dueTime,
-            TimeSpan period) =>
-            System.CreateTimer(callback, state, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10));
+            TimeSpan period)
+        {
+            return System.CreateTimer(callback, state, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10));
+        }
     }
 
     private sealed class RecordingHandler(RecordingHandler.Log log) : ISourceCollectionHandler
@@ -325,7 +338,10 @@ public sealed class SourceCollectionPipelinesTests
 
             internal IReadOnlyCollection<SourceCollectionPipelineItem> Items => _items;
 
-            internal void Add(SourceCollectionPipelineItem item) => _items.Enqueue(item);
+            internal void Add(SourceCollectionPipelineItem item)
+            {
+                _items.Enqueue(item);
+            }
         }
     }
 }

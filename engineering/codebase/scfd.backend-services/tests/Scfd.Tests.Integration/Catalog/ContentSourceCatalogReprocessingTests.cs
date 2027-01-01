@@ -86,12 +86,18 @@ public sealed class ContentSourceCatalogReprocessingTests
         return saved.Post.Id;
     }
 
-    private static Task<TagsHost> StartAsync() => TagsHost.StartAsync(configure: services =>
+    private static Task<TagsHost> StartAsync()
     {
-        services.AddScfdPostExtraction();
-        services.AddScfdSubjects().Configure(options => options.Enabled = false);
-        services.AddScfdPostReprocessing();
-    });
+        return TagsHost.StartAsync(configure: services =>
+        {
+            services.AddScfdPostExtraction();
+            services.AddScfdSubjects().Configure(options => options.Enabled = false);
+            services.AddScfdPostReprocessing();
+        });
+    }
 
-    private static IPostReprocessingBroker Reruns(TagsHost host) => host.Scoped.GetRequiredService<IPostReprocessingBroker>();
+    private static IPostReprocessingBroker Reruns(TagsHost host)
+    {
+        return host.Scoped.GetRequiredService<IPostReprocessingBroker>();
+    }
 }

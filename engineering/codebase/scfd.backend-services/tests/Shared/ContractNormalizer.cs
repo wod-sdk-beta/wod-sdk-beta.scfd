@@ -76,15 +76,20 @@ public sealed partial class ContractNormalizer(JsonSerializerOptions wire, bool 
     public static string ItemId(
         Guid post,
         int revision,
-        string type) => ItemId(post, revision, type, null);
+        string type)
+    {
+        return ItemId(post, revision, type, null);
+    }
 
     private static string ItemId(
         Guid post,
         int revision,
         string type,
-        int? selectorVersion) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+        int? selectorVersion)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{post:N}:{revision}:{type}" + (selectorVersion is { } version ? $":s{version}" : string.Empty)))).ToLowerInvariant();
+    }
 
     private (
         HashSet<string> Cursors,

@@ -164,7 +164,10 @@ internal static class EngineRules
 
     /// <summary>Builds the query of every broken rule with its row; it also remembers each run as it ended.</summary>
     /// <param name="isAfterOneWrite">Whether nothing wrote since the one write at <c>@now</c>.</param>
-    internal static string Broken(bool isAfterOneWrite) => "SELECT ARRAY(" + string.Join("\nUNION ALL ",
-        (isAfterOneWrite ? [.. Always, .. AfterOneWrite] : Always).Select(rule => $"SELECT '{rule.Rule.Replace("'", "''", StringComparison.Ordinal)}: '||line FROM ({rule.Sql}) broken(line)"))
-        + $"); INSERT INTO ended_runs SELECT id,md5({RunRow}) FROM scfd.runs r WHERE finished_at IS NOT NULL ON CONFLICT DO NOTHING";
+    internal static string Broken(bool isAfterOneWrite)
+    {
+        return "SELECT ARRAY(" + string.Join("\nUNION ALL ",
+            (isAfterOneWrite ? [.. Always, .. AfterOneWrite] : Always).Select(rule => $"SELECT '{rule.Rule.Replace("'", "''", StringComparison.Ordinal)}: '||line FROM ({rule.Sql}) broken(line)"))
+            + $"); INSERT INTO ended_runs SELECT id,md5({RunRow}) FROM scfd.runs r WHERE finished_at IS NOT NULL ON CONFLICT DO NOTHING";
+    }
 }

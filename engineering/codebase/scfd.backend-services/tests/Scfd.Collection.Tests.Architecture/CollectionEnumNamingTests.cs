@@ -27,9 +27,11 @@ public sealed class CollectionEnumNamingTests
         offenders.Should().BeEmpty("every enum ends in Type, Status, Level or Method (naming convention § Classification names)");
     }
 
-    private static IReadOnlyList<Assembly> ScfdAssemblies() =>
-        Directory.EnumerateFiles(AppContext.BaseDirectory, ScfdAssemblyPattern)
+    private static IReadOnlyList<Assembly> ScfdAssemblies()
+    {
+        return Directory.EnumerateFiles(AppContext.BaseDirectory, ScfdAssemblyPattern)
             .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
             .OrderBy(assembly => assembly.GetName().Name, StringComparer.Ordinal)
             .ToList();
+    }
 }

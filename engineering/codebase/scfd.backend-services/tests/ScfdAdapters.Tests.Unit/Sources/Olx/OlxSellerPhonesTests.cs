@@ -90,15 +90,20 @@ public sealed class OlxSellerPhonesTests
         string seller,
         string parameters,
         string description,
-        string sellerPanel = "") =>
-        "<html lang='ru'><div data-testid='offer_title'><h4>Oak desk</h4></div>"
-        + "<div data-testid='ad_description'><h3>Description</h3><div>" + description + "</div></div>"
-        + "<div data-testid='ad-price-container'><h3>700 USD</h3></div><h4 data-testid='user-profile-user-name'>" + seller + "</h4>"
-        + "<div data-testid='ad-parameters-container'>" + parameters + "</div>" + sellerPanel + "</html>";
-
-    private static FetchedDocument Document(string html) => new()
+        string sellerPanel = "")
     {
-        RequestUrl = new Uri(Ad), FinalUrl = new Uri(Ad), StatusCode = 200, ContentType = "text/html",
-        Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = DateTimeOffset.UtcNow,
-    };
+        return "<html lang='ru'><div data-testid='offer_title'><h4>Oak desk</h4></div>"
+            + "<div data-testid='ad_description'><h3>Description</h3><div>" + description + "</div></div>"
+            + "<div data-testid='ad-price-container'><h3>700 USD</h3></div><h4 data-testid='user-profile-user-name'>" + seller + "</h4>"
+            + "<div data-testid='ad-parameters-container'>" + parameters + "</div>" + sellerPanel + "</html>";
+    }
+
+    private static FetchedDocument Document(string html)
+    {
+        return new()
+        {
+            RequestUrl = new Uri(Ad), FinalUrl = new Uri(Ad), StatusCode = 200, ContentType = "text/html",
+            Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = DateTimeOffset.UtcNow,
+        };
+    }
 }

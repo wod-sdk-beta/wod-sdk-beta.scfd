@@ -24,7 +24,10 @@ internal sealed class ComparedSection : IAsyncDisposable
     private readonly List<(StepItem Item, StepResult Result)> _steps = [];
     private readonly List<FetchRequest> _fetches = [];
 
-    private ComparedSection(RecordedOrigin origin) => Origin = origin;
+    private ComparedSection(RecordedOrigin origin)
+    {
+        Origin = origin;
+    }
 
     /// <summary>Gets the host.</summary>
     internal SetupHost Host { get; private set; } = null!;
@@ -134,50 +137,58 @@ internal sealed class ComparedSection : IAsyncDisposable
     }
 
     /// <summary>Reads what the section left in the store and at the origin.</summary>
-    internal async Task<SectionReadings> ReadAsync() => new()
+    internal async Task<SectionReadings> ReadAsync()
     {
-        Requests = [.. Origin.Requests],
-        Returned = [.. _steps.SelectMany(step => step.Result.Captures).Select(SectionReadings.Text).Order(StringComparer.Ordinal)],
-        Captures = await LinesAsync("""
-            SELECT concat_ws(' ', l.external_key, l.url, l.origin_key, c.request_url, c.final_url, c.http_status, c.body_bytes,
-                encode(c.raw_hash, 'hex'), encode(sha256(c.body_inline), 'hex'), encode(c.content_hash, 'hex'), c.warnings) AS line
-            FROM scfd.captures c JOIN scfd.post_links l ON l.id = c.link_id
-            """),
-        Revisions = await LinesAsync("""
-            SELECT concat_ws(' ', l.external_key, l.status, r.revision, encode(r.content_hash, 'hex'), r.updated_fields) AS line
-            FROM scfd.post_revisions r JOIN scfd.post_links l ON l.post_id = r.post_id
-            """),
-        Fields = [.. (await Host.PostsAsync()).Select(post => (post.Links[0].ExternalKey, Json: JsonSerializer.Serialize(post.Base, JsonOptionsConstants.Default)))
-            .OrderBy(post => post.ExternalKey, StringComparer.Ordinal).Select(post => post.ExternalKey + " " + post.Json)],
-        Listed = await LinesAsync("""
-            SELECT concat_ws(' ', external_key, url, title, published_at, native_fields, 'revision', revision, detail_state, detail_attempts) AS line
-            FROM scfd.discoveries
-            """),
-        Pages = await LinesAsync("""
-            SELECT concat_ws(' ', target, payload, 'from', entry_url, CASE WHEN completed_at IS NULL THEN 'open' ELSE 'read' END) AS line
-            FROM scfd.catalog_pages
-            """),
-        Attempts = await LinesAsync("""
-            SELECT concat_ws(' ', w.step, w.target, w.state, 'attempt', a.attempt, a.outcome, a.observed_category_path, a.message,
-                'retry in ' || round(extract(epoch FROM a.retry_at - a.finished_at)) || ' s') AS line
-            FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id = a.work_item_id
-            """),
-        Traces = await LinesAsync("""
-            SELECT concat_ws(' ', w.step, w.target, coalesce(a.http_status::text, 'no status'), 'operations',
-                (SELECT string_agg(operation->>'key', ',') FROM jsonb_array_elements(a.operations) operation)) AS line
-            FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id = a.work_item_id
-            """),
-        Runs = await Host.RunsAsync(),
-    };
+        return new()
+        {
+            Requests = [.. Origin.Requests],
+            Returned = [.. _steps.SelectMany(step => step.Result.Captures).Select(SectionReadings.Text).Order(StringComparer.Ordinal)],
+            Captures = await LinesAsync("""
+                SELECT concat_ws(' ', l.external_key, l.url, l.origin_key, c.request_url, c.final_url, c.http_status, c.body_bytes,
+                    encode(c.raw_hash, 'hex'), encode(sha256(c.body_inline), 'hex'), encode(c.content_hash, 'hex'), c.warnings) AS line
+                FROM scfd.captures c JOIN scfd.post_links l ON l.id = c.link_id
+                """),
+            Revisions = await LinesAsync("""
+                SELECT concat_ws(' ', l.external_key, l.status, r.revision, encode(r.content_hash, 'hex'), r.updated_fields) AS line
+                FROM scfd.post_revisions r JOIN scfd.post_links l ON l.post_id = r.post_id
+                """),
+            Fields = [.. (await Host.PostsAsync()).Select(post => (post.Links[0].ExternalKey, Json: JsonSerializer.Serialize(post.Base, JsonOptionsConstants.Default)))
+                .OrderBy(post => post.ExternalKey, StringComparer.Ordinal).Select(post => post.ExternalKey + " " + post.Json)],
+            Listed = await LinesAsync("""
+                SELECT concat_ws(' ', external_key, url, title, published_at, native_fields, 'revision', revision, detail_state, detail_attempts) AS line
+                FROM scfd.discoveries
+                """),
+            Pages = await LinesAsync("""
+                SELECT concat_ws(' ', target, payload, 'from', entry_url, CASE WHEN completed_at IS NULL THEN 'open' ELSE 'read' END) AS line
+                FROM scfd.catalog_pages
+                """),
+            Attempts = await LinesAsync("""
+                SELECT concat_ws(' ', w.step, w.target, w.state, 'attempt', a.attempt, a.outcome, a.observed_category_path, a.message,
+                    'retry in ' || round(extract(epoch FROM a.retry_at - a.finished_at)) || ' s') AS line
+                FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id = a.work_item_id
+                """),
+            Traces = await LinesAsync("""
+                SELECT concat_ws(' ', w.step, w.target, coalesce(a.http_status::text, 'no status'), 'operations',
+                    (SELECT string_agg(operation->>'key', ',') FROM jsonb_array_elements(a.operations) operation)) AS line
+                FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id = a.work_item_id
+                """),
+            Runs = await Host.RunsAsync(),
+        };
+    }
 
     /// <summary>Reads the lines of a query that names its one column <c>line</c>, sorted.</summary>
     /// <param name="sql">The query.</param>
-    internal async Task<string[]> LinesAsync(string sql) =>
-        (await Host.ScalarAsync<string>($"SELECT coalesce(string_agg(line, chr(10) ORDER BY line), '') FROM ({sql}) AS stored"))
+    internal async Task<string[]> LinesAsync(string sql)
+    {
+        return (await Host.ScalarAsync<string>($"SELECT coalesce(string_agg(line, chr(10) ORDER BY line), '') FROM ({sql}) AS stored"))
             .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+    }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => Host.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        return Host.DisposeAsync();
+    }
 
     /// <summary>Puts the typed broker in its place, and keeps what every step returns and asks the fetch for.</summary>
     private void Record(

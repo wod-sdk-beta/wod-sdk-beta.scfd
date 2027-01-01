@@ -59,13 +59,17 @@ public sealed class ClockReadTests
             found);
     }
 
-    private static bool Covers((string Type, string What, string Reason) exempt, (string Type, string Method, string What) read) =>
-        read.What == exempt.What && read.Type.StartsWith(exempt.Type, StringComparison.Ordinal);
+    private static bool Covers((string Type, string What, string Reason) exempt, (string Type, string Method, string What) read)
+    {
+        return read.What == exempt.What && read.Type.StartsWith(exempt.Type, StringComparison.Ordinal);
+    }
 
-    private static IEnumerable<(string Type, string Method, string What)> Reads(Type type) =>
-        from method in type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared))
-        from what in ReadsOf(method)
-        select (type.FullName!, method.Name, what);
+    private static IEnumerable<(string Type, string Method, string What)> Reads(Type type)
+    {
+        return from method in type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared))
+               from what in ReadsOf(method)
+               select (type.FullName!, method.Name, what);
+    }
 
     private static IEnumerable<string> ReadsOf(MethodBase method)
     {
@@ -80,31 +84,41 @@ public sealed class ClockReadTests
         }
     }
 
-    private static bool IsTimeRead(MethodBase called) => called.DeclaringType switch
+    private static bool IsTimeRead(MethodBase called)
     {
-        var owner when owner == typeof(DateTimeOffset) => called.Name is "get_UtcNow" or "get_Now",
-        var owner when owner == typeof(DateTime) => called.Name is "get_UtcNow" or "get_Now" or "get_Today",
-        var owner when owner == typeof(Stopwatch) => called.Name is "GetTimestamp" or "StartNew",
-        var owner when owner == typeof(Environment) => called.Name is "get_TickCount" or "get_TickCount64",
-        // Without an argument the id takes its instant from the system clock.
-        var owner when owner == typeof(Guid) => called.Name is "CreateVersion7" && called.GetParameters().Length == 0,
-        var owner => typeof(TimeProvider).IsAssignableFrom(owner)
-            && called.Name is "GetUtcNow" or "GetLocalNow" or "GetTimestamp" or "GetElapsedTime",
-    };
+        return called.DeclaringType switch
+        {
+            var owner when owner == typeof(DateTimeOffset) => called.Name is "get_UtcNow" or "get_Now",
+            var owner when owner == typeof(DateTime) => called.Name is "get_UtcNow" or "get_Now" or "get_Today",
+            var owner when owner == typeof(Stopwatch) => called.Name is "GetTimestamp" or "StartNew",
+            var owner when owner == typeof(Environment) => called.Name is "get_TickCount" or "get_TickCount64",
+            // Without an argument the id takes its instant from the system clock.
+            var owner when owner == typeof(Guid) =>
+                called.Name is "CreateVersion7" && called.GetParameters().Length == 0,
+            var owner => typeof(TimeProvider).IsAssignableFrom(owner)
+                && called.Name is "GetUtcNow" or "GetLocalNow" or "GetTimestamp" or "GetElapsedTime",
+        };
+    }
 
     /// <summary>Holds one of each refused form, for the guard to find.</summary>
     private static class RefusedForms
     {
-        internal static object[] Calls(TimeProvider time) =>
-        [
-            DateTime.Now, DateTimeOffset.UtcNow, time.GetUtcNow(), Stopwatch.GetTimestamp(), Stopwatch.StartNew(),
-            Environment.TickCount, Environment.TickCount64, Guid.CreateVersion7(),
-        ];
+        internal static object[] Calls(TimeProvider time)
+        {
+            return
+            [
+                DateTime.Now, DateTimeOffset.UtcNow, time.GetUtcNow(), Stopwatch.GetTimestamp(), Stopwatch.StartNew(),
+                Environment.TickCount, Environment.TickCount64, Guid.CreateVersion7(),
+            ];
+        }
 
-        internal static string[] Sql() =>
-        [
-            "SELECT NOW ()", "SELECT CURRENT_TIMESTAMP", "SELECT current_date", "SELECT localtimestamp",
-            "SELECT clock_timestamp()", "SELECT statement_timestamp()", "SELECT transaction_timestamp()",
-        ];
+        internal static string[] Sql()
+        {
+            return
+            [
+                "SELECT NOW ()", "SELECT CURRENT_TIMESTAMP", "SELECT current_date", "SELECT localtimestamp",
+                "SELECT clock_timestamp()", "SELECT statement_timestamp()", "SELECT transaction_timestamp()",
+            ];
+        }
     }
 }

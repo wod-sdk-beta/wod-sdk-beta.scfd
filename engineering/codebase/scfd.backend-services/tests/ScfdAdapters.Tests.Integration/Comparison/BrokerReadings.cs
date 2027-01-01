@@ -13,15 +13,21 @@ public abstract class BrokerReadings : IAsyncLifetime
     private protected abstract BrokerPair Pair { get; }
 
     /// <inheritdoc />
-    public async Task InitializeAsync() => (Engine, Typed) = await ComparedSection.PlayAsync(Pair, CreateOrigin, async section =>
+    public async Task InitializeAsync()
     {
-        await section.CollectAsync();
+        (Engine, Typed) = await ComparedSection.PlayAsync(Pair, CreateOrigin, async section =>
+        {
+            await section.CollectAsync();
 
-        return await section.ReadAsync();
-    });
+            return await section.ReadAsync();
+        });
+    }
 
     /// <inheritdoc />
-    public Task DisposeAsync() => Task.CompletedTask;
+    public Task DisposeAsync()
+    {
+        return Task.CompletedTask;
+    }
 
     /// <summary>Builds an origin that serves the section.</summary>
     private protected abstract RecordedOrigin CreateOrigin();
@@ -32,7 +38,10 @@ public sealed class OlxReadings : BrokerReadings
 {
     private protected override BrokerPair Pair => BrokerPair.Olx;
 
-    private protected override RecordedOrigin CreateOrigin() => OlxPages.Origin();
+    private protected override RecordedOrigin CreateOrigin()
+    {
+        return OlxPages.Origin();
+    }
 }
 
 /// <summary>Reads the recorded Afisha section with each broker.</summary>
@@ -40,5 +49,8 @@ public sealed class AfishaReadings : BrokerReadings
 {
     private protected override BrokerPair Pair => BrokerPair.Afisha;
 
-    private protected override RecordedOrigin CreateOrigin() => AfishaPages.Origin();
+    private protected override RecordedOrigin CreateOrigin()
+    {
+        return AfishaPages.Origin();
+    }
 }

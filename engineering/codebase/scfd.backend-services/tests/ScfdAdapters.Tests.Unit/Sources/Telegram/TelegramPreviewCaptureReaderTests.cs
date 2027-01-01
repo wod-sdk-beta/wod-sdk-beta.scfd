@@ -279,19 +279,26 @@ public sealed class TelegramPreviewCaptureReaderTests
     private static FetchedDocument Document(
         string html,
         string url = "https://t.me/s/demo_channel",
-        string? contentType = "text/html; charset=utf-8") => new()
+        string? contentType = "text/html; charset=utf-8")
     {
-        RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType,
-        Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero),
-    };
+        return new()
+        {
+            RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType,
+            Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero),
+        };
+    }
 
-    private static string Page(params string[] messages) => $"""
-        <!DOCTYPE html><html><head><title>Demo Channel – Telegram</title></head><body>
-        <main class="tgme_main" data-url="/demo_channel"><div class="tgme_container">
-        <section class="tgme_channel_history js-message_history">
-        <div class="tgme_widget_message_centered js-messages_more_wrap"><a href="/s/demo_channel?before=1" class="tme_messages_more js-messages_more" data-before="1"></a></div>{string.Concat(messages)}
-        </section></div></main></body></html>
-        """;
+    private static string Page(params string[] messages)
+    {
+        return
+            $"""
+            <!DOCTYPE html><html><head><title>Demo Channel – Telegram</title></head><body>
+            <main class="tgme_main" data-url="/demo_channel"><div class="tgme_container">
+            <section class="tgme_channel_history js-message_history">
+            <div class="tgme_widget_message_centered js-messages_more_wrap"><a href="/s/demo_channel?before=1" class="tme_messages_more js-messages_more" data-before="1"></a></div>{string.Concat(messages)}
+            </section></div></main></body></html>
+            """;
+    }
 
     private static string Message(
         long id,
@@ -302,8 +309,10 @@ public sealed class TelegramPreviewCaptureReaderTests
         bool edited = false,
         string media = "",
         string extra = "",
-        string user = Channel) =>
-        MessageBlock($"{user}/{id}", text, time, views, clock, edited, media, extra, user, id);
+        string user = Channel)
+    {
+        return MessageBlock($"{user}/{id}", text, time, views, clock, edited, media, extra, user, id);
+    }
 
     private static string MessageBlock(
         string post,
@@ -315,16 +324,20 @@ public sealed class TelegramPreviewCaptureReaderTests
         string media = "",
         string extra = "",
         string user = Channel,
-        long id = 1) => $"""
-        <div class="tgme_widget_message_wrap js-widget_message_wrap"><div class="tgme_widget_message text_not_supported_wrap js-widget_message" data-post="{post}" data-view="opaque">
-          <div class="tgme_widget_message_user"><a href="https://t.me/{user}"><i class="tgme_widget_message_user_photo bgcolor1" data-content="D"><img src="https://cdn4.telesco.pe/file/avatar.jpg"></i></a></div>
-          <div class="tgme_widget_message_bubble">
-            <div class="tgme_widget_message_author accent_color"><a class="tgme_widget_message_owner_name" href="https://t.me/{user}"><span dir="auto">Demo Channel</span></a></div>
-        {media}{(text is null ? "" : $"<div class=\"tgme_widget_message_text js-message_text\" dir=\"auto\">{text}</div>")}{extra}
-            <div class="tgme_widget_message_footer compact js-message_footer"><div class="tgme_widget_message_info short js-message_info">
-              <span class="tgme_widget_message_views">{views}</span><span class="copyonly"> views</span><span class="tgme_widget_message_meta">{(edited ? "edited &nbsp;" : "")}<a class="tgme_widget_message_date" href="https://t.me/{user}/{id}">{(time is null ? "" : $"<time datetime=\"{time}\" class=\"time\">{clock}</time>")}</a></span>
+        long id = 1)
+    {
+        return
+            $"""
+            <div class="tgme_widget_message_wrap js-widget_message_wrap"><div class="tgme_widget_message text_not_supported_wrap js-widget_message" data-post="{post}" data-view="opaque">
+              <div class="tgme_widget_message_user"><a href="https://t.me/{user}"><i class="tgme_widget_message_user_photo bgcolor1" data-content="D"><img src="https://cdn4.telesco.pe/file/avatar.jpg"></i></a></div>
+              <div class="tgme_widget_message_bubble">
+                <div class="tgme_widget_message_author accent_color"><a class="tgme_widget_message_owner_name" href="https://t.me/{user}"><span dir="auto">Demo Channel</span></a></div>
+            {media}{(text is null ? "" : $"<div class=\"tgme_widget_message_text js-message_text\" dir=\"auto\">{text}</div>")}{extra}
+                <div class="tgme_widget_message_footer compact js-message_footer"><div class="tgme_widget_message_info short js-message_info">
+                  <span class="tgme_widget_message_views">{views}</span><span class="copyonly"> views</span><span class="tgme_widget_message_meta">{(edited ? "edited &nbsp;" : "")}<a class="tgme_widget_message_date" href="https://t.me/{user}/{id}">{(time is null ? "" : $"<time datetime=\"{time}\" class=\"time\">{clock}</time>")}</a></span>
+                </div></div>
+              </div>
             </div></div>
-          </div>
-        </div></div>
-        """;
+            """;
+    }
 }

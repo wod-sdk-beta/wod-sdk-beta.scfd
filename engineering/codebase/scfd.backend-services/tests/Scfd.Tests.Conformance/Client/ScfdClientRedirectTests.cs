@@ -101,7 +101,10 @@ public sealed class ScfdClientRedirectTests
         }
     }
 
-    private static int Port(TcpListener listener) => ((IPEndPoint)listener.LocalEndpoint).Port;
+    private static int Port(TcpListener listener)
+    {
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
 
     /// <summary>Answers the next connection with one canned response, once its request head arrived.</summary>
     private static async Task AnswerAsync(TcpListener listener, string response)

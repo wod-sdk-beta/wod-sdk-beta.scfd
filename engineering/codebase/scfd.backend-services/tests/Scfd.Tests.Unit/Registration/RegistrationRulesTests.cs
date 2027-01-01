@@ -278,11 +278,14 @@ public sealed class RegistrationRulesTests
     [InlineData(ScheduleModeType.Adaptive)]
     public void ValidateSchedules_ShouldLetOnlyAPostFollowUpCaptureStageRunEveryFifteenSeconds(ScheduleModeType mode)
     {
-        ScheduleDeclaration Row(WorkType kind, int seconds) => new()
+        ScheduleDeclaration Row(WorkType kind, int seconds)
         {
-            Type = kind, ModeType = mode, Every = TimeSpan.FromSeconds(seconds), MaxEvery = TimeSpan.FromHours(1),
-            Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture ? new() { BatchSize = 5 } : null,
-        };
+            return new()
+            {
+                Type = kind, ModeType = mode, Every = TimeSpan.FromSeconds(seconds), MaxEvery = TimeSpan.FromHours(1),
+                Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture ? new() { BatchSize = 5 } : null,
+            };
+        }
 
         RegistrationRules.ValidateSchedules([Row(WorkType.PostFollowUpCapture, 15)], Now).Should().BeNull();
         RegistrationRules.ValidateSchedules([Row(WorkType.PostFollowUpCapture, 14)], Now).Should().NotBeNull();
@@ -294,11 +297,14 @@ public sealed class RegistrationRulesTests
     [Fact]
     public void ValidateSchedules_ShouldNameTheFloorOfEachKindInItsMessage()
     {
-        ScheduleDeclaration Interval(WorkType kind, int seconds) => new()
+        ScheduleDeclaration Interval(WorkType kind, int seconds)
         {
-            Type = kind, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromSeconds(seconds),
-            Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture ? new() { BatchSize = 5 } : null,
-        };
+            return new()
+            {
+                Type = kind, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromSeconds(seconds),
+                Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture ? new() { BatchSize = 5 } : null,
+            };
+        }
 
         (RegistrationRules.ValidateSchedules([Interval(WorkType.PostFollowUpCapture, 14)], Now)?.Message)
             .Should().Be("A Post FollowUp Capture interval schedule runs every 15 seconds or more.");
@@ -408,8 +414,13 @@ public sealed class RegistrationRulesTests
         RequestValidators.ApiKeyIssue(Now).Check(new ApiKeyIssue { Name = "all", Scopes = ScfdScopeConstants.TenantScopes }).Should().BeNull();
     }
 
-    private static AppError? SlugError(string slug) => RequestValidators.Tenant.Check(new TenantRegistration { Slug = slug, Name = "Tenant" });
+    private static AppError? SlugError(string slug)
+    {
+        return RequestValidators.Tenant.Check(new TenantRegistration { Slug = slug, Name = "Tenant" });
+    }
 
-    private static AppError? StepsError(IReadOnlyDictionary<string, StepOverride> steps) =>
-        RegistrationRules.ValidatePipeline(new PipelineDeclaration { ContentSourceId = Guid.NewGuid(), Steps = steps }, Now);
+    private static AppError? StepsError(IReadOnlyDictionary<string, StepOverride> steps)
+    {
+        return RegistrationRules.ValidatePipeline(new PipelineDeclaration { ContentSourceId = Guid.NewGuid(), Steps = steps }, Now);
+    }
 }

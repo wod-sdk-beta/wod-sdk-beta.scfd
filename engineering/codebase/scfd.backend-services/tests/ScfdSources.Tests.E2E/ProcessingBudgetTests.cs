@@ -186,11 +186,14 @@ public sealed class ProcessingBudgetTests
             new { name = "Reader", scopes = new[] { "posts:read", "pipelines:run" } }))).GetProperty("secret").GetString()!;
     }
 
-    private static Task<(int Exit, string Output, string Error)> VerbAsync(IServiceProvider services, params string[] args) =>
-        VerbOutput.CaptureAsync((output, error) => ProcessingVerb.RunAsync(services, args, output, error, CancellationToken.None));
+    private static Task<(int Exit, string Output, string Error)> VerbAsync(IServiceProvider services, params string[] args)
+    {
+        return VerbOutput.CaptureAsync((output, error) => ProcessingVerb.RunAsync(services, args, output, error, CancellationToken.None));
+    }
 
-    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings) =>
-        VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
+    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings)
+    {
+        return VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
             builder =>
             {
                 builder.Configuration.AddInMemoryCollection(settings);
@@ -199,4 +202,5 @@ public sealed class ProcessingBudgetTests
             },
             _ => throw new InvalidOperationException("Deployment commands must not start the source host."),
             null, output, error, CancellationToken.None));
+    }
 }

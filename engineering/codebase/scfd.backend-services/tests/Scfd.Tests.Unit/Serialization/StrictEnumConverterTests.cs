@@ -51,24 +51,29 @@ public sealed class StrictEnumConverterTests
     [InlineData("""{"offers":[{"transactionType":"sale"},{"PeriodType":0}]}""", true)]
     [InlineData("""{"qualityFlags":["one,two"],"offers":[{"price":{"amount":1}}]}""", false)]
     [InlineData("""{"property":{"type":"apartment"},"unit":{"rooms":2},"place":{"latitude":41.3}}""", false)]
-    public void HasCombinedOrNumericEnumValue_ShouldLookOnlyAtEnumFields(string json, bool refused) =>
-        ListingProjection.HasCombinedOrNumericEnumValue(JsonSerializer.Deserialize<JsonElement>(json)).Should().Be(refused);
-
-    private static JsonSerializerOptions Options(string converter) => converter switch
+    public void HasCombinedOrNumericEnumValue_ShouldLookOnlyAtEnumFields(string json, bool refused)
     {
-        "subjects" => SubjectJson.Options,
-        _ => new JsonSerializerOptions
+        ListingProjection.HasCombinedOrNumericEnumValue(JsonSerializer.Deserialize<JsonElement>(json)).Should().Be(refused);
+    }
+
+    private static JsonSerializerOptions Options(string converter)
+    {
+        return converter switch
         {
-            Converters =
+            "subjects" => SubjectJson.Options,
+            _ => new JsonSerializerOptions
             {
-                converter switch
+                Converters =
                 {
-                    "kebab" => new KebabCaseEnumConverter<DayOfWeek>(),
-                    "snake" => new SnakeCaseEnumConverter<DayOfWeek>(),
-                    "pascal" => new PascalCaseEnumConverter<DayOfWeek>(),
-                    _ => (System.Text.Json.Serialization.JsonConverter)new StrictEnumConverter(JsonNamingPolicy.CamelCase),
+                    converter switch
+                    {
+                        "kebab" => new KebabCaseEnumConverter<DayOfWeek>(),
+                        "snake" => new SnakeCaseEnumConverter<DayOfWeek>(),
+                        "pascal" => new PascalCaseEnumConverter<DayOfWeek>(),
+                        _ => (System.Text.Json.Serialization.JsonConverter)new StrictEnumConverter(JsonNamingPolicy.CamelCase),
+                    },
                 },
             },
-        },
-    };
+        };
+    }
 }

@@ -104,8 +104,10 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         await ExpectAsync(reader.GetAsync("/api/apartments/search?transactionType=sale"), HttpStatusCode.OK);
     }
 
-    private static string Pipeline(string contentSourceId, string mode) =>
-        $$"""{"contentSourceId":"{{contentSourceId}}","schedules":[{"type":"capture","modeType":{{mode}},"every":"PT1H"}]}""";
+    private static string Pipeline(string contentSourceId, string mode)
+    {
+        return $$"""{"contentSourceId":"{{contentSourceId}}","schedules":[{"type":"capture","modeType":{{mode}},"every":"PT1H"}]}""";
+    }
 
     private static string Capture(
         string contentSourceId,
@@ -136,7 +138,10 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         return request.ToJsonString();
     }
 
-    private string Database() => fixture.Host.Services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"]!;
+    private string Database()
+    {
+        return fixture.Host.Services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"]!;
+    }
 
     private async Task<string> DeclareContentSourceAsync()
     {
@@ -154,8 +159,10 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
     private static Task<HttpResponseMessage> PostRawAsync(
         HttpClient client,
         string path,
-        string json) =>
-        client.PostAsync(path, new StringContent(json, Encoding.UTF8, "application/json"));
+        string json)
+    {
+        return client.PostAsync(path, new StringContent(json, Encoding.UTF8, "application/json"));
+    }
 
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
     {
@@ -164,5 +171,8 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
-    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    private static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
 }

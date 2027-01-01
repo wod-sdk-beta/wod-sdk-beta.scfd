@@ -153,12 +153,20 @@ public abstract class SubscriptionPreviewConformance
             ContentSourceId = context.ContentSource, Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
         })).ValueOrThrow();
         await SaveAsync(context, context.ContentSource, "suspect", "Suspect", ["type:event", "domain:style-fashion"]);
-        async Task<PostStatus> MissAsync() => (await Posts.ObserveLinkAsync(context.ContentSource,
-            new LinkObservation { ExternalKey = "suspect", SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 })).ValueOrThrow().Status;
-        async Task<int> MatchedAsync() => (await Preview.PreviewAsync(Request(context, Fashion with
+
+        async Task<PostStatus> MissAsync()
         {
-            ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = context.ContentSource }] },
-        }))).ValueOrThrow().Matched;
+            return (await Posts.ObserveLinkAsync(context.ContentSource,
+                new LinkObservation { ExternalKey = "suspect", SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 })).ValueOrThrow().Status;
+        }
+
+        async Task<int> MatchedAsync()
+        {
+            return (await Preview.PreviewAsync(Request(context, Fashion with
+            {
+                ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = context.ContentSource }] },
+            }))).ValueOrThrow().Matched;
+        }
 
         (await MissAsync()).Should().Be(PostStatus.Suspect);
         (await MatchedAsync()).Should().Be(1);
@@ -208,11 +216,13 @@ public abstract class SubscriptionPreviewConformance
         return new Context(unique, tenant.Id, source.Id);
     }
 
-    private async Task<Guid> ContentSourceAsync(Context context, string name) =>
-        (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+    private async Task<Guid> ContentSourceAsync(Context context, string name)
+    {
+        return (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web($"{name}.{context.Unique}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.{context.Unique}.example") },
         })).ValueOrThrow().Id;
+    }
 
     /// <summary>Saves a capture whose envelope carries the Layer 1 tags, as a resolved answer would.</summary>
     private async Task<Guid> SaveAsync(
@@ -242,8 +252,10 @@ public abstract class SubscriptionPreviewConformance
         return saved.Post.Id;
     }
 
-    private static SubscriptionPreviewRequest Request(Context context, SubscriptionSelector selector) =>
-        new() { TenantId = context.Tenant, Selector = selector };
+    private static SubscriptionPreviewRequest Request(Context context, SubscriptionSelector selector)
+    {
+        return new() { TenantId = context.Tenant, Selector = selector };
+    }
 
     private async Task RefusesAsync(SubscriptionPreviewRequest request, string field)
     {
@@ -252,7 +264,11 @@ public abstract class SubscriptionPreviewConformance
         error.ShouldName(field);
     }
 
-    private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
+    private static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
+    }
+
     private sealed record Context(
         string Unique,
         Guid Tenant,

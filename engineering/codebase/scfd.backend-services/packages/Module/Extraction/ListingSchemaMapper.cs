@@ -15,15 +15,19 @@ public static class ListingSchemaMapper
     public static JsonElement? Map(
         PostEnvelope envelope,
         ListingFieldMaps maps,
-        string? sourceUrl = null) =>
-        Project(envelope, maps, sourceUrl)?.ToJson();
+        string? sourceUrl = null)
+    {
+        return Project(envelope, maps, sourceUrl)?.ToJson();
+    }
 
     internal static ListingProjection? ReadOrProject(
         PostEnvelope envelope,
         ListingFieldMaps maps,
-        string? sourceUrl) =>
-        envelope.Extras.TryGetValue("listing", out var stored) && ListingProjection.Read(stored) is { } known
+        string? sourceUrl)
+    {
+        return envelope.Extras.TryGetValue("listing", out var stored) && ListingProjection.Read(stored) is { } known
             ? known : Project(envelope, maps, sourceUrl);
+    }
 
     internal static PostEnvelope WithProjection(
         PostEnvelope envelope,

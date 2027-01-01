@@ -41,22 +41,30 @@ internal sealed record ContentSourceSettingsEntity : IEntityWithId<Guid>, ICreat
 
     /// <inheritdoc />
     /// <remarks>Compares stored values without following the source back to its settings.</remarks>
-    public bool Equals(ContentSourceSettingsEntity? other) =>
-        other is not null
-        && Id == other.Id
-        && ContentSourceId == other.ContentSourceId
-        && RobotsPolicyType == other.RobotsPolicyType
-        && RetentionClass == other.RetentionClass
-        && CapabilityPolicy == other.CapabilityPolicy
-        && CatalogKey == other.CatalogKey
-        && Status == other.Status
-        && StateSince == other.StateSince
-        && CreatedAt == other.CreatedAt
-        && UpdatedAt == other.UpdatedAt;
+    public bool Equals(ContentSourceSettingsEntity? other)
+    {
+        return other is not null
+            && Id == other.Id
+            && ContentSourceId == other.ContentSourceId
+            && RobotsPolicyType == other.RobotsPolicyType
+            && RetentionClass == other.RetentionClass
+            && CapabilityPolicy == other.CapabilityPolicy
+            && CatalogKey == other.CatalogKey
+            && Status == other.Status
+            && StateSince == other.StateSince
+            && CreatedAt == other.CreatedAt
+            && UpdatedAt == other.UpdatedAt;
+    }
 
     /// <summary>Hashes the two immutable identifiers so edits to the settings leave the hash stable.</summary>
-    public override int GetHashCode() => HashCode.Combine(Id, ContentSourceId);
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(Id, ContentSourceId);
+    }
 
     /// <summary>Returns only the settings id to keep policy data out of diagnostics.</summary>
-    public override string ToString() => Id.ToString();
+    public override string ToString()
+    {
+        return Id.ToString();
+    }
 }

@@ -129,18 +129,21 @@ public static class PostSearchPrompt
             (await prompts.SavePromptAsync(draft, ct)).ValueOrThrow();
     }
 
-    internal static string Evidence(IReadOnlyList<PostSearchHit> hits, bool compact = false) => JsonSerializer.Serialize(
-        hits.Select((hit, index) => new
-        {
-            Id = index + 1,
-            hit.Title,
-            Excerpt = compact ? PostTagsContent.Cut(hit.Excerpt, 750) : hit.Excerpt,
-            Summary = compact ? hit.Summary : null,
-            Kind = hit.Type.ToString().ToLowerInvariant(),
-            hit.PublishedAtUtc,
-            Dates = hit.Dates.Select(date => new { Role = date.RoleType.ToString(), date.Value, date.End, YearInferred = date.IsYearInferred }),
-            hit.Places,
-        }), PromptJson);
+    internal static string Evidence(IReadOnlyList<PostSearchHit> hits, bool compact = false)
+    {
+        return JsonSerializer.Serialize(
+            hits.Select((hit, index) => new
+            {
+                Id = index + 1,
+                hit.Title,
+                Excerpt = compact ? PostTagsContent.Cut(hit.Excerpt, 750) : hit.Excerpt,
+                Summary = compact ? hit.Summary : null,
+                Kind = hit.Type.ToString().ToLowerInvariant(),
+                hit.PublishedAtUtc,
+                Dates = hit.Dates.Select(date => new { Role = date.RoleType.ToString(), date.Value, date.End, YearInferred = date.IsYearInferred }),
+                hit.Places,
+            }), PromptJson);
+    }
 
     internal static double[]? Scores(string output, int count)
     {

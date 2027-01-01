@@ -40,8 +40,10 @@ public static class ContentSourceRouteConstants
     public const string Assets = "assets";
 
     /// <summary>Returns the relative address of a stored source asset.</summary>
-    public static string AssetUrl(Guid contentSourceId, Guid assetId) =>
-        $"/api/content-sources/{contentSourceId:D}/{Assets}/{assetId:D}";
+    public static string AssetUrl(Guid contentSourceId, Guid assetId)
+    {
+        return $"/api/content-sources/{contentSourceId:D}/{Assets}/{assetId:D}";
+    }
 
     /// <summary>Holds a post's revisions, under <c>api/posts/{postId}</c>.</summary>
     public const string Revisions = "revisions";

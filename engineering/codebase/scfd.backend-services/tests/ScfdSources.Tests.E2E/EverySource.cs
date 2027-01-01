@@ -62,8 +62,10 @@ internal static class EverySource
     /// <summary>Adds every reader the host leaves out, Instagram, every registered set and a package per source.</summary>
     /// <param name="services">The host's services.</param>
     /// <param name="configuration">The host's configuration that Instagram's settings come from, or none.</param>
-    internal static IServiceCollection AddEveryRegisteredSource(this IServiceCollection services, IConfiguration? configuration = null) =>
-        services.AddEveryRegisteredSourceWithoutPackages(configuration).AddSourcePackages(Specs);
+    internal static IServiceCollection AddEveryRegisteredSource(this IServiceCollection services, IConfiguration? configuration = null)
+    {
+        return services.AddEveryRegisteredSourceWithoutPackages(configuration).AddSourcePackages(Specs);
+    }
 
     /// <summary>Loads the package of each given source and binds its reader, as a source's own registration does.</summary>
     /// <remarks>A source of Afisha's or OLX's publisher joins the deployed package of that publisher.</remarks>
@@ -99,8 +101,10 @@ internal static class EverySource
 
     /// <summary>Gets the specs of the Ocharo sources that belong to the given publishers of its registry.</summary>
     /// <param name="publisherIds">The ids of the publishers in the registry.</param>
-    internal static IEnumerable<ContentSourceSpec> OcharoSpecsOf(params string[] publisherIds) =>
-        OcharoSpecs.Where(spec => publisherIds.Contains(spec.ContentPublisherKey.Value));
+    internal static IEnumerable<ContentSourceSpec> OcharoSpecsOf(params string[] publisherIds)
+    {
+        return OcharoSpecs.Where(spec => publisherIds.Contains(spec.ContentPublisherKey.Value));
+    }
 
     /// <summary>Gets the specs of the marketplace sources that the sites of a profile read.</summary>
     /// <param name="profile">The marketplace profile.</param>
@@ -111,11 +115,14 @@ internal static class EverySource
         return MarketplaceSpecs.Where(spec => keys.Contains(spec.Key));
     }
 
-    private static string PublisherNameOf(string key) =>
-        OcharoContentSourceRegistry.Current.ContentPublishers.FirstOrDefault(publisher => publisher.Id == key)?.Name
-        ?? MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site)
-            .FirstOrDefault(site => site.Key == key)?.ContentPublisher
-        ?? key;
+    private static string PublisherNameOf(string key)
+    {
+        return OcharoContentSourceRegistry.Current.ContentPublishers.FirstOrDefault(
+            publisher => publisher.Id == key)?.Name
+            ?? MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site)
+                .FirstOrDefault(site => site.Key == key)?.ContentPublisher
+            ?? key;
+    }
 
     /// <summary>Adds the shared readers, Instagram and every registered set, but loads no package.</summary>
     /// <param name="services">The host's services.</param>

@@ -442,64 +442,117 @@ public sealed class GenericStepBrokerTests
     private sealed class AvailabilityReader(LinkObservation? observation) : ICaptureReader, ILinkAvailabilityReader
     {
         public string Key => "fixture";
-        public bool CanRead(FetchedDocument document) => true;
-        public bool CanCheck(FetchedDocument document) => true;
+
+        public bool CanRead(FetchedDocument document)
+        {
+            return true;
+        }
+
+        public bool CanCheck(FetchedDocument document)
+        {
+            return true;
+        }
+
         public Task<WoD.Sdk.Beta.Be.Foundation.Results.Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("An availability check must not create a capture.");
+        {
+            throw new InvalidOperationException("An availability check must not create a capture.");
+        }
+
         public Task<LinkObservation?> ReadAvailabilityAsync(
             FetchedDocument document,
             string externalKey,
             CancellationToken cancellationToken = default)
-            => Task.FromResult(observation);
+        {
+            return Task.FromResult(observation);
+        }
     }
 
     private sealed class RefusingReader(string reason, LinkObservation? evidence) : ICaptureReader, ILinkAvailabilityReader
     {
         public string Key => "refusing";
-        public bool CanRead(FetchedDocument document) => true;
-        public bool CanCheck(FetchedDocument document) => true;
+
+        public bool CanRead(FetchedDocument document)
+        {
+            return true;
+        }
+
+        public bool CanCheck(FetchedDocument document)
+        {
+            return true;
+        }
+
         public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
-            => Task.FromResult(Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(reason)));
+        {
+            return Task.FromResult(Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(reason)));
+        }
+
         public Task<LinkObservation?> ReadAvailabilityAsync(
             FetchedDocument document,
             string externalKey,
             CancellationToken cancellationToken = default)
-            => Task.FromResult(evidence);
+        {
+            return Task.FromResult(evidence);
+        }
     }
 
     private sealed class OkOnlyReader : ICaptureReader
     {
         private readonly PageCaptureReader _page = new();
         public string Key => "ok-only";
-        public bool CanRead(FetchedDocument document) => document.StatusCode == 200 && _page.CanRead(document);
+
+        public bool CanRead(FetchedDocument document)
+        {
+            return document.StatusCode == 200 && _page.CanRead(document);
+        }
+
         public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
-            => _page.ReadAsync(document, cancellationToken);
+        {
+            return _page.ReadAsync(document, cancellationToken);
+        }
     }
 
     private sealed class OkOnlyAvailabilityReader : ICaptureReader, ILinkAvailabilityReader
     {
         public string Key => "ok-only-check";
-        public bool CanRead(FetchedDocument document) => document.StatusCode == 200;
-        public bool CanCheck(FetchedDocument document) => true;
+
+        public bool CanRead(FetchedDocument document)
+        {
+            return document.StatusCode == 200;
+        }
+
+        public bool CanCheck(FetchedDocument document)
+        {
+            return true;
+        }
+
         public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("An availability check must not create a capture.");
+        {
+            throw new InvalidOperationException("An availability check must not create a capture.");
+        }
+
         public Task<LinkObservation?> ReadAvailabilityAsync(
             FetchedDocument document,
             string externalKey,
             CancellationToken cancellationToken = default)
-            => Task.FromResult<LinkObservation?>(document.StatusCode == 200
+        {
+            return Task.FromResult<LinkObservation?>(document.StatusCode == 200
                 ? new LinkObservation { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 } : null);
+        }
     }
 
     private static StepItem Item(
         string target = "https://example.com/page",
         string externalKey = "stable-id",
-        string stepKey = "check") => new()
+        string stepKey = "check")
     {
-        WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(),
-        ContentSourceId = Guid.NewGuid(), StepKey = stepKey, Lane = "default", HostKey = "example.com", Target = target,
-        Payload = JsonSerializer.SerializeToElement(new { externalKey }),
-    };
+        return new()
+        {
+            WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(),
+            ContentSourceId = Guid.NewGuid(), StepKey = stepKey, Lane = "default", HostKey = "example.com",
+            Target = target,
+            Payload = JsonSerializer.SerializeToElement(new { externalKey }),
+        };
+    }
 
     private sealed class Fetcher(FetchResponse response) : IPageFetcher
     {
@@ -541,11 +594,25 @@ public sealed class GenericStepBrokerTests
         public PipelineScope Scope { get; } = new();
         public PipelineLimits Limits { get; } = new();
         public int RequestsLeft => 1;
-        public bool IsDestinationAllowed(Uri destination) => true;
-        public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
+
+        public bool IsDestinationAllowed(Uri destination)
+        {
+            return true;
+        }
+
+        public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
+        {
             throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
-        public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
+        }
+
+        public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken)
+        {
             throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
-        public void Observe(StepSignal signal) => Signals.Add(signal);
+        }
+
+        public void Observe(StepSignal signal)
+        {
+            Signals.Add(signal);
+        }
     }
 }

@@ -173,46 +173,54 @@ public sealed class ListingExtractionTests
         return (await host.Posts.SaveCaptureAsync(olx, run, capture, envelope)).ValueOrThrow();
     }
 
-    private static string Answer() => JsonSerializer.Serialize(new
+    private static string Answer()
     {
-        title = "2-room flat for rent in Chilanzar",
-        categoryPath = new[] { "Недвижимость", "Аренда" },
-        propertyType = "apartment",
-        invalidReasonType = (string?)null,
-        offerType = "rent",
-        price = new { amount = 500m, currencyType = "usd", periodType = "month", negotiable = false, evidence = "Цена 500 USD в месяц" },
-        item = new
+        return JsonSerializer.Serialize(new
         {
-            propertyType = (string?)null, buildingType = (string?)null, yearBuilt = (int?)null, rooms = (int?)2, layoutType = (string?)null,
-            areaM2 = new { total = (decimal?)null, living = (decimal?)null, kitchen = (decimal?)null }, floor = (int?)null, floors = (int?)null,
-            ceilingM = (decimal?)null, bathrooms = new { count = (int?)null, type = (string?)null }, renovationLevel = (string?)null, building = (string?)null,
-        },
-        furnishedType = "unknown",
-        apartmentAmenities = Array.Empty<string>(),
-        nearbyAmenities = Array.Empty<string>(),
-        location = new { district = "Chilanzar", city = "Tashkent", address = (string?)null },
-        landmarks = Array.Empty<object>(),
-        author = new { type = "agency" },
-        noAgents = false,
-        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
-        rentalTerms = new
-        {
-            deposit = new { status = "present", claims = new[] { new { evidence = "Депозит: 500 USD", value = new { amount = 500m, currencyType = "usd", rentMultiple = (decimal?)null } } } },
-            advanceRent = new { status = "unknown", claims = Array.Empty<object>() },
-            utilities = new { status = "unknown", claims = Array.Empty<object>() },
-            minimumStay = new { status = "unknown", claims = Array.Empty<object>() },
-            commission = new { status = "absent", claims = new[] { new { evidence = "Комиссионные: Нет", value = (object?)null } } },
-        },
-        acceptedTenants = Array.Empty<string>(),
-        excludedTenants = Array.Empty<string>(),
-        urgent = false,
-        flags = Array.Empty<object>(),
-    });
+            title = "2-room flat for rent in Chilanzar",
+            categoryPath = new[] { "Недвижимость", "Аренда" },
+            propertyType = "apartment",
+            invalidReasonType = (string?)null,
+            offerType = "rent",
+            price = new { amount = 500m, currencyType = "usd", periodType = "month", negotiable = false, evidence = "Цена 500 USD в месяц" },
+            item = new
+            {
+                propertyType = (string?)null, buildingType = (string?)null, yearBuilt = (int?)null, rooms = (int?)2, layoutType = (string?)null,
+                areaM2 = new { total = (decimal?)null, living = (decimal?)null, kitchen = (decimal?)null }, floor = (int?)null, floors = (int?)null,
+                ceilingM = (decimal?)null, bathrooms = new { count = (int?)null, type = (string?)null }, renovationLevel = (string?)null, building = (string?)null,
+            },
+            furnishedType = "unknown",
+            apartmentAmenities = Array.Empty<string>(),
+            nearbyAmenities = Array.Empty<string>(),
+            location = new { district = "Chilanzar", city = "Tashkent", address = (string?)null },
+            landmarks = Array.Empty<object>(),
+            author = new { type = "agency" },
+            noAgents = false,
+            relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+            rentalTerms = new
+            {
+                deposit = new { status = "present", claims = new[] { new { evidence = "Депозит: 500 USD", value = new { amount = 500m, currencyType = "usd", rentMultiple = (decimal?)null } } } },
+                advanceRent = new { status = "unknown", claims = Array.Empty<object>() },
+                utilities = new { status = "unknown", claims = Array.Empty<object>() },
+                minimumStay = new { status = "unknown", claims = Array.Empty<object>() },
+                commission = new { status = "absent", claims = new[] { new { evidence = "Комиссионные: Нет", value = (object?)null } } },
+            },
+            acceptedTenants = Array.Empty<string>(),
+            excludedTenants = Array.Empty<string>(),
+            urgent = false,
+            flags = Array.Empty<object>(),
+        });
+    }
 
-    private static IPostExtractionBroker Extraction(TagsHost host) => PostExtractionTests.Extraction(host);
+    private static IPostExtractionBroker Extraction(TagsHost host)
+    {
+        return PostExtractionTests.Extraction(host);
+    }
 
-    private static string Render(string template, IReadOnlyDictionary<string, string?> variables) =>
-        Regex.Replace(template, @"\{\{\s*(?<name>[A-Za-z0-9_.\-]+)\s*\}\}", match => variables[match.Groups["name"].Value] ?? "");
+    private static string Render(string template, IReadOnlyDictionary<string, string?> variables)
+    {
+        return Regex.Replace(template, @"\{\{\s*(?<name>[A-Za-z0-9_.\-]+)\s*\}\}", match => variables[match.Groups["name"].Value] ?? "");
+    }
 
     /// <summary>Stands in for the OLX adapter: serves <c>olx.uz</c> and declares its three catalog sections.</summary>
     private sealed class OlxCatalog : ISourceAdapter, IContentSourceSectionCatalog
@@ -220,18 +228,27 @@ public sealed class ListingExtractionTests
         public string Key => "olx_uz_website";
 
 
-        public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url.IdnHost == "olx.uz";
-
-        public AdapterDescriptor Describe(ContentSourceModel source) => new()
+        public bool CanServe(ContentSourceModel source)
         {
-            SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
-        };
+            return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url.IdnHost == "olx.uz";
+        }
 
-        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [
-            new("Tashkent long-term apartments", SearchUrl, "und") { Key = "apartments-rent", IsRestrictedToPath = false },
-            new("Tashkent long-term houses", "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/", "und")
-                { Key = "houses-rent", IsRestrictedToPath = false },
-        ];
+        public AdapterDescriptor Describe(ContentSourceModel source)
+        {
+            return new()
+            {
+                SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
+            };
+        }
+
+        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+        {
+            return
+            [
+                new("Tashkent long-term apartments", SearchUrl, "und") { Key = "apartments-rent", IsRestrictedToPath = false },
+                new("Tashkent long-term houses", "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/", "und")
+                    { Key = "houses-rent", IsRestrictedToPath = false },
+            ];
+        }
     }
 }

@@ -71,13 +71,17 @@ public sealed partial class SourceNameTests
     [InlineData("BirBirSchema", true)]
     [InlineData("AddScfdOlx()", true)]
     [InlineData("Immovable property", false)]
-    public void Pattern_ShouldFindASourceName_AtTheStartOfAWord(string code, bool isNamed) =>
+    public void Pattern_ShouldFindASourceName_AtTheStartOfAWord(string code, bool isNamed)
+    {
         Assert.Equal(isNamed, new[] { Word("Instagram"), Word("BirBir"), Word("Olx"), Word("Immo") }.Any(pattern => pattern.IsMatch(code)));
+    }
 
-    private static bool IsScanned(string file) =>
-        (file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".csproj", StringComparison.Ordinal))
-        && !file.StartsWith("Testing/", StringComparison.Ordinal)
-        && !file.Split('/').Any(part => part is "bin" or "obj" or "Migrations");
+    private static bool IsScanned(string file)
+    {
+        return (file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".csproj", StringComparison.Ordinal))
+            && !file.StartsWith("Testing/", StringComparison.Ordinal)
+            && !file.Split('/').Any(part => part is "bin" or "obj" or "Migrations");
+    }
 
     private static List<(string Name, Regex Pattern)> KnownNames()
     {
@@ -112,12 +116,18 @@ public sealed partial class SourceNameTests
     }
 
     /// <summary>Matches the name where a word or a camel-case part begins and no lower-case letter continues it.</summary>
-    private static Regex Word(string name) => new($"(?:(?<![A-Za-z])|(?<=[a-z])(?=[A-Z]))(?i:{Regex.Escape(name)})(?![a-z])");
+    private static Regex Word(string name)
+    {
+        return new($"(?:(?<![A-Za-z])|(?<=[a-z])(?=[A-Z]))(?i:{Regex.Escape(name)})(?![a-z])");
+    }
 
     /// <summary>Returns the source without its comments, with a regular expression's escaped dots read as dots.</summary>
-    private static string Code(string source) => StringOrComment()
-        .Replace(source, match => match.Groups["comment"].Success ? " " : match.Value)
-        .Replace(@"\.", ".", StringComparison.Ordinal);
+    private static string Code(string source)
+    {
+        return StringOrComment()
+            .Replace(source, match => match.Groups["comment"].Success ? " " : match.Value)
+            .Replace(@"\.", ".", StringComparison.Ordinal);
+    }
 
     /// <summary>The hosts of the vocabularies every reader states, which no publisher owns.</summary>
     private static readonly HashSet<string> Vocabularies = new(StringComparer.Ordinal)

@@ -18,29 +18,37 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IContentSource
     public string Key => "birbir-uz";
 
     /// <inheritdoc />
-    public bool CanServe(ContentSourceModel source) =>
-        source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    public bool CanServe(ContentSourceModel source)
+    {
+        return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    }
 
     /// <inheritdoc />
-    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
-        DisplayName = "BirBir",
-        ReadinessType = CanCollect(source) ? ContentSourceReadinessType.Ready : ContentSourceReadinessType.ConfigurationRequired,
-        Message = CanCollect(source) ? "Collection starts from the published rental category."
-            : "Register BirBir as a readable site source with robots enabled.",
-        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
-        SourceFieldsSchema = BirBirSourceFields.JsonSchema,
-    };
+        return new()
+        {
+            DisplayName = "BirBir",
+            ReadinessType = CanCollect(source) ? ContentSourceReadinessType.Ready : ContentSourceReadinessType.ConfigurationRequired,
+            Message = CanCollect(source) ? "Collection starts from the published rental category."
+                : "Register BirBir as a readable site source with robots enabled.",
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
+            SourceFieldsSchema = BirBirSourceFields.JsonSchema,
+        };
+    }
 
     /// <inheritdoc />
     /// <remarks>Implies <c>listing</c> and <c>real-estate/apartments</c>, so its posts are tagged in code.</remarks>
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => IsCollected(source)
-        ? [new(ContentSourceTexts.TashkentApartmentRentals, RentalCatalog, "ru")
-            {
-                Key = "apartments-rent", IsRestrictedToPath = false,
-                ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
-            }]
-        : [];
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return IsCollected(source)
+            ? [new(ContentSourceTexts.TashkentApartmentRentals, RentalCatalog, "ru")
+                {
+                    Key = "apartments-rent", IsRestrictedToPath = false,
+                    ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
+                }]
+            : [];
+    }
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(ContentSourceModel source)
@@ -66,8 +74,13 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IContentSource
     }
 
     // An import-only source is a web source at /import: submitted listings reach it, the reader does not.
-    private static bool IsCollected(ContentSourceModel source) =>
-        source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.AbsolutePath != ContentSourceImportConstants.Path;
+    private static bool IsCollected(ContentSourceModel source)
+    {
+        return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.AbsolutePath != ContentSourceImportConstants.Path;
+    }
 
-    private static bool CanCollect(ContentSourceModel source) => IsCollected(source) && source.RobotsPolicyType == RobotsPolicyType.Obey;
+    private static bool CanCollect(ContentSourceModel source)
+    {
+        return IsCollected(source) && source.RobotsPolicyType == RobotsPolicyType.Obey;
+    }
 }

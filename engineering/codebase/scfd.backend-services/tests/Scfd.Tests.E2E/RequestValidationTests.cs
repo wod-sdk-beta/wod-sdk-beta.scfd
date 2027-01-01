@@ -31,8 +31,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
     public Task Tenant_ShouldNameEachField_WhenItsBodyIsNotValid(
         string body,
         string fields,
-        string operand) =>
-        RefusesAsync(HttpMethod.Post, "/api/tenants", body, fields, operand);
+        string operand)
+    {
+        return RefusesAsync(HttpMethod.Post, "/api/tenants", body, fields, operand);
+    }
 
     [Fact]
     public async Task ApiKey_ShouldNameEachField_AfterItsTenantIsFound()
@@ -131,8 +133,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
         string path,
         string body,
         string fields,
-        string operand) =>
-        RefusesAsync(HttpMethod.Post, path, body, fields, operand, at: fields.StartsWith("set ", StringComparison.Ordinal) ? 1 : 0);
+        string operand)
+    {
+        return RefusesAsync(HttpMethod.Post, path, body, fields, operand, at: fields.StartsWith("set ", StringComparison.Ordinal) ? 1 : 0);
+    }
 
     [Fact]
     public async Task ReadingPace_ShouldNameItsField_AfterTheSourceIsFound()
@@ -184,7 +188,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
         return body.ToJsonString();
     }
 
-    private static string Rows(params string[] rows) => "{\"schedules\":[" + string.Join(',', rows) + "]}";
+    private static string Rows(params string[] rows)
+    {
+        return "{\"schedules\":[" + string.Join(',', rows) + "]}";
+    }
 
     /// <summary>Requests the host cannot read answer the same shape as those a validator refuses.</summary>
     [Theory]
@@ -212,8 +219,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
 
     /// <summary>A member the contract does not know is left out, as before; it hides no error of the known ones.</summary>
     [Fact]
-    public Task UnknownMember_ShouldBeIgnored() =>
-        RefusesAsync(HttpMethod.Post, "/api/tenants", """{"slug":"a","name":"","colour":"red"}""", "name NotEmptyValidator", "");
+    public Task UnknownMember_ShouldBeIgnored()
+    {
+        return RefusesAsync(HttpMethod.Post, "/api/tenants", """{"slug":"a","name":"","colour":"red"}""", "name NotEmptyValidator", "");
+    }
 
     /// <summary>The query strings a post search is refused for, a new search and a saved page.</summary>
     public static TheoryData<string, string, string> PostSearches => new()
@@ -236,8 +245,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
     public Task PostSearch_ShouldNameEachQueryParameter_WhenItIsNotValid(
         string query,
         string fields,
-        string operand) =>
-        RefusesAsync(HttpMethod.Get, "/api/_test/post-search?" + query, null, fields, operand);
+        string operand)
+    {
+        return RefusesAsync(HttpMethod.Get, "/api/_test/post-search?" + query, null, fields, operand);
+    }
 
     /// <summary>The subject reads a filter is refused for, with its query string.</summary>
     public static TheoryData<string, string, string> SubjectReads => new()
@@ -261,8 +272,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
     public Task SubjectRead_ShouldNameEachQueryParameter_WhenItIsNotValid(
         string read,
         string fields,
-        string operand) =>
-        RefusesAsync(HttpMethod.Get, "/api/subjects" + read, null, fields, operand);
+        string operand)
+    {
+        return RefusesAsync(HttpMethod.Get, "/api/subjects" + read, null, fields, operand);
+    }
 
     [Fact]
     public async Task ContentSourcePosts_ShouldNameEachField_AfterTheSourceIsFound()
@@ -326,5 +339,8 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
         return JsonNode.Parse(text)!.Deserialize<JsonElement>();
     }
 
-    private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
+    private static StringContent Json(string body)
+    {
+        return new(body, Encoding.UTF8, "application/json");
+    }
 }

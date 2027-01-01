@@ -222,8 +222,10 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>An unknown source is not found.</summary>
     [Fact]
-    public async Task GetContentSource_ShouldReturnNotFound_WhenTheContentSourceIsUnknown() =>
+    public async Task GetContentSource_ShouldReturnNotFound_WhenTheContentSourceIsUnknown()
+    {
         Error(await Broker.GetContentSourceAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
+    }
 
     /// <summary>A read gives the settings the source's row holds.</summary>
     [Fact]
@@ -382,7 +384,10 @@ public abstract class RegistrationBrokerConformance
         var source = await ContentSourceAsync();
         var valid = Pipeline(source);
 
-        ScheduleDeclaration Every(TimeSpan every) => new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = every };
+        ScheduleDeclaration Every(TimeSpan every)
+        {
+            return new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = every };
+        }
 
         PipelineDeclaration[] malformed =
         [
@@ -473,9 +478,15 @@ public abstract class RegistrationBrokerConformance
             Schedules = [capture, Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 4, IsDisabled = true })],
         })).ValueOrThrow();
 
-        Task<Result<PipelineModel>> SaveAsync(params ScheduleDeclaration[] schedules) =>
-            Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate { Scope = declared.Scope, Schedules = schedules });
-        PipelineStageOptions? Stage(PipelineModel pipeline) => pipeline.Schedules.Single(row => row.Type == WorkType.PostPreviewCapture).Stage;
+        Task<Result<PipelineModel>> SaveAsync(params ScheduleDeclaration[] schedules)
+        {
+            return Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate { Scope = declared.Scope, Schedules = schedules });
+        }
+
+        PipelineStageOptions? Stage(PipelineModel pipeline)
+        {
+            return pipeline.Schedules.Single(row => row.Type == WorkType.PostPreviewCapture).Stage;
+        }
 
         Stage((await SaveAsync(capture, Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 5 }))).ValueOrThrow())
             .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 5, IsDisabled = true });
@@ -490,11 +501,14 @@ public abstract class RegistrationBrokerConformance
     {
         var source = await ContentSourceAsync();
 
-        ScheduleDeclaration PostFollowUpCapture(TimeSpan every) => new()
+        ScheduleDeclaration PostFollowUpCapture(TimeSpan every)
         {
-            Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = every,
-            Stage = new() { BatchSize = 500, GapMs = 250, Parallel = 4 },
-        };
+            return new()
+            {
+                Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = every,
+                Stage = new() { BatchSize = 500, GapMs = 250, Parallel = 4 },
+            };
+        }
 
         var postPreviewCapture = new ScheduleDeclaration
         {
@@ -581,8 +595,11 @@ public abstract class RegistrationBrokerConformance
         var due = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
         await SetNextDueAsync(declared.Id, WorkType.Capture, due);
 
-        async Task<DateTimeOffset?> SaveAsync(ScheduleDeclaration schedule) => (await Broker.UpdatePipelineAsync(declared.Id,
-            new PipelineUpdate { Name = "Renamed", Scope = declared.Scope, Schedules = [schedule] })).ValueOrThrow().Schedules.Single().NextDueAtUtc;
+        async Task<DateTimeOffset?> SaveAsync(ScheduleDeclaration schedule)
+        {
+            return (await Broker.UpdatePipelineAsync(declared.Id,
+                new PipelineUpdate { Name = "Renamed", Scope = declared.Scope, Schedules = [schedule] })).ValueOrThrow().Schedules.Single().NextDueAtUtc;
+        }
 
         (await SaveAsync(row)).Should().Be(due, "a rename does not move the cadence");
         (await SaveAsync(row with { Every = TimeSpan.FromHours(12) })).Should().BeNull("a new cadence is due afresh");
@@ -598,11 +615,15 @@ public abstract class RegistrationBrokerConformance
         var declared = (await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [capture, check with { IsEnabled = false }] })).ValueOrThrow();
         declared.Schedules.Should().OnlyContain(row => row.TurnedOffAtUtc == null, "no operator turned a new row off");
 
-        async Task<ScheduleModel[]> SaveAsync(params ScheduleDeclaration[] schedules) =>
-        [
-            .. (await Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate { Scope = declared.Scope, Schedules = schedules })).ValueOrThrow()
-                .Schedules.OrderBy(row => row.Type),
-        ];
+        async Task<ScheduleModel[]> SaveAsync(params ScheduleDeclaration[] schedules)
+        {
+            return
+            [
+                .. (await Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate { Scope = declared.Scope, Schedules = schedules })).ValueOrThrow()
+                    .Schedules.OrderBy(row => row.Type),
+            ];
+        }
+
         var off = await SaveAsync(capture with { IsEnabled = false }, check with { IsEnabled = false });
         var stillOff = await SaveAsync(capture with { IsEnabled = false });
         var on = await SaveAsync(capture, check);
@@ -655,7 +676,10 @@ public abstract class RegistrationBrokerConformance
             Limits = new PipelineLimits { MaxPages = 3, MaxItems = 100 },
         })).ValueOrThrow();
 
-        PipelineUpdate Update(PipelineLimits? limits) => new() { Scope = original.Scope, Schedules = [], Limits = limits };
+        PipelineUpdate Update(PipelineLimits? limits)
+        {
+            return new() { Scope = original.Scope, Schedules = [], Limits = limits };
+        }
 
         var updated = (await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = PipelineConstants.MaxPagesCap }))).ValueOrThrow();
 
@@ -822,43 +846,67 @@ public abstract class RegistrationBrokerConformance
     }
 
     /// <summary>Returns twelve lowercase hex characters, unique per call.</summary>
-    protected static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    protected static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
 
     /// <summary>Registers a fresh tenant.</summary>
-    protected async Task<TenantModel> TenantAsync() =>
-        (await Broker.RegisterTenantAsync(new TenantRegistration { Slug = $"tenant-{Unique()}", Name = "Tenant" })).ValueOrThrow();
+    protected async Task<TenantModel> TenantAsync()
+    {
+        return (await Broker.RegisterTenantAsync(new TenantRegistration { Slug = $"tenant-{Unique()}", Name = "Tenant" })).ValueOrThrow();
+    }
 
     /// <summary>Builds a minimal web source declaration under a publisher the host names.</summary>
     /// <param name="host">The site's host name.</param>
     /// <param name="readMethod">The way the site is read; a page by default.</param>
-    protected Task<ContentSourceRegistration> ContentSource(string host, ContentSourceReadMethod readMethod = ContentSourceReadMethod.Page) =>
-        ContentSource(ContentSourceSpecs.Web(host, readMethod), host);
+    protected Task<ContentSourceRegistration> ContentSource(string host, ContentSourceReadMethod readMethod = ContentSourceReadMethod.Page)
+    {
+        return ContentSource(ContentSourceSpecs.Web(host, readMethod), host);
+    }
 
     /// <summary>Builds a minimal source declaration under a publisher a name gives.</summary>
     /// <param name="spec">The source's specification.</param>
     /// <param name="publisher">The name the publisher is known by.</param>
-    protected async Task<ContentSourceRegistration> ContentSource(ContentSourceSpec spec, string publisher) => new()
+    protected async Task<ContentSourceRegistration> ContentSource(ContentSourceSpec spec, string publisher)
     {
-        Spec = spec with { ContentPublisherKey = await Declarer.PublisherKeyAsync(publisher) },
-    };
+        return new()
+        {
+            Spec = spec with { ContentPublisherKey = await Declarer.PublisherKeyAsync(publisher) },
+        };
+    }
 
     /// <summary>Declares a fresh web source.</summary>
-    protected async Task<ContentSourceModel> ContentSourceAsync() =>
-        (await Declarer.DeclareContentSourceAsync(await ContentSource($"site-{Unique()}.example", ContentSourceReadMethod.Sitemap))).ValueOrThrow();
+    protected async Task<ContentSourceModel> ContentSourceAsync()
+    {
+        return (await Declarer.DeclareContentSourceAsync(await ContentSource($"site-{Unique()}.example", ContentSourceReadMethod.Sitemap))).ValueOrThrow();
+    }
 
     /// <summary>Builds a minimal pipeline declaration over a source.</summary>
     /// <param name="source">The source the pipeline is declared over.</param>
-    protected static PipelineDeclaration Pipeline(ContentSourceModel source) =>
-        new() { ContentSourceId = source.Id };
+    protected static PipelineDeclaration Pipeline(ContentSourceModel source)
+    {
+        return new() { ContentSourceId = source.Id };
+    }
 
-    private static ScheduleDeclaration Scheduled(WorkType type, PipelineStageOptions? stage) =>
-        new() { Type = type, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6), Stage = stage };
+    private static ScheduleDeclaration Scheduled(WorkType type, PipelineStageOptions? stage)
+    {
+        return new()
+        {
+            Type = type,
+            ModeType = ScheduleModeType.Interval,
+            Every = TimeSpan.FromHours(6),
+            Stage = stage
+        };
+    }
 
     /// <summary>Returns the failure, failing the test when the broker succeeded.</summary>
     /// <typeparam name="T">The value's type.</typeparam>
     /// <param name="result">The broker's result.</param>
-    protected static AppError Error<T>(Result<T> result) where T : notnull =>
-        result is Result<T>.Failure failure
+    protected static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure failure
             ? failure.Error
             : throw new Xunit.Sdk.XunitException($"Expected a failure, got {((Result<T>.Success)result).Value}.");
+    }
 }

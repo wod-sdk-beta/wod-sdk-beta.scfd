@@ -68,32 +68,49 @@ public static class SourceCollectionErrors
     /// <summary>Creates the error of a malformed request.</summary>
     /// <param name="message">What is wrong with the request.</param>
     /// <returns>A <see cref="AppErrorType.Validation"/> error with the code <see cref="InvalidRequestCode"/>.</returns>
-    public static AppError InvalidRequest(string message) =>
-        AppError.Of(AppErrorType.Validation, message, new Dictionary<string, object?> { [CodeKey] = InvalidRequestCode });
+    public static AppError InvalidRequest(string message)
+    {
+        return AppError.Of(AppErrorType.Validation, message, new Dictionary<string, object?> { [CodeKey] = InvalidRequestCode });
+    }
 
     /// <summary>Reads the error's code back.</summary>
     /// <param name="error">An error this class created.</param>
     /// <returns>The code; <see langword="null"/> for an error it did not create.</returns>
-    public static string? Code(AppError error) => Read(error, CodeKey) as string;
+    public static string? Code(AppError error)
+    {
+        return Read(error, CodeKey) as string;
+    }
 
     /// <summary>Reads the typed failure back.</summary>
     /// <param name="error">An error this class created.</param>
     /// <returns>The failure; <see langword="null"/> for a validation error or an error it did not create.</returns>
-    public static SourceFailure? Failure(AppError error) => Read(error, FailureKey) as SourceFailure;
+    public static SourceFailure? Failure(AppError error)
+    {
+        return Read(error, FailureKey) as SourceFailure;
+    }
 
     /// <summary>Reads the fetch outcome back.</summary>
     /// <param name="error">An error this class created.</param>
     /// <returns>The outcome; <see langword="null"/> for a validation error or an error it did not create.</returns>
-    public static FetchOutcomeType? Outcome(AppError error) => Failure(error)?.OutcomeType;
+    public static FetchOutcomeType? Outcome(AppError error)
+    {
+        return Failure(error)?.OutcomeType;
+    }
 
     /// <summary>Reads the wait before asking again back.</summary>
     /// <param name="error">An error this class created.</param>
     /// <returns>The wait; <see langword="null"/> when the read named none.</returns>
-    public static TimeSpan? RetryAfter(AppError error) => Failure(error)?.RetryAfter;
+    public static TimeSpan? RetryAfter(AppError error)
+    {
+        return Failure(error)?.RetryAfter;
+    }
 
     /// <summary>Tells whether an outcome keeps its wait: a refusal or a fetch timeout.</summary>
-    private static bool HasWait(FetchOutcomeType outcome) => outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom
-        or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited or FetchOutcomeType.LoginRequired or FetchOutcomeType.FetchTimeout;
+    private static bool HasWait(FetchOutcomeType outcome)
+    {
+        return outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom
+            or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited or FetchOutcomeType.LoginRequired or FetchOutcomeType.FetchTimeout;
+    }
 
     private static object? Read(AppError error, string key)
     {

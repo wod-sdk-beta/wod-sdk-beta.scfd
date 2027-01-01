@@ -64,19 +64,26 @@ public sealed class StrictReadPathTests
     [InlineData("listing", PostType.Listing)]
     [InlineData("Event", PostType.Event)]
     [InlineData("listing,event", PostType.Other)]
-    public void StoredKind_ShouldReadOneName_AndCombinedNamesAsOther(string stored, PostType expected) =>
-        ProcessedAnswerText.StoredKind(stored).Should().Be(expected);
-
-    private static JsonElement Listing(string kind) => JsonSerializer.SerializeToElement(new
+    public void StoredKind_ShouldReadOneName_AndCombinedNamesAsOther(string stored, PostType expected)
     {
-        schema = PostEnvelopeConstants.ListingSchema,
-        property = new { type = kind },
-        unit = new { },
-        mapping = new { sourceSchema = "native@1", version = "1" },
-    });
+        ProcessedAnswerText.StoredKind(stored).Should().Be(expected);
+    }
 
-    private static string Tags(string subjectType) =>
-        $$"""{"subjectType":{{subjectType}},"domains":[],"topics":["rent"],"about":"a","timeframeType":"upcoming","items":1,"language":"en","confidence":0.5,"titleEn":"t","flags":[]}""";
+    private static JsonElement Listing(string kind)
+    {
+        return JsonSerializer.SerializeToElement(new
+        {
+            schema = PostEnvelopeConstants.ListingSchema,
+            property = new { type = kind },
+            unit = new { },
+            mapping = new { sourceSchema = "native@1", version = "1" },
+        });
+    }
+
+    private static string Tags(string subjectType)
+    {
+        return $$"""{"subjectType":{{subjectType}},"domains":[],"topics":["rent"],"about":"a","timeframeType":"upcoming","items":1,"language":"en","confidence":0.5,"titleEn":"t","flags":[]}""";
+    }
 
     private static string Rental(string utilitiesOrDeposit)
     {

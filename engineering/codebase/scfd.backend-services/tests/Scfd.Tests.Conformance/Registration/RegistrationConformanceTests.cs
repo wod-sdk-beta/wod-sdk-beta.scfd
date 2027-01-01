@@ -29,13 +29,18 @@ public sealed class ModuleRegistrationConformanceTests : RegistrationBrokerConfo
 
     protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
 
-    public void Dispose() => _scope.Dispose();
+    public void Dispose()
+    {
+        _scope.Dispose();
+    }
 
     protected override async Task SetNextDueAsync(
         Guid pipelineId,
         WorkType kind,
-        DateTimeOffset due) =>
+        DateTimeOffset due)
+    {
         (await ScheduleDue.WriteAsync(_fixture.ConnectionString, pipelineId, kind, due)).Should().BeTrue();
+    }
 }
 
 /// <summary>Forms 2 and 3: the contract's suite through the HTTP client against the service host.</summary>
@@ -50,8 +55,10 @@ public sealed class ClientRegistrationConformanceTests(ServiceFixture fixture)
     protected override async Task SetNextDueAsync(
         Guid pipelineId,
         WorkType kind,
-        DateTimeOffset due) =>
+        DateTimeOffset due)
+    {
         (await ScheduleDue.WriteAsync(fixture.ConnectionString, pipelineId, kind, due)).Should().BeTrue();
+    }
 }
 
 /// <summary>The test kit's fake keeps the contract too, so a consumer's tests can rely on it.</summary>

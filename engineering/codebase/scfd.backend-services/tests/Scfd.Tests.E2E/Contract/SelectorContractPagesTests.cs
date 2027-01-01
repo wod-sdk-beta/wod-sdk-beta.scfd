@@ -174,7 +174,10 @@ public sealed class SelectorContractPagesTests
         ContractFolder.WriteOrVerify([.. files.Select(file => file with { Name = Folder + "/" + file.Name })], write);
     }
 
-    private static PostTag Tag(string tag) => new() { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel, Version = "post-tags@3" };
+    private static PostTag Tag(string tag)
+    {
+        return new() { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel, Version = "post-tags@3" };
+    }
 
     /// <summary>A schema.org event page of the example source, for the rules extractor to read into an event.</summary>
     private static Capture Show(DateTimeOffset at)
@@ -194,12 +197,18 @@ public sealed class SelectorContractPagesTests
         };
     }
 
-    private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+    private static StringContent Json(object body)
+    {
+        return new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+    }
 
     private static Task<string> CreateAsync(
         HttpClient client,
         string path,
-        object body) => PostAsync(client, path, body, HttpStatusCode.Created);
+        object body)
+    {
+        return PostAsync(client, path, body, HttpStatusCode.Created);
+    }
 
     private static async Task<string> PostAsync(
         HttpClient client,
@@ -230,9 +239,15 @@ public sealed class SelectorContractPagesTests
         return json.RootElement.GetProperty("data").Clone();
     }
 
-    private static JsonElement[] Events(JsonElement page) => page.GetProperty("data").EnumerateArray().ToArray();
+    private static JsonElement[] Events(JsonElement page)
+    {
+        return page.GetProperty("data").EnumerateArray().ToArray();
+    }
 
-    private static string Next(JsonElement page) => page.GetProperty("next").GetString()!;
+    private static string Next(JsonElement page)
+    {
+        return page.GetProperty("next").GetString()!;
+    }
 }
 
 /// <summary>Finds <c>tests/Contract/wod.event.v1/selector/</c> above the test assembly.</summary>

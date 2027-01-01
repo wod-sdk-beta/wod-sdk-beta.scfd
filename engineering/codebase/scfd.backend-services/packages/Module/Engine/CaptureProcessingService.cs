@@ -14,10 +14,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Runs a claimed item's capture processor over its saved reading, never the marketplace.</summary>
 internal static class CaptureProcessingService
 {
-    internal static IReadOnlyList<string> OperationKeys(ICaptureProcessor? processor) =>
-        ["load-capture", "deserialize-capture",
+    internal static IReadOnlyList<string> OperationKeys(ICaptureProcessor? processor)
+    {
+        return ["load-capture", "deserialize-capture",
             .. (processor?.OperationKeys is { Count: > 0 } keys ? keys : ["process-capture"]),
             "save-result"];
+    }
 
     internal static async Task<CaptureProcessResult> ProcessAsync(
         NpgsqlDataSource database,

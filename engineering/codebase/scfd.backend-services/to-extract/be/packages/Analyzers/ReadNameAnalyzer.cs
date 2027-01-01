@@ -60,30 +60,42 @@ public sealed class ReadNameAnalyzer : DiagnosticAnalyzer
     }
 
     // "List" before a capital is the verb; "Listing" and "Listen" are other words.
-    private static bool StartsWithVerb(string name) =>
-        name.Length > Verb.Length && name.StartsWith(Verb, StringComparison.Ordinal) && char.IsUpper(name[Verb.Length]);
+    private static bool StartsWithVerb(string name)
+    {
+        return name.Length > Verb.Length
+            && name.StartsWith(Verb, StringComparison.Ordinal)
+            && char.IsUpper(name[Verb.Length]);
+    }
 
     // A task or a sequence; a method that returns anything else keeps its noun name, as a Regex "ListItem" does.
-    private static bool IsRead(ITypeSymbol type) =>
-        type.SpecialType != SpecialType.System_String
-        && (IsTask(type) || IsSequence(type) || type.AllInterfaces.Any(IsSequence));
+    private static bool IsRead(ITypeSymbol type)
+    {
+        return type.SpecialType != SpecialType.System_String
+            && (IsTask(type) || IsSequence(type) || type.AllInterfaces.Any(IsSequence));
+    }
 
-    private static bool IsTask(ITypeSymbol type) =>
-        type is INamedTypeSymbol { Name: "Task" or "ValueTask" }
-        && type.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks";
+    private static bool IsTask(ITypeSymbol type)
+    {
+        return type is INamedTypeSymbol { Name: "Task" or "ValueTask" }
+            && type.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks";
+    }
 
-    private static bool IsSequence(ITypeSymbol type) =>
-        type.SpecialType == SpecialType.System_Collections_IEnumerable
-        || (type is INamedTypeSymbol { Name: "IAsyncEnumerable", Arity: 1 }
-            && type.ContainingNamespace.ToDisplayString() == "System.Collections.Generic");
+    private static bool IsSequence(ITypeSymbol type)
+    {
+        return type.SpecialType == SpecialType.System_Collections_IEnumerable
+            || (type is INamedTypeSymbol { Name: "IAsyncEnumerable", Arity: 1 }
+                && type.ContainingNamespace.ToDisplayString() == "System.Collections.Generic");
+    }
 
     // The interface's own member is the one reported: an implementation cannot be renamed apart from it.
-    private static bool ImplementsContract(IMethodSymbol method) =>
-        method.ContainingType.AllInterfaces
+    private static bool ImplementsContract(IMethodSymbol method)
+    {
+        return method.ContainingType.AllInterfaces
             .SelectMany(contract => contract.GetMembers(method.Name))
             .Any(member => SymbolEqualityComparer.Default.Equals(
                 method.ContainingType.FindImplementationForInterfaceMember(member),
                 method));
+    }
 
     private static void Report(
         SymbolAnalysisContext context,

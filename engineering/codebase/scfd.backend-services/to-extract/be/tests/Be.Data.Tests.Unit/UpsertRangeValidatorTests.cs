@@ -139,9 +139,11 @@ public sealed class UpsertRangeValidatorTests
         IReadOnlyList<CrateEntity> rows,
         UpsertRangeOptions options = default,
         Func<CrateEntity, FieldError?>? rowErrorOf = null,
-        CancellationToken cancellationToken = default) =>
-        UpsertRangeValidator.Validate<CrateEntity, int, CrateKey>(
+        CancellationToken cancellationToken = default)
+    {
+        return UpsertRangeValidator.Validate<CrateEntity, int, CrateKey>(
             rows, Crates, rowErrorOf ?? (static _ => null), options, cancellationToken);
+    }
 
     private static IReadOnlyList<FieldError> Fields(IndexedRangeWriteFailureModel failure)
     {
@@ -149,7 +151,10 @@ public sealed class UpsertRangeValidatorTests
         return failure.Error.Should().BeOfType<ValidationError>().Which.Failures;
     }
 
-    private static string Describe(FieldError field) => $"{field.Code}:{field.Property}:{field.Message}";
+    private static string Describe(FieldError field)
+    {
+        return $"{field.Code}:{field.Property}:{field.Message}";
+    }
 
     private sealed record CrateEntity(
         int Id,
@@ -162,7 +167,10 @@ public sealed class UpsertRangeValidatorTests
     /// <summary>Represents a composite key whose text is blank while its shelf is.</summary>
     private readonly record struct CrateKey(string Shelf, string Label)
     {
-        public override string ToString() => string.IsNullOrWhiteSpace(Shelf) ? string.Empty : $"{Shelf}/{Label}";
+        public override string ToString()
+        {
+            return string.IsNullOrWhiteSpace(Shelf) ? string.Empty : $"{Shelf}/{Label}";
+        }
     }
 
     private sealed class CrateValidator : AbstractValidator<CrateEntity>

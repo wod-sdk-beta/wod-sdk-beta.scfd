@@ -14,9 +14,11 @@ public static class KeyValidationExtensions
     public static IRuleBuilderOptions<T, string> MustBeKey<T>(
         this IRuleBuilder<T, string> rule,
         int maxLength,
-        string pattern) =>
-        rule
+        string pattern)
+    {
+        return rule
             .NotEmpty()
             .MaximumLength(maxLength)
             .Matches(pattern);
+    }
 }

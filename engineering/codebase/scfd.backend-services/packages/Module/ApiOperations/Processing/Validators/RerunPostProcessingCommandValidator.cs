@@ -10,6 +10,8 @@ internal sealed class RerunPostProcessingCommandValidator : AbstractValidator<Re
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="request">The validator of the command's body.</param>
-    public RerunPostProcessingCommandValidator(FluentValidation.IValidator<PostRerunRequest> request) =>
+    public RerunPostProcessingCommandValidator(FluentValidation.IValidator<PostRerunRequest> request)
+    {
         this.RuleForPayload(command => command.Request, request);
+    }
 }

@@ -13,7 +13,10 @@ public sealed class RenderedBrokerConformanceTests : SourceCollectionBrokerConfo
         .Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")}")
         .Page(TestRegistry.Ad("1"), "ad 1");
 
-    public RenderedBrokerConformanceTests() => Broker = new TestRenderedBroker(new RenderedPageCollector(_host.Gate, _renderer, new UtcClock(_host.Clock)));
+    public RenderedBrokerConformanceTests()
+    {
+        Broker = new TestRenderedBroker(new RenderedPageCollector(_host.Gate, _renderer, new UtcClock(_host.Clock)));
+    }
 
     protected override ISourceCollectionBroker Broker { get; }
 

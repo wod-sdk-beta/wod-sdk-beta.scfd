@@ -363,9 +363,12 @@ public sealed class StageTuningTests
             await engine.ExecuteAsync(claim, CancellationToken.None);
         }
 
-        Task<string> LaneAsync() => host.ScalarAsync<string>(
-            "SELECT consecutive_failures||' '||coalesce(last_challenge_type,'-')||' '||(paused_until-@now) FROM scfd.host_lane",
-            ("now", host.Clock.GetUtcNow()));
+        Task<string> LaneAsync()
+        {
+            return host.ScalarAsync<string>(
+                "SELECT consecutive_failures||' '||coalesce(last_challenge_type,'-')||' '||(paused_until-@now) FROM scfd.host_lane",
+                ("now", host.Clock.GetUtcNow()));
+        }
     }
 
     [Fact]
@@ -409,30 +412,43 @@ public sealed class StageTuningTests
         (await Plans(plain.PipelineId, "post_preview_capture")).Should().OnlyContain(plan => plan.Requirements.Pace == null);
     }
 
-    private static Task<EngineHost> StartAsync() => EngineHost.StartAsync(services =>
-        services.Insert(0, ServiceDescriptor.Singleton<ICaptureReader>(new CatalogReader())));
-
-    private static ScheduleDeclaration PostPreviewCapture(DiscoveryWalkType? walk, int? gapMs = null) => new()
+    private static Task<EngineHost> StartAsync()
     {
-        Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 10, WalkType = walk, GapMs = gapMs },
-    };
+        return EngineHost.StartAsync(services =>
+            services.Insert(0, ServiceDescriptor.Singleton<ICaptureReader>(new CatalogReader())));
+    }
+
+    private static ScheduleDeclaration PostPreviewCapture(DiscoveryWalkType? walk, int? gapMs = null)
+    {
+        return new()
+        {
+            Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 10, WalkType = walk, GapMs = gapMs },
+        };
+    }
 
     private static ScheduleDeclaration PostFollowUpCapture(
         int batch,
         TimeSpan? every = null,
         int? parallel = null,
-        int? gapMs = null) => new()
+        int? gapMs = null)
     {
-        Type = WorkType.PostFollowUpCapture, ModeType = every is null ? ScheduleModeType.Manual : ScheduleModeType.Interval, Every = every,
-        Stage = new() { BatchSize = batch, Parallel = parallel, GapMs = gapMs },
-    };
+        return new()
+        {
+            Type = WorkType.PostFollowUpCapture, ModeType = every is null ? ScheduleModeType.Manual : ScheduleModeType.Interval, Every = every,
+            Stage = new() { BatchSize = batch, Parallel = parallel, GapMs = gapMs },
+        };
+    }
 
     /// <summary>Gets the catalog's page addresses: the entry page, then the numbered pages.</summary>
-    private static string[] Pages(int count) =>
-        [$"https://{Host}/sitemap.xml", .. Enumerable.Range(2, count - 1).Select(page => $"https://{Host}/catalog/{page}")];
+    private static string[] Pages(int count)
+    {
+        return [$"https://{Host}/sitemap.xml", .. Enumerable.Range(2, count - 1).Select(page => $"https://{Host}/catalog/{page}")];
+    }
 
-    private static IEnumerable<string> PageCalls(EngineHost host) =>
-        host.Fetcher.Calls.Where(call => !call.Contains("/events/", StringComparison.Ordinal));
+    private static IEnumerable<string> PageCalls(EngineHost host)
+    {
+        return host.Fetcher.Calls.Where(call => !call.Contains("/events/", StringComparison.Ordinal));
+    }
 
     /// <summary>Publishes a one-page catalog of <paramref name="ads"/> ads; returns the entry page.</summary>
     private static string PublishAds(
@@ -480,10 +496,14 @@ public sealed class StageTuningTests
         return string.Join('\n', lines);
     }
 
-    private static string Event(int index) => $$"""
-        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
-        "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
-        """;
+    private static string Event(int index)
+    {
+        return
+            $$"""
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+            "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
+            """;
+    }
 
     private static async Task<RunModel> RunAsync(
         EngineHost host,
@@ -512,7 +532,10 @@ public sealed class StageTuningTests
     {
         public string Key => "fixture-catalog";
 
-        public bool CanRead(FetchedDocument document) => document.ContentType == CatalogType;
+        public bool CanRead(FetchedDocument document)
+        {
+            return document.ContentType == CatalogType;
+        }
 
         public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
         {

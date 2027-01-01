@@ -44,8 +44,10 @@ public sealed class RequestValidatorTests
 
     [Theory]
     [MemberData(nameof(Queries), DisableDiscoveryEnumeration = true)]
-    public void PostQuery_ShouldNameTheMemberAndTheCode_AtEachEdge(ContentSourcePostQuery query, string? expected) =>
+    public void PostQuery_ShouldNameTheMemberAndTheCode_AtEachEdge(ContentSourcePostQuery query, string? expected)
+    {
         Codes(Posts.Check(query)).Should().Equal(Expect(expected));
+    }
 
     [Theory]
     [MemberData(nameof(Queries), DisableDiscoveryEnumeration = true)]
@@ -64,16 +66,25 @@ public sealed class RequestValidatorTests
     [InlineData(500, null)]
     [InlineData(0, "Limit request.limit_out_of_range")]
     [InlineData(501, "Limit request.limit_out_of_range")]
-    public void PostList_ShouldTakeOneToFiveHundred(int limit, string? expected) =>
+    public void PostList_ShouldTakeOneToFiveHundred(int limit, string? expected)
+    {
         Codes(Adapt(new ContentSourcePostListPageValidator()).Check(new(limit))).Should().Equal(Expect(expected));
+    }
 
-    private static string Text(int length) => new('x', length);
+    private static string Text(int length)
+    {
+        return new('x', length);
+    }
 
-    private static Dictionary<string, IReadOnlyList<string>> Keys(int count) =>
-        Enumerable.Range(0, count).ToDictionary(index => "k" + index, _ => (IReadOnlyList<string>)[]);
+    private static Dictionary<string, IReadOnlyList<string>> Keys(int count)
+    {
+        return Enumerable.Range(0, count).ToDictionary(index => "k" + index, _ => (IReadOnlyList<string>)[]);
+    }
 
-    private static ContentSourcePostQuery Filtered(string key, IReadOnlyList<string> values) =>
-        new() { Filters = new Dictionary<string, IReadOnlyList<string>> { [key] = values } };
+    private static ContentSourcePostQuery Filtered(string key, IReadOnlyList<string> values)
+    {
+        return new() { Filters = new Dictionary<string, IReadOnlyList<string>> { [key] = values } };
+    }
 
     private static IEnumerable<string> Codes(ValidationError? error)
     {
@@ -82,7 +93,13 @@ public sealed class RequestValidatorTests
         return error is null ? [] : error.Failures.Select(failure => $"{failure.Property} {failure.Code}");
     }
 
-    private static string[] Expect(string? expected) => expected is null ? [] : expected.Split('|');
+    private static string[] Expect(string? expected)
+    {
+        return expected is null ? [] : expected.Split('|');
+    }
 
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 }

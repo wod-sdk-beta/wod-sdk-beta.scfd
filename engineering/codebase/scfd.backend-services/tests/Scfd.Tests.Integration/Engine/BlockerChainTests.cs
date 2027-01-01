@@ -136,12 +136,20 @@ public sealed class BlockerChainTests
     }
 
     /// <summary>Gets how long after the start a wait named as a date was read, which shortens that wait.</summary>
-    private static TimeSpan Late(BlockerCase blocker, DateTimeOffset asked) =>
-        blocker.Answers[0].Contains("GMT", StringComparison.Ordinal) ? asked - Start : TimeSpan.Zero;
+    private static TimeSpan Late(BlockerCase blocker, DateTimeOffset asked)
+    {
+        return blocker.Answers[0].Contains("GMT", StringComparison.Ordinal) ? asked - Start : TimeSpan.Zero;
+    }
 
-    private static string Folder(string name) => Path.Combine(AppContext.BaseDirectory, "Blockers", name);
+    private static string Folder(string name)
+    {
+        return Path.Combine(AppContext.BaseDirectory, "Blockers", name);
+    }
 
-    private static Uri Item(string site, int number) => new($"https://{site}/item/{number}");
+    private static Uri Item(string site, int number)
+    {
+        return new($"https://{site}/item/{number}");
+    }
 
     /// <summary>Answers a sitemap of two events on each site.</summary>
     private static BlockerOrigin Origin()
@@ -158,22 +166,31 @@ public sealed class BlockerChainTests
         return origin;
     }
 
-    private static void Heal(BlockerOrigin origin) =>
+    private static void Heal(BlockerOrigin origin)
+    {
         origin.Page(Item(Site, 1), Event(1), "text/html").Page(new($"https://{Site}/robots.txt"), "User-agent: *\nAllow: /", "text/plain");
+    }
 
-    private static string Event(int number) => $$"""
-        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
-        "name":"The fixture {{number}}","description":"An event with music.","startDate":"2026-11-0{{number}}T19:00:00+05:00"}</script></html>
-        """;
+    private static string Event(int number)
+    {
+        return
+            $$"""
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+            "name":"The fixture {{number}}","description":"An event with music.","startDate":"2026-11-0{{number}}T19:00:00+05:00"}</script></html>
+            """;
+    }
 
     /// <summary>Wires the engine's host with the real fetch over the origin.</summary>
-    private static Task<EngineHost> StartAsync(BlockerOrigin origin, TimeProvider clock) => EngineHost.StartAsync(services =>
+    private static Task<EngineHost> StartAsync(BlockerOrigin origin, TimeProvider clock)
     {
-        services.RemoveAll<IPageFetcher>().RemoveAll<IFetchClientFactory>().RemoveAll<IChallengeDetector>();
-        services.AddSingleton(clock).AddSingleton<IFetchTransportFactory>(origin);
-        services.AddScfdFetching();
-        services.Configure<ScfdEngineOptions>(options => options.LeaseDuration = TimeSpan.FromMinutes(3));
-    });
+        return EngineHost.StartAsync(services =>
+        {
+            services.RemoveAll<IPageFetcher>().RemoveAll<IFetchClientFactory>().RemoveAll<IChallengeDetector>();
+            services.AddSingleton(clock).AddSingleton<IFetchTransportFactory>(origin);
+            services.AddScfdFetching();
+            services.Configure<ScfdEngineOptions>(options => options.LeaseDuration = TimeSpan.FromMinutes(3));
+        });
+    }
 
     private static async Task<Guid> QueueAsync(EngineHost host, Guid pipeline)
     {
@@ -198,9 +215,14 @@ public sealed class BlockerChainTests
     }
 
     /// <summary>Reads until when the fetch and the engine hold the site back, with the lane's kind and failures.</summary>
-    private static async Task<(DateTimeOffset? Fetch, DateTimeOffset? Lane, string Kind, int Failures)> PausesAsync(EngineHost host) => (
-        await host.ScalarAsync<DateTimeOffset?>("SELECT paused_until FROM scfd.host_state WHERE host_key='mstar.uz'"),
-        await host.ScalarAsync<DateTimeOffset?>("SELECT max(paused_until) FROM scfd.host_lane WHERE host_key='mstar.uz'"),
-        await host.ScalarAsync<string>("SELECT coalesce(max(last_challenge_type),'') FROM scfd.host_lane WHERE host_key='mstar.uz'"),
-        await host.ScalarAsync<int>("SELECT max(consecutive_failures) FROM scfd.host_lane WHERE host_key='mstar.uz'"));
+    private static async Task<(DateTimeOffset? Fetch, DateTimeOffset? Lane, string Kind, int Failures)> PausesAsync(EngineHost host)
+    {
+        return (
+            await host.ScalarAsync<DateTimeOffset?>(
+                "SELECT paused_until FROM scfd.host_state WHERE host_key='mstar.uz'"),
+            await host.ScalarAsync<DateTimeOffset?>("SELECT max(paused_until) FROM scfd.host_lane WHERE host_key='mstar.uz'"),
+            await host.ScalarAsync<string>("SELECT coalesce(max(last_challenge_type),'') FROM scfd.host_lane WHERE host_key='mstar.uz'"),
+            await host.ScalarAsync<int>(
+                "SELECT max(consecutive_failures) FROM scfd.host_lane WHERE host_key='mstar.uz'"));
+    }
 }

@@ -528,31 +528,40 @@ public sealed class ContentSourceOverviewStoreTests
     }
 
     /// <summary>Reads the sections' post counts; sections made at one moment come in no fixed order.</summary>
-    private static async Task<IEnumerable<(Guid Section, int Posts)>> SectionPostsAsync(ContentSourceHost host) =>
-        (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Single().Sections.Select(section => (section.PipelineId, section.Posts));
+    private static async Task<IEnumerable<(Guid Section, int Posts)>> SectionPostsAsync(ContentSourceHost host)
+    {
+        return (await host.Overview.GetAllOverviewsAsync()).ValueOrThrow().Single().Sections.Select(section => (section.PipelineId, section.Posts));
+    }
 
-    private static async Task<IReadOnlyList<PostRevisionModel>> Revisions(ContentSourceHost host, Guid post) =>
-        (await host.Overview.GetAllPostRevisionsAsync(post)).ValueOrThrow();
+    private static async Task<IReadOnlyList<PostRevisionModel>> Revisions(ContentSourceHost host, Guid post)
+    {
+        return (await host.Overview.GetAllPostRevisionsAsync(post)).ValueOrThrow();
+    }
 
     private static async Task<Guid> RegisterAsync(
         ContentSourceHost host,
         string handle = Handle,
         string? name = null,
-        string? publisher = null) =>
-        (await host.Registry.Declarer(host.Services).DeclareContentSourceAsync(new ContentSourceRegistration
+        string? publisher = null)
+    {
+        return (await host.Registry.Declarer(host.Services).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap, name) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
         })).ValueOrThrow().Id;
+    }
 
-    private static async Task CheckableAsync(ContentSourceHost host, Guid source) =>
+    private static async Task CheckableAsync(ContentSourceHost host, Guid source)
+    {
         (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = source, Name = "Checkable", Scope = new PipelineScope { Url = "https://checkable.example/" },
             Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }],
         })).ValueOrThrow();
+    }
 
-    private static async Task<PipelineModel> FashionAsync(ContentSourceHost host, Guid source) =>
-        (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+    private static async Task<PipelineModel> FashionAsync(ContentSourceHost host, Guid source)
+    {
+        return (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = source, Name = "Afisha · Ocharo", Scope = new PipelineScope { Url = $"https://{Handle}/ru/fashion" },
             Limits = new PipelineLimits { MaxPages = 5 },
@@ -562,6 +571,7 @@ public sealed class ContentSourceOverviewStoreTests
                 new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromDays(1) },
             ],
         })).ValueOrThrow();
+    }
 
     /// <summary>Writes a run row as the engine leaves it, with the case's status, counters and outcome.</summary>
     private static async Task<Guid> RunAsync(

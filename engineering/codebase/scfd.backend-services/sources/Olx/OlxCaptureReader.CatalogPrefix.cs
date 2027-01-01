@@ -15,7 +15,10 @@ public sealed partial class OlxCaptureReader
     private const string PaginationList = "ul[data-testid='pagination-list']";
 
     /// <inheritdoc />
-    public bool IsPrefixAllowed(Uri destination) => OlxUrls.IsPublic(destination) && OlxUrls.AdKey(destination) is null;
+    public bool IsPrefixAllowed(Uri destination)
+    {
+        return OlxUrls.IsPublic(destination) && OlxUrls.AdKey(destination) is null;
+    }
 
     /// <inheritdoc />
     public bool ShouldStopReading(

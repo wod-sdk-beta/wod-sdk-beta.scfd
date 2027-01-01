@@ -374,37 +374,44 @@ public sealed class OcharoContentSourceProvisioner
         OcharoContentPublisher publisher,
         OcharoContentSourceChannel channel,
         OcharoContentSourceRegistry.CollectionProfile profile,
-        Uri address) => new()
+        Uri address)
     {
-        Key = new ContentSourceKey(profile.PlatformInstanceType == PlatformInstanceType.Other && publisher.Id == AfishaContentPackage.OrganizationKey
-            ? AfishaContentPackage.SourceKey
-            : $"{publisher.Id}_{channel.Id.Replace('-', '_')}"),
-        ContentPublisherKey = new OrganizationKey(publisher.Id),
-        Name = channel.DisplayName ?? DisplayName(profile, address),
-        PlatformInstanceType = profile.PlatformInstanceType,
-        Url = address,
-        ReadMethod = profile.ReadMethod,
-    };
+        return new()
+        {
+            Key = new ContentSourceKey(profile.PlatformInstanceType == PlatformInstanceType.Other && publisher.Id == AfishaContentPackage.OrganizationKey
+                ? AfishaContentPackage.SourceKey
+                : $"{publisher.Id}_{channel.Id.Replace('-', '_')}"),
+            ContentPublisherKey = new OrganizationKey(publisher.Id),
+            Name = channel.DisplayName ?? DisplayName(profile, address),
+            PlatformInstanceType = profile.PlatformInstanceType,
+            Url = address,
+            ReadMethod = profile.ReadMethod,
+        };
+    }
 
     /// <summary>Builds the declaration specification of a route's source.</summary>
     /// <param name="route">The collection route.</param>
     /// <returns>The specification, or none when the channel's seed is no address for its profile.</returns>
-    internal static ContentSourceSpec? SpecOf(OcharoContentSourceRegistry.CollectionRoute route) =>
-        OcharoContentSourceRegistry.TryReadUrl(route.Profile, route.Channel.PipelineUrl, out Uri address)
+    internal static ContentSourceSpec? SpecOf(OcharoContentSourceRegistry.CollectionRoute route)
+    {
+        return OcharoContentSourceRegistry.TryReadUrl(route.Profile, route.Channel.PipelineUrl, out Uri address)
             ? SpecOf(route.ContentPublisher, route.Channel, route.Profile, address) : null;
+    }
 
     /// <summary>Finds the stored source of a specification by key, else by address, for status and catalog reads.</summary>
     /// <remarks>Setup does not use it: it takes a source by key among the accepted ones, never by address.</remarks>
     /// <param name="sources">The stored sources.</param>
     /// <param name="spec">The specification.</param>
     /// <returns>The source, or none when the registry has not declared it yet.</returns>
-    internal static ContentSourceModel? FindContentSource(IReadOnlyCollection<ContentSourceModel> sources, ContentSourceSpec spec) =>
-        sources.FirstOrDefault(item => item.Key == spec.Key.Value)
-        ?? sources.FirstOrDefault(item => item.PlatformInstanceType == spec.PlatformInstanceType && item.Url?.AbsoluteUri == spec.Url.AbsoluteUri)
-        ?? (spec.PlatformInstanceType == PlatformInstanceType.Other
-            ? sources.FirstOrDefault(item => item.PlatformInstanceType == PlatformInstanceType.Other && item.ReadMethod == spec.ReadMethod
-                && !MarketplaceProvisioner.IsImport(item) && item.Url?.IdnHost == spec.Url.IdnHost)
-            : null);
+    internal static ContentSourceModel? FindContentSource(IReadOnlyCollection<ContentSourceModel> sources, ContentSourceSpec spec)
+    {
+        return sources.FirstOrDefault(item => item.Key == spec.Key.Value)
+            ?? sources.FirstOrDefault(item => item.PlatformInstanceType == spec.PlatformInstanceType && item.Url?.AbsoluteUri == spec.Url.AbsoluteUri)
+            ?? (spec.PlatformInstanceType == PlatformInstanceType.Other
+                ? sources.FirstOrDefault(item => item.PlatformInstanceType == PlatformInstanceType.Other && item.ReadMethod == spec.ReadMethod
+                    && !MarketplaceProvisioner.IsImport(item) && item.Url?.IdnHost == spec.Url.IdnHost)
+                : null);
+    }
 
     private static void Require(Result result)
     {
@@ -412,12 +419,15 @@ public sealed class OcharoContentSourceProvisioner
             throw new ProvisioningFailure(failure.Error);
     }
 
-    private static T Value<T>(Result<T> result) where T : notnull => result switch
+    private static T Value<T>(Result<T> result) where T : notnull
     {
-        Result<T>.Success success => success.Value,
-        Result<T>.Failure failure => throw new ProvisioningFailure(failure.Error),
-        _ => throw new InvalidOperationException("Unexpected registry result."),
-    };
+        return result switch
+        {
+            Result<T>.Success success => success.Value,
+            Result<T>.Failure failure => throw new ProvisioningFailure(failure.Error),
+            _ => throw new InvalidOperationException("Unexpected registry result."),
+        };
+    }
 
     private sealed class ProvisioningFailure(AppError error) : Exception(error.Message)
     {

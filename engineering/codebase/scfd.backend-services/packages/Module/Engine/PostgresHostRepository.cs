@@ -109,12 +109,14 @@ internal static class PostgresHostRepository
         string hostKey,
         int minDelayMs,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(null,
             """
             INSERT INTO scfd.host_state(host_key,min_delay_ms,next_allowed_at,updated_at) VALUES(@host,@delay,@now,@now)
             ON CONFLICT(host_key) DO UPDATE SET min_delay_ms=EXCLUDED.min_delay_ms,updated_at=EXCLUDED.updated_at
             """, ct, ("host", hostKey), ("delay", minDelayMs), ("now", now));
+    }
 
     /// <summary>Reads until when the host and lane hold a rate-limited item; null past its resume limit.</summary>
     /// <remarks>A gated item asked for nothing, so the limit does not hold it.</remarks>
@@ -151,10 +153,12 @@ internal static class PostgresHostRepository
         NpgsqlTransaction transaction,
         string hostKey,
         string lane,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             "SELECT consecutive_failures FROM scfd.host_lane WHERE host_key=@host AND lane=@lane FOR NO KEY UPDATE", ct,
             ("host", hostKey), ("lane", lane)) is int failures ? failures : 0;
+    }
 
     /// <summary>Pauses a lane, never shortening its pause, and stores its failures and last challenge.</summary>
     /// <remarks>A replay keeps the stored challenge when it names none.</remarks>
@@ -168,7 +172,8 @@ internal static class PostgresHostRepository
         ChallengeType? challenge,
         TimeSpan pause,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.host_lane SET consecutive_failures=@failures,
@@ -177,6 +182,7 @@ internal static class PostgresHostRepository
             WHERE host_key=@host AND lane=@lane
             """, ct, ("host", hostKey), ("lane", lane), ("now", now), ("pause", pause),
             ("failures", failures), ("replay", isReplay), ("challenge", challenge?.ToString()));
+    }
 
     /// <summary>Ends an open lane's refusal streak once a network step on it succeeds; a read detail marks recovery.</summary>
     internal static Task<int> ClearBackoffAsync(
@@ -264,7 +270,8 @@ internal static class PostgresHostRepository
         string hostKey,
         string? lane,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.host_lane SET paused_until=NULL,consecutive_failures=0,updated_at=@now
@@ -272,4 +279,5 @@ internal static class PostgresHostRepository
             UPDATE scfd.host_state SET paused_until=NULL,retry_after_until=NULL,pause_reason=NULL,pause_challenge_type=NULL,updated_at=@now
             WHERE host_key=@host AND (paused_until IS NOT NULL OR retry_after_until IS NOT NULL OR pause_reason IS NOT NULL)
             """, ct, ("host", hostKey), ("lane", lane), ("now", now));
+    }
 }

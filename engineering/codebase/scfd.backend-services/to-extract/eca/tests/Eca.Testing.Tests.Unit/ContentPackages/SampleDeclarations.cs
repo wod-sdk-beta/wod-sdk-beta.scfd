@@ -16,7 +16,10 @@ internal static class SampleDeclarations
 {
     public const string Svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1H0z"/></svg>""";
 
-    public static FileContentSpec Logo(string svg = Svg) => new() { ContentType = BrandConstants.LogoContentType, Content = Encoding.UTF8.GetBytes(svg) };
+    public static FileContentSpec Logo(string svg = Svg)
+    {
+        return new() { ContentType = BrandConstants.LogoContentType, Content = Encoding.UTF8.GetBytes(svg) };
+    }
 
     /// <summary>Builds a package of one organization, brand, publisher and website source, all named by the key.</summary>
     public static ContentPackageDeclaration Package(string key)
@@ -33,13 +36,16 @@ internal static class SampleDeclarations
         };
     }
 
-    public static ContentSourceSpec Source(string key, string publisherKey) => new()
+    public static ContentSourceSpec Source(string key, string publisherKey)
     {
-        Key = new ContentSourceKey(key + "_website"),
-        ContentPublisherKey = new OrganizationKey(publisherKey),
-        Name = $"{key} website",
-        PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri($"https://www.{key}.example/"),
-        ReadMethod = ContentSourceReadMethod.Page,
-    };
+        return new()
+        {
+            Key = new ContentSourceKey(key + "_website"),
+            ContentPublisherKey = new OrganizationKey(publisherKey),
+            Name = $"{key} website",
+            PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri($"https://www.{key}.example/"),
+            ReadMethod = ContentSourceReadMethod.Page,
+        };
+    }
 }

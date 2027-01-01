@@ -226,9 +226,12 @@ public sealed class OcharoContentSourcesTests
         ]);
     }
 
-    private static PostEnvelope Envelope(string title, string text) => new()
+    private static PostEnvelope Envelope(string title, string text)
     {
-        Type = PostType.Event, Title = title, Text = text,
-        Extraction = new() { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            Type = PostType.Event, Title = title, Text = text,
+            Extraction = new() { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 }

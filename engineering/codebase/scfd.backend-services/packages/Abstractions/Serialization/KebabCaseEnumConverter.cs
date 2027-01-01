@@ -9,5 +9,8 @@ internal sealed class KebabCaseEnumConverter<TEnum>() : StrictEnumConverter(Json
     where TEnum : struct, Enum
 {
     /// <inheritdoc />
-    public override bool CanConvert(Type typeToConvert) => typeToConvert == typeof(TEnum);
+    public override bool CanConvert(Type typeToConvert)
+    {
+        return typeToConvert == typeof(TEnum);
+    }
 }

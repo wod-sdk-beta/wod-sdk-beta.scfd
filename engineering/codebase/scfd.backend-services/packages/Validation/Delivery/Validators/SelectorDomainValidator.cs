@@ -45,5 +45,8 @@ internal sealed class SelectorDomainValidator : AbstractValidator<SelectorDomain
                 .WithText(SelectorErrorTexts.ExceptionOutsideDomain)));
     }
 
-    private static bool HasKey(SelectorDomain domain) => SelectorRules.IsKey(SelectorRules.CleanOne(domain.Key));
+    private static bool HasKey(SelectorDomain domain)
+    {
+        return SelectorRules.IsKey(SelectorRules.CleanOne(domain.Key));
+    }
 }

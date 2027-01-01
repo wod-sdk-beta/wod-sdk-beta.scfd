@@ -59,5 +59,8 @@ internal static class ScfdDataHttp
         catch (JsonException exception) { return Result<T>.Fail(AppErrorFactory.SerializationFailed("The SCFD service answered malformed JSON.", exception)); }
     }
 
-    private static FieldError[] Fields(ProblemBody? problem) => [.. (problem?.Errors ?? []).OfType<ProblemFieldBody>().Select(field => field.ToFieldError())];
+    private static FieldError[] Fields(ProblemBody? problem)
+    {
+        return [.. (problem?.Errors ?? []).OfType<ProblemFieldBody>().Select(field => field.ToFieldError())];
+    }
 }

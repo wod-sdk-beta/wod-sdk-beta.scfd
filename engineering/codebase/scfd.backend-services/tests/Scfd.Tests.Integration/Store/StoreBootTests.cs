@@ -423,8 +423,11 @@ public sealed class StoreBootTests
         return ((int)(await command.ExecuteScalarAsync())!, warnings);
     }
 
-    private static async Task<Guid> PullSubscriptionAsync(PostHost host) => (await host.Delivery.SubscribeAsync(
-        new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = host.PipelineId, BackfillModeType = BackfillModeType.None })).ValueOrThrow().Id;
+    private static async Task<Guid> PullSubscriptionAsync(PostHost host)
+    {
+        return (await host.Delivery.SubscribeAsync(
+            new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = host.PipelineId, BackfillModeType = BackfillModeType.None })).ValueOrThrow().Id;
+    }
 
     /// <summary>Stores one row in each event feed, numbered <paramref name="ahead"/> past the writing transaction.</summary>
     private static Task SeedEventsAsync(

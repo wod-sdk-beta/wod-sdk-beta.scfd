@@ -58,11 +58,14 @@ public sealed class PostSectionsTests
 
     private sealed class Catalog : IContentSourceSectionCatalog
     {
-        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [
-            new("Tashkent long-term apartments", Apartments, "und") { Key = "apartments-rent", IsRestrictedToPath = false },
-            new("Tashkent long-term houses", Houses, "und") { Key = "houses-rent", IsRestrictedToPath = false },
-            new("Tashkent daily rentals", Daily, "und") { Key = "daily-rent", IsRestrictedToPath = false },
-        ];
+        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+        {
+            return
+            [
+                new("Tashkent long-term apartments", Apartments, "und") { Key = "apartments-rent", IsRestrictedToPath = false },
+                new("Tashkent long-term houses", Houses, "und") { Key = "houses-rent", IsRestrictedToPath = false },
+                new("Tashkent daily rentals", Daily, "und") { Key = "daily-rent", IsRestrictedToPath = false },
+            ];
+        }
     }
 }

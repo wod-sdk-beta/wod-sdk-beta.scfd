@@ -119,8 +119,10 @@ public sealed class ScfdEngineTests
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
 
         async Task Save(ScheduleDeclaration update)
-            => EngineHost.Data(await stages.SaveAsync(pipeline, source, update, seedOnly: false, CancellationToken.None))
+        {
+            EngineHost.Data(await stages.SaveAsync(pipeline, source, update, seedOnly: false, CancellationToken.None))
                 .Should().BeTrue();
+        }
 
         await Save(cadence with { Stage = new() { BatchSize = 5, IsDisabled = true } });
         await Save(cadence with { Stage = new() { BatchSize = 7 } });
@@ -159,8 +161,10 @@ public sealed class ScfdEngineTests
         var source = EngineHost.Data(await registry.GetContentSourceAsync(pipeline.ContentSourceId));
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
 
-        Task<Result<bool>> Save(ScheduleDeclaration setting, bool seedOnly = false) =>
-            stages.SaveAsync(pipeline, source, setting, seedOnly, CancellationToken.None);
+        Task<Result<bool>> Save(ScheduleDeclaration setting, bool seedOnly = false)
+        {
+            return stages.SaveAsync(pipeline, source, setting, seedOnly, CancellationToken.None);
+        }
 
         EngineHost.Data(await Save(stage, seedOnly: true)).Should().BeFalse();
         EngineHost.Data(await Save(stage, seedOnly: true)).Should().BeFalse();
@@ -549,10 +553,17 @@ public sealed class ScfdEngineTests
             EngineHost.Data(await runs.GetAsync(run.Id)).FetchOutcomeType.Should().Be(FetchOutcomeType.Challenge);
         }
 
-        Task<DateTimeOffset> PausedUntil() =>
-            host.ScalarAsync<DateTimeOffset>("SELECT max(paused_until) FROM scfd.host_lane WHERE host_key='mstar.uz'");
-        Task<int> Failures() =>
-            host.ScalarAsync<int>("SELECT max(consecutive_failures) FROM scfd.host_lane WHERE host_key='mstar.uz'");
+        Task<DateTimeOffset> PausedUntil()
+        {
+            return host.ScalarAsync<DateTimeOffset>(
+                "SELECT max(paused_until) FROM scfd.host_lane WHERE host_key='mstar.uz'");
+        }
+
+        Task<int> Failures()
+        {
+            return host.ScalarAsync<int>(
+                "SELECT max(consecutive_failures) FROM scfd.host_lane WHERE host_key='mstar.uz'");
+        }
 
         await RefuseAsync();
 
@@ -585,8 +596,11 @@ public sealed class ScfdEngineTests
         using var scope = host.Services.CreateScope();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
 
-        Task<DateTimeOffset?> Stamp() => host.ScalarAsync<DateTimeOffset?>(
-            "SELECT last_queued_at FROM scfd.schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId));
+        Task<DateTimeOffset?> Stamp()
+        {
+            return host.ScalarAsync<DateTimeOffset?>(
+                "SELECT last_queued_at FROM scfd.schedules WHERE pipeline_id=@pipeline", ("pipeline", registration.PipelineId));
+        }
 
         DateTimeOffset first = host.Clock.GetUtcNow();
 
@@ -1299,19 +1313,25 @@ public sealed class ScfdEngineTests
         EngineHost host,
         string url,
         string body,
-        string contentType) => host.Fetcher.Set(url, (_, _) =>
+        string contentType)
     {
-        host.Clock.Advance(TimeSpan.FromSeconds(20));
+        host.Fetcher.Set(url, (_, _) =>
+        {
+            host.Clock.Advance(TimeSpan.FromSeconds(20));
 
-        return Task.FromResult(host.Fetcher.Response(url, body, contentType));
-    });
+            return Task.FromResult(host.Fetcher.Response(url, body, contentType));
+        });
+    }
 
     /// <summary>Names the reader a run was frozen with; a host without it is an older release than the run's.</summary>
     private static Task UseReaderAsync(
         EngineHost host,
         Guid run,
-        string adapterKey) => host.ExecuteAsync(
-        "UPDATE scfd.runs SET frozen=jsonb_set(frozen,'{adapterKey}',to_jsonb(@key::text)) WHERE id=@run", ("key", adapterKey), ("run", run));
+        string adapterKey)
+    {
+        return host.ExecuteAsync(
+            "UPDATE scfd.runs SET frozen=jsonb_set(frozen,'{adapterKey}',to_jsonb(@key::text)) WHERE id=@run", ("key", adapterKey), ("run", run));
+    }
 
     private static void Fixtures(
         EngineHost host,
@@ -1323,10 +1343,14 @@ public sealed class ScfdEngineTests
         for (var index = 1; index <= count; index++) host.Fetcher.Set($"https://{site}/events/{index}", Event(site, index));
     }
 
-    private static string Event(string site, int index) => $$"""
-        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
-        "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
-        """;
+    private static string Event(string site, int index)
+    {
+        return
+            $$"""
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+            "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
+            """;
+    }
 
     /// <summary>Plays the generic adapter's enumerate step as one that resumes after a rate limit.</summary>
     private sealed class RateLimitedEnumerate : IStepBroker
@@ -1338,7 +1362,9 @@ public sealed class ScfdEngineTests
         public Task<StepResult> ExecuteAsync(
             StepItem item,
             IStepContext context,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new StepResult { OutcomeType = FetchOutcomeType.RateLimited, RetryAfter = TimeSpan.FromMinutes(20), ResourceUsage = new() { Requests = 1 } });
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new StepResult { OutcomeType = FetchOutcomeType.RateLimited, RetryAfter = TimeSpan.FromMinutes(20), ResourceUsage = new() { Requests = 1 } });
+        }
     }
 }

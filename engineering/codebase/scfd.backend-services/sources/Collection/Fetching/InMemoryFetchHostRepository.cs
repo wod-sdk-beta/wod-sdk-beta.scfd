@@ -58,11 +58,16 @@ public sealed class InMemoryFetchHostRepository : IFetchHostRepository
         public FetchHostState State => host.State;
 
         /// <inheritdoc />
-        public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task SaveAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
 
         /// <inheritdoc />
-        public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) =>
-            Task.FromResult(repository.GetValidators(url));
+        public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(repository.GetValidators(url));
+        }
 
         /// <inheritdoc />
         public Task SaveValidatorsAsync(

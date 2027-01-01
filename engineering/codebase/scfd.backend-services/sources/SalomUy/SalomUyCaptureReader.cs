@@ -28,12 +28,18 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
     public string Key => SalomUySourceAdapter.ContentSourceKey;
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => CatalogPage(destination) is not null || ListingId(destination) is not null;
+    public bool IsAllowed(Uri destination)
+    {
+        return CatalogPage(destination) is not null || ListingId(destination) is not null;
+    }
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) =>
-        document.StatusCode == 200 && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
-        && IsAllowed(document.FinalUrl);
+    public bool CanRead(FetchedDocument document)
+    {
+        return document.StatusCode == 200
+            && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
+            && IsAllowed(document.FinalUrl);
+    }
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(
@@ -171,8 +177,11 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         return nodes;
     }
 
-    private static IElement? Section(IDocument html, string heading) => html.QuerySelectorAll("h2")
-        .FirstOrDefault(element => Display(element.TextContent, 100) == heading)?.ParentElement;
+    private static IElement? Section(IDocument html, string heading)
+    {
+        return html.QuerySelectorAll("h2")
+            .FirstOrDefault(element => Display(element.TextContent, 100) == heading)?.ParentElement;
+    }
 
     private static string? Fact(IElement? section, string label)
     {
@@ -197,10 +206,16 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
             .Select(url => originals.GetValueOrDefault(PhotoKey(url), url).AbsoluteUri).ToArray();
     }
 
-    private static Uri? Photo(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
-        && IsHost(uri, PhotoHost) && uri.AbsolutePath.Length > 1 ? uri : null;
+    private static Uri? Photo(string? url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && IsHost(uri, PhotoHost) && uri.AbsolutePath.Length > 1 ? uri : null;
+    }
 
-    private static string PhotoKey(Uri uri) => uri.AbsolutePath[(uri.AbsolutePath.LastIndexOf('/') + 1)..];
+    private static string PhotoKey(Uri uri)
+    {
+        return uri.AbsolutePath[(uri.AbsolutePath.LastIndexOf('/') + 1)..];
+    }
 
     private static DateOnly? PublishedOn(IDocument html)
     {
@@ -231,8 +246,11 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         return id is { Length: > 0 and <= 24 } && id.All(char.IsAsciiDigit) ? id : null;
     }
 
-    private static bool IsHost(Uri uri, string host) => uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps
-        && uri.IsDefaultPort && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 && uri.IdnHost == host;
+    private static bool IsHost(Uri uri, string host)
+    {
+        return uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps
+            && uri.IsDefaultPort && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 && uri.IdnHost == host;
+    }
 
     private static string? Display(string? value, int limit)
     {
@@ -243,12 +261,20 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         return TextExtensions.Cut(text, limit);
     }
 
-    private static string? Currency(string? input) =>
-        input is { Length: 3 } && input.All(char.IsAsciiLetter) ? input.ToUpperInvariant() : null;
+    private static string? Currency(string? input)
+    {
+        return input is { Length: 3 } && input.All(char.IsAsciiLetter) ? input.ToUpperInvariant() : null;
+    }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
-    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
+    private static Result<CaptureReadResult> Refused(AppError error)
+    {
+        return Result<CaptureReadResult>.Fail(error);
+    }
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Whitespace();

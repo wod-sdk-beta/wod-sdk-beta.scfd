@@ -118,16 +118,26 @@ public sealed class DayOfTwoHostsTests
         return await host.ScalarAsync<string[]>(Rows);
     }
 
-    private static ScfdWorker NewWorker(ServiceProvider process) => new(process.GetRequiredService<IServiceScopeFactory>(),
-        Options.Create(new ScfdEngineOptions { PollInterval = TimeSpan.FromMilliseconds(20), ParallelSlots = 2, AutoOffAfter = 4 }),
-        process.GetRequiredService<IUtcClock>(), TimeProvider.System, process.GetRequiredService<ILogger<ScfdWorker>>());
+    private static ScfdWorker NewWorker(ServiceProvider process)
+    {
+        return new(process.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new ScfdEngineOptions { PollInterval = TimeSpan.FromMilliseconds(20), ParallelSlots = 2, AutoOffAfter = 4 }),
+            process.GetRequiredService<IUtcClock>(), TimeProvider.System, process.GetRequiredService<ILogger<ScfdWorker>>());
+    }
 
-    private static ScheduleDeclaration Every(WorkType type, int minutes) => new() { Type = type, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(minutes) };
+    private static ScheduleDeclaration Every(WorkType type, int minutes)
+    {
+        return new() { Type = type, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(minutes) };
+    }
 
     /// <summary>Publishes sites whose pages follow the clock: ads come, change their text and go.</summary>
     private static void Publish(EngineHost host)
     {
-        int Hour() => (int)(host.Clock.GetUtcNow() - new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero)).TotalHours;
+        int Hour()
+        {
+            return (int)(host.Clock.GetUtcNow() - new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero)).TotalHours;
+        }
+
         foreach (string site in new[] { Staged, Plain })
         {
             string catalog = $"https://{site}/sitemap.xml";
@@ -148,5 +158,8 @@ public sealed class DayOfTwoHostsTests
         }));
     }
 
-    private static int Version(int ad, int hour) => ad % 3 == 0 ? hour / 5 : 0;
+    private static int Version(int ad, int hour)
+    {
+        return ad % 3 == 0 ? hour / 5 : 0;
+    }
 }

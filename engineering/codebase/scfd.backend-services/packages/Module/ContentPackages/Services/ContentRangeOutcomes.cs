@@ -81,8 +81,10 @@ internal static class ContentRangeOutcomes
     }
 
     private static TEntity? FirstFailed<TEntity>(IReadOnlyList<RangeWriteFailureModel> failures, IReadOnlyList<TEntity> inputs)
-        where TEntity : class =>
-        failures.OfType<IndexedRangeWriteFailureModel>().FirstOrDefault() is { InputIndex: var index } && index < inputs.Count
+        where TEntity : class
+    {
+        return failures.OfType<IndexedRangeWriteFailureModel>().FirstOrDefault() is { InputIndex: var index } && index < inputs.Count
             ? inputs[index]
             : null;
+    }
 }

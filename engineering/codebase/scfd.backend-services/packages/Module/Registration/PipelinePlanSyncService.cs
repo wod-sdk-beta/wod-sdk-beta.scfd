@@ -242,18 +242,21 @@ internal sealed class PipelinePlanSyncService(
     private void AddSchedule(
         Guid pipelineId,
         PipelineOperationSpec operation,
-        DateTimeOffset now) => db.Schedules.Add(new ScheduleEntity
+        DateTimeOffset now)
     {
-        Id = Guid.CreateVersion7(now),
-        PipelineId = pipelineId,
-        Type = operation.Type,
-        ModeType = operation.ModeType,
-        EveryInterval = operation.Every,
-        Cron = operation.Cron?.Trim(),
-        TimeZone = operation.TimeZone,
-        IsEnabled = false,
-        CreatedAt = now,
-    });
+        db.Schedules.Add(new ScheduleEntity
+        {
+            Id = Guid.CreateVersion7(now),
+            PipelineId = pipelineId,
+            Type = operation.Type,
+            ModeType = operation.ModeType,
+            EveryInterval = operation.Every,
+            Cron = operation.Cron?.Trim(),
+            TimeZone = operation.TimeZone,
+            IsEnabled = false,
+            CreatedAt = now,
+        });
+    }
 
     /// <summary>Gets the stored targets of the sources this host serves that no loaded plan declares.</summary>
     private async Task<IReadOnlyList<string>> GetUndeclaredAsync(
@@ -278,42 +281,66 @@ internal sealed class PipelinePlanSyncService(
     }
 
     /// <summary>Reads the target a row was last written from; null for a pipeline no plan wrote.</summary>
-    private static PipelineTargetSpec? AppliedOf(PipelineEntity row) =>
+    private static PipelineTargetSpec? AppliedOf(PipelineEntity row)
+    {
         // A jsonb column reorders its keys, so a stored target is compared after a round trip.
-        row.Plan is null ? null : JsonSerializer.Deserialize<PipelineTargetSpec>(row.Plan, JsonOptionsConstants.Default);
+        return row.Plan is null ? null : JsonSerializer.Deserialize<PipelineTargetSpec>(row.Plan, JsonOptionsConstants.Default);
+    }
 
     /// <summary>Tells whether a step always runs and no broker of this host runs it.</summary>
     private bool IsUnserved(
         ISourceAdapter adapter,
         AdapterDescriptor descriptor,
-        string stepKey) =>
-        descriptor.Steps.Any(step => step.Key == stepKey && !step.IsOptional)
-        && !steps.Any(broker => broker.AdapterKey == adapter.Key && broker.StepKey == stepKey);
+        string stepKey)
+    {
+        return descriptor.Steps.Any(step => step.Key == stepKey && !step.IsOptional)
+            && !steps.Any(broker => broker.AdapterKey == adapter.Key && broker.StepKey == stepKey);
+    }
 
-    private static bool Checks(PipelineTargetSpec target) => target.Operations.Any(operation => operation.Type == WorkType.Check);
+    private static bool Checks(PipelineTargetSpec target)
+    {
+        return target.Operations.Any(operation => operation.Type == WorkType.Check);
+    }
 
     /// <summary>Takes each declared member unless the stored one differs from the target as last applied.</summary>
     private static PipelineLimits Limits(
         PipelineLimits stored,
         PipelineLimits applied,
-        PipelineLimits target) => new()
+        PipelineLimits target)
     {
-        PageSize = stored.PageSize == applied.PageSize ? target.PageSize : stored.PageSize,
-        MaxPages = stored.MaxPages == applied.MaxPages ? target.MaxPages : stored.MaxPages,
-        MaxItems = stored.MaxItems == applied.MaxItems ? target.MaxItems : stored.MaxItems,
-        MaxRequests = stored.MaxRequests == applied.MaxRequests ? target.MaxRequests : stored.MaxRequests,
-        MaxBytes = stored.MaxBytes == applied.MaxBytes ? target.MaxBytes : stored.MaxBytes,
-        MaxDuration = stored.MaxDuration == applied.MaxDuration ? target.MaxDuration : stored.MaxDuration,
-        MaxProbes = stored.MaxProbes == applied.MaxProbes ? target.MaxProbes : stored.MaxProbes,
-    };
+        return new()
+        {
+            PageSize = stored.PageSize == applied.PageSize ? target.PageSize : stored.PageSize,
+            MaxPages = stored.MaxPages == applied.MaxPages ? target.MaxPages : stored.MaxPages,
+            MaxItems = stored.MaxItems == applied.MaxItems ? target.MaxItems : stored.MaxItems,
+            MaxRequests = stored.MaxRequests == applied.MaxRequests ? target.MaxRequests : stored.MaxRequests,
+            MaxBytes = stored.MaxBytes == applied.MaxBytes ? target.MaxBytes : stored.MaxBytes,
+            MaxDuration = stored.MaxDuration == applied.MaxDuration ? target.MaxDuration : stored.MaxDuration,
+            MaxProbes = stored.MaxProbes == applied.MaxProbes ? target.MaxProbes : stored.MaxProbes,
+        };
+    }
 
-    private static ScheduleCadence CadenceOf(PipelineOperationSpec operation) =>
-        new(operation.ModeType, operation.Every, null, operation.Cron?.Trim(), operation.TimeZone, null, null);
+    private static ScheduleCadence CadenceOf(PipelineOperationSpec operation)
+    {
+        return new(operation.ModeType, operation.Every, null, operation.Cron?.Trim(), operation.TimeZone, null, null);
+    }
 
-    private static ScheduleCadence CadenceOf(ScheduleEntity row) =>
-        new(row.ModeType, row.EveryInterval, row.MaxInterval, row.Cron, row.TimeZone, row.WindowStart, row.WindowEnd);
+    private static ScheduleCadence CadenceOf(ScheduleEntity row)
+    {
+        return new(
+            row.ModeType,
+            row.EveryInterval,
+            row.MaxInterval,
+            row.Cron,
+            row.TimeZone,
+            row.WindowStart,
+            row.WindowEnd);
+    }
 
-    private static Result<PipelinePlanSyncOutcome> Fail(AppError error) => Result<PipelinePlanSyncOutcome>.Fail(error);
+    private static Result<PipelinePlanSyncOutcome> Fail(AppError error)
+    {
+        return Result<PipelinePlanSyncOutcome>.Fail(error);
+    }
 
     /// <summary>Holds when a schedule row runs, as one comparable value.</summary>
     private readonly record struct ScheduleCadence(

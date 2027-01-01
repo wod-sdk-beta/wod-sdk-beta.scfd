@@ -36,5 +36,8 @@ internal sealed class SelectorContentSourceRefValidator : AbstractValidator<Sele
                 .MustBeStorableText(pair => [pair.Key, pair.Value])));
     }
 
-    private static bool HasKey(string key) => !string.IsNullOrWhiteSpace(key) && key.Length <= SelectorRules.MaxContextKeyLength;
+    private static bool HasKey(string key)
+    {
+        return !string.IsNullOrWhiteSpace(key) && key.Length <= SelectorRules.MaxContextKeyLength;
+    }
 }

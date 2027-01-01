@@ -21,6 +21,8 @@ public sealed record ContentSourceCategoryBinding
     /// <param name="categorySetKey">The declaration's name for the enum's categories.</param>
     /// <returns>The binding.</returns>
     public static ContentSourceCategoryBinding Of<TExternal>(ContentSourceKey contentSourceKey, string categorySetKey)
-        where TExternal : struct, Enum =>
-        new() { ContentSourceKey = contentSourceKey, ExternalCategoryType = typeof(TExternal), CategorySetKey = categorySetKey };
+        where TExternal : struct, Enum
+    {
+        return new() { ContentSourceKey = contentSourceKey, ExternalCategoryType = typeof(TExternal), CategorySetKey = categorySetKey };
+    }
 }

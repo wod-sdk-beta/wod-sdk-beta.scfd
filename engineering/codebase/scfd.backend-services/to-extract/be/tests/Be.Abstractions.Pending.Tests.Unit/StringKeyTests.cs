@@ -18,7 +18,10 @@ public sealed class StringKeyTests
 
         static int IStringKey<ShelfKey>.MaxLength => MaxLength;
 
-        static ShelfKey IStringKey<ShelfKey>.Create(string value) => new(value);
+        static ShelfKey IStringKey<ShelfKey>.Create(string value)
+        {
+            return new(value);
+        }
     }
 
     private readonly record struct DrawerKey(string Value) : IStringKey<DrawerKey>
@@ -27,7 +30,10 @@ public sealed class StringKeyTests
 
         static int IStringKey<DrawerKey>.MaxLength => 3;
 
-        static DrawerKey IStringKey<DrawerKey>.Create(string value) => new(value);
+        static DrawerKey IStringKey<DrawerKey>.Create(string value)
+        {
+            return new(value);
+        }
     }
 
     private sealed record Holder(ShelfKey Key);

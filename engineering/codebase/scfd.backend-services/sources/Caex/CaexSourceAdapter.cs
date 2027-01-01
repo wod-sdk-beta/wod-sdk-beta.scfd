@@ -18,30 +18,41 @@ public sealed class CaexSourceAdapter : ISourceAdapter, IContentSourceConfigurat
     public string Key => AdapterKey;
 
     /// <inheritdoc />
-    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
-
-    /// <inheritdoc />
-    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
+    public bool CanServe(ContentSourceModel source)
     {
-        DisplayName = "CAEx venue calendar",
-        Message = "Calendar rows supply venue dates, not exhibitor admission. Access is checked on each run.",
-        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
-    };
+        return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    }
 
     /// <inheritdoc />
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [new(ContentSourceTexts.VenueCalendar, $"https://{Host}{CalendarPath}/", "und")
-            { Key = "calendar", IsRestrictedToPath = false }];
-
-    /// <inheritdoc />
-    public AdapterDescriptor Describe(ContentSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
-        Steps = [new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = TimeSpan.FromSeconds(2) } }],
-        Plans = new Dictionary<WorkType, IReadOnlyList<string>>
+        return new()
         {
-            [WorkType.Capture] = ["enumerate"],
-            [WorkType.PostPreviewCapture] = ["enumerate"],
-            [WorkType.Sweep] = ["enumerate"],
-        },
-    };
+            DisplayName = "CAEx venue calendar",
+            Message = "Calendar rows supply venue dates, not exhibitor admission. Access is checked on each run.",
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
+        };
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return [new(ContentSourceTexts.VenueCalendar, $"https://{Host}{CalendarPath}/", "und")
+            { Key = "calendar", IsRestrictedToPath = false }];
+    }
+
+    /// <inheritdoc />
+    public AdapterDescriptor Describe(ContentSourceModel source)
+    {
+        return new()
+        {
+            Steps = [new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = TimeSpan.FromSeconds(2) } }],
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>>
+            {
+                [WorkType.Capture] = ["enumerate"],
+                [WorkType.PostPreviewCapture] = ["enumerate"],
+                [WorkType.Sweep] = ["enumerate"],
+            },
+        };
+    }
 }

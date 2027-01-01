@@ -391,11 +391,15 @@ public sealed class ContentRangeValidationTests
         Assert.Throws<ArgumentNullException>(() => Validate([], Categories, null!));
     }
 
-    private static Func<ContentSourceCategoryEntity, FieldError?> Except(ContentSourceCategoryEntity unmapped) =>
-        row => ReferenceEquals(row, unmapped) ? ContentSourceCategoryErrors.UnmappedCategory() : null;
+    private static Func<ContentSourceCategoryEntity, FieldError?> Except(ContentSourceCategoryEntity unmapped)
+    {
+        return row => ReferenceEquals(row, unmapped) ? ContentSourceCategoryErrors.UnmappedCategory() : null;
+    }
 
-    private static ContentSourceCategoryEntity<SyncCategoryType> Category(ContentSourceEntity source, SyncCategoryType member) =>
-        new(Guid.CreateVersion7(), source, member);
+    private static ContentSourceCategoryEntity<SyncCategoryType> Category(ContentSourceEntity source, SyncCategoryType member)
+    {
+        return new(Guid.CreateVersion7(), source, member);
+    }
 
     private static IReadOnlyList<FieldError> Fields(IndexedRangeWriteFailureModel failure)
     {
@@ -404,45 +408,59 @@ public sealed class ContentRangeValidationTests
     }
 
     /// <summary>Holds no context, so a refused policy must not reach the store.</summary>
-    private static PostgresContentPublisherRepository Repository() =>
-        new(null!, Publishers, new UtcClock(TimeProvider.System), NullLogger<PostgresContentPublisherRepository>.Instance);
+    private static PostgresContentPublisherRepository Repository()
+    {
+        return new(null!, Publishers, new UtcClock(TimeProvider.System), NullLogger<PostgresContentPublisherRepository>.Instance);
+    }
 
     private static RangeValidationModel Validate(
         IReadOnlyList<ContentPublisherEntity> rows,
         IValidator<ContentPublisherEntity> validator,
         UpsertRangeOptions options = default,
-        CancellationToken cancellationToken = default) =>
-        UpsertRangeValidator.Validate<ContentPublisherEntity, Guid, OrganizationKey>(
+        CancellationToken cancellationToken = default)
+    {
+        return UpsertRangeValidator.Validate<ContentPublisherEntity, Guid, OrganizationKey>(
             rows, validator, static _ => null, options, cancellationToken);
+    }
 
     private static RangeValidationModel Validate(
         IReadOnlyList<ContentSourceEntity> rows,
         IValidator<ContentSourceEntity> validator,
-        UpsertRangeOptions options = default) =>
-        UpsertRangeValidator.Validate<ContentSourceEntity, Guid, ContentSourceKey>(
+        UpsertRangeOptions options = default)
+    {
+        return UpsertRangeValidator.Validate<ContentSourceEntity, Guid, ContentSourceKey>(
             rows, validator, static _ => null, options);
+    }
 
     private static RangeValidationModel Validate(
         IReadOnlyList<ContentSourceCategoryEntity> rows,
         IValidator<ContentSourceCategoryEntity> validator,
         Func<ContentSourceCategoryEntity, FieldError?> rowErrorOf,
-        UpsertRangeOptions options = default) =>
-        UpsertRangeValidator.Validate<ContentSourceCategoryEntity, Guid, ContentSourceCategoryKey>(
+        UpsertRangeOptions options = default)
+    {
+        return UpsertRangeValidator.Validate<ContentSourceCategoryEntity, Guid, ContentSourceCategoryKey>(
             rows, validator, rowErrorOf, options);
+    }
 
-    private static ContentPublisherEntity Publisher(string key) => new()
+    private static ContentPublisherEntity Publisher(string key)
     {
-        Id = Guid.CreateVersion7(), Key = new OrganizationKey(key), Name = key, Description = "A publisher.",
-        LogoFileId = Guid.CreateVersion7(),
-    };
+        return new()
+        {
+            Id = Guid.CreateVersion7(), Key = new OrganizationKey(key), Name = key, Description = "A publisher.",
+            LogoFileId = Guid.CreateVersion7(),
+        };
+    }
 
-    private static ContentSourceEntity Source(string key) => new()
+    private static ContentSourceEntity Source(string key)
     {
-        Id = Guid.CreateVersion7(), Key = new ContentSourceKey(key), Name = key,
-        ContentPublisherId = Guid.CreateVersion7(),
-        ContentPublisherKey = new OrganizationKey("market"), Url = new Uri($"https://{key}.example/"),
-        PlatformInstanceType = PlatformInstanceType.Other, ReadMethod = ContentSourceReadMethod.Page,
-    };
+        return new()
+        {
+            Id = Guid.CreateVersion7(), Key = new ContentSourceKey(key), Name = key,
+            ContentPublisherId = Guid.CreateVersion7(),
+            ContentPublisherKey = new OrganizationKey("market"), Url = new Uri($"https://{key}.example/"),
+            PlatformInstanceType = PlatformInstanceType.Other, ReadMethod = ContentSourceReadMethod.Page,
+        };
+    }
 
     [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
     private enum NorthCategoryType
@@ -462,7 +480,15 @@ public sealed class ContentRangeValidationTests
     {
         public int Count => throw new InvalidOperationException();
         public ContentPublisherEntity this[int index] => throw new InvalidOperationException();
-        public IEnumerator<ContentPublisherEntity> GetEnumerator() => throw new InvalidOperationException();
-        IEnumerator IEnumerable.GetEnumerator() => throw new InvalidOperationException();
+
+        public IEnumerator<ContentPublisherEntity> GetEnumerator()
+        {
+            throw new InvalidOperationException();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            throw new InvalidOperationException();
+        }
     }
 }

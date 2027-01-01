@@ -10,21 +10,27 @@ internal static class ContentSourceSyncErrors
     /// <param name="key">The source's key.</param>
     /// <param name="fields">The names of the fields that differ.</param>
     /// <returns>The error.</returns>
-    public static AppError ImmutableFieldsChanged(string key, IEnumerable<string> fields) =>
-        AppErrorFactory.Conflict($"Content source {key} declares a new {string.Join(", ", fields)}; the stored row keeps its own.");
+    public static AppError ImmutableFieldsChanged(string key, IEnumerable<string> fields)
+    {
+        return AppErrorFactory.Conflict($"Content source {key} declares a new {string.Join(", ", fields)}; the stored row keeps its own.");
+    }
 
     /// <summary>Creates the error for a declared source whose publisher the store does not hold.</summary>
     /// <param name="key">The source's key.</param>
     /// <param name="publisherKey">The publisher's key.</param>
     /// <returns>The error.</returns>
-    public static AppError PublisherNotStored(string key, string publisherKey) =>
-        AppErrorFactory.Conflict($"Content source {key} names publisher {publisherKey}, which the store does not hold.");
+    public static AppError PublisherNotStored(string key, string publisherKey)
+    {
+        return AppErrorFactory.Conflict($"Content source {key} names publisher {publisherKey}, which the store does not hold.");
+    }
 
     /// <summary>Creates the error for accepted sources that hold no settings row.</summary>
     /// <param name="count">The number of accepted sources without settings.</param>
     /// <returns>The error.</returns>
-    public static AppError SettingsMissing(int count) =>
-        AppErrorFactory.DataIntegrity($"{count} accepted content sources hold no settings row.");
+    public static AppError SettingsMissing(int count)
+    {
+        return AppErrorFactory.DataIntegrity($"{count} accepted content sources hold no settings row.");
+    }
 
     /// <summary>Creates the error for an address two sources of one range propose.</summary>
     /// <param name="key">The source's key.</param>
@@ -34,17 +40,23 @@ internal static class ContentSourceSyncErrors
     public static AppError AddressRepeated(
         string key,
         PlatformInstanceType platformInstanceType,
-        string url) =>
-        AppErrorFactory.Conflict(
+        string url)
+    {
+        return AppErrorFactory.Conflict(
             $"Content source {key} and another one of the range both propose the {platformInstanceType} address '{url}'.");
+    }
 
     /// <summary>Creates the error for a range with an address another writer took during the write.</summary>
     /// <returns>The error.</returns>
-    public static AppError RangeAddressTaken() =>
-        AppErrorFactory.Conflict("A source address of the range belongs to another content source.");
+    public static AppError RangeAddressTaken()
+    {
+        return AppErrorFactory.Conflict("A source address of the range belongs to another content source.");
+    }
 
     /// <summary>Creates the error for a range whose publisher changed during the write.</summary>
     /// <returns>The error.</returns>
-    public static AppError RangePublisherNotStored() =>
-        AppErrorFactory.Conflict("A source of the range names a publisher the store does not hold.");
+    public static AppError RangePublisherNotStored()
+    {
+        return AppErrorFactory.Conflict("A source of the range names a publisher the store does not hold.");
+    }
 }

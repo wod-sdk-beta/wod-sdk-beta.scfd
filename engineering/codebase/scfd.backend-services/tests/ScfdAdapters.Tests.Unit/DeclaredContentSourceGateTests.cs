@@ -172,15 +172,24 @@ public sealed class DeclaredContentSourceGateTests
         ];
     }
 
-    private static void PassTheChecks(IEnumerable<ContentSourceSpec> specs) =>
+    private static void PassTheChecks(IEnumerable<ContentSourceSpec> specs)
+    {
         ContentSourceRegistrationChecks.DeclarationsValid(specs.Select(spec => new ContentSourceRegistration { Spec = spec })).Should().BeEmpty();
+    }
 
-    private static FakeDeliveryBroker OcharoDelivery(FakeRegistrationBroker registry) =>
-        new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
+    private static FakeDeliveryBroker OcharoDelivery(FakeRegistrationBroker registry)
+    {
+        return new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
+    }
 
-    private static FakeDeliveryBroker MarketplaceDelivery(FakeRegistrationBroker registry) =>
-        new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new MarketplaceListingFilter()]);
+    private static FakeDeliveryBroker MarketplaceDelivery(FakeRegistrationBroker registry)
+    {
+        return new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new MarketplaceListingFilter()]);
+    }
 
-    private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure
-        ? failure.Error : throw new Xunit.Sdk.XunitException("Expected a failure.");
+    private static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure failure
+            ? failure.Error : throw new Xunit.Sdk.XunitException("Expected a failure.");
+    }
 }

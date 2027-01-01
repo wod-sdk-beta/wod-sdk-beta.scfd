@@ -13,15 +13,22 @@ internal sealed class ContentSourceAssetDestination(
     : IFetchDestinationPolicy
 {
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => destination.Scheme == Uri.UriSchemeHttps
-        && destination.IsDefaultPort && destination.UserInfo.Length == 0
-        && (signedHosts.Count > 0
-            ? !destination.Query.Contains("access_token", StringComparison.OrdinalIgnoreCase)
-                && signedHosts.Any(suffix => destination.IdnHost.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-            : string.Equals(destination.IdnHost, host, StringComparison.OrdinalIgnoreCase) || IsOnDeclaredDomain(destination.IdnHost));
+    public bool IsAllowed(Uri destination)
+    {
+        return destination.Scheme == Uri.UriSchemeHttps
+            && destination.IsDefaultPort && destination.UserInfo.Length == 0
+            && (signedHosts.Count > 0
+                ? !destination.Query.Contains("access_token", StringComparison.OrdinalIgnoreCase)
+                    && signedHosts.Any(
+                        suffix => destination.IdnHost.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                : string.Equals(destination.IdnHost, host, StringComparison.OrdinalIgnoreCase) || IsOnDeclaredDomain(destination.IdnHost));
+    }
 
     /// <summary>Tells whether a host is a declared domain or a subdomain of one.</summary>
-    private bool IsOnDeclaredDomain(string candidate) => domains?.Any(domain =>
-        string.Equals(candidate, domain, StringComparison.OrdinalIgnoreCase)
-        || candidate.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)) == true;
+    private bool IsOnDeclaredDomain(string candidate)
+    {
+        return domains?.Any(domain =>
+            string.Equals(candidate, domain, StringComparison.OrdinalIgnoreCase)
+            || candidate.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)) == true;
+    }
 }

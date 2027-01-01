@@ -24,7 +24,10 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IContentSourc
     public string Key => ContentSourceKey;
 
     /// <inheritdoc />
-    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    public bool CanServe(ContentSourceModel source)
+    {
+        return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    }
 
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
@@ -39,15 +42,18 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IContentSourc
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-    [
-        new("Tashkent resale apartments", SaleCatalog, "ru")
-        {
-            Key = "apartments-sale",
-            IsRestrictedToPath = false,
-            ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
-        },
-    ];
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return
+        [
+            new("Tashkent resale apartments", SaleCatalog, "ru")
+            {
+                Key = "apartments-sale",
+                IsRestrictedToPath = false,
+                ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
+            },
+        ];
+    }
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(ContentSourceModel source)

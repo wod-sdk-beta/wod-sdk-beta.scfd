@@ -57,18 +57,21 @@ internal sealed class SubscriptionSelectorValidator : AbstractValidator<Subscrip
         int maxCount,
         string argument,
         Func<string, bool> isWellFormed,
-        ErrorText malformed) => RuleFor(terms)
-        .Must((_, values, context) => IsWithin(context, SelectorRules.Clean(values).Count, maxCount))
-        .WithText(tooMany)
-        .DependentRules(() => RuleForEach(terms)
-            .Cascade(CascadeMode.Continue)
-            .Must((_, value, context) =>
-            {
-                var term = SelectorRules.CleanOne(value);
-                context.MessageFormatter.AppendArgument(argument, term).AppendArgument("MaxLength", SelectorRules.MaxTopicLength);
-                return isWellFormed(term);
-            })
-            .WithText(malformed));
+        ErrorText malformed)
+    {
+        RuleFor(terms)
+            .Must((_, values, context) => IsWithin(context, SelectorRules.Clean(values).Count, maxCount))
+            .WithText(tooMany)
+            .DependentRules(() => RuleForEach(terms)
+                .Cascade(CascadeMode.Continue)
+                .Must((_, value, context) =>
+                {
+                    var term = SelectorRules.CleanOne(value);
+                    context.MessageFormatter.AppendArgument(argument, term).AppendArgument("MaxLength", SelectorRules.MaxTopicLength);
+                    return isWellFormed(term);
+                })
+                .WithText(malformed));
+    }
 
     /// <summary>Judges each domain's first entry alone: the stored form drops a later entry of the same key.</summary>
     private void ReportDomains(IReadOnlyList<SelectorDomain> domains, ValidationContext<SubscriptionSelector> context)
@@ -81,9 +84,11 @@ internal sealed class SubscriptionSelectorValidator : AbstractValidator<Subscrip
             }
     }
 
-    private static IEnumerable<(int Index, SelectorDomain Domain)> DistinctByKey(IReadOnlyList<SelectorDomain>? domains) =>
-        (domains ?? []).Index().Where(entry => entry.Item is not null)
+    private static IEnumerable<(int Index, SelectorDomain Domain)> DistinctByKey(IReadOnlyList<SelectorDomain>? domains)
+    {
+        return (domains ?? []).Index().Where(entry => entry.Item is not null)
             .DistinctBy(entry => SelectorRules.CleanOne(entry.Item.Key), StringComparer.Ordinal);
+    }
 
     private static bool IsWithin<T>(
         ValidationContext<T> context,

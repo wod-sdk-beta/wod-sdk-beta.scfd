@@ -116,12 +116,21 @@ public sealed class PostTagsContentTests
 
     private static readonly ExtractionStamp Stamp = new() { NormVersion = "test@1", RulesVersion = "test@1" };
 
-    private static PostEnvelope Envelope() => new()
+    private static PostEnvelope Envelope()
     {
-        Type = PostType.Event, Title = "Tashkent Fashion Week", Text = "Moda haftaligi dekabrda.", Extraction = Stamp,
-    };
+        return new()
+        {
+            Type = PostType.Event,
+            Title = "Tashkent Fashion Week",
+            Text = "Moda haftaligi dekabrda.",
+            Extraction = Stamp,
+        };
+    }
 
-    private static StoredPostTags Stored() => new("event",
-        [new("business-and-finance", false), new("style-fashion/womens-fashion", true)], ["fashion-week"], "Tashkent Fashion Week", 0.9m, 3,
-        Timeframe: "upcoming");
+    private static StoredPostTags Stored()
+    {
+        return new("event",
+            [new("business-and-finance", false), new("style-fashion/womens-fashion", true)], ["fashion-week"], "Tashkent Fashion Week", 0.9m, 3,
+            Timeframe: "upcoming");
+    }
 }

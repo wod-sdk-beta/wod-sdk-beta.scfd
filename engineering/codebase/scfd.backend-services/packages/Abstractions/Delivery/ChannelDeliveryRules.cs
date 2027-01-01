@@ -47,12 +47,15 @@ internal static class ChannelDeliveryRules
     /// <summary>Tells whether a write brings a suspect or gone post back, whichever of its links did it.</summary>
     /// <param name="before">The post's status before the write, or null when nothing was resolved.</param>
     /// <param name="after">The post's status after the write, or null when it is merged into another post.</param>
-    internal static bool IsReturning(PostStatus? before, PostStatus? after) => after switch
+    internal static bool IsReturning(PostStatus? before, PostStatus? after)
     {
-        PostStatus.Live => before is PostStatus.Suspect or PostStatus.Gone,
-        PostStatus.Suspect => before == PostStatus.Gone,
-        _ => false,
-    };
+        return after switch
+        {
+            PostStatus.Live => before is PostStatus.Suspect or PostStatus.Gone,
+            PostStatus.Suspect => before == PostStatus.Gone,
+            _ => false,
+        };
+    }
 
     /// <summary>Tells whether a post judged again has a verdict its subscription does not know yet.</summary>
     /// <param name="verdict">The verdict on the post now, or null when it cannot be judged.</param>
@@ -63,8 +66,10 @@ internal static class ChannelDeliveryRules
         bool? verdict,
         bool wasSeen,
         bool isUnmatched,
-        bool wasPassing) =>
-        verdict is { } isPassing && isPassing != (wasSeen ? !isUnmatched : wasPassing);
+        bool wasPassing)
+    {
+        return verdict is { } isPassing && isPassing != (wasSeen ? !isUnmatched : wasPassing);
+    }
 
     /// <summary>Tells whether a write left what subscriptions judge as it was: the post's content and its links.</summary>
     /// <param name="before">The post before the write.</param>
@@ -73,19 +78,26 @@ internal static class ChannelDeliveryRules
     internal static bool HasSameContent(
         PostModel before,
         PostModel after,
-        JsonSerializerOptions wire) =>
-        before.Links.Select(link => link.Id).ToHashSet().SetEquals(after.Links.Select(link => link.Id))
-        && JsonElement.DeepEquals(JsonSerializer.SerializeToElement(before.Base, wire), JsonSerializer.SerializeToElement(after.Base, wire));
+        JsonSerializerOptions wire)
+    {
+        return before.Links.Select(link => link.Id).ToHashSet().SetEquals(after.Links.Select(link => link.Id))
+            && JsonElement.DeepEquals(JsonSerializer.SerializeToElement(before.Base, wire), JsonSerializer.SerializeToElement(after.Base, wire));
+    }
 
     /// <summary>Tells whether a revision differs from the received one only by tags and Layer 2 answers.</summary>
     /// <param name="received">The payload of the subscription's newest event of the post; changed by the call.</param>
     /// <param name="current">The post as an event carries it now; changed by the call.</param>
     /// <remarks>Another set of links is new content, whatever the links say.</remarks>
-    internal static bool IsTagOnlyUpdate(JsonNode? received, JsonNode? current) =>
-        Core(received?["base"]) is { } before && Core(current?["base"]) is { } after && JsonNode.DeepEquals(before, after)
-        && LinkIds(received).SetEquals(LinkIds(current));
+    internal static bool IsTagOnlyUpdate(JsonNode? received, JsonNode? current)
+    {
+        return Core(received?["base"]) is { } before && Core(current?["base"]) is { } after && JsonNode.DeepEquals(before, after)
+            && LinkIds(received).SetEquals(LinkIds(current));
+    }
 
-    private static HashSet<string?> LinkIds(JsonNode? post) => [.. (post?["links"] as JsonArray ?? []).Select(link => link?["id"]?.GetValue<string>())];
+    private static HashSet<string?> LinkIds(JsonNode? post)
+    {
+        return [.. (post?["links"] as JsonArray ?? []).Select(link => link?["id"]?.GetValue<string>())];
+    }
 
     private static JsonObject? Core(JsonNode? node)
     {

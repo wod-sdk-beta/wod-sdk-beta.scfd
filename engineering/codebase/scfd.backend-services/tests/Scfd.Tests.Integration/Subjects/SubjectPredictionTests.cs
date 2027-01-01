@@ -62,11 +62,17 @@ public sealed class SubjectPredictionTests
         (await host.ScalarAsync<string>("SELECT cadence_type FROM scfd.subjects WHERE id=@subject", ("subject", subjectId))).Should().Be("annual");
     }
 
-    private static Task<string> PredictedAsync(TagsHost host, Guid subjectId) => host.ScalarAsync<string>("""
-        SELECT COALESCE(string_agg(starts::text, ',' ORDER BY starts), '') FROM scfd.subject_occurrences WHERE subject_id=@subject AND is_predicted
-        """, ("subject", subjectId));
+    private static Task<string> PredictedAsync(TagsHost host, Guid subjectId)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT COALESCE(string_agg(starts::text, ',' ORDER BY starts), '') FROM scfd.subject_occurrences WHERE subject_id=@subject AND is_predicted
+            """, ("subject", subjectId));
+    }
 
-    private static Task<int> RollAsync(TagsHost host) => SubjectBroker.RollPredictionsAsync(
-        host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
-        host.Scoped.GetRequiredService<IOptionsMonitor<SubjectOptions>>().CurrentValue, host.Clock.GetUtcNow(), CancellationToken.None);
+    private static Task<int> RollAsync(TagsHost host)
+    {
+        return SubjectBroker.RollPredictionsAsync(
+            host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
+            host.Scoped.GetRequiredService<IOptionsMonitor<SubjectOptions>>().CurrentValue, host.Clock.GetUtcNow(), CancellationToken.None);
+    }
 }

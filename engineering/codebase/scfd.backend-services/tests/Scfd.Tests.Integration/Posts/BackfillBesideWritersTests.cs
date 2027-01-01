@@ -394,8 +394,11 @@ public sealed class BackfillBesideWritersTests
         return (await host.SaveAsync(key, Title, text)).Post.Id;
     }
 
-    private static Task<long> WaitersAsync(string connectionString) => ContentPackages.ContentStoreProbe.ScalarAsync<long>(connectionString,
-        "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'");
+    private static Task<long> WaitersAsync(string connectionString)
+    {
+        return ContentPackages.ContentStoreProbe.ScalarAsync<long>(connectionString,
+            "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'");
+    }
 
     private static async Task UntilAsync(Func<Task<bool>> isReached)
     {

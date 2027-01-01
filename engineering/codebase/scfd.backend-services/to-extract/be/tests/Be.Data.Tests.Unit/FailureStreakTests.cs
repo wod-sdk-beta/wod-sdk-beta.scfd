@@ -68,5 +68,8 @@ public sealed class FailureStreakTests
         Streak().End().Should().BeNull();
     }
 
-    private FailureStreak Streak() => new(new UtcClock(_time));
+    private FailureStreak Streak()
+    {
+        return new(new UtcClock(_time));
+    }
 }

@@ -8,8 +8,11 @@ public sealed class ImageRunSkipSink(IMessageSink inner) : LongLivedMarshalByRef
 {
     /// <inheritdoc />
     public bool OnMessage(IMessageSinkMessage message)
-        => inner.OnMessage(message is ITestFailed { ExceptionTypes: [var type, ..], Messages: [var reason, ..] } failed
-            && type == typeof(ImageRunSkipException).FullName
-                ? new TestSkipped(failed.Test, reason)
-                : message);
+    {
+        return inner.OnMessage(
+            message is ITestFailed { ExceptionTypes: [var type, ..], Messages: [var reason, ..] } failed
+                && type == typeof(ImageRunSkipException).FullName
+                    ? new TestSkipped(failed.Test, reason)
+                    : message);
+    }
 }

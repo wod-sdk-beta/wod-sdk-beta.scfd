@@ -21,7 +21,14 @@ internal sealed class FetchResourceUsageCounters
     internal DateTimeOffset? NextStartAt { get; set; }
     /// <summary>Gets or sets how long the fetch's failed request paused the host, if it did.</summary>
     internal TimeSpan? PausedFor { get; set; }
-    internal FetchResourceUsage Snapshot() => new() { Requests = Requests, Bytes = Bytes };
 
-    internal static FetchResourceUsage Read(HttpRequestMessage request) => request.Options.TryGetValue(Key, out var resourceUsage) ? resourceUsage.Snapshot() : new();
+    internal FetchResourceUsage Snapshot()
+    {
+        return new() { Requests = Requests, Bytes = Bytes };
+    }
+
+    internal static FetchResourceUsage Read(HttpRequestMessage request)
+    {
+        return request.Options.TryGetValue(Key, out var resourceUsage) ? resourceUsage.Snapshot() : new();
+    }
 }

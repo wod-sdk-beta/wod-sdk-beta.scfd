@@ -8,7 +8,10 @@ internal static class SubjectListCursor
     /// <summary>Encodes the position after a subject of the list.</summary>
     /// <param name="lastSeenAt">When a post last bound to the subject.</param>
     /// <param name="subjectId">The subject.</param>
-    internal static string Encode(DateTimeOffset lastSeenAt, Guid subjectId) => PageTokenMapper.Encode([lastSeenAt, subjectId]);
+    internal static string Encode(DateTimeOffset lastSeenAt, Guid subjectId)
+    {
+        return PageTokenMapper.Encode([lastSeenAt, subjectId]);
+    }
 
     /// <summary>Decodes a position; an empty cursor is the start. False when malformed or of another list.</summary>
     /// <param name="cursor">The cursor as sent.</param>

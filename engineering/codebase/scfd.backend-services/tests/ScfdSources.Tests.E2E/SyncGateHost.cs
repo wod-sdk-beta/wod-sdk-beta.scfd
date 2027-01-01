@@ -47,8 +47,10 @@ internal static class SyncGateHost
     internal static Task<T> ScalarAsync<T>(
         WebApplication host,
         string sql,
-        params (string Name, object Value)[] parameters) =>
-        ScalarAsync<T>(host.Configuration["DatabaseSettings:ConnectionString"]!, sql, parameters);
+        params (string Name, object Value)[] parameters)
+    {
+        return ScalarAsync<T>(host.Configuration["DatabaseSettings:ConnectionString"]!, sql, parameters);
+    }
 
     /// <summary>Reads one value from a database.</summary>
     /// <param name="connectionString">The database.</param>

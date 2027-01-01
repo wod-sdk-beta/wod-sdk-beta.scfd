@@ -47,21 +47,25 @@ internal static class PostgresRunRepository
         WHERE p.content_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
         """;
 
-    private static string BuildContentSourceRunPageSql(bool ranged) => $"""
-        SELECT r.*
-        FROM scfd.pipelines p
-        CROSS JOIN LATERAL (
-            SELECT {RunSqlConstants.Columns}
-            FROM scfd.runs
-            WHERE pipeline_id = p.id{(ranged ? " AND " + RunRangeSql : "")}
-              AND (@attention::boolean IS NULL OR {RunSqlConstants.NeedsAttention} = @attention::boolean)
-              AND (@queued::timestamptz IS NULL OR (queued_at, id) < (@queued::timestamptz, @after::uuid))
-            ORDER BY queued_at DESC, id DESC
-            LIMIT @take) r
-        WHERE p.content_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
-        ORDER BY r.queued_at DESC, r.id DESC
-        LIMIT @take
-        """;
+    private static string BuildContentSourceRunPageSql(bool ranged)
+    {
+        return
+            $"""
+            SELECT r.*
+            FROM scfd.pipelines p
+            CROSS JOIN LATERAL (
+                SELECT {RunSqlConstants.Columns}
+                FROM scfd.runs
+                WHERE pipeline_id = p.id{(ranged ? " AND " + RunRangeSql : "")}
+                  AND (@attention::boolean IS NULL OR {RunSqlConstants.NeedsAttention} = @attention::boolean)
+                  AND (@queued::timestamptz IS NULL OR (queued_at, id) < (@queued::timestamptz, @after::uuid))
+                ORDER BY queued_at DESC, id DESC
+                LIMIT @take) r
+            WHERE p.content_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
+            ORDER BY r.queued_at DESC, r.id DESC
+            LIMIT @take
+            """;
+    }
 
     /// <summary>Holds the source's runs counted per pipeline over the whole history; none counts zero.</summary>
     internal static readonly string ContentSourceRunCountsSql = $"""
@@ -217,8 +221,10 @@ internal static class PostgresRunRepository
     internal static async Task LockSchedulerAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
+    }
 
     /// <summary>Reads whether the run belongs to a pipeline of the source.</summary>
     internal static async Task<bool> IsRunOfContentSourceAsync(
@@ -226,10 +232,12 @@ internal static class PostgresRunRepository
         NpgsqlTransaction transaction,
         Guid runId,
         Guid contentSourceId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.content_source_id=@source", ct,
             ("run", runId), ("source", contentSourceId)) is not null;
+    }
 
     /// <summary>Finishes a run that has no work left; returns its auto-off verdict, or null while work is left.</summary>
     /// <remarks>The one place that tells failed from partial, whether the work ran out or something ended the run.</remarks>
@@ -238,8 +246,9 @@ internal static class PostgresRunRepository
         NpgsqlTransaction transaction,
         Guid runId,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             $"""
             UPDATE scfd.runs r SET status=CASE WHEN failed>0 AND NOT ({RunSqlConstants.HasResult}) THEN 'failed'
                 WHEN failed>0 OR completion_reason_type IS NOT NULL THEN 'partial' ELSE 'completed' END,
@@ -249,6 +258,7 @@ internal static class PostgresRunRepository
             RETURNING {RunSqlConstants.Verdict}
             """, ct, ("run", runId), ("now", now), ("exhausted", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.Exhausted)),
             ("detailFailures", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.DetailFailures))) as string;
+    }
 
     /// <summary>Cancels an unfinished run, blocks its queued and running work and closes its open attempts.</summary>
     internal static async Task CancelAsync(
@@ -256,7 +266,8 @@ internal static class PostgresRunRepository
         NpgsqlTransaction transaction,
         Guid runId,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.runs SET status='cancelled',is_cancellation_requested=true,finished_at=@now,completion_reason_type='cancelled'
@@ -266,6 +277,7 @@ internal static class PostgresRunRepository
             UPDATE scfd.step_attempts SET finished_at=@now,outcome='cancelled',message=@message
             WHERE run_id=@id AND finished_at IS NULL
             """, ct, ("id", runId), ("now", now), ("message", RunStepTexts.RunCancelled.Text));
+    }
 
     /// <summary>Reads the id of the pipeline's unfinished run of a kind, or null.</summary>
     internal static async Task<Guid?> ReadActiveIdAsync(
@@ -336,12 +348,14 @@ internal static class PostgresRunRepository
         NpgsqlTransaction transaction,
         Guid runId,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.runs SET status='completed',completion_reason_type=@reason,finished_at=@now
             WHERE id=@id AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@id)
             """, ct, ("id", runId), ("now", now), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.NoItems)));
+    }
 
     /// <summary>Reads the pipeline's newest five runs of each stage, newest first over all.</summary>
     internal static async Task<List<RunModel>> ReadRecentStageRunsAsync(
@@ -386,10 +400,12 @@ internal static class PostgresRunRepository
         NpgsqlTransaction transaction,
         Guid runId,
         RunReasonType reason,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             "UPDATE scfd.runs SET completion_reason_type=@reason WHERE id=@id", ct,
             ("id", runId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
+    }
 
     /// <summary>Sets the run's completion reason unless it has one.</summary>
     internal static async Task SetCompletionReasonIfNoneAsync(
@@ -397,10 +413,12 @@ internal static class PostgresRunRepository
         NpgsqlTransaction transaction,
         Guid runId,
         RunReasonType reason,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             "UPDATE scfd.runs SET completion_reason_type=COALESCE(completion_reason_type,@reason) WHERE id=@id",
             ct, ("id", runId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
+    }
 
     /// <summary>Reads what a run saved and spent, and how long its claims worked, at most a lease each.</summary>
     internal static async Task<(int Saved, int Requests, long Bytes, TimeSpan Worked)> ReadSpendAsync(
@@ -434,7 +452,8 @@ internal static class PostgresRunRepository
         string resource,
         long units,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             INSERT INTO scfd.resource_usage(id,at,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,resource,units,source)
@@ -442,6 +461,7 @@ internal static class PostgresRunRepository
             """, ct, ("id", Guid.CreateVersion7(now)), ("now", now), ("run", claim.Item.RunId),
             ("item", claim.Item.WorkItemId), ("pipeline", claim.Item.PipelineId), ("host", claim.Item.HostKey),
             ("lane", claim.Item.Lane), ("resource", resource), ("units", units));
+    }
 
     /// <summary>Adds what a late result cost to its run, once, and writes nothing else.</summary>
     /// <remarks>The claim names its rows, so a second delivery finds them; a result that was kept ended its attempt.</remarks>
@@ -451,8 +471,9 @@ internal static class PostgresRunRepository
         WorkClaim claim,
         FetchResourceUsage usage,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction,
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction,
             """
             WITH counted AS (
               INSERT INTO scfd.resource_usage(id,at,run_id,work_item_id,pipeline_id,host_key,lane,resource,units,usd_estimated,source)
@@ -466,10 +487,13 @@ internal static class PostgresRunRepository
             """, ct, ("owner", claim.Owner), ("now", now), ("run", claim.Item.RunId), ("item", claim.Item.WorkItemId),
             ("pipeline", claim.Item.PipelineId), ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("attempt", claim.Item.Attempt+1),
             ("requests", ToRequestCount(usage)), ("bytes", usage.Bytes), ("cost", usage.EstimatedUsd));
+    }
 
     /// <summary>Returns a usage's requests as the run's column holds them.</summary>
-    internal static int ToRequestCount(FetchResourceUsage usage) =>
-        checked((int)Math.Min(usage.Requests, int.MaxValue));
+    internal static int ToRequestCount(FetchResourceUsage usage)
+    {
+        return checked((int)Math.Min(usage.Requests, int.MaxValue));
+    }
 
     /// <summary>Blocks a run's queued and running work, closes its open attempts and sets why it ended.</summary>
     internal static async Task EndOpenWorkAsync(
@@ -479,7 +503,8 @@ internal static class PostgresRunRepository
         string message,
         RunReasonType reason,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.work_item SET state='blocked',finished_at=@now,last_error=@message,lease_owner=NULL,lease_until=NULL
@@ -489,17 +514,20 @@ internal static class PostgresRunRepository
             UPDATE scfd.runs SET completion_reason_type=@reason WHERE id=@run
             """, ct, ("run", runId), ("now", now), ("message", message), ("ended", RunStepTexts.RunEnded.Text),
             ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
+    }
 
     /// <summary>Pauses a run until its provider's cooldown ends.</summary>
     internal static async Task PauseForCooldownAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid runId,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.runs SET status='paused',message=@message WHERE id=@id
             """, ct, ("id", runId), ("message", RunStepTexts.CooldownPaused.Text));
+    }
 
     /// <summary>Reads a pipeline's newest verdicts; null when one of the newest <c>count</c> is not failed.</summary>
     /// <returns>How many failed, the newest one's id and its fetch outcome.</returns>

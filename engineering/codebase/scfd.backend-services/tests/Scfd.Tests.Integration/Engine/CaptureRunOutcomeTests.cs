@@ -119,17 +119,26 @@ public sealed class CaptureRunOutcomeTests
         (await RunAsync(host, pipeline, type)).Status.Should().Be(RunStatus.Partial);
     }
 
-    private static string Listing(params string[] details) =>
-        "<urlset>" + string.Concat(details.Select(detail => $"<url><loc>{detail}</loc></url>")) + "</urlset>";
+    private static string Listing(params string[] details)
+    {
+        return "<urlset>" + string.Concat(details.Select(detail => $"<url><loc>{detail}</loc></url>")) + "</urlset>";
+    }
 
-    private static string Event(int index) => $$"""
-        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
-        "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
-        """;
+    private static string Event(int index)
+    {
+        return
+            $$"""
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+            "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
+            """;
+    }
 
     private static FetchResponse NotReadable => new() { OutcomeType = FetchOutcomeType.UnexpectedContent, ResourceUsage = new() { Requests = 1 } };
 
-    private static void Unreadable(EngineHost host, string url) => host.Fetcher.Set(url, (_, _) => Task.FromResult(NotReadable));
+    private static void Unreadable(EngineHost host, string url)
+    {
+        host.Fetcher.Set(url, (_, _) => Task.FromResult(NotReadable));
+    }
 
     private static async Task<ContentSourceOverviewModel> OverviewAsync(EngineHost host, Guid pipeline)
     {
@@ -158,8 +167,15 @@ public sealed class CaptureRunOutcomeTests
         internal const string ContentType = "application/x-fixture";
 
         public string Key => "throwing";
-        public bool CanRead(FetchedDocument document) => document.ContentType == ContentType;
-        public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default) =>
+
+        public bool CanRead(FetchedDocument document)
+        {
+            return document.ContentType == ContentType;
+        }
+
+        public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
+        {
             throw new InvalidOperationException("The element is a number.");
+        }
     }
 }

@@ -55,5 +55,8 @@ internal static class ModelStateErrorMapper
     }
 
     // A JSON path starts at the body's root: `$.schedules[0].every`.
-    private static string PathOf(string key) => key.StartsWith(JsonRoot) ? key[1..].TrimStart('.') : key;
+    private static string PathOf(string key)
+    {
+        return key.StartsWith(JsonRoot) ? key[1..].TrimStart('.') : key;
+    }
 }

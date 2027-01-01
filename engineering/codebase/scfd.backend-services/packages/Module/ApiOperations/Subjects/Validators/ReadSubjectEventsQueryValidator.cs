@@ -10,6 +10,8 @@ internal sealed class ReadSubjectEventsQueryValidator : AbstractValidator<ReadSu
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="page">The rules of what was sent.</param>
-    public ReadSubjectEventsQueryValidator(FluentValidation.IValidator<SubjectFeedPage> page) =>
+    public ReadSubjectEventsQueryValidator(FluentValidation.IValidator<SubjectFeedPage> page)
+    {
         this.RuleForPayload(query => query.Page, page);
+    }
 }

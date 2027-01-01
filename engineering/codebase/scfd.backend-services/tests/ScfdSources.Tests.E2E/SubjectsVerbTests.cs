@@ -286,26 +286,29 @@ public sealed class SubjectsVerbTests
         string en,
         string? original,
         string starts,
-        string city) => JsonSerializer.Serialize(new
+        string city)
     {
-        name = new { en, original },
-        editionLabel = (string?)null,
-        occurrences = new[]
+        return JsonSerializer.Serialize(new
         {
-            new { starts, ends = (string?)DateOnly.Parse(starts).AddDays(5).ToString("yyyy-MM-dd"), precisionLevel = "day", certaintyType = "stated", evidence = starts },
-        },
-        place = new { venue = (string?)null, city, country = "Uzbekistan" },
-        organizer = (string?)null,
-        formatType = "runway",
-        accessType = "ticketed",
-        prices = Array.Empty<object>(),
-        registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
-        participation = new[] { "visitor" },
-        status = "scheduled",
-        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
-        fashion = (object?)null,
-        flags = Array.Empty<object>(),
-    });
+            name = new { en, original },
+            editionLabel = (string?)null,
+            occurrences = new[]
+            {
+                new { starts, ends = (string?)DateOnly.Parse(starts).AddDays(5).ToString("yyyy-MM-dd"), precisionLevel = "day", certaintyType = "stated", evidence = starts },
+            },
+            place = new { venue = (string?)null, city, country = "Uzbekistan" },
+            organizer = (string?)null,
+            formatType = "runway",
+            accessType = "ticketed",
+            prices = Array.Empty<object>(),
+            registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
+            participation = new[] { "visitor" },
+            status = "scheduled",
+            relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+            fashion = (object?)null,
+            flags = Array.Empty<object>(),
+        });
+    }
 
     private static async Task<(Guid First, Guid Second)> ContentSourcesAsync(IServiceProvider services)
     {
@@ -372,6 +375,8 @@ public sealed class SubjectsVerbTests
         return builder.Build();
     }
 
-    private static Task<(int Exit, string Output, string Error)> RunAsync(IServiceProvider services, string[] args) =>
-        VerbOutput.CaptureAsync((output, error) => SubjectsVerb.RunAsync(services, args, output, error, CancellationToken.None));
+    private static Task<(int Exit, string Output, string Error)> RunAsync(IServiceProvider services, string[] args)
+    {
+        return VerbOutput.CaptureAsync((output, error) => SubjectsVerb.RunAsync(services, args, output, error, CancellationToken.None));
+    }
 }

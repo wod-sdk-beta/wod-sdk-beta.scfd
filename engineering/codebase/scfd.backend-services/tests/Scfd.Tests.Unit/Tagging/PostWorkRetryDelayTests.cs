@@ -19,6 +19,8 @@ public sealed class PostWorkRetryDelayTests
     public void ToRetryDelay_ShouldGrowPerAttemptAndStopAtADay(
         int attempts,
         int baseMinutes,
-        int expectedMinutes) =>
+        int expectedMinutes)
+    {
         PostgresPostWorkRepository.ToRetryDelay(attempts, TimeSpan.FromMinutes(baseMinutes)).Should().Be(TimeSpan.FromMinutes(expectedMinutes));
+    }
 }

@@ -24,6 +24,8 @@ public sealed class SubjectQueryRulesTests
     public void AtOrUnder_ShouldKeepTheNodeAndItsChildren(
         string? node,
         string? key,
-        bool expected) =>
+        bool expected)
+    {
         SubjectQueryRules.IsAtOrUnder(node, key).Should().Be(expected);
+    }
 }

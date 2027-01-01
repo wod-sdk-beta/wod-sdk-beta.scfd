@@ -16,39 +16,49 @@ internal static class PackageSamples
     internal static ContentPublisherSpec Publisher(
         string key,
         string name,
-        string logoSeed = "1") => new()
+        string logoSeed = "1")
     {
-        Key = new OrganizationKey(key),
-        Name = name,
-        Description = $"The {key} publisher.",
-        Logo = new FileContentSpec
+        return new()
         {
-            ContentType = "image/svg+xml",
-            Content = Encoding.UTF8.GetBytes($"<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"{key}-{logoSeed}\"/>"),
-        },
-    };
+            Key = new OrganizationKey(key),
+            Name = name,
+            Description = $"The {key} publisher.",
+            Logo = new FileContentSpec
+            {
+                ContentType = "image/svg+xml",
+                Content = Encoding.UTF8.GetBytes(
+                    $"<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"{key}-{logoSeed}\"/>"),
+            },
+        };
+    }
 
     /// <summary>Builds a website source of a publisher.</summary>
-    internal static ContentSourceSpec Source(string key, string publisherKey) => new()
+    internal static ContentSourceSpec Source(string key, string publisherKey)
     {
-        Key = new ContentSourceKey(key),
-        ContentPublisherKey = new OrganizationKey(publisherKey),
-        Name = key,
-        PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri($"https://{key}.example/"),
-        ReadMethod = ContentSourceReadMethod.Page,
-    };
+        return new()
+        {
+            Key = new ContentSourceKey(key),
+            ContentPublisherKey = new OrganizationKey(publisherKey),
+            Name = key,
+            PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri($"https://{key}.example/"),
+            ReadMethod = ContentSourceReadMethod.Page,
+        };
+    }
 
     /// <summary>Builds a declaration of publishers, sources and bindings.</summary>
     internal static ContentPackageDeclaration Package(
         IReadOnlyList<ContentPublisherSpec> publishers,
         IReadOnlyList<ContentSourceSpec> sources,
-        IReadOnlyList<ContentSourceCategoryBinding>? bindings = null) => new()
+        IReadOnlyList<ContentSourceCategoryBinding>? bindings = null)
     {
-        Organizations = [],
-        Brands = [],
-        ContentPublishers = publishers,
-        ContentSources = sources,
-        CategoryBindings = bindings ?? [],
-    };
+        return new()
+        {
+            Organizations = [],
+            Brands = [],
+            ContentPublishers = publishers,
+            ContentSources = sources,
+            CategoryBindings = bindings ?? [],
+        };
+    }
 }

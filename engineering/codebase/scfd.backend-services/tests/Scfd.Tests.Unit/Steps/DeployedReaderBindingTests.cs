@@ -35,10 +35,18 @@ public sealed class DeployedReaderBindingTests(DeployedHost host) : IClassFixtur
     }
 
     [Fact]
-    public void TheDeployedBindings_ShouldPassTheStartRules() =>
+    public void TheDeployedBindings_ShouldPassTheStartRules()
+    {
         SourceReaderRules.Validate(host.Services.GetRequiredService<SourceReaders>(), host.Brokers, Packages()).Should().BeNull();
+    }
 
-    private ContentPackageDeclaration[] Packages() => [.. host.Services.GetServices<ContentPackageDeclaration>()];
+    private ContentPackageDeclaration[] Packages()
+    {
+        return [.. host.Services.GetServices<ContentPackageDeclaration>()];
+    }
 
-    private IEnumerable<ContentSourceSpec> Sources() => Packages().SelectMany(package => package.ContentSources).DistinctBy(source => source.Key);
+    private IEnumerable<ContentSourceSpec> Sources()
+    {
+        return Packages().SelectMany(package => package.ContentSources).DistinctBy(source => source.Key);
+    }
 }

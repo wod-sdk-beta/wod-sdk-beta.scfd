@@ -97,21 +97,29 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
     }
 
     // A redirect from a page to the site's sign-in page refuses the page that was asked for.
-    private static bool IsLoginRedirect(ChallengeProbe probe) =>
-        probe.RequestUri.AbsolutePath != probe.FinalUri.AbsolutePath && !HasLoginSegment(probe.RequestUri)
-        && (HasLoginSegment(probe.FinalUri)
-            || PasswordField().IsMatch(probe.Body) && SignInTitle().IsMatch(TextOf(Title().Match(probe.Body).Value)));
+    private static bool IsLoginRedirect(ChallengeProbe probe)
+    {
+        return probe.RequestUri.AbsolutePath != probe.FinalUri.AbsolutePath && !HasLoginSegment(probe.RequestUri)
+            && (HasLoginSegment(probe.FinalUri)
+                || PasswordField().IsMatch(probe.Body)
+                    && SignInTitle().IsMatch(TextOf(Title().Match(probe.Body).Value)));
+    }
 
-    private static bool HasLoginSegment(Uri uri) =>
-        uri.AbsolutePath.Split('/').Any(segment => LoginSegments.Contains(Path.GetFileNameWithoutExtension(segment)));
+    private static bool HasLoginSegment(Uri uri)
+    {
+        return uri.AbsolutePath.Split('/')
+            .Any(segment => LoginSegments.Contains(Path.GetFileNameWithoutExtension(segment)));
+    }
 
     // On an answered page a phrase alone is content: a wall also has it in the title, shows its form or says little else.
     private static bool IsWallPhrase(
         ChallengeProbe probe,
         bool hasForm,
-        params string[] phrases) =>
-        Has(probe.Body, phrases) && (probe.StatusCode is < 200 or >= 300 || hasForm || probe.Body.Length < ShortPageLength
+        params string[] phrases)
+    {
+        return Has(probe.Body, phrases) && (probe.StatusCode is < 200 or >= 300 || hasForm || probe.Body.Length < ShortPageLength
             || Has(Title().Match(probe.Body).Value, phrases));
+    }
 
     // A gate is short or titled so, asks for an age or a consent, offers the answer and holds nothing else to read.
     private static bool IsGate(string body)
@@ -129,8 +137,10 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
         return text.Length < ArticleTextLength && (isTitled || GateQuestion().IsMatch(text));
     }
 
-    private static string TextOf(string html) =>
-        Spaces().Replace(WebUtility.HtmlDecode(Markup().Replace(html, " ")), " ").Trim();
+    private static string TextOf(string html)
+    {
+        return Spaces().Replace(WebUtility.HtmlDecode(Markup().Replace(html, " ")), " ").Trim();
+    }
 
     // Where a title's part begins, and where it ends; a price or "free" after the end tells an entrance from a sign-in.
     private const string TitleStart = @"(?:^|[|·•:»–—-]\s*)";
@@ -196,9 +206,11 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
     [GeneratedRegex(@"<input[^>]*type\s*=\s*[""']?password", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PasswordField();
 
-    internal static bool HasCloudflareChallenge(IEnumerable<KeyValuePair<string, string>> headers) =>
-        headers.Any(header => header.Key.Equals("cf-mitigated", StringComparison.OrdinalIgnoreCase)
+    internal static bool HasCloudflareChallenge(IEnumerable<KeyValuePair<string, string>> headers)
+    {
+        return headers.Any(header => header.Key.Equals("cf-mitigated", StringComparison.OrdinalIgnoreCase)
             && header.Value.Trim().Equals("challenge", StringComparison.OrdinalIgnoreCase));
+    }
 
     internal static TimeSpan? ParseRetryAfter(IEnumerable<KeyValuePair<string, string>> headers, DateTimeOffset now)
     {
@@ -219,9 +231,20 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
         FetchOutcomeType outcome,
         string evidence,
         ChallengeType? kind = null,
-        TimeSpan? retryAfter = null) =>
-        new() { OutcomeType = outcome, Type = kind, RetryAfter = retryAfter, DetectorKey = Key, Evidence = evidence };
+        TimeSpan? retryAfter = null)
+    {
+        return new()
+        {
+            OutcomeType = outcome,
+            Type = kind,
+            RetryAfter = retryAfter,
+            DetectorKey = Key,
+            Evidence = evidence
+        };
+    }
 
-    private static bool Has(string text, params string[] markers) =>
-        markers.Any(marker => text.Contains(marker, StringComparison.OrdinalIgnoreCase));
+    private static bool Has(string text, params string[] markers)
+    {
+        return markers.Any(marker => text.Contains(marker, StringComparison.OrdinalIgnoreCase));
+    }
 }

@@ -7,6 +7,8 @@ namespace Scfd.Tests.Unit.Sources;
 public sealed class ContentSourcePostDatesTests
 {
     [Fact]
-    public void TypeInitializer_ShouldNotExist_SoAHostWithoutZoneDataFailsOnlyWhereADateNeedsTheZone() =>
+    public void TypeInitializer_ShouldNotExist_SoAHostWithoutZoneDataFailsOnlyWhereADateNeedsTheZone()
+    {
         typeof(ContentSourcePostDates).TypeInitializer.Should().BeNull();
+    }
 }

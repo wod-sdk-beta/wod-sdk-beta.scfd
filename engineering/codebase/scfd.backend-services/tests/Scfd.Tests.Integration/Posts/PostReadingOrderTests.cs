@@ -96,7 +96,12 @@ public sealed class PostReadingOrderTests
     public async Task SaveCapture_ShouldRefreshMedia_WhenOnlyACheckSawThePageLater()
     {
         await using var host = await PostHost.StartAsync();
-        static PostMedia[] Media(string signature) => [new() { Type = MediaType.Image, Url = "https://images.example/one.jpg?signature=" + signature }];
+
+        static PostMedia[] Media(string signature)
+        {
+            return [new() { Type = MediaType.Image, Url = "https://images.example/one.jpg?signature=" + signature }];
+        }
+
         var capture = PostStoreTests.Capture(host, "media", "A stable text whose image address expires.");
         var envelope = PostStoreTests.Envelope("Media", capture.ContentProjection);
         (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope with { Media = Media("first") })).ValueOrThrow();
@@ -216,6 +221,8 @@ public sealed class PostReadingOrderTests
         }));
     }
 
-    private static Task<string> StatusAsync(EngineHost host) =>
-        host.ScalarAsync<string>("SELECT status FROM scfd.post_links WHERE external_key=@key", ("key", AdKey));
+    private static Task<string> StatusAsync(EngineHost host)
+    {
+        return host.ScalarAsync<string>("SELECT status FROM scfd.post_links WHERE external_key=@key", ("key", AdKey));
+    }
 }

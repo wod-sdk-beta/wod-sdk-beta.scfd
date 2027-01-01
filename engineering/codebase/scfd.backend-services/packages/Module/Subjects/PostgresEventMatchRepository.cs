@@ -25,9 +25,11 @@ internal static class PostgresEventMatchRepository
     internal static async Task<bool> HasContentSourcesOnAsync(
         NpgsqlConnection connection,
         Guid postId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(null,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(null,
             $"SELECT {PostgresPostTagsRepository.ContentSourcesOnSql} FROM scfd.posts p WHERE p.id=@post", ct, ("post", postId)) is true;
+    }
 
     /// <summary>Reads the start of a post's text, the length of two evidence texts.</summary>
     /// <param name="connection">The open connection.</param>
@@ -37,9 +39,11 @@ internal static class PostgresEventMatchRepository
     internal static async Task<string?> ReadPostTextAsync(
         NpgsqlConnection connection,
         Guid postId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(null, "SELECT left(base->>'text',@limit) FROM scfd.posts WHERE id=@post",
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(null, "SELECT left(base->>'text',@limit) FROM scfd.posts WHERE id=@post",
             ct, ("limit", EvidenceLimit * 2), ("post", postId)) as string;
+    }
 
     /// <summary>Finds the event subjects closest to a post's evidence, best first.</summary>
     /// <param name="connection">The open connection.</param>
@@ -141,10 +145,18 @@ internal static class PostgresEventMatchRepository
     /// <summary>Trims a text and cuts it to the longest a name or alias may be in an advice.</summary>
     /// <param name="value">The text, or null.</param>
     /// <returns>The clipped text, or null.</returns>
-    internal static string? ToClippedText(string? value) => SubjectJson.Clip(value?.Trim(), 160);
+    internal static string? ToClippedText(string? value)
+    {
+        return SubjectJson.Clip(value?.Trim(), 160);
+    }
 
-    private static string? ReadOptionalString(NpgsqlDataReader reader, int ordinal) =>
-        reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+    private static string? ReadOptionalString(NpgsqlDataReader reader, int ordinal)
+    {
+        return reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+    }
 
-    private static string ToPrecision(string? date) => date?.Length switch { 4 => "year", 7 => "month", _ => "day" };
+    private static string ToPrecision(string? date)
+    {
+        return date?.Length switch { 4 => "year", 7 => "month", _ => "day" };
+    }
 }

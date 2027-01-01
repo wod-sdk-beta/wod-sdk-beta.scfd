@@ -40,8 +40,10 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
 
     /// <inheritdoc />
     /// <remarks>Read a category member or a saved catalog URL; a region slug is optional.</remarks>
-    public Task<Result<SourceCollectionPage>> GetAllAsync(OlxGetAllRequest request, CancellationToken cancellationToken = default) =>
-        base.GetAllAsync(request, cancellationToken);
+    public Task<Result<SourceCollectionPage>> GetAllAsync(OlxGetAllRequest request, CancellationToken cancellationToken = default)
+    {
+        return base.GetAllAsync(request, cancellationToken);
+    }
 
     /// <inheritdoc />
     protected override Result<IReadOnlyList<Uri>> RoutesFor(SourceGetAllRequest request)
@@ -72,7 +74,10 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
     }
 
     /// <inheritdoc />
-    protected override string? ExternalKeyForUrl(Uri url) => OlxUrls.AdKey(url);
+    protected override string? ExternalKeyForUrl(Uri url)
+    {
+        return OlxUrls.AdKey(url);
+    }
 
     /// <inheritdoc />
     protected override SourceCollectionItem Describe(Capture capture, FetchResourceUsage resourceUsage)
@@ -85,8 +90,10 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
         return new SourceCollectionItem<OlxExternalCategoryType, OlxInternalCategoryType>(capture, category, inner, resourceUsage);
     }
 
-    private static Result<IReadOnlyList<Uri>> Invalid(string message) =>
-        Result<IReadOnlyList<Uri>>.Fail(SourceCollectionErrors.InvalidRequest(message));
+    private static Result<IReadOnlyList<Uri>> Invalid(string message)
+    {
+        return Result<IReadOnlyList<Uri>>.Fail(SourceCollectionErrors.InvalidRequest(message));
+    }
 
     [GeneratedRegex(@"^[a-z0-9]+([-_][a-z0-9]+)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex RegionSlug();

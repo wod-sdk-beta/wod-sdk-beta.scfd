@@ -527,11 +527,14 @@ public sealed class SubscriptionsVerbTests
             $"  source {sourceId:D}: 0 considered, 0 matched, 0 pending"));
     }
 
-    private static SubscriptionModel Stored(SubscriptionType type) => new()
+    private static SubscriptionModel Stored(SubscriptionType type)
     {
-        Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Type = type, ModeType = default, Status = SubscriptionStatus.Active, CreatedAtUtc = default,
-        SelectorVersion = type == SubscriptionType.Selector ? 1 : null, Selector = type == SubscriptionType.Selector ? new SubscriptionSelector() : null,
-    };
+        return new()
+        {
+            Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Type = type, ModeType = default, Status = SubscriptionStatus.Active, CreatedAtUtc = default,
+            SelectorVersion = type == SubscriptionType.Selector ? 1 : null, Selector = type == SubscriptionType.Selector ? new SubscriptionSelector() : null,
+        };
+    }
 
     /// <summary>Gives the verb a stubbed delivery broker over a store with no tenant.</summary>
     private static ServiceProvider Stubbed(Func<string, object?> delivery, ISubscriptionPreviewBroker? preview = null)
@@ -546,8 +549,10 @@ public sealed class SubscriptionsVerbTests
         return collection.BuildServiceProvider();
     }
 
-    private static Task<(int Exit, string Output, string Error)> RunAsync(IServiceProvider services, params string[] arguments) =>
-        VerbOutput.CaptureAsync((output, error) => SubscriptionsVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
+    private static Task<(int Exit, string Output, string Error)> RunAsync(IServiceProvider services, params string[] arguments)
+    {
+        return VerbOutput.CaptureAsync((output, error) => SubscriptionsVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
+    }
 
     [Theory]
     [InlineData("subscriptions")]
@@ -599,19 +604,37 @@ public sealed class SubscriptionsVerbTests
         output.ToString().Should().BeEmpty();
     }
 
-    private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement;
+    private static JsonElement Last(string output)
+    {
+        return JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement;
+    }
 
-    private static string Lines(params string[] lines) => string.Concat(lines.Select(line => line + Environment.NewLine));
+    private static string Lines(params string[] lines)
+    {
+        return string.Concat(lines.Select(line => line + Environment.NewLine));
+    }
 
-    private static string Minute(JsonElement at) => at.GetDateTimeOffset().UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm'Z'", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Minute(JsonElement at)
+    {
+        return at.GetDateTimeOffset().UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm'Z'", System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     private sealed class StoreDown : System.Data.Common.DbException;
 
-    private static string[] Texts(JsonElement array) => [.. array.EnumerateArray().Select(item => item.GetString()!)];
+    private static string[] Texts(JsonElement array)
+    {
+        return [.. array.EnumerateArray().Select(item => item.GetString()!)];
+    }
 
-    private static string Json(SubscriptionSelector selector) => JsonSerializer.Serialize(selector, JsonOptionsConstants.Default);
+    private static string Json(SubscriptionSelector selector)
+    {
+        return JsonSerializer.Serialize(selector, JsonOptionsConstants.Default);
+    }
 
-    private static Guid[] InPostOrder(params Guid[] ids) => [.. ids.OrderBy(id => id.ToString("N"), StringComparer.Ordinal)];
+    private static Guid[] InPostOrder(params Guid[] ids)
+    {
+        return [.. ids.OrderBy(id => id.ToString("N"), StringComparer.Ordinal)];
+    }
 
     private static (int Considered, int AlreadyHeld, int Unmatched, int New, int Pending, bool IsDryRun) AdoptCounts(string output)
     {
@@ -674,10 +697,13 @@ public sealed class SubscriptionsVerbTests
             var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).ValueOrThrow();
             var publisher = (await registry.Declarer().DeclareContentPublisherAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." })).ValueOrThrow();
 
-            async Task<ContentSourceModel> ContentSourceAsync(string handle, OrganizationKey? publisherKey = null) => (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+            async Task<ContentSourceModel> ContentSourceAsync(string handle, OrganizationKey? publisherKey = null)
             {
-                Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = publisherKey ?? await registry.Declarer().PublisherKeyAsync(handle) },
-            })).ValueOrThrow();
+                return (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+                {
+                    Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = publisherKey ?? await registry.Declarer().PublisherKeyAsync(handle) },
+                })).ValueOrThrow();
+            }
 
             var source = await ContentSourceAsync("afisha.example", new OrganizationKey(publisher.Key));
             var second = await ContentSourceAsync("second.example");
@@ -687,20 +713,23 @@ public sealed class SubscriptionsVerbTests
         }
 
         /// <summary>Ocharo's selector in miniature, over the Afisha publisher with its events' context.</summary>
-        internal SubscriptionSelector OcharoLike() => new()
+        internal SubscriptionSelector OcharoLike()
         {
-            SubjectTypes = [SubjectType.Event],
-            Domains =
-            [
-                new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },
-                new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
-            ],
-            Topics = ["fashion-show", "textile"],
-            ContentSources = new SelectorContentSources
+            return new()
             {
-                Include = [new SelectorContentSourceRef { ContentPublisherId = ContentPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
-            },
-        };
+                SubjectTypes = [SubjectType.Event],
+                Domains =
+                [
+                    new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },
+                    new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
+                ],
+                Topics = ["fashion-show", "textile"],
+                ContentSources = new SelectorContentSources
+                {
+                    Include = [new SelectorContentSourceRef { ContentPublisherId = ContentPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
+                },
+            };
+        }
 
         internal async Task<SubscriptionModel> SelectorAsync(BackfillModeType backfill = BackfillModeType.Live)
         {
@@ -740,15 +769,18 @@ public sealed class SubscriptionsVerbTests
         }
 
         /// <summary>Saves eight posts on which the selector and the rules filter agree and differ.</summary>
-        internal async Task<Seeded> SeedAsync() => new(
-            Week: await SaveAsync("week", "Tashkent Fashion Week", "A fashion week in the capital.", WeekTags),
-            Build: await SaveAsync("build", "Build & Co", "Выставка строительных материалов: аксессуары для дома.", BuildTags),
-            Beauty: await SaveAsync("beauty", "Beauty and fashion expo", "Cosmetics and skin care at the expo.", BeautyTags),
-            Show: await SaveAsync("show", "Beauty expo", "Cosmetics, skin care and a catwalk show.", ShowTags),
-            Texworld: await SaveAsync("texworld", "Texworld", "A textile trade fair.", TradeTags),
-            Marathon: await SaveAsync("marathon", "City marathon", "A marathon through the old town.", SportsTags),
-            Waiting: await SaveAsync("waiting", "Fashion news", "A fashion show next week.", null),
-            Outside: await SaveAsync("outside", "Fashion fair elsewhere", "A fashion fair.", WeekTags, _secondContentSourceId));
+        internal async Task<Seeded> SeedAsync()
+        {
+            return new(
+                Week: await SaveAsync("week", "Tashkent Fashion Week", "A fashion week in the capital.", WeekTags),
+                Build: await SaveAsync("build", "Build & Co", "Выставка строительных материалов: аксессуары для дома.", BuildTags),
+                Beauty: await SaveAsync("beauty", "Beauty and fashion expo", "Cosmetics and skin care at the expo.", BeautyTags),
+                Show: await SaveAsync("show", "Beauty expo", "Cosmetics, skin care and a catwalk show.", ShowTags),
+                Texworld: await SaveAsync("texworld", "Texworld", "A textile trade fair.", TradeTags),
+                Marathon: await SaveAsync("marathon", "City marathon", "A marathon through the old town.", SportsTags),
+                Waiting: await SaveAsync("waiting", "Fashion news", "A fashion show next week.", null),
+                Outside: await SaveAsync("outside", "Fashion fair elsewhere", "A fashion fair.", WeekTags, _secondContentSourceId));
+        }
 
         internal async Task<Guid> SaveAsync(
             string key,
@@ -773,15 +805,25 @@ public sealed class SubscriptionsVerbTests
             return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(from ?? _contentSourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
         }
 
-        internal Task<long> EventCountAsync(Guid subscriptionId) =>
-            CountAsync("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", subscriptionId);
+        internal Task<long> EventCountAsync(Guid subscriptionId)
+        {
+            return CountAsync("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", subscriptionId);
+        }
 
-        internal async Task<long> CountAsync(string sql, Guid id) => Convert.ToInt64(await ScalarAsync(sql, id));
+        internal async Task<long> CountAsync(string sql, Guid id)
+        {
+            return Convert.ToInt64(await ScalarAsync(sql, id));
+        }
 
-        internal async Task<string> TextAsync(string sql, Guid id) => (string)(await ScalarAsync(sql, id))!;
+        internal async Task<string> TextAsync(string sql, Guid id)
+        {
+            return (string)(await ScalarAsync(sql, id))!;
+        }
 
-        internal Task<(int Exit, string Output, string Error)> RunAsync(params string[] arguments) =>
-            VerbOutput.CaptureAsync((output, error) => SubscriptionsVerb.RunAsync(Host.Services, arguments, output, error, CancellationToken.None));
+        internal Task<(int Exit, string Output, string Error)> RunAsync(params string[] arguments)
+        {
+            return VerbOutput.CaptureAsync((output, error) => SubscriptionsVerb.RunAsync(Host.Services, arguments, output, error, CancellationToken.None));
+        }
 
         private async Task<object?> ScalarAsync(string sql, Guid id)
         {
@@ -793,6 +835,9 @@ public sealed class SubscriptionsVerbTests
             return await command.ExecuteScalarAsync();
         }
 
-        public async ValueTask DisposeAsync() => await Host.DisposeAsync();
+        public async ValueTask DisposeAsync()
+        {
+            await Host.DisposeAsync();
+        }
     }
 }

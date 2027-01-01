@@ -21,13 +21,19 @@ public sealed record AdvisoryLockKey
     /// <summary>Returns the 64-bit key <c>hashtextextended(name, 0)</c>.</summary>
     /// <param name="name">The lock's name, such as <c>orders:numbering</c>.</param>
     /// <returns>The key.</returns>
-    public static AdvisoryLockKey Named(string name) => new(null, null, name);
+    public static AdvisoryLockKey Named(string name)
+    {
+        return new(null, null, name);
+    }
 
     /// <summary>Returns the two-part key of a fixed class and <c>hashtext(name)</c>.</summary>
     /// <param name="keyClass">The class, which keeps these names apart from every other lock.</param>
     /// <param name="name">The name within the class.</param>
     /// <returns>The key.</returns>
-    public static AdvisoryLockKey InClass(int keyClass, string name) => new(keyClass, null, name);
+    public static AdvisoryLockKey InClass(int keyClass, string name)
+    {
+        return new(keyClass, null, name);
+    }
 
     /// <summary>Returns the two-part key <c>hashtext(space), hashtext(name)</c>.</summary>
     /// <param name="space">The text that names the class.</param>
@@ -79,5 +85,8 @@ public sealed record AdvisoryLockKey
         return command;
     }
 
-    private static string Literal(string value) => $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
+    private static string Literal(string value)
+    {
+        return $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
+    }
 }

@@ -42,7 +42,10 @@ public sealed class ContentPackageSyncAbsenceTests
     private readonly EngineHost.FixtureFetcher _fetcher;
 
     /// <summary>Creates the fetcher every start of a test shares.</summary>
-    public ContentPackageSyncAbsenceTests() => _fetcher = new(_clock);
+    public ContentPackageSyncAbsenceTests()
+    {
+        _fetcher = new(_clock);
+    }
 
     [Theory]
     [InlineData(true)]
@@ -113,8 +116,9 @@ public sealed class ContentPackageSyncAbsenceTests
         string connectionString,
         bool olx,
         bool afisha,
-        InMemoryFiles? files = null) =>
-        SyncHost.StartAsync(connectionString, olx, afisha, _clock, files, services =>
+        InMemoryFiles? files = null)
+    {
+        return SyncHost.StartAsync(connectionString, olx, afisha, _clock, files, services =>
         {
             EngineHost.AddOfflineEngine(services, _fetcher);
             if (olx)
@@ -122,6 +126,7 @@ public sealed class ContentPackageSyncAbsenceTests
             if (afisha)
                 services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>(new ContentSourceKey(AfishaContentPackage.SourceKey)).AddSingleton(AfishaPipelinePlan.Declaration);
         });
+    }
 
     /// <summary>Checks that the work the absent source kept is found once its package is back.</summary>
     private static async Task ShouldFindWorkAsync(
@@ -139,7 +144,10 @@ public sealed class ContentPackageSyncAbsenceTests
         (await CountImagesAsync()).Should().Be(images + 1, "one image of the post had no copy yet");
         (await Assets(host).ClaimAsync([], host.Eligible.Ids, CancellationToken.None))!.ContentSourceId.Should().Be(sourceId);
 
-        Task<long> CountImagesAsync() => ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.source_assets WHERE kind = 'image'");
+        Task<long> CountImagesAsync()
+        {
+            return ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.source_assets WHERE kind = 'image'");
+        }
     }
 
     private async Task SetOperatorStateAsync(
@@ -198,7 +206,10 @@ public sealed class ContentPackageSyncAbsenceTests
             """, ("id", source.Id));
     }
 
-    private static PostgresContentSourceAssetRepository Assets(SyncHost host) => new(
-        host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), Options.Create(new SourceFetchOptions()), [],
-        host.Services.GetRequiredService<IUtcClock>());
+    private static PostgresContentSourceAssetRepository Assets(SyncHost host)
+    {
+        return new(
+            host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), Options.Create(new SourceFetchOptions()), [],
+            host.Services.GetRequiredService<IUtcClock>());
+    }
 }

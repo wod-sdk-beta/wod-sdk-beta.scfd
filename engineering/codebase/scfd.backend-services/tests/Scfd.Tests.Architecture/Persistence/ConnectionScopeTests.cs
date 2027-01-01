@@ -24,14 +24,20 @@ public sealed class ConnectionScopeTests
         Assert.True(offenders.Count == 0, string.Join(Environment.NewLine, offenders));
     }
 
-    private static IEnumerable<string> ClosesOf(Type type) =>
-        from method in type.GetMethods(Declared)
-        where MethodBodies.Operands(method).OfType<MethodBase>().Any(called =>
-            typeof(DbConnection).IsAssignableFrom(called.DeclaringType) && called.Name is "Close" or "CloseAsync")
-        select $"{type.FullName}.{method.Name} closes its connection";
+    private static IEnumerable<string> ClosesOf(Type type)
+    {
+        return from method in type.GetMethods(Declared)
+               where MethodBodies.Operands(method).OfType<MethodBase>().Any(called =>
+                   typeof(DbConnection).IsAssignableFrom(called.DeclaringType)
+                       && called.Name is "Close" or "CloseAsync")
+               select $"{type.FullName}.{method.Name} closes its connection";
+    }
 
     private static class Closing
     {
-        internal static Task CloseAsync(NpgsqlConnection connection) => connection.CloseAsync();
+        internal static Task CloseAsync(NpgsqlConnection connection)
+        {
+            return connection.CloseAsync();
+        }
     }
 }

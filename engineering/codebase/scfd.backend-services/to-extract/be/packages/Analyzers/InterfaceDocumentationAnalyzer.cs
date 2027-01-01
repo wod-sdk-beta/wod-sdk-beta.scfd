@@ -64,9 +64,12 @@ public sealed class InterfaceDocumentationAnalyzer : DiagnosticAnalyzer
     }
 
     // A positional record's property is declared by its parameter, where no doc of its own fits.
-    private static bool IsPositional(ISymbol member) => member is IPropertySymbol property
-        && property.ContainingType.InstanceConstructors.Any(constructor => constructor.Parameters.Any(parameter =>
-            parameter.Locations.Any(location => location.IsInSource && property.Locations.Contains(location))));
+    private static bool IsPositional(ISymbol member)
+    {
+        return member is IPropertySymbol property
+            && property.ContainingType.InstanceConstructors.Any(constructor => constructor.Parameters.Any(parameter =>
+                parameter.Locations.Any(location => location.IsInSource && property.Locations.Contains(location))));
+    }
 
     private static bool HasInheritdoc(ISymbol member, CancellationToken cancellationToken)
     {

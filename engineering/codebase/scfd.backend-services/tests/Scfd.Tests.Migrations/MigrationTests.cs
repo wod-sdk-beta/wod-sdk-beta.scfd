@@ -107,13 +107,23 @@ public sealed class MigrationTests(MigrationTests.AppliedDatabase fresh) : IClas
             """;
         // Half an hour before the new year in UTC: December, January and February are asked for.
         const string Ensure = "SELECT scfd.ensure_capture_partitions(2, '2026-12-31T23:30:00Z')";
-        static string Capture(string at) => $"""
-            INSERT INTO scfd.captures (id, captured_at, content_source_id, request_url, final_url, raw_hash, content_hash, retention_class)
-            VALUES (gen_random_uuid(), '{at}', gen_random_uuid(), 'u', 'u', sha256('a'), sha256('a'), 'standard') RETURNING tableoid::regclass::text
-            """;
+
+        static string Capture(string at)
+        {
+            return
+                $"""
+                INSERT INTO scfd.captures (id, captured_at, content_source_id, request_url, final_url, raw_hash, content_hash, retention_class)
+                VALUES (gen_random_uuid(), '{at}', gen_random_uuid(), 'u', 'u', sha256('a'), sha256('a'), 'standard') RETURNING tableoid::regclass::text
+                """;
+        }
+
         await using var connection = await fresh.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        async Task<T> ScalarAsync<T>(string sql) => (T)(await connection.ScalarAsync(null, sql, CancellationToken.None))!;
+
+        async Task<T> ScalarAsync<T>(string sql)
+        {
+            return (T)(await connection.ScalarAsync(null, sql, CancellationToken.None))!;
+        }
 
         (await ScalarAsync<string>("SELECT partstrat::text FROM pg_partitioned_table WHERE partrelid = 'scfd.captures'::regclass")).Should().Be("r");
         (await ScalarAsync<string>(Partitions)).Should().Be("captures_default");
@@ -185,7 +195,10 @@ public sealed class MigrationTests(MigrationTests.AppliedDatabase fresh) : IClas
     {
         private Func<Task>? _onFirstOpen = onFirstOpen;
 
-        public DbConnection Create() => inner.Create();
+        public DbConnection Create()
+        {
+            return inner.Create();
+        }
 
         public async ValueTask<DbConnection> CreateOpenAsync(CancellationToken cancellationToken = default)
         {
@@ -205,8 +218,10 @@ public sealed class MigrationTests(MigrationTests.AppliedDatabase fresh) : IClas
         return collection.BuildServiceProvider();
     }
 
-    private static IMigrationRunnerService Runner(IServiceProvider services) =>
-        services.GetRequiredService<IMigrationSetRegistry>().GetRunner(Set);
+    private static IMigrationRunnerService Runner(IServiceProvider services)
+    {
+        return services.GetRequiredService<IMigrationSetRegistry>().GetRunner(Set);
+    }
 
     /// <summary>Holds a database the set was applied to as the migrate step does it, with no host start.</summary>
     public sealed class AppliedDatabase : IAsyncLifetime

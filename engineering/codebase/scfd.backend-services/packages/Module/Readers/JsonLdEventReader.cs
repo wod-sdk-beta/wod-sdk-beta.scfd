@@ -11,7 +11,10 @@ public sealed class JsonLdEventReader : ICaptureReader
     public string Key => "jsonld-event";
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => ReadNodes(document).Nodes.Any(ReaderSupport.IsEvent);
+    public bool CanRead(FetchedDocument document)
+    {
+        return ReadNodes(document).Nodes.Any(ReaderSupport.IsEvent);
+    }
 
     /// <inheritdoc />
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)

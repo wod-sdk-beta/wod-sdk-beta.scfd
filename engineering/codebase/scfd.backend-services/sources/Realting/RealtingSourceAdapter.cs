@@ -24,24 +24,33 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, IContentSourceConfig
     public string Key => "realting-uz";
 
     /// <inheritdoc />
-    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    public bool CanServe(ContentSourceModel source)
+    {
+        return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    }
 
     /// <inheritdoc />
-    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
-        DisplayName = "Realting",
-        Message = "Reads the public Tashkent sale and long-term rental catalogs and their property pages.",
-        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
-        SourceFieldsSchema = RealtingSourceFields.JsonSchema,
-    };
+        return new()
+        {
+            DisplayName = "Realting",
+            Message = "Reads the public Tashkent sale and long-term rental catalogs and their property pages.",
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
+            SourceFieldsSchema = RealtingSourceFields.JsonSchema,
+        };
+    }
 
     /// <inheritdoc />
     /// <remarks>Each catalog implies only its deal node, never a property kind.</remarks>
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-    [
-        Section("property-sale", "Tashkent property for sale", SaleCatalog, "real-estate/real-estate-buying-and-selling"),
-        Section("property-rent", "Tashkent long-term rentals", RentCatalog, "real-estate/real-estate-renting-and-leasing"),
-    ];
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return
+        [
+            Section("property-sale", "Tashkent property for sale", SaleCatalog, "real-estate/real-estate-buying-and-selling"),
+            Section("property-rent", "Tashkent long-term rentals", RentCatalog, "real-estate/real-estate-renting-and-leasing"),
+        ];
+    }
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(ContentSourceModel source)
@@ -67,9 +76,11 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, IContentSourceConfig
         string key,
         string name,
         string url,
-        string domain) =>
-        new(name, url, "ru")
+        string domain)
+    {
+        return new(name, url, "ru")
         {
             Key = key, IsRestrictedToPath = false, ImpliedTags = new SectionImpliedTags("listing", domain),
         };
+    }
 }

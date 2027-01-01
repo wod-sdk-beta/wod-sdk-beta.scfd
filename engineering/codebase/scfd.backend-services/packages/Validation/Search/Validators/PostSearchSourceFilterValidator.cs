@@ -32,8 +32,13 @@ internal sealed class PostSearchSourceFilterValidator : AbstractValidator<PostSe
             .WithText(PostSearchErrorTexts.FilterContradicts);
     }
 
-    private static bool HoldsIds(IReadOnlyList<Guid>? ids) => ids is not null && !ids.Contains(Guid.Empty);
+    private static bool HoldsIds(IReadOnlyList<Guid>? ids)
+    {
+        return ids is not null && !ids.Contains(Guid.Empty);
+    }
 
-    private static bool IsOverlapping(IReadOnlyList<Guid>? included, IReadOnlyList<Guid> excluded) =>
-        included?.Intersect(excluded).Any() == true;
+    private static bool IsOverlapping(IReadOnlyList<Guid>? included, IReadOnlyList<Guid> excluded)
+    {
+        return included?.Intersect(excluded).Any() == true;
+    }
 }

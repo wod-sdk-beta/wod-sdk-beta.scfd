@@ -60,19 +60,23 @@ public sealed class ClientRouteContractTests
     }
 
     /// <summary>Lists what every controller action binds, read from its attributes.</summary>
-    private static IReadOnlyList<ServedAction> ServedActions() =>
-    [
-        .. from controller in new[] { typeof(ScfdServiceAccessOptions).Assembly, typeof(Program).Assembly }.SelectMany(assembly => assembly.GetTypes())
-           where controller.IsSubclassOf(typeof(ControllerBase))
-           let prefix = controller.GetCustomAttribute<RouteAttribute>()?.Template
-           from action in controller.GetMethods()
-           from verb in action.GetCustomAttributes<HttpMethodAttribute>()
-           let path = verb.Template is not { } template ? prefix : template.StartsWith('/') ? template[1..] : $"{prefix}/{template}"
-           select new ServedAction(verb.HttpMethods.Single(), TemplateParser.Parse(path),
-               [.. action.GetParameters().Where(parameter => parameter.IsDefined(typeof(FromQueryAttribute)))
-                   .Select(parameter => parameter.GetCustomAttribute<FromQueryAttribute>()!.Name ?? parameter.Name!)],
-               action.GetParameters().SingleOrDefault(parameter => parameter.IsDefined(typeof(FromBodyAttribute)))?.ParameterType),
-    ];
+    private static IReadOnlyList<ServedAction> ServedActions()
+    {
+        return
+        [
+            .. from controller in new[] { typeof(ScfdServiceAccessOptions).Assembly, typeof(Program).Assembly }.SelectMany(assembly => assembly.GetTypes())
+               where controller.IsSubclassOf(typeof(ControllerBase))
+               let prefix = controller.GetCustomAttribute<RouteAttribute>()?.Template
+               from action in controller.GetMethods()
+               from verb in action.GetCustomAttributes<HttpMethodAttribute>()
+               let path = verb.Template is not { } template ? prefix : template.StartsWith('/') ? template[1..] : $"{prefix}/{template}"
+               select new ServedAction(verb.HttpMethods.Single(), TemplateParser.Parse(path),
+                   [.. action.GetParameters().Where(parameter => parameter.IsDefined(typeof(FromQueryAttribute)))
+                       .Select(
+                           parameter => parameter.GetCustomAttribute<FromQueryAttribute>()!.Name ?? parameter.Name!)],
+                   action.GetParameters().SingleOrDefault(parameter => parameter.IsDefined(typeof(FromBodyAttribute)))?.ParameterType),
+        ];
+    }
 
     /// <summary>Returns a value of the type that a client writes into its request.</summary>
     private static object? Sample(Type type)
@@ -103,7 +107,10 @@ public sealed class ClientRouteContractTests
         Type? Body)
     {
         /// <inheritdoc />
-        public override string ToString() => $"{Method} {Path}?{string.Join('&', Query)} with {Body?.Name ?? "no body"}";
+        public override string ToString()
+        {
+            return $"{Method} {Path}?{string.Join('&', Query)} with {Body?.Name ?? "no body"}";
+        }
     }
 
     /// <summary>Holds what one controller action binds.</summary>

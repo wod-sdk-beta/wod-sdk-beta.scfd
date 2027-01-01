@@ -24,18 +24,21 @@ public sealed record PipelineStageLimits
     /// <summary>Gets the limits of a stage.</summary>
     /// <param name="type">The stage's work kind.</param>
     /// <returns>The limits the validator holds the stage to.</returns>
-    public static PipelineStageLimits Of(WorkType type) => new()
+    public static PipelineStageLimits Of(WorkType type)
     {
-        MaxBatchSize = type switch
+        return new()
         {
-            WorkType.PostFollowUpCapture => PipelineConstants.MaxPostFollowUpCaptureBatch,
-            WorkType.PostContentProcessing => PipelineConstants.MaxItemsCap,
-            _ => null,
-        },
-        MinIntervalSeconds = (int)PipelineConstants.MinIntervalFor(type).TotalSeconds,
-        MaxGapMs = PipelineConstants.MaxGapMs,
-        MaxParallel = PipelineConstants.MaxParallel,
-        MaxTitleFilterLength = PipelineConstants.MaxTitleFilterLength,
-        MaxModelLength = PipelineConstants.MaxStageKeyLength,
-    };
+            MaxBatchSize = type switch
+            {
+                WorkType.PostFollowUpCapture => PipelineConstants.MaxPostFollowUpCaptureBatch,
+                WorkType.PostContentProcessing => PipelineConstants.MaxItemsCap,
+                _ => null,
+            },
+            MinIntervalSeconds = (int)PipelineConstants.MinIntervalFor(type).TotalSeconds,
+            MaxGapMs = PipelineConstants.MaxGapMs,
+            MaxParallel = PipelineConstants.MaxParallel,
+            MaxTitleFilterLength = PipelineConstants.MaxTitleFilterLength,
+            MaxModelLength = PipelineConstants.MaxStageKeyLength,
+        };
+    }
 }

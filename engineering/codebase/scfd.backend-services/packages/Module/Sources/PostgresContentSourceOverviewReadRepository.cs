@@ -13,35 +13,41 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     private static string BuildScanSql(
         string type,
         string join,
-        string filter) => $"""
-        SELECT p.id,p.first_seen_at,fl.url,p.posted_at_text,coalesce(nullif(p.primary_locale,'und'),nullif(fl.locale,'')),fc.pipeline_id,
-            CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                WHERE g.post_id=p.id AND g.content_source_id=@source) END,
-            (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.title),''),fl.url)),lower(@search))>0
-                OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0),
-            {type},p.status='gone'
-        FROM scfd.post_links fl
-        JOIN scfd.posts p ON p.id=fl.post_id
-        {join}
-        -- Each post's first capture, read in one pass of the captures instead of one search per post.
-        LEFT JOIN (
-            SELECT DISTINCT ON (l.post_id) l.post_id,r.pipeline_id FROM scfd.post_links l
-            JOIN scfd.captures c ON c.link_id=l.id
-            LEFT JOIN scfd.runs r ON r.id=c.run_id
-            WHERE l.content_source_id=@source
-            ORDER BY l.post_id,c.captured_at,c.id
-        ) fc ON fc.post_id=p.id
-        WHERE p.merged_into IS NULL AND fl.content_source_id=@source {filter}
-            AND NOT EXISTS (SELECT 1 FROM scfd.post_links e WHERE e.post_id=fl.post_id
-                AND e.content_source_id=fl.content_source_id AND (e.first_seen_at,e.id)<(fl.first_seen_at,fl.id))
-        """;
+        string filter)
+    {
+        return
+            $"""
+            SELECT p.id,p.first_seen_at,fl.url,p.posted_at_text,coalesce(nullif(p.primary_locale,'und'),nullif(fl.locale,'')),fc.pipeline_id,
+                CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
+                    WHERE g.post_id=p.id AND g.content_source_id=@source) END,
+                (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.title),''),fl.url)),lower(@search))>0
+                    OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0),
+                {type},p.status='gone'
+            FROM scfd.post_links fl
+            JOIN scfd.posts p ON p.id=fl.post_id
+            {join}
+            -- Each post's first capture, read in one pass of the captures instead of one search per post.
+            LEFT JOIN (
+                SELECT DISTINCT ON (l.post_id) l.post_id,r.pipeline_id FROM scfd.post_links l
+                JOIN scfd.captures c ON c.link_id=l.id
+                LEFT JOIN scfd.runs r ON r.id=c.run_id
+                WHERE l.content_source_id=@source
+                ORDER BY l.post_id,c.captured_at,c.id
+            ) fc ON fc.post_id=p.id
+            WHERE p.merged_into IS NULL AND fl.content_source_id=@source {filter}
+                AND NOT EXISTS (SELECT 1 FROM scfd.post_links e WHERE e.post_id=fl.post_id
+                    AND e.content_source_id=fl.content_source_id AND (e.first_seen_at,e.id)<(fl.first_seen_at,fl.id))
+            """;
+    }
 
     /// <summary>Turns JIT off for the transaction; compiling a list scan costs more than the scan.</summary>
     private static Task<int> DisableJitAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, "SET LOCAL jit = off", ct);
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, "SET LOCAL jit = off", ct);
+    }
 
     internal static async Task<Dictionary<Guid, Guid>> ReadFaviconsAsync(
         NpgsqlConnection connection,

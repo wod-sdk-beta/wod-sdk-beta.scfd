@@ -12,13 +12,22 @@ internal sealed class RecordedLogs : ILoggerProvider, ILogger
     internal string Text => string.Join('\n', _lines);
 
     /// <inheritdoc />
-    public ILogger CreateLogger(string categoryName) => this;
+    public ILogger CreateLogger(string categoryName)
+    {
+        return this;
+    }
 
     /// <inheritdoc />
-    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+    {
+        return null;
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(LogLevel logLevel) => true;
+    public bool IsEnabled(LogLevel logLevel)
+    {
+        return true;
+    }
 
     /// <inheritdoc />
     public void Log<TState>(
@@ -26,8 +35,10 @@ internal sealed class RecordedLogs : ILoggerProvider, ILogger
         EventId eventId,
         TState state,
         Exception? exception,
-        Func<TState, Exception?, string> formatter) =>
+        Func<TState, Exception?, string> formatter)
+    {
         _lines.Enqueue($"{formatter(state, exception)} {exception}");
+    }
 
     /// <inheritdoc />
     public void Dispose()

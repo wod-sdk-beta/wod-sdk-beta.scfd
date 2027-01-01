@@ -8,7 +8,10 @@ public sealed class AdvisoryLockLease : IAsyncDisposable
     private readonly AdvisoryLockKey _key;
     private NpgsqlConnection? _connection;
 
-    internal AdvisoryLockLease(NpgsqlConnection connection, AdvisoryLockKey key) => (_connection, _key) = (connection, key);
+    internal AdvisoryLockLease(NpgsqlConnection connection, AdvisoryLockKey key)
+    {
+        (_connection, _key) = (connection, key);
+    }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

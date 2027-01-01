@@ -51,14 +51,18 @@ internal sealed class UpsertRangeConformance<TRepository, TEntity>
     internal Task<RangeResult> UpsertAsync(
         RepositoryHost host,
         IReadOnlyList<TEntity> range,
-        UpsertRangeOptions options = default) =>
-        host.RunAsync<TRepository, RangeResult>(repository => repository.UpsertRangeAsync(range, options));
+        UpsertRangeOptions options = default)
+    {
+        return host.RunAsync<TRepository, RangeResult>(repository => repository.UpsertRangeAsync(range, options));
+    }
 
     /// <summary>Upserts the valid rows of a range and keeps the invalid ones as failures.</summary>
     /// <param name="host">The host whose store takes the range.</param>
     /// <param name="range">The proposed rows.</param>
-    internal Task<RangeResult> UpsertPerItemAsync(RepositoryHost host, IReadOnlyList<TEntity> range) =>
-        UpsertAsync(host, range, PerItem);
+    internal Task<RangeResult> UpsertPerItemAsync(RepositoryHost host, IReadOnlyList<TEntity> range)
+    {
+        return UpsertAsync(host, range, PerItem);
+    }
 
     internal async Task ReportEachActionAsync()
     {
@@ -339,21 +343,26 @@ internal sealed class UpsertRangeConformance<TRepository, TEntity>
         int updated,
         int unchanged,
         int rejected,
-        bool isProvisional) => new()
+        bool isProvisional)
     {
-        ["EntityType"] = typeof(TEntity).Name,
-        ["InsertedCount"] = inserted,
-        ["UpdatedCount"] = updated,
-        ["UnchangedCount"] = unchanged,
-        ["RejectedCount"] = rejected,
-        ["FailedCount"] = 0,
-        ["IsProvisional"] = isProvisional,
-    };
+        return new()
+        {
+            ["EntityType"] = typeof(TEntity).Name,
+            ["InsertedCount"] = inserted,
+            ["UpdatedCount"] = updated,
+            ["UnchangedCount"] = unchanged,
+            ["RejectedCount"] = rejected,
+            ["FailedCount"] = 0,
+            ["IsProvisional"] = isProvisional,
+        };
+    }
 
     private static async Task<Dictionary<Guid, (DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt)>> TimesAsync(
-        RepositoryHost host) =>
-        (await host.RunAsync<TRepository, IReadOnlyList<TEntity>>(repository => repository.GetAllAsync()))
+        RepositoryHost host)
+    {
+        return (await host.RunAsync<TRepository, IReadOnlyList<TEntity>>(repository => repository.GetAllAsync()))
             .ToDictionary(row => row.Id, row => (row.CreatedAt, row.UpdatedAt));
+    }
 
     private static Func<int> CountOpens(IServiceProvider services)
     {
@@ -370,8 +379,14 @@ internal sealed class UpsertRangeConformance<TRepository, TEntity>
 
         public TEntity this[int index] => throw new InvalidDataException("The range was read.");
 
-        public IEnumerator<TEntity> GetEnumerator() => throw new InvalidDataException("The range was walked.");
+        public IEnumerator<TEntity> GetEnumerator()
+        {
+            throw new InvalidDataException("The range was walked.");
+        }
 
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
     }
 }

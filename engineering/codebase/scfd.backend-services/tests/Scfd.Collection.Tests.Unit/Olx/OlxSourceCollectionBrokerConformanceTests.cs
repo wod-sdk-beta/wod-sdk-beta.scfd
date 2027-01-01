@@ -12,8 +12,10 @@ public sealed class OlxSourceCollectionBrokerConformanceTests : SourceCollection
         .Page(OlxPages.SaleInTashkent, OlxPages.Catalog)
         .Page(OlxPages.Ad, OlxPages.AdPage());
 
-    public OlxSourceCollectionBrokerConformanceTests() =>
+    public OlxSourceCollectionBrokerConformanceTests()
+    {
         Broker = new OlxSourceCollectionBroker(new StaticPageCollector(_pages), new OlxCaptureReader());
+    }
 
     protected override ISourceCollectionBroker Broker { get; }
 
@@ -26,5 +28,8 @@ public sealed class OlxSourceCollectionBrokerConformanceTests : SourceCollection
 
     protected override Uri ItemUrl => OlxPages.Ad;
 
-    protected override void AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null) => _pages.AnswerEveryRead(outcome, retryAfter);
+    protected override void AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null)
+    {
+        _pages.AnswerEveryRead(outcome, retryAfter);
+    }
 }

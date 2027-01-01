@@ -124,7 +124,10 @@ internal sealed class EngineWorld : IAsyncDisposable
     }
 
     /// <summary>Reads what the play reached: runs by kind and status, attempts by outcome and results that came late.</summary>
-    internal async Task<string[]> ReachedAsync() => [.. await ReadAsync<string[]>(EngineRules.Reached), _lateResults > 0 ? "a late result" : "no late result"];
+    internal async Task<string[]> ReachedAsync()
+    {
+        return [.. await ReadAsync<string[]>(EngineRules.Reached), _lateResults > 0 ? "a late result" : "no late result"];
+    }
 
     /// <summary>Runs one write and keeps what it did, or what it threw, in the log.</summary>
     private async Task MakeAsync(Func<Task<string>> write)
@@ -156,7 +159,10 @@ internal sealed class EngineWorld : IAsyncDisposable
         return broken;
     }
 
-    private async Task<string> TickAsync() => $"a tick queues {await Live().RunAsync<ScfdEngine, int>(engine => engine.QueueDueAsync())}";
+    private async Task<string> TickAsync()
+    {
+        return $"a tick queues {await Live().RunAsync<ScfdEngine, int>(engine => engine.QueueDueAsync())}";
+    }
 
     private async Task<string> ClaimAsync()
     {
@@ -229,8 +235,11 @@ internal sealed class EngineWorld : IAsyncDisposable
         return $"a cancel of run {run}: {Answer(await Live().RunAsync<IRunBroker, Result<RunModel>>(broker => broker.CancelAsync(run)))}";
     }
 
-    private async Task<string> TurnOnAsync(Guid pipeline) => $"a setup of {pipeline}: {Answer(await Live().RunAsync<IPipelineScheduleService, Result>(schedules =>
+    private async Task<string> TurnOnAsync(Guid pipeline)
+    {
+        return $"a setup of {pipeline}: {Answer(await Live().RunAsync<IPipelineScheduleService, Result>(schedules =>
         schedules.TurnOnAsync(pipeline, [Every(WorkType.Capture, 60), Every(WorkType.Check, 360)])))}";
+    }
 
     private async Task<string> PausePipelineAsync()
     {
@@ -289,8 +298,10 @@ internal sealed class EngineWorld : IAsyncDisposable
         return $"new limits of {pipeline.Id}: {Answer(await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.UpdatePipelineAsync(pipeline.Id, update)))}";
     }
 
-    private async Task<string> UnpauseHostAsync(string site) =>
-        $"an unpause of {site}: {Answer(await Live().RunAsync<ScfdEngine, Result<HostUnpause>>(engine => engine.UnpauseHostAsync(site)))}";
+    private async Task<string> UnpauseHostAsync(string site)
+    {
+        return $"an unpause of {site}: {Answer(await Live().RunAsync<ScfdEngine, Result<HostUnpause>>(engine => engine.UnpauseHostAsync(site)))}";
+    }
 
     private Task<string> WaitAsync()
     {
@@ -357,12 +368,15 @@ internal sealed class EngineWorld : IAsyncDisposable
         PipelineTargetSpec Target(
             string key,
             string path,
-            int items) => new()
+            int items)
         {
-            Key = key, Name = $"{key} {release}", Url = "https://north.example/" + path, Selection = new() { Section = key },
-            Limits = new() { MaxPages = 12, MaxItems = items, MaxRequests = 40, MaxDuration = TimeSpan.FromMinutes(20) },
-            Operations = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(release == 3 ? 3 : 2) }],
-        };
+            return new()
+            {
+                Key = key, Name = $"{key} {release}", Url = "https://north.example/" + path, Selection = new() { Section = key },
+                Limits = new() { MaxPages = 12, MaxItems = items, MaxRequests = 40, MaxDuration = TimeSpan.FromMinutes(20) },
+                Operations = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(release == 3 ? 3 : 2) }],
+            };
+        }
 
         return new()
         {
@@ -395,10 +409,21 @@ internal sealed class EngineWorld : IAsyncDisposable
         void Set(
             string path,
             string contentType,
-            Func<string?> body) => _fetcher.Set(root + path, (_, _) => Task.FromResult(Answer(root + path, contentType, body())));
-        string List(params int[] ads) => "<urlset>" + string.Concat(ads.Select(ad =>
-            $"<url><loc>{root}item/{ad}</loc><lastmod>{new DateTime(2026, 11, 1).AddMinutes(Version(ad)):yyyy-MM-ddTHH:mm:ssZ}</lastmod></url>")) + "</urlset>";
-        int Version(int ad) => _versions.GetValueOrDefault($"{root}item/{ad}");
+            Func<string?> body)
+        {
+            _fetcher.Set(root + path, (_, _) => Task.FromResult(Answer(root + path, contentType, body())));
+        }
+
+        string List(params int[] ads)
+        {
+            return "<urlset>" + string.Concat(ads.Select(ad =>
+                $"<url><loc>{root}item/{ad}</loc><lastmod>{new DateTime(2026, 11, 1).AddMinutes(Version(ad)):yyyy-MM-ddTHH:mm:ssZ}</lastmod></url>")) + "</urlset>";
+        }
+
+        int Version(int ad)
+        {
+            return _versions.GetValueOrDefault($"{root}item/{ad}");
+        }
 
         int[] pages = [1, 4, 7];
         Set("sitemap.xml", "application/xml", () =>
@@ -459,22 +484,45 @@ internal sealed class EngineWorld : IAsyncDisposable
         return $"an operator turns {name} {(isStopped ? "off" : "on")}: {answer}";
     }
 
-    private static string Answer(Result result) => result is Result.Failure { Error: var error } ? "refused, " + error.Message : Done;
+    private static string Answer(Result result)
+    {
+        return result is Result.Failure { Error: var error } ? "refused, " + error.Message : Done;
+    }
 
-    private static string Answer<T>(Result<T> result) where T : notnull => result is Result<T>.Failure { Error: var error } ? "refused, " + error.Message : Done;
+    private static string Answer<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure { Error: var error } ? "refused, " + error.Message : Done;
+    }
 
-    private static ScheduleDeclaration Every(WorkType type, int minutes) => new() { Type = type, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(minutes) };
+    private static ScheduleDeclaration Every(WorkType type, int minutes)
+    {
+        return new() { Type = type, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(minutes) };
+    }
 
-    private static string Name(WorkClaim claim) => $"{claim.Item.StepKey} {claim.Item.Target} of run {claim.Item.RunId}";
+    private static string Name(WorkClaim claim)
+    {
+        return $"{claim.Item.StepKey} {claim.Item.Target} of run {claim.Item.RunId}";
+    }
 
-    private Task<Guid[]> PipelinesAsync() => ReadAsync<Guid[]>("SELECT ARRAY(SELECT id FROM scfd.pipelines ORDER BY created_at,name)");
+    private Task<Guid[]> PipelinesAsync()
+    {
+        return ReadAsync<Guid[]>("SELECT ARRAY(SELECT id FROM scfd.pipelines ORDER BY created_at,name)");
+    }
 
-    private Task<Guid[]> PlannedAsync() => ReadAsync<Guid[]>("SELECT ARRAY(SELECT id FROM scfd.pipelines WHERE target_key IS NOT NULL ORDER BY target_key)");
+    private Task<Guid[]> PlannedAsync()
+    {
+        return ReadAsync<Guid[]>("SELECT ARRAY(SELECT id FROM scfd.pipelines WHERE target_key IS NOT NULL ORDER BY target_key)");
+    }
 
-    private static async Task<PipelineModel> PipelineAsync(SyncHost host, Guid id) =>
-        EngineHost.Data(await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.GetPipelineAsync(id)));
+    private static async Task<PipelineModel> PipelineAsync(SyncHost host, Guid id)
+    {
+        return EngineHost.Data(await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.GetPipelineAsync(id)));
+    }
 
-    private SyncHost Live() => _hosts[Pick(_live)];
+    private SyncHost Live()
+    {
+        return _hosts[Pick(_live)];
+    }
 
     private int Next(int limit)
     {
@@ -482,7 +530,10 @@ internal sealed class EngineWorld : IAsyncDisposable
             return _random.Next(limit);
     }
 
-    private T Pick<T>(IReadOnlyList<T> items) => items[Next(items.Count)];
+    private T Pick<T>(IReadOnlyList<T> items)
+    {
+        return items[Next(items.Count)];
+    }
 
     private Func<Task<string>> Pick(IReadOnlyList<(int Weight, Func<Task<string>> Make)> writes)
     {
@@ -516,7 +567,9 @@ internal sealed class EngineWorld : IAsyncDisposable
         public Task<StepResult> ExecuteAsync(
             StepItem item,
             IStepContext context,
-            CancellationToken cancellationToken = default) =>
-            inner.ExecuteAsync(item, context, cancellationToken);
+            CancellationToken cancellationToken = default)
+        {
+            return inner.ExecuteAsync(item, context, cancellationToken);
+        }
     }
 }

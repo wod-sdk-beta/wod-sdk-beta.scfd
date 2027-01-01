@@ -9,5 +9,8 @@ public static class PipelineStageKinds
     /// <summary>Returns the stage a run belongs to; work outside the stages has none.</summary>
     /// <param name="kind">The run's work kind.</param>
     /// <returns>The stage, or null for work outside the stages.</returns>
-    public static WorkType? StageOf(WorkType kind) => kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? kind : null;
+    public static WorkType? StageOf(WorkType kind)
+    {
+        return kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? kind : null;
+    }
 }

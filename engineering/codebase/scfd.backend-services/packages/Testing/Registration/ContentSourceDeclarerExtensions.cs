@@ -18,8 +18,10 @@ public static class ContentSourceDeclarerExtensions
     public static async Task<Guid> PublisherIdAsync(
         this IContentSourceDeclarer declarer,
         string key,
-        CancellationToken cancellationToken = default) =>
-        (await DeclarePublisherAsync(declarer, key, cancellationToken)).Id;
+        CancellationToken cancellationToken = default)
+    {
+        return (await DeclarePublisherAsync(declarer, key, cancellationToken)).Id;
+    }
 
     /// <summary>Declares the publisher a test names and returns its key for a source's specification.</summary>
     /// <param name="declarer">The declarations to declare through.</param>
@@ -30,8 +32,10 @@ public static class ContentSourceDeclarerExtensions
     public static async Task<OrganizationKey> PublisherKeyAsync(
         this IContentSourceDeclarer declarer,
         string key,
-        CancellationToken cancellationToken = default) =>
-        new OrganizationKey((await DeclarePublisherAsync(declarer, key, cancellationToken)).Key);
+        CancellationToken cancellationToken = default)
+    {
+        return new OrganizationKey((await DeclarePublisherAsync(declarer, key, cancellationToken)).Key);
+    }
 
     private static async Task<ContentPublisherDto> DeclarePublisherAsync(
         IContentSourceDeclarer declarer,

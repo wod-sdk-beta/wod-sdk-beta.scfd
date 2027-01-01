@@ -30,65 +30,101 @@ public static class ContentPackageChecks
     /// <summary>Checks every organization, brand, publisher and source specification.</summary>
     /// <param name="declarations">The registered packages' declarations.</param>
     /// <returns>One failure per broken member, each led by its specification's key.</returns>
-    public static IReadOnlyList<string> SpecsValid(IEnumerable<ContentPackageDeclaration> declarations) => SpecsValid(Declared.Of(declarations));
+    public static IReadOnlyList<string> SpecsValid(IEnumerable<ContentPackageDeclaration> declarations)
+    {
+        return SpecsValid(Declared.Of(declarations));
+    }
 
     /// <summary>Checks that no organization, brand, publisher or source key is declared twice.</summary>
     /// <param name="declarations">The registered packages' declarations.</param>
     /// <returns>One failure per repeated key, each led by the key.</returns>
-    public static IReadOnlyList<string> KeysUnique(IEnumerable<ContentPackageDeclaration> declarations) => KeysUnique(Declared.Of(declarations));
+    public static IReadOnlyList<string> KeysUnique(IEnumerable<ContentPackageDeclaration> declarations)
+    {
+        return KeysUnique(Declared.Of(declarations));
+    }
 
     /// <summary>Checks that no two sources read the same platform and URL.</summary>
     /// <param name="declarations">The registered packages' declarations.</param>
     /// <returns>One failure per shared address, led by the first source's key.</returns>
-    public static IReadOnlyList<string> SourceAddressesUnique(IEnumerable<ContentPackageDeclaration> declarations) => SourceAddressesUnique(Declared.Of(declarations));
+    public static IReadOnlyList<string> SourceAddressesUnique(IEnumerable<ContentPackageDeclaration> declarations)
+    {
+        return SourceAddressesUnique(Declared.Of(declarations));
+    }
 
     /// <summary>Checks that every source has its publisher and every publisher and brand its organization.</summary>
     /// <param name="declarations">The registered packages' declarations.</param>
     /// <returns>One failure per unresolved key, each led by the referring specification's key.</returns>
-    public static IReadOnlyList<string> ReferencesResolve(IEnumerable<ContentPackageDeclaration> declarations) => ReferencesResolve(Declared.Of(declarations));
+    public static IReadOnlyList<string> ReferencesResolve(IEnumerable<ContentPackageDeclaration> declarations)
+    {
+        return ReferencesResolve(Declared.Of(declarations));
+    }
 
     /// <summary>Checks that every brand and publisher logo is a well-formed SVG that runs no script.</summary>
     /// <param name="declarations">The registered packages' declarations.</param>
     /// <returns>One failure per bad logo, each led by its specification's key.</returns>
-    public static IReadOnlyList<string> LogosValid(IEnumerable<ContentPackageDeclaration> declarations) => LogosValid(Declared.Of(declarations));
+    public static IReadOnlyList<string> LogosValid(IEnumerable<ContentPackageDeclaration> declarations)
+    {
+        return LogosValid(Declared.Of(declarations));
+    }
 
     /// <summary>Checks that each category binding names a declared content source.</summary>
     /// <param name="declarations">The package declarations to check together.</param>
     /// <returns>One message per binding whose source no package declares.</returns>
-    public static IReadOnlyList<string> CategoryBindingsResolve(IEnumerable<ContentPackageDeclaration> declarations) => CategoryBindingsResolve(Declared.Of(declarations));
+    public static IReadOnlyList<string> CategoryBindingsResolve(IEnumerable<ContentPackageDeclaration> declarations)
+    {
+        return CategoryBindingsResolve(Declared.Of(declarations));
+    }
 
     /// <summary>Checks that a source binds at most one enum under one set key, and an enum belongs to one source.</summary>
     /// <param name="declarations">The package declarations to check together.</param>
     /// <returns>One message per source with several enums or set keys and per enum with several sources.</returns>
-    public static IReadOnlyList<string> CategoryBindingsUnique(IEnumerable<ContentPackageDeclaration> declarations) => CategoryBindingsUnique(Declared.Of(declarations));
+    public static IReadOnlyList<string> CategoryBindingsUnique(IEnumerable<ContentPackageDeclaration> declarations)
+    {
+        return CategoryBindingsUnique(Declared.Of(declarations));
+    }
 
     /// <summary>Checks that each binding names an enum and that every member of it carries a route.</summary>
     /// <param name="declarations">The package declarations to check together.</param>
     /// <returns>One message per binding that is no enum and per member without a route.</returns>
-    public static IReadOnlyList<string> CategoryRoutesDeclared(IEnumerable<ContentPackageDeclaration> declarations) => CategoryRoutesDeclared(Declared.Of(declarations));
+    public static IReadOnlyList<string> CategoryRoutesDeclared(IEnumerable<ContentPackageDeclaration> declarations)
+    {
+        return CategoryRoutesDeclared(Declared.Of(declarations));
+    }
 
-    private static IReadOnlyList<string> SpecsValid(Declared all) =>
-    [
-        .. all.Organizations.SelectMany(spec => Led(spec?.Key.Value, OrganizationSpecChecks.SpecValid(spec!))),
-        .. all.Brands.SelectMany(spec => Led(spec?.Key, BrandSpecChecks.SpecValid(spec!))),
-        .. all.ContentPublishers.SelectMany(spec => Led(spec?.Key.Value, ContentPublisherSpecChecks.SpecValid(spec!))),
-        .. all.ContentSources.SelectMany(spec => Led(spec?.Key.Value, ContentSourceSpecChecks.SpecValid(spec!))),
-    ];
+    private static IReadOnlyList<string> SpecsValid(Declared all)
+    {
+        return
+        [
+            .. all.Organizations.SelectMany(spec => Led(spec?.Key.Value, OrganizationSpecChecks.SpecValid(spec!))),
+            .. all.Brands.SelectMany(spec => Led(spec?.Key, BrandSpecChecks.SpecValid(spec!))),
+            .. all.ContentPublishers.SelectMany(
+                spec => Led(spec?.Key.Value, ContentPublisherSpecChecks.SpecValid(spec!))),
+            .. all.ContentSources.SelectMany(spec => Led(spec?.Key.Value, ContentSourceSpecChecks.SpecValid(spec!))),
+        ];
+    }
 
-    private static IReadOnlyList<string> KeysUnique(Declared all) =>
-    [
-        .. Repeated("organization", all.Organizations.OfType<OrganizationSpec>().Select(spec => spec.Key.Value)),
-        .. Repeated("brand", all.Brands.OfType<BrandSpec>().Select(spec => spec.Key)),
-        .. Repeated("content publisher", all.ContentPublishers.OfType<ContentPublisherSpec>().Select(spec => spec.Key.Value)),
-        .. Repeated("content source", all.ContentSources.OfType<ContentSourceSpec>().Select(spec => spec.Key.Value)),
-    ];
+    private static IReadOnlyList<string> KeysUnique(Declared all)
+    {
+        return
+        [
+            .. Repeated("organization", all.Organizations.OfType<OrganizationSpec>().Select(spec => spec.Key.Value)),
+            .. Repeated("brand", all.Brands.OfType<BrandSpec>().Select(spec => spec.Key)),
+            .. Repeated("content publisher", all.ContentPublishers.OfType<ContentPublisherSpec>().Select(spec => spec.Key.Value)),
+            .. Repeated(
+                "content source",
+                all.ContentSources.OfType<ContentSourceSpec>().Select(spec => spec.Key.Value)),
+        ];
+    }
 
-    private static IReadOnlyList<string> SourceAddressesUnique(Declared all) =>
-    [
-        .. all.ContentSources.OfType<ContentSourceSpec>().Where(spec => spec.Url is { IsAbsoluteUri: true })
-            .GroupBy(spec => (spec.PlatformInstanceType, spec.Url.AbsoluteUri)).Where(group => group.Count() > 1)
-            .Select(group => $"{group.First().Key.Value}: Url: Give content sources {string.Join(", ", group.Select(spec => spec.Key.Value))} addresses that differ: all read {group.Key.PlatformInstanceType} {group.Key.AbsoluteUri}."),
-    ];
+    private static IReadOnlyList<string> SourceAddressesUnique(Declared all)
+    {
+        return
+        [
+            .. all.ContentSources.OfType<ContentSourceSpec>().Where(spec => spec.Url is { IsAbsoluteUri: true })
+                .GroupBy(spec => (spec.PlatformInstanceType, spec.Url.AbsoluteUri)).Where(group => group.Count() > 1)
+                .Select(group => $"{group.First().Key.Value}: Url: Give content sources {string.Join(", ", group.Select(spec => spec.Key.Value))} addresses that differ: all read {group.Key.PlatformInstanceType} {group.Key.AbsoluteUri}."),
+        ];
+    }
 
     private static IReadOnlyList<string> ReferencesResolve(Declared all)
     {
@@ -106,13 +142,16 @@ public static class ContentPackageChecks
         ];
     }
 
-    private static IReadOnlyList<string> LogosValid(Declared all) =>
-    [
-        .. all.Brands.OfType<BrandSpec>().Select(spec => (spec.Key, Failure: LogoChecks.FailureOf(spec.Logo)))
-            .Where(item => item.Failure is not null).Select(item => $"{item.Key}: {nameof(BrandSpec.Logo)}: {item.Failure}"),
-        .. all.ContentPublishers.OfType<ContentPublisherSpec>().Select(spec => (Key: spec.Key.Value, Failure: LogoChecks.FailureOf(spec.Logo)))
-            .Where(item => item.Failure is not null).Select(item => $"{item.Key}: {nameof(ContentPublisherSpec.Logo)}: {item.Failure}"),
-    ];
+    private static IReadOnlyList<string> LogosValid(Declared all)
+    {
+        return
+        [
+            .. all.Brands.OfType<BrandSpec>().Select(spec => (spec.Key, Failure: LogoChecks.FailureOf(spec.Logo)))
+                .Where(item => item.Failure is not null).Select(item => $"{item.Key}: {nameof(BrandSpec.Logo)}: {item.Failure}"),
+            .. all.ContentPublishers.OfType<ContentPublisherSpec>().Select(spec => (Key: spec.Key.Value, Failure: LogoChecks.FailureOf(spec.Logo)))
+                .Where(item => item.Failure is not null).Select(item => $"{item.Key}: {nameof(ContentPublisherSpec.Logo)}: {item.Failure}"),
+        ];
+    }
 
     private static IReadOnlyList<string> CategoryBindingsResolve(Declared all)
     {
@@ -141,11 +180,14 @@ public static class ContentPackageChecks
         ];
     }
 
-    private static IReadOnlyList<string> CategoryRoutesDeclared(Declared all) =>
-    [
-        .. all.CategoryBindings.OfType<ContentSourceCategoryBinding>().SelectMany(binding => RouteFailures(binding)
-            .Select(failure => $"{binding.ContentSourceKey.Value}: {nameof(ContentSourceCategoryBinding.ExternalCategoryType)}: {failure}")),
-    ];
+    private static IReadOnlyList<string> CategoryRoutesDeclared(Declared all)
+    {
+        return
+        [
+            .. all.CategoryBindings.OfType<ContentSourceCategoryBinding>().SelectMany(binding => RouteFailures(binding)
+                .Select(failure => $"{binding.ContentSourceKey.Value}: {nameof(ContentSourceCategoryBinding.ExternalCategoryType)}: {failure}")),
+        ];
+    }
 
     private static IEnumerable<string> RouteFailures(ContentSourceCategoryBinding binding)
     {
@@ -156,11 +198,16 @@ public static class ContentPackageChecks
             .Select(member => $"Give {type.Name}.{member} a route.")];
     }
 
-    private static IEnumerable<string> Led(string? key, IReadOnlyList<string> failures) => failures.Select(failure => $"{key}: {failure}");
+    private static IEnumerable<string> Led(string? key, IReadOnlyList<string> failures)
+    {
+        return failures.Select(failure => $"{key}: {failure}");
+    }
 
-    private static IEnumerable<string> Repeated(string kind, IEnumerable<string> keys) =>
-        keys.GroupBy(key => key, StringComparer.Ordinal).Where(group => group.Count() > 1)
+    private static IEnumerable<string> Repeated(string kind, IEnumerable<string> keys)
+    {
+        return keys.GroupBy(key => key, StringComparer.Ordinal).Where(group => group.Count() > 1)
             .Select(group => $"{group.Key}: Key: Declare {kind} key {group.Key} once, not {group.Count()} times.");
+    }
 
     private sealed record Declared(
         OrganizationSpec?[] Organizations,

@@ -15,17 +15,23 @@ internal static class ProblemParams
 
     /// <summary>Returns the arguments by name, as the in-process form of the same error holds them.</summary>
     /// <param name="parameters">The body's <c>params</c>, or null.</param>
-    internal static IReadOnlyDictionary<string, object?> Read(JsonElement? parameters) =>
-        parameters is not { ValueKind: JsonValueKind.Object } values ? FrozenDictionary<string, object?>.Empty
-            : values.EnumerateObject().DistinctBy(member => member.Name).ToDictionary(member => member.Name, member => Value(member.Value), StringComparer.Ordinal);
-
-    private static object? Value(JsonElement value) => value.ValueKind switch
+    internal static IReadOnlyDictionary<string, object?> Read(JsonElement? parameters)
     {
-        JsonValueKind.Null => null,
-        JsonValueKind.True or JsonValueKind.False => value.GetBoolean(),
-        JsonValueKind.Number when value.TryGetInt64(out long whole) => whole,
-        JsonValueKind.Number when value.TryGetDecimal(out decimal number) => number,
-        JsonValueKind.String when value.GetString() is { } text => Words.TryGetValue(text, out var word) ? word : text,
-        _ => value.GetRawText(),
-    };
+        return parameters is not { ValueKind: JsonValueKind.Object } values ? FrozenDictionary<string, object?>.Empty
+            : values.EnumerateObject().DistinctBy(member => member.Name).ToDictionary(member => member.Name, member => Value(member.Value), StringComparer.Ordinal);
+    }
+
+    private static object? Value(JsonElement value)
+    {
+        return value.ValueKind switch
+        {
+            JsonValueKind.Null => null,
+            JsonValueKind.True or JsonValueKind.False => value.GetBoolean(),
+            JsonValueKind.Number when value.TryGetInt64(out long whole) => whole,
+            JsonValueKind.Number when value.TryGetDecimal(out decimal number) => number,
+            JsonValueKind.String when value.GetString() is { } text =>
+                Words.TryGetValue(text, out var word) ? word : text,
+            _ => value.GetRawText(),
+        };
+    }
 }

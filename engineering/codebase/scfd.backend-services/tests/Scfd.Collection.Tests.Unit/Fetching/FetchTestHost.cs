@@ -27,8 +27,10 @@ internal sealed class FetchTestHost
     internal static HttpResponseMessage Response(
         HttpStatusCode status = HttpStatusCode.OK,
         string body = "content",
-        string type = "text/html") =>
-        new(status) { Content = new StringContent(body, Encoding.UTF8, type) };
+        string type = "text/html")
+    {
+        return new(status) { Content = new StringContent(body, Encoding.UTF8, type) };
+    }
 
     /// <summary>Builds a reply whose wire body is encoded, with its <c>Content-Encoding</c> header.</summary>
     internal static HttpResponseMessage Encoded(byte[] wire, params string[] encodings)
@@ -62,7 +64,12 @@ internal sealed class FetchTestHost
             public bool IsPrivate => Cookies is not null;
             public string RouteKey => "test";
             public bool CanStopBodyEarly => canStopBodyEarly;
-            public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
+
+            public bool IsAllowed(Uri destination)
+            {
+                return destination.IdnHost == origin.IdnHost;
+            }
+
             public ValueTask DisposeAsync()
             {
                 Client.Dispose();
@@ -81,7 +88,10 @@ internal sealed class FetchTestHost
         /// <summary>Gets or sets what happens during a skipped wait, before the waiting caller goes on.</summary>
         internal Action? OnWait { get; set; }
 
-        public override DateTimeOffset GetUtcNow() => Now;
+        public override DateTimeOffset GetUtcNow()
+        {
+            return Now;
+        }
 
         public override ITimer CreateTimer(
             TimerCallback callback,
@@ -147,8 +157,12 @@ internal sealed class FetchTestHost
                 State.CopyTo(host.State);
                 return Task.CompletedTask;
             }
-            public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) =>
-                Task.FromResult(host._validators.GetValueOrDefault(url));
+
+            public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(host._validators.GetValueOrDefault(url));
+            }
+
             public Task SaveValidatorsAsync(
                 string url,
                 ResponseValidators validators,

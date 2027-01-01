@@ -39,10 +39,19 @@ public sealed class ContentSourceScanCostTests
         await connection.ExecuteAsync(null, "VACUUM ANALYZE", CancellationToken.None);
 
         var documents = await QueryPlan.PagesAsync(connection, BulkPosts.OpenOnceSql);
-        Task<long> Posts(string search) => QueryPlan.PagesAsync(connection, PostgresContentSourceOverviewReadRepository.PostsScanSql,
-            ("source", source), ("post_id", null), ("search", search));
-        Task<long> Processed(string search) => QueryPlan.PagesAsync(connection, PostgresContentSourceOverviewReadRepository.ProcessedScanSql,
-            ("source", source), ("search", search));
+
+        Task<long> Posts(string search)
+        {
+            return QueryPlan.PagesAsync(connection, PostgresContentSourceOverviewReadRepository.PostsScanSql,
+                ("source", source), ("post_id", null), ("search", search));
+        }
+
+        Task<long> Processed(string search)
+        {
+            return QueryPlan.PagesAsync(connection, PostgresContentSourceOverviewReadRepository.ProcessedScanSql,
+                ("source", source), ("search", search));
+        }
+
         var (posts, processed) = (await Posts(""), await Processed(""));
 
         documents.Should().BeGreaterThan(2 * BulkPosts.Count, "each document stands outside its row, so opening it reads pages of its own");

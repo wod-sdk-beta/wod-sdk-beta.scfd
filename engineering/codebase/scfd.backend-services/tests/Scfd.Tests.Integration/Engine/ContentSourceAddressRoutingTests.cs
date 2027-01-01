@@ -171,7 +171,10 @@ public sealed class ContentSourceAddressRoutingTests
             }));
         }
 
-        internal Task<bool> ProcessAsync() => scope.ServiceProvider.GetRequiredService<ScfdEngine>().ProcessNextAsync();
+        internal Task<bool> ProcessAsync()
+        {
+            return scope.ServiceProvider.GetRequiredService<ScfdEngine>().ProcessNextAsync();
+        }
 
         internal async Task<T> ScalarAsync<T>(string sql)
         {
@@ -204,13 +207,22 @@ public sealed class ContentSourceAddressRoutingTests
         public string Key => "publisher-fixture";
         public string AdapterKey => Key;
         public string StepKey => "profile";
-        public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Instagram;
-        public AdapterDescriptor Describe(ContentSourceModel source) => new()
+
+        public bool CanServe(ContentSourceModel source)
         {
-            SourceUrl = $"https://{Host}/{source.Url.AbsolutePath.Trim('/')}/", HostKey = Host,
-            Steps = [new() { Key = StepKey, RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = MinimumDelay } }],
-            Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = [StepKey] },
-        };
+            return source.PlatformInstanceType == PlatformInstanceType.Instagram;
+        }
+
+        public AdapterDescriptor Describe(ContentSourceModel source)
+        {
+            return new()
+            {
+                SourceUrl = $"https://{Host}/{source.Url.AbsolutePath.Trim('/')}/", HostKey = Host,
+                Steps = [new() { Key = StepKey, RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = MinimumDelay } }],
+                Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = [StepKey] },
+            };
+        }
+
         public async Task<StepResult> ExecuteAsync(
             StepItem item,
             IStepContext context,
@@ -241,6 +253,10 @@ public sealed class ContentSourceAddressRoutingTests
     private sealed class NoChallenges : IChallengeDetector
     {
         public string Key => "fixture";
-        public ChallengeVerdict? Detect(ChallengeProbe probe) => null;
+
+        public ChallengeVerdict? Detect(ChallengeProbe probe)
+        {
+            return null;
+        }
     }
 }

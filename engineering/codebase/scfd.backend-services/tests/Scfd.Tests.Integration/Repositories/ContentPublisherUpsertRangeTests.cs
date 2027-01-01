@@ -27,56 +27,82 @@ public sealed class ContentPublisherUpsertRangeTests
     };
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldReportEachActionInInputOrder_WhenTheRangeMixesNewChangedAndRepeatedRows() =>
-        Shared.ReportEachActionAsync();
+    public Task UpsertRangeAsync_ShouldReportEachActionInInputOrder_WhenTheRangeMixesNewChangedAndRepeatedRows()
+    {
+        return Shared.ReportEachActionAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldStopBeforeSql_WhenAtomicValidationRejectsAnInput() =>
-        Shared.StopAtomicValidationBeforeSqlAsync();
+    public Task UpsertRangeAsync_ShouldStopBeforeSql_WhenAtomicValidationRejectsAnInput()
+    {
+        return Shared.StopAtomicValidationBeforeSqlAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldKeepOriginalPositions_WhenPerItemValidationFiltersInputs() =>
-        Shared.KeepOriginalPositionsAsync();
+    public Task UpsertRangeAsync_ShouldKeepOriginalPositions_WhenPerItemValidationFiltersInputs()
+    {
+        return Shared.KeepOriginalPositionsAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldRejectEveryOccurrence_WhenTheRangeRepeatsAKey() =>
-        Shared.RejectEveryRepeatAsync();
+    public Task UpsertRangeAsync_ShouldRejectEveryOccurrence_WhenTheRangeRepeatsAKey()
+    {
+        return Shared.RejectEveryRepeatAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldSkipSql_WhenNoInputIsEligible() =>
-        Shared.SkipSqlWithoutEligibleRowsAsync();
+    public Task UpsertRangeAsync_ShouldSkipSql_WhenNoInputIsEligible()
+    {
+        return Shared.SkipSqlWithoutEligibleRowsAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldRefuseUnsupportedOptions_BeforeItReadsTheList() =>
-        Shared.RefuseUnsupportedOptionsBeforeTheListAsync();
+    public Task UpsertRangeAsync_ShouldRefuseUnsupportedOptions_BeforeItReadsTheList()
+    {
+        return Shared.RefuseUnsupportedOptionsBeforeTheListAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldLeaveTheCommitToTheCaller_WhenATransactionIsOpen() =>
-        Shared.LeaveTheCallersTransactionOpenAsync();
+    public Task UpsertRangeAsync_ShouldLeaveTheCommitToTheCaller_WhenATransactionIsOpen()
+    {
+        return Shared.LeaveTheCallersTransactionOpenAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldRefuseTrackedRowsAndPendingChanges() =>
-        Shared.RefuseTrackedRowsAsync();
+    public Task UpsertRangeAsync_ShouldRefuseTrackedRowsAndPendingChanges()
+    {
+        return Shared.RefuseTrackedRowsAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldBindOnlyEligibleRows_WhenPerItemValidationRejectsOne() =>
-        Shared.KeepRejectedRowsOutOfSqlAsync();
+    public Task UpsertRangeAsync_ShouldBindOnlyEligibleRows_WhenPerItemValidationRejectsOne()
+    {
+        return Shared.KeepRejectedRowsOutOfSqlAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldReturnTheWinnersIds_WhenARivalInsertsTheSameKeysFirst() =>
-        Shared.ReturnTheWinnersIdsAsync();
+    public Task UpsertRangeAsync_ShouldReturnTheWinnersIds_WhenARivalInsertsTheSameKeysFirst()
+    {
+        return Shared.ReturnTheWinnersIdsAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldReportUnchanged_WhenARivalWritesTheSameValuesFirst() =>
-        Shared.ReportTheRivalsUpdateAsUnchangedAsync();
+    public Task UpsertRangeAsync_ShouldReportUnchanged_WhenARivalWritesTheSameValuesFirst()
+    {
+        return Shared.ReportTheRivalsUpdateAsUnchangedAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldUndoTheRange_WhenTheReadbackMissesARow() =>
-        Shared.UndoTheRangeWhenTheReadbackMissesARowAsync();
+    public Task UpsertRangeAsync_ShouldUndoTheRange_WhenTheReadbackMissesARow()
+    {
+        return Shared.UndoTheRangeWhenTheReadbackMissesARowAsync();
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldLogOneSummary_WhenTheRangeCompletes() =>
-        Shared.LogOneSummaryPerCompletedRangeAsync();
+    public Task UpsertRangeAsync_ShouldLogOneSummary_WhenTheRangeCompletes()
+    {
+        return Shared.LogOneSummaryPerCompletedRangeAsync();
+    }
 
     [Theory]
     [InlineData(false)]
@@ -185,7 +211,9 @@ public sealed class ContentPublisherUpsertRangeTests
         (await NamesAsync(host)).Should().Equal("stored");
     }
 
-    private static async Task<IReadOnlyList<string>> NamesAsync(RepositoryHost host) =>
-        [.. (await host.RunAsync<IContentPublisherRepository, IReadOnlyList<ContentPublisherEntity>>(
+    private static async Task<IReadOnlyList<string>> NamesAsync(RepositoryHost host)
+    {
+        return [.. (await host.RunAsync<IContentPublisherRepository, IReadOnlyList<ContentPublisherEntity>>(
             publishers => publishers.GetAllAsync())).Select(row => row.Name)];
+    }
 }

@@ -13,27 +13,31 @@ internal static partial class PostgresSubjectRepository
 {
     /// <summary>Joins as <c>told</c> when a post told a text, as <c>earlier</c> the answer of its text before it.</summary>
     /// <remarks>Its columns are <see cref="ToldColumns"/>; a revision older than the text hashes counts for no text.</remarks>
-    private static string BuildToldJoinSql(string postId, string contentHash) => $"""
-        -- A page tells a text when it changes to it. A post of several pages, or one that was ever merged, also changes its text when
-        -- another page takes its turn: that repeats old words, so its text is told when it, or a post merged into it, first showed it.
-        LEFT JOIN LATERAL (
-            SELECT v.post_id,v.at,o.first_seen_at,o.base->'postedAt'->>'value' AS posted_at,
-                CASE WHEN EXISTS(SELECT 1 FROM scfd.post_extractions a WHERE a.post_id=v.post_id AND a.use_case='extract-event' AND a.status='done'
-                    AND a.content_hash<>v.content_hash AND a.created_at<=v.at) THEN v.at END AS edited_at
-            FROM (SELECT {postId} AS id UNION ALL SELECT m.loser_id FROM scfd.post_merges m WHERE m.survivor_id={postId} AND m.undone_at IS NULL) shower
-            JOIN scfd.posts o ON o.id=shower.id
-            JOIN scfd.post_revisions v ON v.post_id=shower.id
-            WHERE v.content_hash={contentHash} AND v.updated_fields && ARRAY['title','text','{PostRevisionConstants.Created}']
-            ORDER BY CASE WHEN (SELECT count(*) FROM scfd.post_links l WHERE l.post_id={postId})>1
-                    OR EXISTS(SELECT 1 FROM scfd.post_merges m WHERE {postId} IN (m.survivor_id,m.loser_id)) THEN v.at END,
-                v.at DESC
-            LIMIT 1) told ON true
-        LEFT JOIN LATERAL (
-            SELECT a.role,a.answer::text AS answer FROM scfd.post_extractions a
-            WHERE a.post_id={postId} AND a.use_case='extract-event' AND a.status='done' AND a.content_hash<>{contentHash}
-                AND (told.post_id<>{postId} OR a.created_at<=told.at)
-            ORDER BY a.created_at DESC LIMIT 1) earlier ON true
-        """;
+    private static string BuildToldJoinSql(string postId, string contentHash)
+    {
+        return
+            $"""
+            -- A page tells a text when it changes to it. A post of several pages, or one that was ever merged, also changes its text when
+            -- another page takes its turn: that repeats old words, so its text is told when it, or a post merged into it, first showed it.
+            LEFT JOIN LATERAL (
+                SELECT v.post_id,v.at,o.first_seen_at,o.base->'postedAt'->>'value' AS posted_at,
+                    CASE WHEN EXISTS(SELECT 1 FROM scfd.post_extractions a WHERE a.post_id=v.post_id AND a.use_case='extract-event' AND a.status='done'
+                        AND a.content_hash<>v.content_hash AND a.created_at<=v.at) THEN v.at END AS edited_at
+                FROM (SELECT {postId} AS id UNION ALL SELECT m.loser_id FROM scfd.post_merges m WHERE m.survivor_id={postId} AND m.undone_at IS NULL) shower
+                JOIN scfd.posts o ON o.id=shower.id
+                JOIN scfd.post_revisions v ON v.post_id=shower.id
+                WHERE v.content_hash={contentHash} AND v.updated_fields && ARRAY['title','text','{PostRevisionConstants.Created}']
+                ORDER BY CASE WHEN (SELECT count(*) FROM scfd.post_links l WHERE l.post_id={postId})>1
+                        OR EXISTS(SELECT 1 FROM scfd.post_merges m WHERE {postId} IN (m.survivor_id,m.loser_id)) THEN v.at END,
+                    v.at DESC
+                LIMIT 1) told ON true
+            LEFT JOIN LATERAL (
+                SELECT a.role,a.answer::text AS answer FROM scfd.post_extractions a
+                WHERE a.post_id={postId} AND a.use_case='extract-event' AND a.status='done' AND a.content_hash<>{contentHash}
+                    AND (told.post_id<>{postId} OR a.created_at<=told.at)
+                ORDER BY a.created_at DESC LIMIT 1) earlier ON true
+            """;
+    }
 
     /// <summary>Tells whether an undone merge gave the post of a relation aliased <c>r</c> back since it was bound.</summary>
     private const string WasAwaySql = "EXISTS(SELECT 1 FROM scfd.post_merges m WHERE m.loser_id=r.post_id AND m.undone_at>r.updated_at)";
@@ -78,8 +82,10 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Hashes an author's url, handle or name on a source, so authors compare without being stored.</summary>
-    internal static string ToAuthorKey(Guid contentSourceId, string author) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{contentSourceId:D}\u001f{author.Trim().ToLowerInvariant()}")))[..32];
+    internal static string ToAuthorKey(Guid contentSourceId, string author)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{contentSourceId:D}\u001f{author.Trim().ToLowerInvariant()}")))[..32];
+    }
 
     /// <summary>Reads the done extraction answers for a post's content, event first.</summary>
     internal static async Task<List<SubjectAnswer>> ReadAnswersAsync(
@@ -108,10 +114,12 @@ internal static partial class PostgresSubjectRepository
         NpgsqlTransaction transaction,
         Guid postId,
         string[] useCases,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.post_extractions WHERE post_id=@post AND use_case=ANY(@useCases) AND status='done' LIMIT 1",
             ct, ("post", postId), ("useCases", useCases)) is not null;
+    }
 
     /// <summary>Reads what an event's live posts state.</summary>
     /// <param name="connection">The open connection.</param>
@@ -151,9 +159,12 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads <see cref="ToldColumns"/> from the column at <paramref name="start"/>.</summary>
-    private static SubjectTelling ReadTelling(NpgsqlDataReader reader, int start) => new(reader.GetFieldValue<DateTimeOffset>(start),
-        reader.IsDBNull(start + 1) ? null : reader.GetString(start + 1), reader.IsDBNull(start + 2) ? null : reader.GetFieldValue<DateTimeOffset>(start + 2),
-        reader.IsDBNull(start + 3) ? null : reader.GetString(start + 3), reader.IsDBNull(start + 4) ? null : reader.GetString(start + 4));
+    private static SubjectTelling ReadTelling(NpgsqlDataReader reader, int start)
+    {
+        return new(reader.GetFieldValue<DateTimeOffset>(start),
+            reader.IsDBNull(start + 1) ? null : reader.GetString(start + 1), reader.IsDBNull(start + 2) ? null : reader.GetFieldValue<DateTimeOffset>(start + 2),
+            reader.IsDBNull(start + 3) ? null : reader.GetString(start + 3), reader.IsDBNull(start + 4) ? null : reader.GetString(start + 4));
+    }
 
     /// <summary>Queues a post's resolution inside the caller's transaction, if the content is still current.</summary>
     /// <param name="connection">The open connection.</param>
@@ -173,8 +184,9 @@ internal static partial class PostgresSubjectRepository
         DateTimeOffset now,
         Guid? runId,
         bool force,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, $"""
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id)
             SELECT p.id,@kind,@hash,@now,@now,CAST(@run AS uuid) FROM scfd.posts p
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL AND {PostTagsContent.SqlHash("p.base")}=@hash
@@ -184,6 +196,7 @@ internal static partial class PostgresSubjectRepository
             WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR scfd.post_work.lease_owner IS NOT NULL OR CAST(@run AS uuid) IS NOT NULL OR @force
             """, ct, ("kind", SubjectConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId),
             ("run", runId), ("force", force));
+    }
 
     /// <summary>Queues posts with a done answer and no relation or flag; a waiting row is re-armed.</summary>
     internal static async Task<int> BackfillAsync(

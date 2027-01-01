@@ -10,8 +10,14 @@ public sealed class TestDatabase(string connectionString) : IAsyncDisposable
 
     /// <summary>Reads the connection string, for whatever runs over the database without owning it.</summary>
     /// <param name="database">The database.</param>
-    public static implicit operator string(TestDatabase database) => database.ConnectionString;
+    public static implicit operator string(TestDatabase database)
+    {
+        return database.ConnectionString;
+    }
 
     /// <inheritdoc />
-    public async ValueTask DisposeAsync() => await PostgresServer.DropAsync(ConnectionString);
+    public async ValueTask DisposeAsync()
+    {
+        await PostgresServer.DropAsync(ConnectionString);
+    }
 }

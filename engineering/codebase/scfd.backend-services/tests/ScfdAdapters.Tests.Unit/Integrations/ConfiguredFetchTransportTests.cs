@@ -65,8 +65,10 @@ public sealed class ConfiguredFetchTransportTests
 
     private sealed class NoNetworkResolver : IOutboundAddressResolver
     {
-        public Task<IPAddress[]> ResolveAsync(string host, CancellationToken cancellationToken) =>
+        public Task<IPAddress[]> ResolveAsync(string host, CancellationToken cancellationToken)
+        {
             throw new InvalidOperationException("The guard should reject the destination before resolving it.");
+        }
     }
 
     [Theory]

@@ -331,13 +331,25 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
     private static string? Text(
         JsonElement node,
         string key,
-        int limit) => UyborSourceFields.ReadText(SourceJson.String(node, key), limit);
+        int limit)
+    {
+        return UyborSourceFields.ReadText(SourceJson.String(node, key), limit);
+    }
 
-    private static DateTimeOffset? Instant(JsonElement node, string key) => ContentSourcePostDates.Instant(SourceJson.String(node, key));
+    private static DateTimeOffset? Instant(JsonElement node, string key)
+    {
+        return ContentSourcePostDates.Instant(SourceJson.String(node, key));
+    }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
-    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
+    private static Result<CaptureReadResult> Refused(AppError error)
+    {
+        return Result<CaptureReadResult>.Fail(error);
+    }
 
     private readonly record struct CatalogRef(string Operation, int Page);
 }

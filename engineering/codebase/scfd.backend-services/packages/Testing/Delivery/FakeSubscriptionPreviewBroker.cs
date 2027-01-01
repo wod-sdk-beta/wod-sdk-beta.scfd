@@ -69,10 +69,14 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     }
 
     /// <summary>Whether a post is an event or a listing; the fake extracts none of them.</summary>
-    private static bool IsExtractable(PostEnvelope envelope) =>
-        envelope.Tags.Any(tag => SelectorRules.IsAnswerTag(tag) && tag.Tag is "type:event" or "type:listing");
+    private static bool IsExtractable(PostEnvelope envelope)
+    {
+        return envelope.Tags.Any(tag => SelectorRules.IsAnswerTag(tag) && tag.Tag is "type:event" or "type:listing");
+    }
 
-    private static string? TitleEn(PostEnvelope envelope) =>
-        envelope.Extras.TryGetValue(PostTagsExtras, out var tags) && tags.ValueKind == JsonValueKind.Object
+    private static string? TitleEn(PostEnvelope envelope)
+    {
+        return envelope.Extras.TryGetValue(PostTagsExtras, out var tags) && tags.ValueKind == JsonValueKind.Object
             && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null;
+    }
 }

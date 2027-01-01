@@ -120,14 +120,17 @@ internal sealed class SubscriptionVerdictVerbService(
             await error.WriteLineAsync($"  {count} matched without extraction: no operator asks for their topic or source");
     }
 
-    private static object Cleaned(PreviewPost post) => new
+    private static object Cleaned(PreviewPost post)
     {
-        postId = post.PostId,
-        revision = post.Revision,
-        title = SubscriptionOperationsBroker.Clean(post.Title),
-        titleEn = SubscriptionOperationsBroker.Clean(post.TitleEn),
-        verdictType = post.VerdictType,
-        clauses = post.Clauses,
-        lastUpdatedAtUtc = post.LastUpdatedAtUtc,
-    };
+        return new
+        {
+            postId = post.PostId,
+            revision = post.Revision,
+            title = SubscriptionOperationsBroker.Clean(post.Title),
+            titleEn = SubscriptionOperationsBroker.Clean(post.TitleEn),
+            verdictType = post.VerdictType,
+            clauses = post.Clauses,
+            lastUpdatedAtUtc = post.LastUpdatedAtUtc,
+        };
+    }
 }

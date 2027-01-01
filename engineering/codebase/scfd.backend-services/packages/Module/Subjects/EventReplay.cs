@@ -58,8 +58,16 @@ internal sealed class EventReplay(EventRuns runs)
         Adopt(rows, stored, [.. changes.Live(retold).Where(row => !row.IsPredicted)], said);
 
         var bound = told.ToDictionary(post => post.Key, post => post.Value.Run is { } run && rows.Contains(run) ? run.Id : (Guid?)null);
-        EventStatement Rebound(EventStatement by) =>
-            by with { OccurrenceId = bound.TryGetValue(by.PostId, out var id) ? id : by.OccurrenceId, WasAway = false };
+
+        EventStatement Rebound(EventStatement by)
+        {
+            return by with
+            {
+                OccurrenceId = bound.TryGetValue(by.PostId, out var id) ? id : by.OccurrenceId,
+                WasAway = false
+            };
+        }
+
         // Told once more as a repeat: what the post said before its edit is behind it by now.
         var current = Rebound(said.Current) with { Previous = null };
         var (target, updates, _) = Tell(subject, rows, new(current, IsBound: true, IsRepeat: true, [.. said.Others.Select(Rebound)]));
@@ -74,8 +82,15 @@ internal sealed class EventReplay(EventRuns runs)
         List<OccurrenceEntity> retold,
         EventStatements said)
     {
-        bool CanRemove(OccurrenceEntity row) => !row.IsPredicted && runs.IsAhead(row) && !said.Others.Any(by => by.Answer is null && by.OccurrenceId == row.Id);
-        bool IsToldNow(OccurrenceEntity row) => said.ToldNow.Any(by => IsTellingOf(by, row));
+        bool CanRemove(OccurrenceEntity row)
+        {
+            return !row.IsPredicted && runs.IsAhead(row) && !said.Others.Any(by => by.Answer is null && by.OccurrenceId == row.Id);
+        }
+
+        bool IsToldNow(OccurrenceEntity row)
+        {
+            return said.ToldNow.Any(by => IsTellingOf(by, row));
+        }
 
         foreach (var find in new Func<OccurrenceEntity, OccurrenceEntity?>[]
                  {
@@ -116,11 +131,17 @@ internal sealed class EventReplay(EventRuns runs)
     private bool IsPostponedOff(
         OccurrenceEntity run,
         OccurrenceEntity row,
-        EventStatements said) => !EventSpans.IsOverlapping(run, EventSpans.Of(row))
-        && runs.WasOn(run, EventSpans.Of(row)) && said.All.Any(by => by.Status == OccurrenceStatus.Postponed && EventRuns.IsMover(by, run));
+        EventStatements said)
+    {
+        return !EventSpans.IsOverlapping(run, EventSpans.Of(row))
+            && runs.WasOn(run, EventSpans.Of(row)) && said.All.Any(by => by.Status == OccurrenceStatus.Postponed && EventRuns.IsMover(by, run));
+    }
 
     /// <summary>Whether a post states the days a run is on, or was moved off.</summary>
-    private bool IsTellingOf(EventStatement by, OccurrenceEntity row) => by.Spans.Any(span => runs.IsOn(row, span) || runs.WasOn(row, span));
+    private bool IsTellingOf(EventStatement by, OccurrenceEntity row)
+    {
+        return by.Spans.Any(span => runs.IsOn(row, span) || runs.WasOn(row, span));
+    }
 
     /// <summary>Makes a retold run the next state of a stored one: its id, and its history with what changes now.</summary>
     private void Replace(

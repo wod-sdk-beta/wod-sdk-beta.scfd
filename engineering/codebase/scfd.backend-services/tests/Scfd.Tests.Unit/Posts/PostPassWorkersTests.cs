@@ -73,7 +73,11 @@ public sealed class PostPassWorkersTests
         var queue = new ScriptedQueue();
         var logger = new FakeLogger<SubjectWorker>();
         using var worker = SubjectWorker(queue, options, logger);
-        int[] Rolls() => [.. logger.Collector.GetSnapshot().Select(record => record.Id.Id)];
+
+        int[] Rolls()
+        {
+            return [.. logger.Collector.GetSnapshot().Select(record => record.Id.Id)];
+        }
 
         await worker.StartAsync(CancellationToken.None);
         await _clock.NextWaitAsync();
@@ -107,19 +111,27 @@ public sealed class PostPassWorkersTests
     private SubjectWorker SubjectWorker(
         ScriptedQueue queue,
         IOptionsMonitor<SubjectOptions> options,
-        ILogger<SubjectWorker> logger) =>
-        new(Scopes(queue), options, Engine(), new UtcClock(_clock), _clock, logger);
+        ILogger<SubjectWorker> logger)
+    {
+        return new(Scopes(queue), options, Engine(), new UtcClock(_clock), _clock, logger);
+    }
 
-    private static IOptions<ScfdEngineOptions> Engine() => Options.Create(new ScfdEngineOptions { Enabled = true });
+    private static IOptions<ScfdEngineOptions> Engine()
+    {
+        return Options.Create(new ScfdEngineOptions { Enabled = true });
+    }
 
-    private static IServiceScopeFactory Scopes(ScriptedQueue queue) => new ServiceCollection()
-        .AddSingleton(QueueProxy<IPostTagsBroker>.Over(queue))
-        .AddSingleton(QueueProxy<IPostExtractionBroker>.Over(queue))
-        .AddSingleton(QueueProxy<ISubjectBroker>.Over(queue))
-        .AddSingleton<IAiRunner>(_ => throw new NotSupportedException())
-        .AddSingleton<IPostExtractionDemand>(_ => throw new NotSupportedException())
-        .AddScoped<PostExtractionGate>()
-        .BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+    private static IServiceScopeFactory Scopes(ScriptedQueue queue)
+    {
+        return new ServiceCollection()
+            .AddSingleton(QueueProxy<IPostTagsBroker>.Over(queue))
+            .AddSingleton(QueueProxy<IPostExtractionBroker>.Over(queue))
+            .AddSingleton(QueueProxy<ISubjectBroker>.Over(queue))
+            .AddSingleton<IAiRunner>(_ => throw new NotSupportedException())
+            .AddSingleton<IPostExtractionDemand>(_ => throw new NotSupportedException())
+            .AddScoped<PostExtractionGate>()
+            .BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+    }
 
     /// <summary>Answers each ask with the next count, then with zero.</summary>
     private sealed class ScriptedQueue(params int[] claims)
@@ -128,7 +140,10 @@ public sealed class PostPassWorkersTests
 
         internal int Asked => Volatile.Read(ref _asked);
 
-        internal int Claim() => Interlocked.Increment(ref _asked) is var ask && ask <= claims.Length ? claims[ask - 1] : 0;
+        internal int Claim()
+        {
+            return Interlocked.Increment(ref _asked) is var ask && ask <= claims.Length ? claims[ask - 1] : 0;
+        }
     }
 
     /// <summary>Stands in for a broker whose worker calls <c>ProcessDueAsync</c> alone.</summary>
@@ -145,23 +160,35 @@ public sealed class PostPassWorkersTests
             return broker;
         }
 
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name == nameof(IPostTagsBroker.ProcessDueAsync)
-            ? Task.FromResult(_queue.Claim())
-            : throw new NotSupportedException(targetMethod?.Name);
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            return targetMethod?.Name == nameof(IPostTagsBroker.ProcessDueAsync)
+                ? Task.FromResult(_queue.Claim())
+                : throw new NotSupportedException(targetMethod?.Name);
+        }
     }
 
     private sealed class ComposedRunner : IServiceProviderIsService
     {
-        public bool IsService(Type serviceType) => serviceType == typeof(IAiRunner);
+        public bool IsService(Type serviceType)
+        {
+            return serviceType == typeof(IAiRunner);
+        }
     }
 
     private sealed class ChangingOptions(SubjectOptions value) : IOptionsMonitor<SubjectOptions>
     {
         public SubjectOptions CurrentValue { get; set; } = value;
 
-        public SubjectOptions Get(string? name) => CurrentValue;
+        public SubjectOptions Get(string? name)
+        {
+            return CurrentValue;
+        }
 
-        public IDisposable? OnChange(Action<SubjectOptions, string?> listener) => null;
+        public IDisposable? OnChange(Action<SubjectOptions, string?> listener)
+        {
+            return null;
+        }
     }
 
     /// <summary>Reports each <c>Task.Delay</c> once its timer is set, so an advance never comes too early.</summary>
@@ -169,7 +196,10 @@ public sealed class PostPassWorkersTests
     {
         private readonly Channel<TimeSpan> _waits = Channel.CreateUnbounded<TimeSpan>();
 
-        internal Task<TimeSpan> NextWaitAsync() => _waits.Reader.ReadAsync().AsTask().WaitAsync(Patience);
+        internal Task<TimeSpan> NextWaitAsync()
+        {
+            return _waits.Reader.ReadAsync().AsTask().WaitAsync(Patience);
+        }
 
         public override ITimer CreateTimer(
             TimerCallback callback,

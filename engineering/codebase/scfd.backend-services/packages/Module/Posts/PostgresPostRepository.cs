@@ -101,31 +101,37 @@ internal static class PostgresPostRepository
     /// <summary>Holds the ordinal of the link's own post in <see cref="LinkColumns"/>.</summary>
     private const int LinkPostColumn = 22;
 
-    private static PostModel ReadPostRow(NpgsqlDataReader reader) => new()
+    private static PostModel ReadPostRow(NpgsqlDataReader reader)
     {
-        Id = reader.GetGuid(0), Status = Enum.Parse<PostStatus>(reader.GetString(1), true), Revision = reader.GetInt32(2),
-        Base = StoreJson.Read(reader, 3, GetEmptyEnvelope()),
-        FieldSources = StoreJson.Read(reader, 4, new Dictionary<string, Guid>()),
-        FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(5), LastUpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6),
-        MergedInto = reader.IsDBNull(7) ? null : reader.GetGuid(7),
-    };
+        return new()
+        {
+            Id = reader.GetGuid(0), Status = Enum.Parse<PostStatus>(reader.GetString(1), true), Revision = reader.GetInt32(2),
+            Base = StoreJson.Read(reader, 3, GetEmptyEnvelope()),
+            FieldSources = StoreJson.Read(reader, 4, new Dictionary<string, Guid>()),
+            FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(5), LastUpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6),
+            MergedInto = reader.IsDBNull(7) ? null : reader.GetGuid(7),
+        };
+    }
 
-    private static PostLinkModel ReadLinkRow(NpgsqlDataReader reader) => new()
+    private static PostLinkModel ReadLinkRow(NpgsqlDataReader reader)
     {
-        Id = reader.GetGuid(0), ContentSourceId = reader.GetGuid(1), ExternalKey = reader.GetString(2), Url = reader.GetString(3),
-        Status = Enum.Parse<LinkStatus>(reader.GetString(4), true), RoleType = Enum.Parse<LinkRoleType>(reader.GetString(5), true),
-        CaptureId = reader.IsDBNull(6) ? null : reader.GetGuid(6), CapturedAtUtc = reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
-        LastCheckedAtUtc = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
-        LastSeenAtUtc = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
-        NextCheckEligibleAtUtc = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
-        LastCheckOutcomeType = reader.IsDBNull(11) ? null : Enum.Parse<LinkSignalType>(reader.GetString(11)),
-        LastCheckHttpStatus = reader.IsDBNull(12) ? null : reader.GetInt16(12),
-        LastCheckRunId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
-        LastCheckRunType = reader.IsDBNull(14) ? null : SnakeCaseEnum<WorkType>.Parse(reader.GetString(14)),
-        CheckCount = reader.GetInt32(15),
-        SourceFields = reader.IsDBNull(16) ? null : StoreJson.Deserialize<JsonElement>(reader, 16, JsonSerializerOptions.Default),
-        Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferenceContentSourceId = reader.GetGuid(23) } : null,
-    };
+        return new()
+        {
+            Id = reader.GetGuid(0), ContentSourceId = reader.GetGuid(1), ExternalKey = reader.GetString(2), Url = reader.GetString(3),
+            Status = Enum.Parse<LinkStatus>(reader.GetString(4), true), RoleType = Enum.Parse<LinkRoleType>(reader.GetString(5), true),
+            CaptureId = reader.IsDBNull(6) ? null : reader.GetGuid(6), CapturedAtUtc = reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
+            LastCheckedAtUtc = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
+            LastSeenAtUtc = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
+            NextCheckEligibleAtUtc = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
+            LastCheckOutcomeType = reader.IsDBNull(11) ? null : Enum.Parse<LinkSignalType>(reader.GetString(11)),
+            LastCheckHttpStatus = reader.IsDBNull(12) ? null : reader.GetInt16(12),
+            LastCheckRunId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
+            LastCheckRunType = reader.IsDBNull(14) ? null : SnakeCaseEnum<WorkType>.Parse(reader.GetString(14)),
+            CheckCount = reader.GetInt32(15),
+            SourceFields = reader.IsDBNull(16) ? null : StoreJson.Deserialize<JsonElement>(reader, 16, JsonSerializerOptions.Default),
+            Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferenceContentSourceId = reader.GetGuid(23) } : null,
+        };
+    }
 
     /// <summary>Attaches a post's links and projects its base from the link its extras came from.</summary>
     private static PostModel ToPostWithLinks(
@@ -160,10 +166,12 @@ internal static class PostgresPostRepository
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid contentSourceId,
-        CancellationToken ct) =>
-        (bool?)await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return (bool?)await connection.ScalarAsync(transaction,
             $"SELECT NOT {CatalogGate.ContentSourceOff} FROM scfd.content_source_settings s WHERE s.content_source_id=@source", ct,
             ("source", contentSourceId));
+    }
 
     /// <summary>Inserts a settled post of a kind, its base empty until its first capture resolves it.</summary>
     internal static Task<int> InsertAsync(
@@ -173,11 +181,13 @@ internal static class PostgresPostRepository
         string kind,
         DateTimeOffset now,
         DateTimeOffset? publishedAtUtc,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,dedup_state,published_at)
             VALUES(@id,@kind,@now,@now,@now,'settled',@published)
             """, ct, ("id", postId), ("kind", kind), ("now", now), ("published", publishedAtUtc?.ToUniversalTime()));
+    }
 
     /// <summary>Sets the post's publication time when it has none.</summary>
     internal static Task<int> SetPublishedAtAsync(
@@ -185,10 +195,12 @@ internal static class PostgresPostRepository
         NpgsqlTransaction transaction,
         Guid postId,
         DateTimeOffset publishedAtUtc,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction,
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction,
             "UPDATE scfd.posts SET published_at=@published WHERE id=@id AND published_at IS NULL",
             ct, ("published", publishedAtUtc.ToUniversalTime()), ("id", postId));
+    }
 
     /// <summary>Holds the duplicate lookup: one branch per rule, as one <c>OR</c> over four tables reads them all.</summary>
     internal const string DuplicateCandidatesSql = """
@@ -260,10 +272,12 @@ internal static class PostgresPostRepository
         NpgsqlTransaction transaction,
         Guid postId,
         PostEnvelope resolved,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             "SELECT base=CAST(@base AS jsonb) FROM scfd.posts WHERE id=@post", ct,
             ("base", StoreJson.Write(resolved)), ("post", postId)) is true;
+    }
 
     /// <summary>Rolls the post's state up from its checkable links; the state time moves with the state.</summary>
     /// <returns>The state the post had before.</returns>
@@ -272,8 +286,9 @@ internal static class PostgresPostRepository
         NpgsqlTransaction transaction,
         Guid postId,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        Enum.Parse<PostStatus>((string)(await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return Enum.Parse<PostStatus>((string)(await connection.ScalarAsync(transaction, """
             WITH rollup AS (SELECT CASE
                 WHEN NOT EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none') THEN 'live'
                 WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND status IN ('live','relisted')) THEN 'live'
@@ -282,6 +297,7 @@ internal static class PostgresPostRepository
             UPDATE scfd.posts p SET state_since=CASE WHEN p.status<>rollup.state THEN @now ELSE p.state_since END,
                 status=rollup.state FROM rollup WHERE p.id=@post RETURNING old.status
             """, ct, ("post", postId), ("now", now)))!, true);
+    }
 
     /// <summary>Writes a resolved post and its text, and drops texts in a language their link has left.</summary>
     internal static Task<int> WriteResolvedAsync(
@@ -297,8 +313,9 @@ internal static class PostgresPostRepository
         byte[] textHash,
         byte[] signature,
         Guid linkId,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             UPDATE scfd.posts SET base=CAST(@base AS jsonb),field_prov=CAST(@prov AS jsonb),kind=@kind,
                 revision=revision+@bump,last_updated_at=@now,dedup_state='settled'
             WHERE id=@post;
@@ -315,6 +332,7 @@ internal static class PostgresPostRepository
             ("textLocale", resolved.Language?.Code ?? "und"), ("title", resolved.Title), ("text", resolved.Text),
             ("match", matchText),
             ("hash", textHash), ("signature", signature), ("link", linkId));
+    }
 
     /// <summary>Reads a post's stored base and revision before a write changes them.</summary>
     internal static async Task<(string Base, int Revision)?> ReadBaseAndRevisionAsync(
@@ -345,9 +363,10 @@ internal static class PostgresPostRepository
         Guid postId,
         (string Base, int Revision)? previous,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         // The updated field names come from PostgreSQL's jsonb comparison of the old and new base.
-        connection.ExecuteAsync(transaction, $"""
+        return connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_revisions(post_id,revision,at,updated_fields,content_hash,prices_hash)
             SELECT p.id,p.revision,@now,
                 CASE WHEN @created THEN ARRAY[CAST(@createdName AS text)] ELSE ARRAY(
@@ -363,7 +382,11 @@ internal static class PostgresPostRepository
             """, ct, ("now", now), ("created", previous is null), ("createdName", PostRevisionConstants.Created),
             ("old", previous?.Base ?? "{}"), ("ignored", PostRevisionConstants.IgnoredFields.ToArray()),
             ("post", postId), ("revision", previous?.Revision ?? 0));
+    }
 
     /// <summary>Gets an envelope with no content, for a stored column that holds none.</summary>
-    internal static PostEnvelope GetEmptyEnvelope() => new() { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } };
+    internal static PostEnvelope GetEmptyEnvelope()
+    {
+        return new() { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } };
+    }
 }

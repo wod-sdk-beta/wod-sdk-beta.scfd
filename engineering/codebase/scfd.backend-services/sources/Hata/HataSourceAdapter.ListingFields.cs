@@ -13,8 +13,14 @@ public sealed partial class HataSourceAdapter : IListingFieldMap
     public bool ShouldPromptAttributes => true;
 
     /// <inheritdoc />
-    public string Seller(JsonElement fields) => "";
+    public string Seller(JsonElement fields)
+    {
+        return "";
+    }
 
     /// <inheritdoc />
-    public ListingProjection? Project(ListingFieldInput input) => null;
+    public ListingProjection? Project(ListingFieldInput input)
+    {
+        return null;
+    }
 }

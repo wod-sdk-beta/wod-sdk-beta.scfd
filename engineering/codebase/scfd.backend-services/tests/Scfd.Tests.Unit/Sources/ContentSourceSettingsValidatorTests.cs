@@ -61,13 +61,19 @@ public sealed class ContentSourceSettingsValidatorTests
             Refused(Settings() with { CatalogKey = key }).Should().Equal(nameof(ContentSourceSettingsEntity.CatalogKey));
     }
 
-    private static IEnumerable<string> Refused(ContentSourceSettingsEntity settings) =>
-        Validator.Validate(settings).Errors.Select(error => error.PropertyName);
-
-    private static ContentSourceSettingsEntity Settings() => new()
+    private static IEnumerable<string> Refused(ContentSourceSettingsEntity settings)
     {
-        Id = Guid.CreateVersion7(), ContentSourceId = Guid.CreateVersion7(),
-        RobotsPolicyType = Enum.GetValues<RobotsPolicyType>()[0], RetentionClass = "standard", CapabilityPolicy = "{}",
-        Status = ContentSourceStatus.Active, StateSince = DateTimeOffset.UnixEpoch, CreatedAt = DateTimeOffset.UnixEpoch,
-    };
+        return Validator.Validate(settings).Errors.Select(error => error.PropertyName);
+    }
+
+    private static ContentSourceSettingsEntity Settings()
+    {
+        return new()
+        {
+            Id = Guid.CreateVersion7(), ContentSourceId = Guid.CreateVersion7(),
+            RobotsPolicyType = Enum.GetValues<RobotsPolicyType>()[0], RetentionClass = "standard",
+            CapabilityPolicy = "{}",
+            Status = ContentSourceStatus.Active, StateSince = DateTimeOffset.UnixEpoch, CreatedAt = DateTimeOffset.UnixEpoch,
+        };
+    }
 }

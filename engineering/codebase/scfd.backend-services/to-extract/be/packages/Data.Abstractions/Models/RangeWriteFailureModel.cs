@@ -27,15 +27,19 @@ public record RangeWriteFailureModel
     /// <returns>The indexed validation failure.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The index is negative.</exception>
     /// <exception cref="ArgumentNullException">The error is null.</exception>
-    public static IndexedRangeWriteFailureModel Validation(int inputIndex, AppError error) =>
-        new(RangeWriteFailureType.Validation, inputIndex, error);
+    public static IndexedRangeWriteFailureModel Validation(int inputIndex, AppError error)
+    {
+        return new(RangeWriteFailureType.Validation, inputIndex, error);
+    }
 
     /// <summary>Creates a write failure that cannot be attributed to one input.</summary>
     /// <param name="error">The error detected during persistence.</param>
     /// <returns>The unindexed write failure.</returns>
     /// <exception cref="ArgumentNullException">The error is null.</exception>
-    public static RangeWriteFailureModel Write(AppError error) =>
-        new(RangeWriteFailureType.Write, error);
+    public static RangeWriteFailureModel Write(AppError error)
+    {
+        return new(RangeWriteFailureType.Write, error);
+    }
 
     /// <summary>Creates a write failure for one input.</summary>
     /// <param name="error">The error detected during persistence.</param>
@@ -43,6 +47,8 @@ public record RangeWriteFailureModel
     /// <returns>The indexed write failure.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The index is negative.</exception>
     /// <exception cref="ArgumentNullException">The error is null.</exception>
-    public static IndexedRangeWriteFailureModel Write(AppError error, int inputIndex) =>
-        new(RangeWriteFailureType.Write, inputIndex, error);
+    public static IndexedRangeWriteFailureModel Write(AppError error, int inputIndex)
+    {
+        return new(RangeWriteFailureType.Write, inputIndex, error);
+    }
 }

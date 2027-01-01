@@ -382,11 +382,15 @@ public sealed class AnonsCaptureReaderTests
     private static FetchedDocument Document(
         string html,
         string url,
-        string type = "text/html") => new()
+        string type = "text/html")
     {
-        RequestUrl = new Uri(url), FinalUrl = new Uri(url), StatusCode = 200, ContentType = type,
-        Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
-    };
+        return new()
+        {
+            RequestUrl = new Uri(url), FinalUrl = new Uri(url), StatusCode = 200, ContentType = type,
+            Body = Encoding.UTF8.GetBytes(html),
+            FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
+        };
+    }
 
     private static string Page(
         object original,

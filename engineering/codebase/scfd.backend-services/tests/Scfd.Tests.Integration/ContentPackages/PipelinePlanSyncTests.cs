@@ -293,7 +293,11 @@ public sealed class PipelinePlanSyncTests
         await using (var hold = new NpgsqlCommand($"SELECT 1 FROM scfd.pipelines WHERE id = '{held}' FOR UPDATE", rival, holding))
             await hold.ExecuteNonQueryAsync();
 
-        Task Import() => SaveAsync(host, sourceId, "imported", runId: null);
+        Task Import()
+        {
+            return SaveAsync(host, sourceId, "imported", runId: null);
+        }
+
         var first = isImportFirst ? Import() : host.SyncedAsync();
         await PostsLock.WaitForWaitersAsync(connectionString, 1);
         var second = isImportFirst ? host.SyncedAsync() : Import();
@@ -829,53 +833,82 @@ public sealed class PipelinePlanSyncTests
         services.AddScfdEngine();
     }
 
-    private static PipelineScope UrlParameter(string url) => new() { Parameters = new Dictionary<string, string> { ["url"] = url } };
+    private static PipelineScope UrlParameter(string url)
+    {
+        return new() { Parameters = new Dictionary<string, string> { ["url"] = url } };
+    }
 
     /// <summary>Changes every value a target's row holds, bar the route.</summary>
-    private static PipelineTargetSpec Changed(PipelineTargetSpec target) => target with
+    private static PipelineTargetSpec Changed(PipelineTargetSpec target)
     {
-        Name = target.Name + " (new)",
-        Limits = target.Limits with { MaxPages = 9, MaxItems = 40, MaxRequests = 90, MaxBytes = 5_000 },
-        Operations =
-        [
-            new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(4) },
-            new() { Type = WorkType.Check, ModeType = ScheduleModeType.Cron, Cron = "0 4 * * *" },
-        ],
-    };
+        return target with
+        {
+            Name = target.Name + " (new)",
+            Limits = target.Limits with { MaxPages = 9, MaxItems = 40, MaxRequests = 90, MaxBytes = 5_000 },
+            Operations =
+            [
+                new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(4) },
+                new() { Type = WorkType.Check, ModeType = ScheduleModeType.Cron, Cron = "0 4 * * *" },
+            ],
+        };
+    }
 
-    private Task<SyncHost> StartAsync(string connectionString, params PipelinePlanDeclaration[] plans) => StartAsync(connectionString, null, plans);
+    private Task<SyncHost> StartAsync(string connectionString, params PipelinePlanDeclaration[] plans)
+    {
+        return StartAsync(connectionString, null, plans);
+    }
 
     private Task<SyncHost> StartAsync(
         string connectionString,
         InMemoryFiles? files,
-        params PipelinePlanDeclaration[] plans) =>
-        StartAsync(connectionString, files, services => PlanSamples.Load(services, plans));
+        params PipelinePlanDeclaration[] plans)
+    {
+        return StartAsync(connectionString, files, services => PlanSamples.Load(services, plans));
+    }
 
     private Task<SyncHost> StartAsync(
         string connectionString,
         InMemoryFiles? files,
-        Action<IServiceCollection> configure) =>
-        SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock, files, configure);
+        Action<IServiceCollection> configure)
+    {
+        return SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock, files, configure);
+    }
 
-    private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SyncHost host) => ValueAsync(host, registry => registry.GetAllPipelinesAsync());
+    private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SyncHost host)
+    {
+        return ValueAsync(host, registry => registry.GetAllPipelinesAsync());
+    }
 
     private static Task UpdateAsync(
         SyncHost host,
         PipelineModel pipeline,
-        PipelineUpdate update) =>
-        ValueAsync(host, registry => registry.UpdatePipelineAsync(pipeline.Id, update));
+        PipelineUpdate update)
+    {
+        return ValueAsync(host, registry => registry.UpdatePipelineAsync(pipeline.Id, update));
+    }
 
-    private static async Task<T> ValueAsync<T>(SyncHost host, Func<IRegistrationBroker, Task<Result<T>>> call) where T : notnull =>
-        await host.RunAsync(call) is Result<T>.Success success ? success.Value : throw new InvalidOperationException("The registry refused the call.");
+    private static async Task<T> ValueAsync<T>(SyncHost host, Func<IRegistrationBroker, Task<Result<T>>> call) where T : notnull
+    {
+        return await host.RunAsync(call) is Result<T>.Success success ? success.Value : throw new InvalidOperationException("The registry refused the call.");
+    }
 
     /// <summary>Reads what the sync never writes on a standing row: ids, switches, threshold and due times.</summary>
-    private static Task<string> ColumnsAsync(string connectionString, string filter = "true") => ScalarAsync<string>(connectionString, $"""
-        SELECT string_agg(concat_ws(' ', p.id, p.status, p.pause_reason_type, p.state_since, p.is_pinned, p.step_overrides, p.auto_off_after,
-            p.failures_since, p.created_at, s.id, s.type, s.is_enabled, s.last_queued_at, s.next_due_at, s.created_at), E'\n' ORDER BY s.type)
-        FROM scfd.pipelines p JOIN scfd.schedules s ON s.pipeline_id = p.id WHERE {filter}
-        """);
+    private static Task<string> ColumnsAsync(string connectionString, string filter = "true")
+    {
+        return ScalarAsync<string>(connectionString, $"""
+            SELECT string_agg(concat_ws(' ', p.id, p.status, p.pause_reason_type, p.state_since, p.is_pinned, p.step_overrides, p.auto_off_after,
+                p.failures_since, p.created_at, s.id, s.type, s.is_enabled, s.last_queued_at, s.next_due_at, s.created_at), E'\n' ORDER BY s.type)
+            FROM scfd.pipelines p JOIN scfd.schedules s ON s.pipeline_id = p.id WHERE {filter}
+            """);
+    }
 
-    private static Task ExecuteAsync(string connectionString, string sql) => ContentStoreProbe.ExecuteAsync(connectionString, sql);
+    private static Task ExecuteAsync(string connectionString, string sql)
+    {
+        return ContentStoreProbe.ExecuteAsync(connectionString, sql);
+    }
 
-    private static Task<T> ScalarAsync<T>(string connectionString, string sql) => ContentStoreProbe.ScalarAsync<T>(connectionString, sql);
+    private static Task<T> ScalarAsync<T>(string connectionString, string sql)
+    {
+        return ContentStoreProbe.ScalarAsync<T>(connectionString, sql);
+    }
 }

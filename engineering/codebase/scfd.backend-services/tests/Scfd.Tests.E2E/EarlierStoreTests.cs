@@ -114,11 +114,14 @@ public sealed class EarlierStoreTests
         (await ReadAsync(database)).Should().Be(before);
     }
 
-    private static Dictionary<string, string?> Settings(string database) => new()
+    private static Dictionary<string, string?> Settings(string database)
     {
-        ["DB_CONNECTION"] = database,
-        ["Scfd:Worker:Enabled"] = "false",
-    };
+        return new()
+        {
+            ["DB_CONNECTION"] = database,
+            ["Scfd:Worker:Enabled"] = "false",
+        };
+    }
 
     /// <summary>Writes the journal rows and one table of an earlier store; the labels but the first do not matter.</summary>
     private static async Task FillAsync(
@@ -163,8 +166,9 @@ public sealed class EarlierStoreTests
         return (string)(await command.ExecuteScalarAsync())!;
     }
 
-    private static Task<(int Exit, string Output, string Error)> RunAsync(string[] arguments, Dictionary<string, string?> settings) =>
-        VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(arguments,
+    private static Task<(int Exit, string Output, string Error)> RunAsync(string[] arguments, Dictionary<string, string?> settings)
+    {
+        return VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(arguments,
             builder =>
             {
                 builder.Configuration.AddInMemoryCollection(settings);
@@ -173,4 +177,5 @@ public sealed class EarlierStoreTests
             },
             _ => throw new InvalidOperationException("A migrate verb must never configure or start the HTTP host."),
             null, output, error, CancellationToken.None));
+    }
 }

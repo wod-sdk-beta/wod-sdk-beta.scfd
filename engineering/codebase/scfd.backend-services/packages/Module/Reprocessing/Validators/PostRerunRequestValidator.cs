@@ -50,6 +50,9 @@ internal sealed class PostRerunRequestValidator : AbstractValidator<PostRerunReq
             .MustBeStorableText();
     }
 
-    private static int ScopesOf(PostRerunRequest request) => (request.PostIds?.Count > 0 ? 1 : 0)
-        + (request.ContentSourceIds?.Count > 0 ? 1 : 0) + (request.ShouldIncludeAllContentSources ? 1 : 0);
+    private static int ScopesOf(PostRerunRequest request)
+    {
+        return (request.PostIds?.Count > 0 ? 1 : 0)
+            + (request.ContentSourceIds?.Count > 0 ? 1 : 0) + (request.ShouldIncludeAllContentSources ? 1 : 0);
+    }
 }

@@ -38,7 +38,9 @@ public static class DeliveryPullExtensions
         }
     }
 
-    private static string Describe(CursorPage<DeliveryEvent> page) =>
-        $"{page.Data.Count} events, has more: {page.HasMore}, next: {page.Next}"
-        + string.Concat(page.Data.Select(item => $"; {item.Type} of post {item.PostId} at revision {item.Revision} ({item.Reason})"));
+    private static string Describe(CursorPage<DeliveryEvent> page)
+    {
+        return $"{page.Data.Count} events, has more: {page.HasMore}, next: {page.Next}"
+            + string.Concat(page.Data.Select(item => $"; {item.Type} of post {item.PostId} at revision {item.Revision} ({item.Reason})"));
+    }
 }

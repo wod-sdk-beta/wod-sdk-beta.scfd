@@ -259,11 +259,13 @@ internal static class PostgresPostTagsRepository
         NpgsqlTransaction transaction,
         Guid postId,
         byte[] contentHash,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, """
             SELECT jsonb_build_array(subject_type,domains,about,timeframe_type,title_en)::text FROM scfd.post_tags
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ct, ("post", postId), ("hash", contentHash)) as string;
+    }
 
     /// <summary>Reads whether the post's content has a done answer, a model's or a rule's.</summary>
     internal static async Task<bool> HasDoneAnswerAsync(
@@ -271,10 +273,12 @@ internal static class PostgresPostTagsRepository
         NpgsqlTransaction? transaction,
         Guid postId,
         byte[] contentHash,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done'", ct,
             ("post", postId), ("hash", contentHash)) is not null;
+    }
 
     /// <summary>Reads whether the post's content has a done answer over a connection of its own.</summary>
     internal static async Task<bool> HasDoneAnswerAsync(
@@ -318,8 +322,9 @@ internal static class PostgresPostTagsRepository
         string subjectType,
         StoredPostTags stored,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_hash,subject_type,domains,topics,timeframe_type,flags,status,created_at)
             SELECT p.id,@hash,p.revision+@bump,@rule,@subject,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
             FROM scfd.posts p WHERE p.id=@post
@@ -331,6 +336,7 @@ internal static class PostgresPostTagsRepository
             """, ct, ("post", postId), ("hash", contentHash), ("bump", bump),
             ("rule", PostTagsConstants.RuleHashPrefix + PostTagsConstants.SectionRule), ("subject", subjectType),
             ("domains", ToJson(stored.Domains)), ("timeframe", stored.Timeframe), ("now", now));
+    }
 
     /// <summary>Reads whether the content's done answer is a rule's, by its <c>prompt_hash</c> prefix.</summary>
     internal static async Task<bool> IsRuleTaggedAsync(
@@ -338,10 +344,12 @@ internal static class PostgresPostTagsRepository
         NpgsqlTransaction transaction,
         Guid postId,
         byte[] contentHash,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule
             """, ct, ("post", postId), ("hash", contentHash), ("rule", PostTagsConstants.RuleHashPrefix)) is not null;
+    }
 
     /// <summary>Queues post-tags for a post with no done answer, when every source is on.</summary>
     internal static Task<int> QueueAsync(
@@ -350,8 +358,9 @@ internal static class PostgresPostTagsRepository
         Guid postId,
         byte[] contentHash,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, $"""
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
             SELECT p.id,@kind,@hash,@now,@now FROM scfd.posts p
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
@@ -362,9 +371,13 @@ internal static class PostgresPostTagsRepository
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR scfd.post_work.lease_owner IS NOT NULL
             """, ct, ("kind", PostTagsConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId));
+    }
 
     /// <summary>Serializes a validated answer's domains or flags for a jsonb column.</summary>
-    internal static string ToJson<T>(T value) => StoreJson.Write(value);
+    internal static string ToJson<T>(T value)
+    {
+        return StoreJson.Write(value);
+    }
 
     private static async Task<IReadOnlyDictionary<string, long>> CountByAsync(
         NpgsqlConnection connection,
@@ -382,5 +395,8 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Gets an element as compact JSON for printing.</summary>
-    internal static JsonElement ToJsonElement<T>(T value) => JsonSerializer.SerializeToElement(value, PostTagsDefinition.Wire);
+    internal static JsonElement ToJsonElement<T>(T value)
+    {
+        return JsonSerializer.SerializeToElement(value, PostTagsDefinition.Wire);
+    }
 }

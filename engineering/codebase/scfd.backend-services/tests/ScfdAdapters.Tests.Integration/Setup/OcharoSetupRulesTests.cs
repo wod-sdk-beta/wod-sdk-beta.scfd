@@ -108,7 +108,10 @@ public sealed class OcharoSetupRulesTests
         SetupHost.AddUnrelatedPackage(services);
     }
 
-    private static void Provisioned(IServiceCollection services) => services.AddOcharoEventContentSources();
+    private static void Provisioned(IServiceCollection services)
+    {
+        services.AddOcharoEventContentSources();
+    }
 
     private static void NotLoaded(IServiceCollection services)
     {

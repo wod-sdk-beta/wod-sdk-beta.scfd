@@ -21,8 +21,10 @@ public sealed class OlxSourceCollectionBrokerTests
 
     private readonly OlxSourceCollectionBroker _broker;
 
-    public OlxSourceCollectionBrokerTests() =>
+    public OlxSourceCollectionBrokerTests()
+    {
         _broker = new OlxSourceCollectionBroker(new StaticPageCollector(_pages), new OlxCaptureReader());
+    }
 
     [Theory]
     [InlineData("tashkent", "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/")]

@@ -214,14 +214,16 @@ public sealed class InferenceLogReadTests
         return (source.Id, saved.Post.Id);
     }
 
-    private static MemoryStream Draft() =>
-        new(JsonSerializer.SerializeToUtf8Bytes(new PromptDraft
+    private static MemoryStream Draft()
+    {
+        return new(JsonSerializer.SerializeToUtf8Bytes(new PromptDraft
         {
             UseCase = PostTagsConstants.UseCase,
             SystemTemplate = "Tag the post.\n{{taxonomy}}",
             UserTemplate = "{{title}}\n{{sourceCategory}}\n{{dates}}\n{{place}}\n{{postedAt}}\n{{language}}\n{{text}}",
             By = "draft-author",
         }));
+    }
 
     private static async Task<(long CostMicroUsd, DateTimeOffset AtUtc)> LogRowAsync(string database, Guid inferenceId)
     {
@@ -253,6 +255,8 @@ public sealed class InferenceLogReadTests
     private static Task<(int Exit, string Output, string Error)> TagsVerbAsync(
         IServiceProvider services,
         string[] args,
-        Stream? input = null) =>
-        VerbOutput.CaptureAsync((output, error) => PostTagsVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None));
+        Stream? input = null)
+    {
+        return VerbOutput.CaptureAsync((output, error) => PostTagsVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None));
+    }
 }

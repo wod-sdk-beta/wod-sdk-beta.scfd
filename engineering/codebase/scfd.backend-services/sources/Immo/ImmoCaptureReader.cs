@@ -444,8 +444,10 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
 
     private static ImmoLayout[] Layouts(JsonElement[] entries, List<string> warnings)
     {
-        static bool IsLayouts(JsonElement data) =>
-            SourceJson.Items(data).Any(item => SourceJson.Scalar(item, "price_range") is not null && SourceJson.Property(item, "rooms_count").ValueKind != JsonValueKind.Undefined);
+        static bool IsLayouts(JsonElement data)
+        {
+            return SourceJson.Items(data).Any(item => SourceJson.Scalar(item, "price_range") is not null && SourceJson.Property(item, "rooms_count").ValueKind != JsonValueKind.Undefined);
+        }
 
         // The grouped layouts sit at the top of the state or one object deeper, beside the apartments they group.
         JsonElement groups = entries.Select(entry => SourceJson.Property(entry, "data")).FirstOrDefault(IsLayouts);
@@ -814,9 +816,15 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         return ImmoSourceFields.ReadText(SourceJson.Scalar(node, key), limit);
     }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
-    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
+    private static Result<CaptureReadResult> Refused(AppError error)
+    {
+        return Result<CaptureReadResult>.Fail(error);
+    }
 
     [GeneratedRegex(@"^/novostroyki/zhk-(?<slug>[a-z0-9][a-z0-9-]*)__(?<id>[0-9]{1,18})$")]
     private static partial Regex ComplexAddress();

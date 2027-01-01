@@ -264,11 +264,15 @@ public sealed class InstagramStepTests
         client.Calls.Should().BeEmpty();
     }
 
-    private static StepItem Item(string target) => new()
+    private static StepItem Item(string target)
     {
-        WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), 
-        ContentSourceId = Guid.NewGuid(), StepKey = "enumerate", HostKey = "www.instagram.com", Lane = "direct", Target = target,
-    };
+        return new()
+        {
+            WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), 
+            ContentSourceId = Guid.NewGuid(), StepKey = "enumerate", HostKey = "www.instagram.com", Lane = "direct", Target = target,
+        };
+    }
+
     private sealed class FixtureClient : IInstagramMediaBroker
     {
         internal FetchOutcomeType OutcomeType { get; init; } = FetchOutcomeType.Ok;
@@ -325,14 +329,29 @@ public sealed class InstagramStepTests
             RequestLeases.Add(lease);
             return Task.FromResult<IContentSourceRequestLease>(lease);
         }
-        public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
-            AcquireRequestAsync(cancellationToken);
-        public bool IsDestinationAllowed(Uri destination) => true;
+
+        public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken)
+        {
+            return AcquireRequestAsync(cancellationToken);
+        }
+
+        public bool IsDestinationAllowed(Uri destination)
+        {
+            return true;
+        }
+
         public Task<T> RunOperationAsync<T>(
             string key,
             Func<Task<T>> execute,
-            Func<T, StepOperationResult>? describe = null) => execute();
-        public void Observe(StepSignal signal) => Signals.Add(signal);
+            Func<T, StepOperationResult>? describe = null)
+        {
+            return execute();
+        }
+
+        public void Observe(StepSignal signal)
+        {
+            Signals.Add(signal);
+        }
     }
 
     private sealed class RequestLease : IContentSourceRequestLease
@@ -349,11 +368,15 @@ public sealed class InstagramStepTests
             Completed.Add(outcome);
             return Task.CompletedTask;
         }
+
         public Task CompleteAsync(
             FetchOutcomeType outcome,
             TimeSpan? cooldown,
-            CancellationToken cancellationToken) =>
-            CompleteAsync(outcome, cancellationToken);
+            CancellationToken cancellationToken)
+        {
+            return CompleteAsync(outcome, cancellationToken);
+        }
+
         public ValueTask DisposeAsync()
         {
             IsDisposed = true;

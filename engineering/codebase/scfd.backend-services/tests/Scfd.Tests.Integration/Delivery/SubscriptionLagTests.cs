@@ -54,7 +54,12 @@ public sealed class SubscriptionLagTests
         await using var statistics = new NpgsqlCommand(
             "SELECT seq_tup_read+idx_tup_fetch FROM pg_stat_xact_user_tables WHERE relname='subscription_event'", connection);
         await using var transaction = await connection.BeginTransactionAsync();
-        async Task<long> ReadRowsAsync() => (long)(await statistics.ExecuteScalarAsync())!;
+
+        async Task<long> ReadRowsAsync()
+        {
+            return (long)(await statistics.ExecuteScalarAsync())!;
+        }
+
         long before = await ReadRowsAsync();
         await PostgresSubscriptionLagRepository.GetAllAsync(connection, id, null, CancellationToken.None);
         (await ReadRowsAsync() - before).Should().BeInRange(1, DeliveryConstants.MaxPendingCount + 2,
@@ -201,7 +206,11 @@ public sealed class SubscriptionLagTests
         await using var services = host.BuildServicesOfOneConnection();
         await using var scope = services.CreateAsyncScope();
         var feeds = scope.ServiceProvider.GetRequiredService<ModuleDeliveryBroker>();
-        Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Caller caller) => feeds.PullAsync(id, null, 100, caller, CancellationToken.None);
+
+        Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Caller caller)
+        {
+            return feeds.PullAsync(id, null, 100, caller, CancellationToken.None);
+        }
 
         (await PullAsync(new Caller(IsOperator: true, TenantId: null))).ValueOrThrow().Data.Should().ContainSingle();
         (await PullAsync(new Caller(IsOperator: false, Guid.NewGuid()))).Should().BeOfType<Result<CursorPage<DeliveryEvent>>.Failure>()
@@ -216,15 +225,23 @@ public sealed class SubscriptionLagTests
         (read.LastReadAtUtc, read.Pending).Should().Be((host.Clock.GetUtcNow(), 0));
     }
 
-    private static async Task<Guid> SubscribeAsync(PostHost host) => (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+    private static async Task<Guid> SubscribeAsync(PostHost host)
     {
-        TenantId = host.TenantId, PipelineId = host.PipelineId, BackfillModeType = BackfillModeType.None,
-    })).ValueOrThrow().Id;
+        return (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = host.TenantId, PipelineId = host.PipelineId, BackfillModeType = BackfillModeType.None,
+        })).ValueOrThrow().Id;
+    }
 
-    private static async Task<SubscriptionModel> ReadAsync(PostHost host, Guid id) => (await host.Delivery.GetSubscriptionAsync(id)).ValueOrThrow();
+    private static async Task<SubscriptionModel> ReadAsync(PostHost host, Guid id)
+    {
+        return (await host.Delivery.GetSubscriptionAsync(id)).ValueOrThrow();
+    }
 
-    private static (DateTimeOffset? LastReadAt, int? Pending, bool HasMore, DateTimeOffset? OldestAt) Lag(SubscriptionModel read) =>
-        (read.LastReadAtUtc, read.Pending, read.HasMorePending, read.OldestPendingAtUtc);
+    private static (DateTimeOffset? LastReadAt, int? Pending, bool HasMore, DateTimeOffset? OldestAt) Lag(SubscriptionModel read)
+    {
+        return (read.LastReadAtUtc, read.Pending, read.HasMorePending, read.OldestPendingAtUtc);
+    }
 
     /// <summary>Reads until the count waits: a transaction anywhere on the server holds new events back.</summary>
     private static async Task<SubscriptionModel> WaitingAsync(
@@ -247,10 +264,13 @@ public sealed class SubscriptionLagTests
     private static async Task AppendAsync(
         PostHost host,
         Guid id,
-        params DateTimeOffset[] times) => await ExecuteAsync(host, """
-        INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,occurred_at,payload)
-        SELECT @id,gen_random_uuid(),gen_random_uuid()::text,'post.new',at,'{}' FROM unnest(@times) WITH ORDINALITY t(at,n) ORDER BY n
-        """, ("id", id), ("times", times));
+        params DateTimeOffset[] times)
+    {
+        await ExecuteAsync(host, """
+            INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,occurred_at,payload)
+            SELECT @id,gen_random_uuid(),gen_random_uuid()::text,'post.new',at,'{}' FROM unnest(@times) WITH ORDINALITY t(at,n) ORDER BY n
+            """, ("id", id), ("times", times));
+    }
 
     private static async Task ExecuteAsync(
         PostHost host,

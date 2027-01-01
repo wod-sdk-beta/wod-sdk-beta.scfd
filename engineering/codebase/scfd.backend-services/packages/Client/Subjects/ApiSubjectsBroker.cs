@@ -21,16 +21,20 @@ internal sealed class ApiSubjectsBroker(HttpClient http) : ISubjectsBroker
         string? domain = null,
         int limit = SubjectRouteConstants.DefaultSearchLimit,
         string? cursor = null,
-        CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<CursorPage<SubjectSummaryModel>>(http, HttpMethod.Get,
+        CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<CursorPage<SubjectSummaryModel>>(http, HttpMethod.Get,
             Route(SubjectRouteConstants.Subjects, (SubjectRouteConstants.QueryParameter, query), (SubjectRouteConstants.YearParameter, year is { } value ? Number(value) : null),
                 (SubjectRouteConstants.TypeParameter, Wire(subjectType)), (SubjectRouteConstants.DomainParameter, domain),
                 (SubjectRouteConstants.LimitParameter, Number(limit)), (SubjectRouteConstants.CursorParameter, cursor)), null, cancellationToken);
+    }
 
     /// <inheritdoc />
-    public Task<Result<SubjectTimelineModel>> GetAsync(Guid subjectId, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<SubjectTimelineModel>(http, HttpMethod.Get, Route($"{SubjectRouteConstants.Subjects}/{subjectId:D}"), null,
+    public Task<Result<SubjectTimelineModel>> GetAsync(Guid subjectId, CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<SubjectTimelineModel>(http, HttpMethod.Get, Route($"{SubjectRouteConstants.Subjects}/{subjectId:D}"), null,
             cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<Result<CursorPage<SubjectPostModel>>> GetAllPostsAsync(
@@ -39,10 +43,12 @@ internal sealed class ApiSubjectsBroker(HttpClient http) : ISubjectsBroker
         SubjectRoleType? role = null,
         int limit = SubjectRouteConstants.DefaultPostsLimit,
         string? cursor = null,
-        CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<CursorPage<SubjectPostModel>>(http, HttpMethod.Get,
+        CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<CursorPage<SubjectPostModel>>(http, HttpMethod.Get,
             Route($"{SubjectRouteConstants.Subjects}/{subjectId:D}/{SubjectRouteConstants.Posts}", (SubjectRouteConstants.YearParameter, year is { } value ? Number(value) : null), (SubjectRouteConstants.RoleParameter, Wire(role)),
                 (SubjectRouteConstants.LimitParameter, Number(limit)), (SubjectRouteConstants.CursorParameter, cursor)), null, cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(
@@ -50,11 +56,13 @@ internal sealed class ApiSubjectsBroker(HttpClient http) : ISubjectsBroker
         DateOnly to,
         string? domain = null,
         SubjectType? subjectType = null,
-        CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<IReadOnlyList<SubjectCalendarEntryModel>>(http, HttpMethod.Get,
+        CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<IReadOnlyList<SubjectCalendarEntryModel>>(http, HttpMethod.Get,
             Route($"{SubjectRouteConstants.Subjects}/{SubjectRouteConstants.Calendar}", (SubjectRouteConstants.FromParameter, Day(from)),
                 (SubjectRouteConstants.ToParameter, Day(to)), (SubjectRouteConstants.DomainParameter, domain), (SubjectRouteConstants.TypeParameter, Wire(subjectType))),
             null, cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(
@@ -62,11 +70,13 @@ internal sealed class ApiSubjectsBroker(HttpClient http) : ISubjectsBroker
         int limit = SubjectRouteConstants.DefaultEventsLimit,
         SubjectType? subjectType = null,
         string? domain = null,
-        CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<CursorPage<SubjectEvent>>(http, HttpMethod.Get,
+        CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<CursorPage<SubjectEvent>>(http, HttpMethod.Get,
             Route($"{SubjectRouteConstants.Subjects}/{SubjectRouteConstants.Events}", (SubjectRouteConstants.CursorParameter, cursor),
                 (SubjectRouteConstants.LimitParameter, Number(limit)), (SubjectRouteConstants.TypeParameter, Wire(subjectType)),
                 (SubjectRouteConstants.DomainParameter, domain)), null, cancellationToken);
+    }
 
     /// <summary>Builds a relative route with every given parameter, escaped; a null value is left out.</summary>
     internal static string Route(string path, params (string Name, string? Value)[] parameters)
@@ -76,10 +86,18 @@ internal sealed class ApiSubjectsBroker(HttpClient http) : ISubjectsBroker
         return pairs.Any() ? path + "?" + string.Join('&', pairs) : path;
     }
 
-    private static string? Wire<TEnum>(TEnum? value) where TEnum : struct, Enum =>
-        value is { } present ? JsonNamingPolicy.CamelCase.ConvertName(present.ToString()) : null;
+    private static string? Wire<TEnum>(TEnum? value) where TEnum : struct, Enum
+    {
+        return value is { } present ? JsonNamingPolicy.CamelCase.ConvertName(present.ToString()) : null;
+    }
 
-    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+    private static string Number(int value)
+    {
+        return value.ToString(CultureInfo.InvariantCulture);
+    }
 
-    private static string Day(DateOnly value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static string Day(DateOnly value)
+    {
+        return value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
 }

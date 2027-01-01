@@ -222,8 +222,10 @@ public sealed class LateFinderDeliveryTests
     }
 
     /// <summary>Returns the next read of a saved ad, taken after its price moved.</summary>
-    private static Capture Repriced(Capture capture) =>
-        capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1), ContentProjection = "600 USD ad" };
+    private static Capture Repriced(Capture capture)
+    {
+        return capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1), ContentProjection = "600 USD ad" };
+    }
 
     /// <summary>Saves a new post as an operator's import does: without a run.</summary>
     private static async Task<(Capture Capture, PostModel Post)> ImportAsync(PostHost host, string key = "ad")
@@ -262,16 +264,22 @@ public sealed class LateFinderDeliveryTests
     internal static Task AnswerAsync(
         PostHost host,
         PostModel post,
-        string answer) => AnswerAsync(host.Posts, post, answer);
+        string answer)
+    {
+        return AnswerAsync(host.Posts, post, answer);
+    }
 
     /// <summary>Stores the answer through a given post broker.</summary>
     internal static Task AnswerAsync(
         IPostBroker posts,
         PostModel post,
-        string answer) => ((ModulePostBroker)posts).WriteExtractionAsync(
-        new PostExtractionRecord(post.Id, PostTagsContent.Hash(post.Base), PostExtractionConstants.ListingUseCase, post.Revision, ExtractionStatus.Done, Error: null,
-            PromptVersion: 1, PromptHash: null, InferenceId: null, Model: "test", new ValidatedExtraction(JsonSerializer.SerializeToElement(new { answer }), "announcement", []),
-            Attempts: 1, RetryAtUtc: null, Claim: null, ReadAtUtc: null, CostMicroUsd: 5), CancellationToken.None);
+        string answer)
+    {
+        return ((ModulePostBroker)posts).WriteExtractionAsync(
+            new PostExtractionRecord(post.Id, PostTagsContent.Hash(post.Base), PostExtractionConstants.ListingUseCase, post.Revision, ExtractionStatus.Done, Error: null,
+                PromptVersion: 1, PromptHash: null, InferenceId: null, Model: "test", new ValidatedExtraction(JsonSerializer.SerializeToElement(new { answer }), "announcement", []),
+                Attempts: 1, RetryAtUtc: null, Claim: null, ReadAtUtc: null, CostMicroUsd: 5), CancellationToken.None);
+    }
 
     /// <summary>Declares a second pipeline of the source, which owns no link a run found, and follows it.</summary>
     private static async Task<(Guid Pipeline, Guid Subscription)> LatePipelineAsync(PostHost host, BackfillModeType backfill = BackfillModeType.None)
@@ -287,27 +295,40 @@ public sealed class LateFinderDeliveryTests
     private static async Task<Guid> SubscribeAsync(
         PostHost host,
         Guid pipeline,
-        BackfillModeType backfill = BackfillModeType.Live) => (
-        await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
-        {
-            TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill,
-            Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
-        })).ValueOrThrow().Id;
+        BackfillModeType backfill = BackfillModeType.Live)
+    {
+        return (
+            await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+            {
+                TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill,
+                Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
+            })).ValueOrThrow().Id;
+    }
 
     private static async Task<IEnumerable<DeliveryEventType>> TypesAsync(
         PostHost host,
         Guid subscription,
-        int atLeast) =>
-        (await host.PullUntilAsync(subscription, page => page.Data.Count >= atLeast)).Data.Select(item => item.Type);
+        int atLeast)
+    {
+        return (await host.PullUntilAsync(subscription, page => page.Data.Count >= atLeast)).Data
+            .Select(item => item.Type);
+    }
 
-    private static IEnumerable<(int Revision, string? Answer)> Answers(IEnumerable<DeliveryEvent> events) =>
-        events.Where(item => item.Type == DeliveryEventType.PostExtracted)
+    private static IEnumerable<(int Revision, string? Answer)> Answers(IEnumerable<DeliveryEvent> events)
+    {
+        return events.Where(item => item.Type == DeliveryEventType.PostExtracted)
             .Select(item => item.Data!.Value.GetProperty("base").GetProperty("extras").GetProperty(ListingAiExtras.Key))
             .Select(extras => (extras.GetProperty("revision").GetInt32(), extras.GetProperty("answer").GetProperty("answer").GetString()));
+    }
 
     private static PostEnvelope Envelope(
         string title,
         string text,
-        decimal price) =>
-        PostStoreTests.Envelope(title, text) with { Prices = [new PostPrice { Amount = price, Currency = "USD" }] };
+        decimal price)
+    {
+        return PostStoreTests.Envelope(title, text) with
+        {
+            Prices = [new PostPrice { Amount = price, Currency = "USD" }]
+        };
+    }
 }

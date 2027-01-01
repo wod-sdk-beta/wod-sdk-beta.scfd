@@ -10,8 +10,11 @@ internal static class CatalogGate
 
     /// <summary>Returns the same condition over another source alias.</summary>
     /// <param name="alias">The alias of <c>scfd.content_source_settings</c> in the query.</param>
-    internal static string Off(string alias) =>
-        $"EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key={alias}.catalog_key AND NOT cg.is_turned_on)";
+    internal static string Off(string alias)
+    {
+        return
+            $"EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key={alias}.catalog_key AND NOT cg.is_turned_on)";
+    }
 
     /// <summary>The condition, over <c>@post</c>, that the post has links and all are of off sources.</summary>
     internal const string PostOff = """

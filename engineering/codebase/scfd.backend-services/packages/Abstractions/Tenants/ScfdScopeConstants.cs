@@ -50,5 +50,8 @@ public static class ScfdScopeConstants
 
     /// <summary>Returns a registry scope's Identity name: <c>events:read</c> is <c>harvest.events-read</c>.</summary>
     /// <param name="scope">A registry scope from <see cref="All"/>.</param>
-    public static string ToIdentityScope(string scope) => IdentityResource + "." + scope.Replace(':', '-');
+    public static string ToIdentityScope(string scope)
+    {
+        return IdentityResource + "." + scope.Replace(':', '-');
+    }
 }

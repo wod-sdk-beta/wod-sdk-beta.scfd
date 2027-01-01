@@ -13,9 +13,15 @@ internal sealed class EligibleContentSources
 
     /// <summary>Checks whether this host may collect from a source.</summary>
     /// <param name="contentSourceId">The source's id.</param>
-    public bool Contains(Guid contentSourceId) => _ids.Contains(contentSourceId);
+    public bool Contains(Guid contentSourceId)
+    {
+        return _ids.Contains(contentSourceId);
+    }
 
     /// <summary>Replaces the eligible sources after a sync has committed.</summary>
     /// <param name="contentSourceIds">The ids of every source the sync accepted.</param>
-    public void Publish(IEnumerable<Guid> contentSourceIds) => _ids = contentSourceIds.ToFrozenSet();
+    public void Publish(IEnumerable<Guid> contentSourceIds)
+    {
+        _ids = contentSourceIds.ToFrozenSet();
+    }
 }

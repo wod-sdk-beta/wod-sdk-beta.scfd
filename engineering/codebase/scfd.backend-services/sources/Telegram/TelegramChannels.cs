@@ -9,17 +9,26 @@ public static partial class TelegramChannels
 {
     /// <summary>Returns the public preview page of a channel's newest messages.</summary>
     /// <param name="username">The channel's lowercase public username.</param>
-    public static string PreviewUrl(string username) => $"https://{TelegramConstants.Host}/s/{username}";
+    public static string PreviewUrl(string username)
+    {
+        return $"https://{TelegramConstants.Host}/s/{username}";
+    }
 
     /// <summary>Returns the preview page of the messages older than a message id.</summary>
     /// <param name="username">The channel's lowercase public username.</param>
     /// <param name="before">The smallest message id the previous page showed.</param>
-    public static string PreviewUrl(string username, long before) => $"{PreviewUrl(username)}?before={before}";
+    public static string PreviewUrl(string username, long before)
+    {
+        return $"{PreviewUrl(username)}?before={before}";
+    }
 
     /// <summary>Returns the public permalink of one message, the credit link every item carries.</summary>
     /// <param name="username">The channel's lowercase public username.</param>
     /// <param name="id">The message id.</param>
-    public static string Permalink(string username, long id) => $"https://{TelegramConstants.Host}/{username}/{id}";
+    public static string Permalink(string username, long id)
+    {
+        return $"https://{TelegramConstants.Host}/{username}/{id}";
+    }
 
     /// <summary>Reads the username out of a Telegram source's address, or out of its preview form.</summary>
     /// <param name="url">The source's address.</param>

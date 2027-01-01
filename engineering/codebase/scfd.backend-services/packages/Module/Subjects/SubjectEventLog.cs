@@ -25,8 +25,10 @@ internal sealed record SubjectSnapshot(
 internal static class SubjectEventLog
 {
     /// <summary>Takes the state the feed compares a change against.</summary>
-    internal static SubjectSnapshot Take(SubjectEntity subject, IEnumerable<OccurrenceEntity> rows) =>
-        new(subject.Status, subject.Cadence, Price(subject), rows.ToDictionary(row => row.Id, Model));
+    internal static SubjectSnapshot Take(SubjectEntity subject, IEnumerable<OccurrenceEntity> rows)
+    {
+        return new(subject.Status, subject.Cadence, Price(subject), rows.ToDictionary(row => row.Id, Model));
+    }
 
     /// <summary>Lists the events a change made, in the order a consumer applies them.</summary>
     /// <param name="before">The state before the change; null for a subject the change created.</param>
@@ -95,15 +97,19 @@ internal static class SubjectEventLog
     internal static SubjectEventEntity Merged(
         SubjectEntity from,
         Guid into,
-        DateTimeOffset at) =>
-        Event(SubjectEventType.SubjectMerged, from, null, at, related: into);
+        DateTimeOffset at)
+    {
+        return Event(SubjectEventType.SubjectMerged, from, null, at, related: into);
+    }
 
     /// <summary>Builds the event of a subject an operator keeps apart from another.</summary>
     internal static SubjectEventEntity Split(
         SubjectEntity subject,
         Guid other,
-        DateTimeOffset at) =>
-        Event(SubjectEventType.SubjectSplit, subject, null, at, related: other);
+        DateTimeOffset at)
+    {
+        return Event(SubjectEventType.SubjectSplit, subject, null, at, related: other);
+    }
 
     /// <summary>Appends events inside the changing transaction.</summary>
     internal static async Task AppendAsync(
@@ -122,11 +128,14 @@ internal static class SubjectEventLog
     }
 
     /// <summary>Returns an occurrence as the contract shows it.</summary>
-    internal static OccurrenceModel Model(OccurrenceEntity row) => new()
+    internal static OccurrenceModel Model(OccurrenceEntity row)
     {
-        Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, PrecisionLevel = SubjectJson.Read<DatePrecisionLevel>(row.Precision), CertaintyType = SubjectJson.Read<DateCertaintyType>(row.Certainty),
-        IsPredicted = row.IsPredicted, Status = row.Status, Place = Place(row.Place),
-    };
+        return new()
+        {
+            Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, PrecisionLevel = SubjectJson.Read<DatePrecisionLevel>(row.Precision), CertaintyType = SubjectJson.Read<DateCertaintyType>(row.Certainty),
+            IsPredicted = row.IsPredicted, Status = row.Status, Place = Place(row.Place),
+        };
+    }
 
     /// <summary>Returns a stored place as the contract shows it; null when it names nothing.</summary>
     internal static OccurrencePlaceModel? Place(JsonObject? place)
@@ -155,10 +164,14 @@ internal static class SubjectEventLog
         return changes;
     }
 
-    private static JsonObject Price(SubjectEntity subject) => new()
+    private static JsonObject Price(SubjectEntity subject)
     {
-        ["priceSpread"] = subject.Facts["priceSpread"]?.DeepClone(), ["prices"] = subject.Facts["prices"]?.DeepClone(),
-    };
+        return new()
+        {
+            ["priceSpread"] = subject.Facts["priceSpread"]?.DeepClone(),
+            ["prices"] = subject.Facts["prices"]?.DeepClone(),
+        };
+    }
 
     private static SubjectEventEntity Event(
         SubjectEventType type,

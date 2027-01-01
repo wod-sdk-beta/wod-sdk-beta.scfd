@@ -216,15 +216,20 @@ public sealed class ContentPackageSyncLoggingTests
         logged.Properties["Failures"].Should().Be(failures);
     }
 
-    private static ContentPackageDeclaration Coded(string categorySetKey) => PackageSamples.Package(
-        [PackageSamples.Publisher("coded", "Coded")],
-        [PackageSamples.Source("coded_site", "coded")],
-        [ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new("coded_site"), categorySetKey)]);
+    private static ContentPackageDeclaration Coded(string categorySetKey)
+    {
+        return PackageSamples.Package(
+            [PackageSamples.Publisher("coded", "Coded")],
+            [PackageSamples.Source("coded_site", "coded")],
+            [ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new("coded_site"), categorySetKey)]);
+    }
 
     /// <summary>Throws after every write, as a broken hook does.</summary>
     private sealed class ThrowingHook : IContentPackageSyncHook
     {
-        public Task<Result> OnAppliedAsync(ContentPackageSyncSummary summary, CancellationToken cancellationToken = default) =>
+        public Task<Result> OnAppliedAsync(ContentPackageSyncSummary summary, CancellationToken cancellationToken = default)
+        {
             throw new InvalidOperationException("planted-marker-7f3a");
+        }
     }
 }

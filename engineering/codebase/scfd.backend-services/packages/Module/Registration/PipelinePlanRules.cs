@@ -68,8 +68,10 @@ internal static partial class PipelinePlanRules
         ];
     }
 
-    private static IEnumerable<PipelinePlanDeclaration> Distinct(IReadOnlyList<PipelinePlanDeclaration> plans) =>
-        plans.Distinct<PipelinePlanDeclaration>(ReferenceEqualityComparer.Instance);
+    private static IEnumerable<PipelinePlanDeclaration> Distinct(IReadOnlyList<PipelinePlanDeclaration> plans)
+    {
+        return plans.Distinct<PipelinePlanDeclaration>(ReferenceEqualityComparer.Instance);
+    }
 
     private static IEnumerable<FieldError> PlanErrors(
         PipelinePlanDeclaration plan,
@@ -136,30 +138,48 @@ internal static partial class PipelinePlanRules
     }
 
     /// <summary>Builds the schedule an operation asks for, as if an operator had turned it on.</summary>
-    private static ScheduleDeclaration ToSchedule(PipelineOperationSpec operation) => new()
+    private static ScheduleDeclaration ToSchedule(PipelineOperationSpec operation)
     {
-        Type = operation.Type, ModeType = operation.ModeType, Every = operation.Every, Cron = operation.Cron, TimeZone = operation.TimeZone,
-    };
+        return new()
+        {
+            Type = operation.Type, ModeType = operation.ModeType, Every = operation.Every, Cron = operation.Cron, TimeZone = operation.TimeZone,
+        };
+    }
 
-    private static bool IsOnHost(string url, Uri sourceUrl) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0
-        && string.Equals(uri.IdnHost, sourceUrl.IdnHost, StringComparison.OrdinalIgnoreCase);
+    private static bool IsOnHost(string url, Uri sourceUrl)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0
+            && string.Equals(uri.IdnHost, sourceUrl.IdnHost, StringComparison.OrdinalIgnoreCase);
+    }
 
-    private static PipelineScope ScopeOf(PipelineTargetSpec target) => new() { Url = target.Url };
+    private static PipelineScope ScopeOf(PipelineTargetSpec target)
+    {
+        return new() { Url = target.Url };
+    }
 
-    private static string? ScopeKey(PipelineTargetSpec target) => PipelineScopes.KeyOf(ScopeOf(target));
+    private static string? ScopeKey(PipelineTargetSpec target)
+    {
+        return PipelineScopes.KeyOf(ScopeOf(target));
+    }
 
-    private static IEnumerable<IGrouping<TKey, TItem>> Repeated<TItem, TKey>(IEnumerable<TItem> items, Func<TItem, TKey> keyOf) =>
-        items.GroupBy(keyOf).Where(group => group.Count() > 1);
+    private static IEnumerable<IGrouping<TKey, TItem>> Repeated<TItem, TKey>(IEnumerable<TItem> items, Func<TItem, TKey> keyOf)
+    {
+        return items.GroupBy(keyOf).Where(group => group.Count() > 1);
+    }
 
-    private static string Keys(IEnumerable<PipelineTargetSpec> targets) => string.Join(", ", targets.Select(target => target.Key));
+    private static string Keys(IEnumerable<PipelineTargetSpec> targets)
+    {
+        return string.Join(", ", targets.Select(target => target.Key));
+    }
 
     private static FieldError Error(
         string code,
         string property,
-        string message) =>
-        new() { Property = property, Code = code, Message = message };
+        string message)
+    {
+        return new() { Property = property, Code = code, Message = message };
+    }
 
     [GeneratedRegex(KeyConstants.SnakeCasePattern, RegexOptions.CultureInvariant)]
     private static partial Regex TargetKeyRegex();

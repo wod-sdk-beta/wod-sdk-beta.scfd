@@ -102,5 +102,8 @@ public static class MarketplaceProfiles
     /// <summary>Finds a profile by its key, or null.</summary>
     /// <param name="key">The profile's key.</param>
     /// <returns>The profile, or null when none has that key.</returns>
-    public static MarketplaceProfile? Find(string key) => All.FirstOrDefault(profile => profile.Key == key);
+    public static MarketplaceProfile? Find(string key)
+    {
+        return All.FirstOrDefault(profile => profile.Key == key);
+    }
 }

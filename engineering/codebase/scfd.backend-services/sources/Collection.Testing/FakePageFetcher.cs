@@ -109,20 +109,26 @@ public sealed class FakePageFetcher(IUtcClock clock) : IPageFetcher
     private FetchResponse Refusal(
         Uri url,
         FetchOutcomeType outcome,
-        TimeSpan? retryAfter) => new()
+        TimeSpan? retryAfter)
     {
-        OutcomeType = outcome, RetryAfter = retryAfter, Message = $"The fake answered {outcome}.",
-        Document = outcome == FetchOutcomeType.Gone ? Document(url, 404, string.Empty, "text/html") : null,
-        ResourceUsage = new FetchResourceUsage { Requests = 1 },
-    };
+        return new()
+        {
+            OutcomeType = outcome, RetryAfter = retryAfter, Message = $"The fake answered {outcome}.",
+            Document = outcome == FetchOutcomeType.Gone ? Document(url, 404, string.Empty, "text/html") : null,
+            ResourceUsage = new FetchResourceUsage { Requests = 1 },
+        };
+    }
 
     private FetchedDocument Document(
         Uri url,
         int status,
         string body,
-        string contentType) => new()
+        string contentType)
     {
-        RequestUrl = url, FinalUrl = url, StatusCode = status, ContentType = contentType, Charset = "utf-8",
-        Body = Encoding.UTF8.GetBytes(body), FetchedAtUtc = clock.UtcNow,
-    };
+        return new()
+        {
+            RequestUrl = url, FinalUrl = url, StatusCode = status, ContentType = contentType, Charset = "utf-8",
+            Body = Encoding.UTF8.GetBytes(body), FetchedAtUtc = clock.UtcNow,
+        };
+    }
 }

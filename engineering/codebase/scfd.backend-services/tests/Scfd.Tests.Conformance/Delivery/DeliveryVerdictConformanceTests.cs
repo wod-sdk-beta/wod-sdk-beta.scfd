@@ -24,11 +24,19 @@ public sealed class ModuleDeliveryVerdictConformanceTests(PostModuleFixture fixt
     protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => _scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
+
     protected override Task<Guid> AddRunAsync(
         Guid contentSourceId,
         Guid pipelineId,
-        WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
-    public void Dispose() => _scope.Dispose();
+        WorkType type)
+    {
+        return PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
+    }
+
+    public void Dispose()
+    {
+        _scope.Dispose();
+    }
 }
 
 /// <summary>Runs the same rules through the HTTP client and operator-authorized service routes.</summary>
@@ -40,10 +48,15 @@ public sealed class ClientDeliveryVerdictConformanceTests(PostClientFixture fixt
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
+
     protected override Task<Guid> AddRunAsync(
         Guid contentSourceId,
         Guid pipelineId,
-        WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
+        WorkType type)
+    {
+        return PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
+    }
+
     protected override async Task<IDeliveryBroker> SubscriberAsync(Guid tenantId)
     {
         var issued = await Registry.IssueApiKeyAsync(tenantId, new ApiKeyIssue { Name = "reader", Scopes = [ScfdScopeConstants.EventsRead] });
@@ -51,7 +64,11 @@ public sealed class ClientDeliveryVerdictConformanceTests(PostClientFixture fixt
 
         return _subscriber.GetRequiredService<IDeliveryBroker>();
     }
-    public void Dispose() => _subscriber?.Dispose();
+
+    public void Dispose()
+    {
+        _subscriber?.Dispose();
+    }
 }
 
 /// <summary>Runs the same rules over the test kit's in-memory consumer fakes.</summary>

@@ -98,12 +98,19 @@ public sealed class LongTargetTests
         return string.Concat(Enumerable.Range(0, length).Select(_ => "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[random.Next(62)]));
     }
 
-    private static string Listing(params string[] urls) => "<urlset>" + string.Concat(urls.Select(url => $"<url><loc>{url}</loc></url>")) + "</urlset>";
+    private static string Listing(params string[] urls)
+    {
+        return "<urlset>" + string.Concat(urls.Select(url => $"<url><loc>{url}</loc></url>")) + "</urlset>";
+    }
 
-    private static string Event(string key) => $$"""
-        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"{{key}}",
-        "name":"The fixture","description":"An event with music.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
-        """;
+    private static string Event(string key)
+    {
+        return
+            $$"""
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"{{key}}",
+            "name":"The fixture","description":"An event with music.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
+            """;
+    }
 
     private static async Task<RunModel> RunAsync(
         EngineHost host,

@@ -119,17 +119,27 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
             int batch,
             int? gapMs = null,
             int? parallel = null,
-            string? walk = null) => new
+            string? walk = null)
         {
-            type = kind, modeType = "manual", timeZone = "Asia/Tashkent", stage = new { batchSize = batch, gapMs, parallel, walkType = walk },
-        };
-        async Task<JsonElement> OptionsAsync(string kind) =>
-            (await DataAsync(await tenant.GetAsync($"/api/pipelines/{lane.PipelineId}/stages")))
+            return new
+            {
+                type = kind, modeType = "manual", timeZone = "Asia/Tashkent", stage = new { batchSize = batch, gapMs, parallel, walkType = walk },
+            };
+        }
+
+        async Task<JsonElement> OptionsAsync(string kind)
+        {
+            return (await DataAsync(await tenant.GetAsync($"/api/pipelines/{lane.PipelineId}/stages")))
                 .EnumerateArray().Single(item => item.GetProperty("type").GetString() == kind).GetProperty("options");
-        Task<HttpResponseMessage> Edit(HttpClient client, params object[] schedules) => client.PutAsJsonAsync($"/api/pipelines/{lane.PipelineId}", new
+        }
+
+        Task<HttpResponseMessage> Edit(HttpClient client, params object[] schedules)
         {
-            name = "Tuned section", scope = new { }, schedules,
-        });
+            return client.PutAsJsonAsync($"/api/pipelines/{lane.PipelineId}", new
+            {
+                name = "Tuned section", scope = new { }, schedules,
+            });
+        }
 
         string stages = $"/api/pipelines/{lane.PipelineId}/stages";
 
@@ -140,7 +150,10 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         await ExpectAsync(Edit(tenant, Stage("postFollowUpCapture", 5, parallel: 4)), HttpStatusCode.Forbidden);
         await ExpectAsync(Edit(tenant, Stage("postFollowUpCapture", 5, gapMs: 250, parallel: 4)), HttpStatusCode.Forbidden);
 
-        static bool Has(JsonElement options, string name) => options.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null;
+        static bool Has(JsonElement options, string name)
+        {
+            return options.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null;
+        }
 
         Has(await OptionsAsync("postFollowUpCapture"), "gapMs").Should().BeFalse();
         Has(await OptionsAsync("postFollowUpCapture"), "parallel").Should().BeFalse();
@@ -372,12 +385,20 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var own = await LaneAsync(operatorClient);
         var other = await LaneAsync(operatorClient);
         using var client = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, "events:read"));
-        async Task<string> SubscribeAsync(Lane lane, string catalog) => (await DataAsync(await PostAsync(operatorClient, "/api/subscriptions", new
+
+        async Task<string> SubscribeAsync(Lane lane, string catalog)
         {
-            tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfillModeType = "none", context = new { catalog },
-        }))).GetProperty("id").GetString()!;
-        async Task<string?[]> GetAllAsync(string query) =>
-            [.. (await DataAsync(await client.GetAsync("/api/subscriptions" + query))).EnumerateArray().Select(row => row.GetProperty("id").GetString())];
+            return (await DataAsync(await PostAsync(operatorClient, "/api/subscriptions", new
+            {
+                tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfillModeType = "none", context = new { catalog },
+            }))).GetProperty("id").GetString()!;
+        }
+
+        async Task<string?[]> GetAllAsync(string query)
+        {
+            return [.. (await DataAsync(await client.GetAsync("/api/subscriptions" + query))).EnumerateArray().Select(row => row.GetProperty("id").GetString())];
+        }
+
         var fashion = await SubscribeAsync(own, "fashion");
         var music = await SubscribeAsync(own, "music");
         await SubscribeAsync(other, "fashion");
@@ -492,21 +513,24 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var lane = await LaneAsync(client);
         var url = "https://" + lane.Host + "/listing";
 
-        object Request(string period) => new
+        object Request(string period)
         {
-            contentSourceId = lane.ContentSourceId,
-            capture = new
+            return new
             {
-                externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = ScfdApiFixture.StartsAt,
-                body = Convert.ToBase64String("flat"u8), contentProjection = "flat", contentType = "text/plain",
-            },
-            envelope = new
-            {
-                schema = "wod.post.v1", type = "event", title = "Flat", text = "Flat",
-                extraction = new { normVersion = "norm@1", rulesVersion = "rules@1", tiersRun = new[] { "deterministic", "rules" } },
-                extras = new { listing = new { offers = new[] { new { periodType = period } } } },
-            },
-        };
+                contentSourceId = lane.ContentSourceId,
+                capture = new
+                {
+                    externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = ScfdApiFixture.StartsAt,
+                    body = Convert.ToBase64String("flat"u8), contentProjection = "flat", contentType = "text/plain",
+                },
+                envelope = new
+                {
+                    schema = "wod.post.v1", type = "event", title = "Flat", text = "Flat",
+                    extraction = new { normVersion = "norm@1", rulesVersion = "rules@1", tiersRun = new[] { "deterministic", "rules" } },
+                    extras = new { listing = new { offers = new[] { new { periodType = period } } } },
+                },
+            };
+        }
 
         await ExpectAsync(PostAsync(client, "/api/posts/captures", Request("month,year")), HttpStatusCode.BadRequest);
 
@@ -522,14 +546,19 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         (await count.ExecuteScalarAsync()).Should().Be(1L);
     }
 
-    private static object Subscription(Lane lane) => new
-    { tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfillModeType = "none" };
+    private static object Subscription(Lane lane)
+    {
+        return new
+        { tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfillModeType = "none" };
+    }
 
     private static async Task<HttpResponseMessage> PostAsync(
         HttpClient client,
         string path,
-        object body) =>
-        await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+        object body)
+    {
+        return await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+    }
 
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
     {
@@ -538,7 +567,11 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
-    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    private static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
+
     private sealed record Lane(
         string TenantId,
         string ContentSourceId,

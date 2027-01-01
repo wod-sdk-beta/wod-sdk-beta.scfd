@@ -463,7 +463,11 @@ public sealed class InstagramPipelineTests
         public IReadOnlyList<FakeLogRecord> LogRecords => logs.Collector.GetSnapshot();
         public Guid PipelineId => pipelineId;
         public Guid SubscriptionId => subscriptionId;
-        public AsyncServiceScope OpenWorker() => provider.CreateAsyncScope();
+
+        public AsyncServiceScope OpenWorker()
+        {
+            return provider.CreateAsyncScope();
+        }
 
         public static async Task<Fixture> CreateAsync()
         {
@@ -517,7 +521,9 @@ public sealed class InstagramPipelineTests
         }
 
         public async Task<RunModel> CaptureAsync()
-            => await DrainAsync(await QueueAsync());
+        {
+            return await DrainAsync(await QueueAsync());
+        }
 
         public async Task UpdateLimitsAsync(PipelineLimits limits)
         {
@@ -565,8 +571,10 @@ public sealed class InstagramPipelineTests
             return (await Services.GetRequiredService<IRunBroker>().GetAsync(run)).ValueOrThrow();
         }
 
-        public async Task<IReadOnlyList<PostModel>> PostsAsync() =>
-            (await Services.GetRequiredService<IPostBroker>().GetAllPostsAsync()).ValueOrThrow();
+        public async Task<IReadOnlyList<PostModel>> PostsAsync()
+        {
+            return (await Services.GetRequiredService<IPostBroker>().GetAllPostsAsync()).ValueOrThrow();
+        }
 
         public async Task AssertSanitizedAsync()
         {

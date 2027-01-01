@@ -15,21 +15,26 @@ internal static class ListingAiExtras
 
     /// <summary>Builds the extras value of a done answer.</summary>
     /// <param name="record">The stored answer, which must be done and carry its answer.</param>
-    internal static JsonElement Build(PostExtractionRecord record) => JsonSerializer.SerializeToElement(new Dictionary<string, object?>
+    internal static JsonElement Build(PostExtractionRecord record)
     {
-        ["schema"] = Schema,
-        ["promptVersion"] = record.PromptVersion,
-        ["model"] = record.Model,
-        ["costMicroUsd"] = record.CostMicroUsd,
-        ["revision"] = record.Revision,
-        ["answer"] = record.Answer!.Answer,
-        ["flags"] = record.Answer.Flags,
-    }, JsonOptionsConstants.Default);
+        return JsonSerializer.SerializeToElement(new Dictionary<string, object?>
+        {
+            ["schema"] = Schema,
+            ["promptVersion"] = record.PromptVersion,
+            ["model"] = record.Model,
+            ["costMicroUsd"] = record.CostMicroUsd,
+            ["revision"] = record.Revision,
+            ["answer"] = record.Answer!.Answer,
+            ["flags"] = record.Answer.Flags,
+        }, JsonOptionsConstants.Default);
+    }
 
     /// <summary>Names an answer's events within a post revision: <c>:ai{promptVersion}:{model}</c>.</summary>
     /// <remarks>An answer read at another revision adds <c>:r{revision}</c>, so it never stands for a newer one.</remarks>
     /// <param name="record">The stored answer.</param>
     /// <param name="postRevision">The revision the events are of.</param>
-    internal static string ItemSuffix(PostExtractionRecord record, int postRevision) =>
-        $":ai{record.PromptVersion}:{record.Model}" + (record.Revision == postRevision ? string.Empty : $":r{record.Revision}");
+    internal static string ItemSuffix(PostExtractionRecord record, int postRevision)
+    {
+        return $":ai{record.PromptVersion}:{record.Model}" + (record.Revision == postRevision ? string.Empty : $":r{record.Revision}");
+    }
 }

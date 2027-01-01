@@ -142,19 +142,25 @@ public sealed class SubjectEventLogTests
         SubjectEventLog.Model(row).Place.Should().BeNull();
     }
 
-    private static SubjectEntity Subject(string type = "event") => new()
+    private static SubjectEntity Subject(string type = "event")
     {
-        Id = Guid.NewGuid(), SubjectType = type, Name = "Tashkent Fashion Week", NameKey = "fashion tashkent week",
-        PrimaryDomain = "style-fashion", FirstSeenAt = At, LastSeenAt = At,
-    };
+        return new()
+        {
+            Id = Guid.NewGuid(), SubjectType = type, Name = "Tashkent Fashion Week", NameKey = "fashion tashkent week",
+            PrimaryDomain = "style-fashion", FirstSeenAt = At, LastSeenAt = At,
+        };
+    }
 
     private static OccurrenceEntity Row(
         SubjectEntity subject,
         DateOnly starts,
-        bool predicted = false) => new()
+        bool predicted = false)
     {
-        Id = Guid.NewGuid(), SubjectId = subject.Id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts,
-        Ends = starts.AddDays(5), Precision = "day", Certainty = predicted ? "estimated" : "stated", IsPredicted = predicted, Status = OccurrenceStatus.Scheduled,
-        Place = new JsonObject { ["venue"] = "Uzexpocentre", ["city"] = "Tashkent", ["country"] = "Uzbekistan" },
-    };
+        return new()
+        {
+            Id = Guid.NewGuid(), SubjectId = subject.Id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts,
+            Ends = starts.AddDays(5), Precision = "day", Certainty = predicted ? "estimated" : "stated", IsPredicted = predicted, Status = OccurrenceStatus.Scheduled,
+            Place = new JsonObject { ["venue"] = "Uzexpocentre", ["city"] = "Tashkent", ["country"] = "Uzbekistan" },
+        };
+    }
 }

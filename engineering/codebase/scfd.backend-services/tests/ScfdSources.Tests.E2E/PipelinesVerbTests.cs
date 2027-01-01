@@ -1317,7 +1317,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("0m")]
     [InlineData("1x")]
     [InlineData("99999999999h")]
-    public void TryParseDuration_ShouldReturnFalse_WhenTheTextIsNotADuration(string text) => PipelinesRequest.TryParseDuration(text, out _).Should().BeFalse();
+    public void TryParseDuration_ShouldReturnFalse_WhenTheTextIsNotADuration(string text)
+    {
+        PipelinesRequest.TryParseDuration(text, out _).Should().BeFalse();
+    }
 
     [Theory]
     [InlineData("")]
@@ -1479,12 +1482,16 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [Fact]
     public async Task Pace_ShouldNameEveryMatchInIdOrder_WhenTheNameMatchesSeveralSources()
     {
-        static ContentSourceModel Source(string id) => new()
+        static ContentSourceModel Source(string id)
         {
-            Id = Guid.Parse(id), Key = "twice", Url = new Uri("https://twice.example/"), Name = "Twice", ContentPublisherId = default,
-            PlatformInstanceType = default, ReadMethod = default, CapabilityPolicy = default!, RetentionClass = default!, RobotsPolicyType = default,
-            Status = default, StateSinceUtc = default, CreatedAtUtc = default,
-        };
+            return new()
+            {
+                Id = Guid.Parse(id), Key = "twice", Url = new Uri("https://twice.example/"), Name = "Twice", ContentPublisherId = default,
+                PlatformInstanceType = default, ReadMethod = default, CapabilityPolicy = default!, RetentionClass = default!, RobotsPolicyType = default,
+                Status = default, StateSinceUtc = default, CreatedAtUtc = default,
+            };
+        }
+
         IReadOnlyList<ContentSourceModel> sources = [Source("00000000-0000-0000-0000-000000000002"), Source("00000000-0000-0000-0000-000000000001")];
         var registry = BrokerStub.Of<IRegistrationBroker>(_ => Task.FromResult(Result<IReadOnlyList<ContentSourceModel>>.Ok(sources)));
         await using var services = Stubbed(registry, BrokerStub.Of<IRunBroker>(method => throw new NotSupportedException(method)));
@@ -1680,7 +1687,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         output.ToString().Should().BeEmpty();
     }
 
-    private static string Lines(params string[] lines) => string.Concat(lines.Select(line => line + Environment.NewLine));
+    private static string Lines(params string[] lines)
+    {
+        return string.Concat(lines.Select(line => line + Environment.NewLine));
+    }
 
     /// <summary>Gives the verb stubbed brokers; the two engine types it only looks up stay empty shells.</summary>
     private static ServiceProvider Stubbed(
@@ -1837,6 +1847,8 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         return host;
     }
 
-    private static Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, params string[] arguments) =>
-        VerbOutput.CaptureAsync((output, error) => PipelinesVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
+    private static Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, params string[] arguments)
+    {
+        return VerbOutput.CaptureAsync((output, error) => PipelinesVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
+    }
 }

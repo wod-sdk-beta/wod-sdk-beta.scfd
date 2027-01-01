@@ -111,9 +111,11 @@ internal static class PostgresSelectorRepository
     internal static async Task<IReadOnlyDictionary<Guid, Guid>> ReadContentPublishersAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
-        CancellationToken ct) =>
-        (await connection.ReadAllAsync(transaction, "SELECT s.content_source_id,c.content_publisher_id FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id",
+        CancellationToken ct)
+    {
+        return (await connection.ReadAllAsync(transaction, "SELECT s.content_source_id,c.content_publisher_id FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id",
             reader => (ContentSourceId: reader.GetGuid(0), ContentPublisherId: reader.GetGuid(1)), ct)).ToDictionary(row => row.ContentSourceId, row => row.ContentPublisherId);
+    }
 
     /// <summary>Reads which of the links each pipeline the selectors name found; asks nothing when none is named.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, SelectorSection>> ReadSectionsAsync(
@@ -132,26 +134,36 @@ internal static class PostgresSelectorRepository
     }
 
     /// <summary>Returns the pipelines a selector's section refs name.</summary>
-    internal static IEnumerable<Guid> ToPipelineIds(SubscriptionSelector selector) =>
-        ToPipelineIds(ToContentSourceRefs(selector));
+    internal static IEnumerable<Guid> ToPipelineIds(SubscriptionSelector selector)
+    {
+        return ToPipelineIds(ToContentSourceRefs(selector));
+    }
 
     /// <summary>Returns the pipelines a list of source refs names.</summary>
-    internal static IEnumerable<Guid> ToPipelineIds(IEnumerable<SelectorContentSourceRef> refs) =>
-        refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value);
+    internal static IEnumerable<Guid> ToPipelineIds(IEnumerable<SelectorContentSourceRef> refs)
+    {
+        return refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value);
+    }
 
     /// <summary>Returns what a selector judges of a revision: its envelope and links with publishers.</summary>
     internal static SelectorPostFacts ToSelectorFacts(
         PostModel post,
-        IReadOnlyDictionary<Guid, Guid> publishers) => new()
+        IReadOnlyDictionary<Guid, Guid> publishers)
     {
-        Envelope = post.Base,
-        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.ContentSourceId, publishers.GetValueOrDefault(link.ContentSourceId), link.Url))],
-        PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
-    };
+        return new()
+        {
+            Envelope = post.Base,
+            Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.ContentSourceId, publishers.GetValueOrDefault(link.ContentSourceId), link.Url))],
+            PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
+        };
+    }
 
     /// <summary>Returns the json an event stores in <c>matched</c>: version, verdict, clauses and context.</summary>
-    internal static string ToMatchedJson(int version, SelectorEvaluation evaluation) =>
-        StoreJson.Write(new StoredMatch(version, evaluation.VerdictType, evaluation.Clauses, evaluation.Context));
+    internal static string ToMatchedJson(int version, SelectorEvaluation evaluation)
+    {
+        return StoreJson.Write(
+            new StoredMatch(version, evaluation.VerdictType, evaluation.Clauses, evaluation.Context));
+    }
 
     /// <summary>Returns the error of the first key or ref of a normalized selector that is not stored, or null.</summary>
     internal static async Task<AppError?> ValidateReferencesAsync(
@@ -206,20 +218,27 @@ internal static class PostgresSelectorRepository
     }
 
     /// <summary>Reads a stored selector.</summary>
-    internal static SubscriptionSelector ReadSelector(NpgsqlDataReader reader, int ordinal) => StoreJson.Read(reader, ordinal, new SubscriptionSelector());
+    internal static SubscriptionSelector ReadSelector(NpgsqlDataReader reader, int ordinal)
+    {
+        return StoreJson.Read(reader, ordinal, new SubscriptionSelector());
+    }
 
-    private static IEnumerable<SelectorContentSourceRef> ToContentSourceRefs(SubscriptionSelector selector) =>
-        (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
+    private static IEnumerable<SelectorContentSourceRef> ToContentSourceRefs(SubscriptionSelector selector)
+    {
+        return (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
+    }
 
     /// <summary>Counts the posts a diff window holds: live or not, merged and purged ones aside.</summary>
     internal static async Task<long> CountWindowPostsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         DateTimeOffset since,
-        CancellationToken ct) =>
-        (long)(await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return (long)(await connection.ScalarAsync(transaction, """
             SELECT count(*) FROM scfd.posts WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since
             """, ct, ("since", since)))!;
+    }
 
     /// <summary>Reads each post of a diff window with its envelope and field provenance as JSON bytes, by id.</summary>
     internal static async Task<List<(Guid PostId, byte[] Base, byte[] FieldProvenance)>> ReadWindowRowsAsync(

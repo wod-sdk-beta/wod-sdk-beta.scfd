@@ -122,7 +122,10 @@ public sealed class EventDeadlineTests
         return (await new RulesPostExtractor(ListingFieldMaps.None, Mappers).ExtractAsync(capture, new())).Data();
     }
 
-    private static JsonElement Deadline(PostEnvelope post) => post.Extras["event"].GetProperty("deadlines").EnumerateArray().Single();
+    private static JsonElement Deadline(PostEnvelope post)
+    {
+        return post.Extras["event"].GetProperty("deadlines").EnumerateArray().Single();
+    }
 
     /// <summary>Reads one deadline's fields in wire order: kind, value, precisionLevel, raw, status.</summary>
     private static string?[] Fields(JsonElement deadline)

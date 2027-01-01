@@ -8,5 +8,8 @@ public static class ContentSourceImportConstants
 
     /// <summary>Checks whether a source is an import-only site's source.</summary>
     /// <param name="source">The stored source.</param>
-    public static bool IsImport(ContentSourceModel source) => source.Url.AbsolutePath == Path;
+    public static bool IsImport(ContentSourceModel source)
+    {
+        return source.Url.AbsolutePath == Path;
+    }
 }

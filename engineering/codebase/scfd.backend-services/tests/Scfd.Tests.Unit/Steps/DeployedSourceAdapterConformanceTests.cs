@@ -35,23 +35,26 @@ public abstract class DeployedSourceAdapterConformanceTests(DeployedHost host) :
     /// <summary>Gets a registered web source at an address, read by a method.</summary>
     /// <param name="url">The source's address.</param>
     /// <param name="readMethod">How the source is read.</param>
-    protected static ContentSourceModel Web(string url, ContentSourceReadMethod readMethod) => new()
+    protected static ContentSourceModel Web(string url, ContentSourceReadMethod readMethod)
     {
-        Id = Guid.CreateVersion7(),
-        Key = "conformance_sample",
-        PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri(url),
-        ReadMethod = readMethod,
-        Name = "Conformance sample",
-        ContentPublisherId = Guid.CreateVersion7(),
+        return new()
+        {
+            Id = Guid.CreateVersion7(),
+            Key = "conformance_sample",
+            PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri(url),
+            ReadMethod = readMethod,
+            Name = "Conformance sample",
+            ContentPublisherId = Guid.CreateVersion7(),
 
-        RobotsPolicyType = WoD.Sdk.Beta.Be.Scfd.Collection.Fetching.RobotsPolicyType.Obey,
-        RetentionClass = "standard",
-        CapabilityPolicy = new CapabilityPolicy(),
-        Status = ContentSourceStatus.Active,
-        StateSinceUtc = DateTimeOffset.UnixEpoch,
-        CreatedAtUtc = DateTimeOffset.UnixEpoch,
-    };
+            RobotsPolicyType = WoD.Sdk.Beta.Be.Scfd.Collection.Fetching.RobotsPolicyType.Obey,
+            RetentionClass = "standard",
+            CapabilityPolicy = new CapabilityPolicy(),
+            Status = ContentSourceStatus.Active,
+            StateSinceUtc = DateTimeOffset.UnixEpoch,
+            CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+    }
 }
 
 /// <summary>Runs the suite over the generic page adapter.</summary>

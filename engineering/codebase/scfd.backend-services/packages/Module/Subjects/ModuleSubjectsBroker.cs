@@ -176,6 +176,8 @@ internal sealed class ModuleSubjectsBroker(
     }
 
     /// <summary>Returns a node's label, else its key, as a processed post's domains do.</summary>
-    private static string? DomainLabel(Dictionary<string, string> labels, string? node) =>
-        node is null ? null : labels.GetValueOrDefault(node, node);
+    private static string? DomainLabel(Dictionary<string, string> labels, string? node)
+    {
+        return node is null ? null : labels.GetValueOrDefault(node, node);
+    }
 }

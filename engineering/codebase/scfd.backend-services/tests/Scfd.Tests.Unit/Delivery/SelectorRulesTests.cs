@@ -363,11 +363,18 @@ public sealed class SelectorRulesTests
         JsonSerializer.Deserialize<SelectorUpdate>(JsonSerializer.Serialize(update, JsonOptionsConstants.Default), JsonOptionsConstants.Default).Should().BeEquivalentTo(update);
     }
 
-    private static Dictionary<string, string> Pairs(int count) =>
-        Enumerable.Range(0, count).ToDictionary(index => "key" + index, index => "value" + index);
+    private static Dictionary<string, string> Pairs(int count)
+    {
+        return Enumerable.Range(0, count).ToDictionary(index => "key" + index, index => "value" + index);
+    }
 
-    private static SelectorContentSourceRef[] Refs(int count) =>
-        Enumerable.Range(0, count).Select(_ => new SelectorContentSourceRef { ContentSourceId = Guid.NewGuid() }).ToArray();
+    private static SelectorContentSourceRef[] Refs(int count)
+    {
+        return Enumerable.Range(0, count).Select(_ => new SelectorContentSourceRef { ContentSourceId = Guid.NewGuid() }).ToArray();
+    }
 
-    private static string? Validate(SubscriptionSelector selector) => SelectorValidation.Check(selector)?.Message;
+    private static string? Validate(SubscriptionSelector selector)
+    {
+        return SelectorValidation.Check(selector)?.Message;
+    }
 }

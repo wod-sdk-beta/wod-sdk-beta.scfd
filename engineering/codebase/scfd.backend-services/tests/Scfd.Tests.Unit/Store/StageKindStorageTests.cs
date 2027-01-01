@@ -23,8 +23,10 @@ public sealed class StageKindStorageTests
     [InlineData("discover")]
     [InlineData("harvest")]
     [InlineData("process")]
-    public void TryParse_ShouldRefuseTheOldStageNames(string old) =>
+    public void TryParse_ShouldRefuseTheOldStageNames(string old)
+    {
         SnakeCaseEnum<WorkType>.TryParse(old, out _).Should().BeFalse();
+    }
 
     [Fact]
     public void Write_ShouldKeyAStageKindAndPlanInTheCamelCaseTokens035Writes()

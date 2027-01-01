@@ -33,11 +33,17 @@ public sealed class StoredMemberTests
             """);
     }
 
-    private static List<string> Lines() => [.. StoredDocuments.All.SelectMany(document => document.Members(StoredDocuments.All))];
+    private static List<string> Lines()
+    {
+        return [.. StoredDocuments.All.SelectMany(document => document.Members(StoredDocuments.All))];
+    }
 
     /// <summary>Finds every column that holds a document, itself or inside another one.</summary>
-    private static IEnumerable<string> Holders(string document, List<string> lines) => lines
-        .Where(line => line.EndsWith($" = {document}", StringComparison.Ordinal))
-        .SelectMany(line => Holders(line.Split(": ", 2)[0], lines))
-        .Prepend($"scfd.{document}");
+    private static IEnumerable<string> Holders(string document, List<string> lines)
+    {
+        return lines
+            .Where(line => line.EndsWith($" = {document}", StringComparison.Ordinal))
+            .SelectMany(line => Holders(line.Split(": ", 2)[0], lines))
+            .Prepend($"scfd.{document}");
+    }
 }

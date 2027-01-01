@@ -83,11 +83,14 @@ public sealed class OcharoRelevanceFilterTests
         new OcharoRelevanceFilter().IsMatch(post).Should().Be(new OcharoFashionFilter().IsMatch(post));
     }
 
-    private static PostEnvelope Envelope(string title) => new()
+    private static PostEnvelope Envelope(string title)
     {
-        Type = PostType.Event, Title = title, Text = title + " in Tashkent.",
-        Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            Type = PostType.Event, Title = title, Text = title + " in Tashkent.",
+            Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 
     /// <summary>Adds the tags the overlay writes for an answer; a rule's tags take tier Rules and no score.</summary>
     private static PostEnvelope Overlaid(

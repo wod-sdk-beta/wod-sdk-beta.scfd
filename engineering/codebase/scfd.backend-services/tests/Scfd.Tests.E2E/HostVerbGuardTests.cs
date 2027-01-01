@@ -242,10 +242,13 @@ public sealed class HostVerbGuardTests
     }
 
     /// <summary>Records a migration above this image's last, as a newer image's <c>migrate apply</c> would.</summary>
-    private static Task RecordNewerMigrationAsync(string database, string kind) => ExecuteAsync(database, $"""
-        INSERT INTO scfd_migration_history (ordinal, version, name, checksum, applied_at, applied_by, execution_ms, kind)
-        SELECT max(ordinal) + 1, 'v9.0.0', 'newer', repeat('0', 64), now(), 'deploy', 1, '{kind}' FROM scfd_migration_history
-        """);
+    private static Task RecordNewerMigrationAsync(string database, string kind)
+    {
+        return ExecuteAsync(database, $"""
+            INSERT INTO scfd_migration_history (ordinal, version, name, checksum, applied_at, applied_by, execution_ms, kind)
+            SELECT max(ordinal) + 1, 'v9.0.0', 'newer', repeat('0', 64), now(), 'deploy', 1, '{kind}' FROM scfd_migration_history
+            """);
+    }
 
     private static async Task ExecuteAsync(string database, string sql)
     {
@@ -255,7 +258,10 @@ public sealed class HostVerbGuardTests
         await command.ExecuteNonQueryAsync();
     }
 
-    private static Task<(int Exit, string Output, string Error, bool IsBuilt)> Run(string[] args) => Run(args, Unreachable);
+    private static Task<(int Exit, string Output, string Error, bool IsBuilt)> Run(string[] args)
+    {
+        return Run(args, Unreachable);
+    }
 
     private static async Task<(int Exit, string Output, string Error, bool IsBuilt)> Run(string[] args, string database)
     {
@@ -289,14 +295,20 @@ public sealed class HostVerbGuardTests
     {
         private readonly string _folder = Directory.CreateTempSubdirectory("scfd-drafts").FullName;
 
-        public string[] Fill(string command) => command
-            .Replace("{id}", "5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11", StringComparison.Ordinal)
-            .Replace("{tags}", Write("post-tags", "{{taxonomy}}", "{{text}}"), StringComparison.Ordinal)
-            .Replace("{event}", Write("extract-event", "Parse.", "{{text}}"), StringComparison.Ordinal)
-            .Replace("{terms}", Write("olx-rental-terms", "Extract.", "{{description}}"), StringComparison.Ordinal)
-            .Split(' ');
+        public string[] Fill(string command)
+        {
+            return command
+                .Replace("{id}", "5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11", StringComparison.Ordinal)
+                .Replace("{tags}", Write("post-tags", "{{taxonomy}}", "{{text}}"), StringComparison.Ordinal)
+                .Replace("{event}", Write("extract-event", "Parse.", "{{text}}"), StringComparison.Ordinal)
+                .Replace("{terms}", Write("olx-rental-terms", "Extract.", "{{description}}"), StringComparison.Ordinal)
+                .Split(' ');
+        }
 
-        public void Dispose() => Directory.Delete(_folder, recursive: true);
+        public void Dispose()
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
 
         private string Write(
             string useCase,

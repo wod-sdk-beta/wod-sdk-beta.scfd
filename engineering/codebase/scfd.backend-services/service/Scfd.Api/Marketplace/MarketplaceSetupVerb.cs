@@ -226,19 +226,27 @@ public static class MarketplaceSetupVerb
         return 0;
     }
 
-    private static string Cadence(ScheduleModel schedule) => schedule switch
+    private static string Cadence(ScheduleModel schedule)
     {
-        { Cron: { Length: > 0 } } => "cron",
-        { Every: { } every } when every.TotalDays >= 1 && every.TotalDays % 1 == 0 => $"{every.TotalDays:0}d",
-        { Every: { } every } when every.TotalHours >= 1 && every.TotalHours % 1 == 0 => $"{every.TotalHours:0}h",
-        { Every: { } every } => $"{every.TotalMinutes:0}m",
-        _ => "on",
-    };
+        return schedule switch
+        {
+            { Cron: { Length: > 0 } } => "cron",
+            { Every: { } every } when every.TotalDays >= 1 && every.TotalDays % 1 == 0 => $"{every.TotalDays:0}d",
+            { Every: { } every } when every.TotalHours >= 1 && every.TotalHours % 1 == 0 => $"{every.TotalHours:0}h",
+            { Every: { } every } => $"{every.TotalMinutes:0}m",
+            _ => "on",
+        };
+    }
 
-    private static string Time(DateTimeOffset? at) =>
-        at?.UtcDateTime.ToString("MM-dd'T'HH:mm'Z'", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+    private static string Time(DateTimeOffset? at)
+    {
+        return at?.UtcDateTime.ToString("MM-dd'T'HH:mm'Z'", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+    }
 
-    private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => CaseMapper.ToSnakeCase(value.ToString());
+    private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum
+    {
+        return CaseMapper.ToSnakeCase(value.ToString());
+    }
 
     private static bool TryParse(
         IReadOnlyList<string> arguments,

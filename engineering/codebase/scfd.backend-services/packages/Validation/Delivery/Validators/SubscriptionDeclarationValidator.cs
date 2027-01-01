@@ -80,7 +80,10 @@ internal sealed class SubscriptionDeclarationValidator : AbstractValidator<Subsc
             .SetValidator(new SubscriptionSelectorValidator());
     }
 
-    private static bool IsWithinLimits(KeyValuePair<string, string> pair) => !string.IsNullOrWhiteSpace(pair.Key)
-        && pair.Key.Length <= DeliveryConstants.MaxContextKeyLength && pair.Value is not null
-        && pair.Value.Length <= DeliveryConstants.MaxContextValueLength;
+    private static bool IsWithinLimits(KeyValuePair<string, string> pair)
+    {
+        return !string.IsNullOrWhiteSpace(pair.Key)
+            && pair.Key.Length <= DeliveryConstants.MaxContextKeyLength && pair.Value is not null
+            && pair.Value.Length <= DeliveryConstants.MaxContextValueLength;
+    }
 }

@@ -440,36 +440,51 @@ public sealed class SectionImpliedTagsTests
         TagsHost host,
         Guid pipeline,
         BackfillModeType backfill = BackfillModeType.Live,
-        string? filterKey = null) =>
-        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        string? filterKey = null)
+    {
+        return (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill, FilterKey = filterKey,
             Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
         })).ValueOrThrow().Id;
+    }
 
     /// <summary>Pulls a subscription's page once it holds <paramref name="expected"/> events.</summary>
     private static Task<CursorPage<DeliveryEvent>> PullAsync(
         TagsHost host,
         Guid subscription,
-        int expected = 0) =>
-        host.Delivery.PullUntilAsync(subscription, page => page.Data.Count >= expected, cursor: null, limit: 100);
+        int expected = 0)
+    {
+        return host.Delivery.PullUntilAsync(
+            subscription,
+            page => page.Data.Count >= expected,
+            cursor: null,
+            limit: 100);
+    }
 
-    private static IReadOnlyList<DeliveryEvent> Events(CursorPage<DeliveryEvent> page) => page.Data;
+    private static IReadOnlyList<DeliveryEvent> Events(CursorPage<DeliveryEvent> page)
+    {
+        return page.Data;
+    }
 
     private static Task<long> WorkAsync(
         TagsHost host,
         Guid postId,
-        string kind) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ("post", postId), ("kind", kind));
+        string kind)
+    {
+        return host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ("post", postId), ("kind", kind));
+    }
 
     /// <summary>One OLX source of the test: its pipelines are the sections.</summary>
     internal sealed record Olx(TagsHost Host, Guid ContentSourceId)
     {
-        internal async Task<Guid> PipelineAsync(string searchUrl) =>
-            (await Host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        internal async Task<Guid> PipelineAsync(string searchUrl)
+        {
+            return (await Host.Registry.DeclarePipelineAsync(new PipelineDeclaration
             {
                 ContentSourceId = ContentSourceId, Scope = new PipelineScope { Url = searchUrl }, Name = "OLX · " + searchUrl[^20..],
             })).ValueOrThrow().Id;
+        }
 
         internal async Task<CaptureSaveResult> SaveAsync(
             Guid pipeline,
@@ -507,7 +522,10 @@ public sealed class SectionImpliedTagsTests
 
         public string Key => FilterKey;
 
-        public bool IsMatch(PostEnvelope envelope) => envelope.Type == PostType.Listing;
+        public bool IsMatch(PostEnvelope envelope)
+        {
+            return envelope.Type == PostType.Listing;
+        }
 
         public bool ShouldIgnoreTagOnlyUpdate => true;
     }
@@ -518,25 +536,36 @@ public sealed class SectionImpliedTagsTests
         public string Key => "olx_uz_website";
 
 
-        public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url.IdnHost == "olx.uz";
-
-        public AdapterDescriptor Describe(ContentSourceModel source) => new()
+        public bool CanServe(ContentSourceModel source)
         {
-            SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
-        };
+            return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url.IdnHost == "olx.uz";
+        }
 
-        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [
-            Section("apartments-rent", ApartmentsUrl, new SectionImpliedTags("listing", "real-estate/apartments")),
-            Section("houses-rent", HousesUrl, new SectionImpliedTags("listing", "real-estate/houses")),
-            Section("other", OtherUrl, null),
-            Section("ghost", GhostUrl, new SectionImpliedTags("listing", "real-estate/no-such-node")),
-        ];
+        public AdapterDescriptor Describe(ContentSourceModel source)
+        {
+            return new()
+            {
+                SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
+            };
+        }
+
+        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+        {
+            return
+            [
+                Section("apartments-rent", ApartmentsUrl, new SectionImpliedTags("listing", "real-estate/apartments")),
+                Section("houses-rent", HousesUrl, new SectionImpliedTags("listing", "real-estate/houses")),
+                Section("other", OtherUrl, null),
+                Section("ghost", GhostUrl, new SectionImpliedTags("listing", "real-estate/no-such-node")),
+            ];
+        }
 
         private static ContentSourceSectionDefinition Section(
             string key,
             string url,
-            SectionImpliedTags? implied) =>
-            new(key, url, "und") { Key = key, IsRestrictedToPath = false, ImpliedTags = implied };
+            SectionImpliedTags? implied)
+        {
+            return new(key, url, "und") { Key = key, IsRestrictedToPath = false, ImpliedTags = implied };
+        }
     }
 }

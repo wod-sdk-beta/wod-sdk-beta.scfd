@@ -32,9 +32,11 @@ public sealed class SourceReaderRulesTests
     }
 
     [Fact]
-    public void Validate_ShouldRefuse_WhenTwoReadersAreBoundToOneSource() =>
+    public void Validate_ShouldRefuse_WhenTwoReadersAreBoundToOneSource()
+    {
         Refusal([Bound(new("market"), Market), Bound(new("second"), Market)]).Should().Be((Market, "DuplicateReader",
             $"Content source {Market}: the readers market and second are bound to it. Bind one, which serves every operation."));
+    }
 
     [Fact]
     public void Validate_ShouldRefuse_WhenTwoSharedReadersCanReadOneSource()
@@ -47,19 +49,25 @@ public sealed class SourceReaderRulesTests
     }
 
     [Fact]
-    public void Validate_ShouldRefuse_WhenNoPackageDeclaresTheBoundSource() =>
+    public void Validate_ShouldRefuse_WhenNoPackageDeclaresTheBoundSource()
+    {
         Refusal([Bound(new("market"), "market_websit")]).Should().Be(("market_websit", "ForeignReader",
             "Content source market_websit: the reader market is bound to it, and no loaded package declares it."));
+    }
 
     [Fact]
-    public void Validate_ShouldRefuse_WhenTheBoundReaderCannotReadTheSource() =>
+    public void Validate_ShouldRefuse_WhenTheBoundReaderCannotReadTheSource()
+    {
         Refusal([Bound(new("poster", "poster.example"), Market)]).Should().Be((Market, "UnreadableSource",
             $"Content source {Market}: the reader poster is bound to it and cannot read https://market.example/."));
+    }
 
     [Fact]
-    public void Validate_ShouldRefuse_WhenTwoBrokersRunOneStepOfTheReader() =>
+    public void Validate_ShouldRefuse_WhenTwoBrokersRunOneStepOfTheReader()
+    {
         Refusal([Bound(new("market"), Market)], new Step("market", "detail"), new Step("other", "detail"), new Step("market", "detail"))
             .Should().Be((Market, "DuplicateStep", $"Content source {Market}: 2 brokers run the step detail of its reader market. Register one."));
+    }
 
     [Fact]
     public void Validate_ShouldGiveTheSameFailure_WhenTheRegistrationsAreReversed()
@@ -100,12 +108,20 @@ public sealed class SourceReaderRulesTests
         readers.Of(Source(Poster)).Should().BeNull("a shared reader does not stand in for the bound one");
     }
 
-    private static SourceReaderBinding Bound(Reader reader, string contentSourceKey) => new(reader, new ContentSourceKey(contentSourceKey));
+    private static SourceReaderBinding Bound(Reader reader, string contentSourceKey)
+    {
+        return new(reader, new ContentSourceKey(contentSourceKey));
+    }
 
-    private static ContentSourceModel Source(string key) => SourceReaderRules.ModelOf(Package.ContentSources.Single(source => source.Key.Value == key));
+    private static ContentSourceModel Source(string key)
+    {
+        return SourceReaderRules.ModelOf(Package.ContentSources.Single(source => source.Key.Value == key));
+    }
 
-    private static ContentPackageSyncError? Validate(SourceReaderBinding[] bindings, params Step[] steps) =>
-        SourceReaderRules.Validate(new SourceReaders(bindings), steps, [Package]);
+    private static ContentPackageSyncError? Validate(SourceReaderBinding[] bindings, params Step[] steps)
+    {
+        return SourceReaderRules.Validate(new SourceReaders(bindings), steps, [Package]);
+    }
 
     private static (string Source, string Code, string Message) Refusal(SourceReaderBinding[] bindings, params Step[] steps)
     {
@@ -116,16 +132,25 @@ public sealed class SourceReaderRulesTests
         return (failure.ContentSourceKey!.Value.Value, error.Code, error.Message);
     }
 
-    private static FieldError[] Errors(ContentPackageSyncError failure) => [.. ((ValidationError)failure.Cause!).Failures];
+    private static FieldError[] Errors(ContentPackageSyncError failure)
+    {
+        return [.. ((ValidationError)failure.Cause!).Failures];
+    }
 
     /// <summary>A reader of one host's sources, or of every source when it names no host.</summary>
     private sealed class Reader(string key, string? host = null) : ISourceAdapter
     {
         public string Key => key;
 
-        public bool CanServe(ContentSourceModel source) => host is null || source.Url?.IdnHost == host;
+        public bool CanServe(ContentSourceModel source)
+        {
+            return host is null || source.Url?.IdnHost == host;
+        }
 
-        public AdapterDescriptor Describe(ContentSourceModel source) => throw new NotSupportedException();
+        public AdapterDescriptor Describe(ContentSourceModel source)
+        {
+            throw new NotSupportedException();
+        }
     }
 
     private sealed class Step(string adapterKey, string stepKey) : IStepBroker
@@ -137,7 +162,9 @@ public sealed class SourceReaderRulesTests
         public Task<StepResult> ExecuteAsync(
             StepItem item,
             IStepContext context,
-            CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
     }
 }

@@ -148,14 +148,17 @@ public sealed class DeploymentVerbsTests
             Scfd.Api.Configurations.HostConfiguration.Configure(builder);
     }
 
-    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings) =>
-        Run(args, settings, builder => builder.Configure());
+    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings)
+    {
+        return Run(args, settings, builder => builder.Configure());
+    }
 
     private static Task<(int Exit, string Output, string Error)> Run(
         string[] args,
         Dictionary<string, string?> settings,
-        Action<WebApplicationBuilder> configure) =>
-        VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
+        Action<WebApplicationBuilder> configure)
+    {
+        return VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
             builder =>
             {
                 builder.Configuration.AddInMemoryCollection(settings);
@@ -164,4 +167,5 @@ public sealed class DeploymentVerbsTests
             },
             _ => throw new InvalidOperationException("A deployment verb must never configure or start the HTTP host."),
             null, output, error, CancellationToken.None));
+    }
 }

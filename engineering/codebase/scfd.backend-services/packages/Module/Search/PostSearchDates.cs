@@ -5,19 +5,25 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
 internal static class PostSearchDates
 {
-    internal static PostSearchSortType SortBy(PostSearchCriteria query) => query.DateFilter?.Type switch
+    internal static PostSearchSortType SortBy(PostSearchCriteria query)
     {
-        PostSearchDateType.PostDate => PostSearchSortType.PostDate,
-        PostSearchDateType.CollectedDate => PostSearchSortType.CollectedDate,
-        PostSearchDateType.EventDate => PostSearchSortType.EventDate,
-        _ => PostSearchSortType.Relevance,
-    };
+        return query.DateFilter?.Type switch
+        {
+            PostSearchDateType.PostDate => PostSearchSortType.PostDate,
+            PostSearchDateType.CollectedDate => PostSearchSortType.CollectedDate,
+            PostSearchDateType.EventDate => PostSearchSortType.EventDate,
+            _ => PostSearchSortType.Relevance,
+        };
+    }
 
     // These stable sorts preserve the caller's relevance order among matches on the same date.
-    internal static IEnumerable<SearchMatch> Order(IEnumerable<SearchMatch> matches, PostSearchSortType sortBy) => sortBy switch
+    internal static IEnumerable<SearchMatch> Order(IEnumerable<SearchMatch> matches, PostSearchSortType sortBy)
     {
-        PostSearchSortType.PostDate or PostSearchSortType.CollectedDate => matches.OrderByDescending(match => match.SortDate),
-        PostSearchSortType.EventDate => matches.OrderBy(match => match.SortDate),
-        _ => matches,
-    };
+        return sortBy switch
+        {
+            PostSearchSortType.PostDate or PostSearchSortType.CollectedDate => matches.OrderByDescending(match => match.SortDate),
+            PostSearchSortType.EventDate => matches.OrderBy(match => match.SortDate),
+            _ => matches,
+        };
+    }
 }

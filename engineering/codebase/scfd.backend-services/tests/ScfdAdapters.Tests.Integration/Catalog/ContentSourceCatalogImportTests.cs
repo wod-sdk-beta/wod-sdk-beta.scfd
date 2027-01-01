@@ -86,7 +86,10 @@ public sealed class ContentSourceCatalogImportTests
         AsyncServiceScope scope,
         TestDatabase database) : IAsyncDisposable
     {
-        internal T Scoped<T>() where T : notnull => scope.ServiceProvider.GetRequiredService<T>();
+        internal T Scoped<T>() where T : notnull
+        {
+            return scope.ServiceProvider.GetRequiredService<T>();
+        }
 
         internal async Task<T> ScalarAsync<T>(string sql)
         {

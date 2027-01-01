@@ -271,14 +271,22 @@ public sealed class ContentSourceCatalogBrokerTests
         FROM scfd.content_source_settings WHERE content_source_id=ANY(@ids)
         """;
 
-    private static TestCatalog Catalog() => new("test", TestCatalog.Entry(Afisha, "Afisha"), TestCatalog.Entry(Anons, "ANONS"), TestCatalog.Entry(Caex, "CAEx"));
-
-    private static Task<EngineHost> StartAsync(IContentSourceCatalog catalog) => EngineHost.StartAsync(services =>
+    private static TestCatalog Catalog()
     {
-        services.AddScfdContentSources();
-        services.AddSingleton(catalog);
-    });
+        return new("test", TestCatalog.Entry(Afisha, "Afisha"), TestCatalog.Entry(Anons, "ANONS"), TestCatalog.Entry(Caex, "CAEx"));
+    }
 
-    private static async Task<Guid> ContentSourceOfAsync(IServiceScope scope, Guid pipelineId) =>
-        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId)).ContentSourceId;
+    private static Task<EngineHost> StartAsync(IContentSourceCatalog catalog)
+    {
+        return EngineHost.StartAsync(services =>
+        {
+            services.AddScfdContentSources();
+            services.AddSingleton(catalog);
+        });
+    }
+
+    private static async Task<Guid> ContentSourceOfAsync(IServiceScope scope, Guid pipelineId)
+    {
+        return EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId)).ContentSourceId;
+    }
 }

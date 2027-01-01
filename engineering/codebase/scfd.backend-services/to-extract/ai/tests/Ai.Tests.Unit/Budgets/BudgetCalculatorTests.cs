@@ -223,9 +223,14 @@ public sealed class BudgetCalculatorTests
         BudgetCalculator.Expected([], "sort").Should().Be(0);
     }
 
-    private static BudgetUsageModel[] Rows(long cost) =>
-        [new BudgetUsageModel { UseCase = "post-tags", Model = "anthropic/claude-haiku-5-5", Attempts = 1, CostMicroUsd = cost }];
+    private static BudgetUsageModel[] Rows(long cost)
+    {
+        return [new BudgetUsageModel { UseCase = "post-tags", Model = "anthropic/claude-haiku-5-5", Attempts = 1, CostMicroUsd = cost }];
+    }
 
-    private static BudgetReading Reading(BudgetStatus state) => BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 10m }, Nov19, [])
-        with { Status = state };
+    private static BudgetReading Reading(BudgetStatus state)
+    {
+        return BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 10m }, Nov19, [])
+            with { Status = state };
+    }
 }

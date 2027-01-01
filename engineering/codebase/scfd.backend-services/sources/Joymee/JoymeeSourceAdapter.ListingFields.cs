@@ -14,8 +14,10 @@ public sealed partial class JoymeeSourceAdapter : IListingFieldMap
 
     /// <inheritdoc />
     /// <remarks>Reads <c>owner</c> for <c>advertiserType</c> 1, <c>agent</c> for 2, else <c>unknown</c>.</remarks>
-    public string Seller(JsonElement fields) =>
-        fields.TryGetProperty("advertiserType", out var type) ? AccountType(type) : "unknown";
+    public string Seller(JsonElement fields)
+    {
+        return fields.TryGetProperty("advertiserType", out var type) ? AccountType(type) : "unknown";
+    }
 
     /// <inheritdoc />
     public ListingProjection? Project(ListingFieldInput input)
@@ -65,10 +67,13 @@ public sealed partial class JoymeeSourceAdapter : IListingFieldMap
         };
     }
 
-    private static string AccountType(JsonElement type) => (type.ValueKind == JsonValueKind.String ? type.GetString()?.Trim() : type.ToString()) switch
+    private static string AccountType(JsonElement type)
     {
-        "1" => "owner",
-        "2" => "agent",
-        _ => "unknown",
-    };
+        return (type.ValueKind == JsonValueKind.String ? type.GetString()?.Trim() : type.ToString()) switch
+        {
+            "1" => "owner",
+            "2" => "agent",
+            _ => "unknown",
+        };
+    }
 }

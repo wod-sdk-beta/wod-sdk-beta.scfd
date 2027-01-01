@@ -191,9 +191,15 @@ public sealed class ExceptionMessageTests
 
     private sealed class ThrowingStart(string text) : IHostedService
     {
-        public Task StartAsync(CancellationToken cancellationToken) => throw new InvalidOperationException(text);
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            throw new InvalidOperationException(text);
+        }
 
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>Holds every name, tag and event of the spans as they end, as an exporter would receive them.</summary>
@@ -230,8 +236,9 @@ public sealed class ExceptionMessageTests
         }
 
         /// <summary>Adds the file sink to the host, as a target's settings file would.</summary>
-        public WebApplicationFactory<Program> AddTo(WebApplicationFactory<Program> host) =>
-            host.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
+        public WebApplicationFactory<Program> AddTo(WebApplicationFactory<Program> host)
+        {
+            return host.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     // The test runner's dependency list does not hold the sink's assembly, so the section names it.
@@ -240,8 +247,12 @@ public sealed class ExceptionMessageTests
                     ["Serilog:WriteTo:0:Args:path"] = _path,
                     ["Serilog:WriteTo:0:Args:formatter"] = "Serilog.Formatting.Json.JsonFormatter, Serilog",
                 })));
+        }
 
-        public string ReadConsole() => _console.ToString();
+        public string ReadConsole()
+        {
+            return _console.ToString();
+        }
 
         public string ReadFile()
         {

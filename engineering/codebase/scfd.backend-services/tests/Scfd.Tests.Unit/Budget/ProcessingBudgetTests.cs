@@ -28,29 +28,37 @@ public sealed class ProcessingBudgetTests
     [InlineData(0)]
     [InlineData(-5)]
     [InlineData(1_000_000_001)]
-    public void Options_ShouldRefuseALimitOutsideItsRange(decimal limit) =>
+    public void Options_ShouldRefuseALimitOutsideItsRange(decimal limit)
+    {
         Failures(options => options.LimitUsd = limit).Should().ContainSingle().Which.Should().Contain("LimitUsd");
+    }
 
     [Theory]
     [InlineData(0)]
     [InlineData(-0.1)]
     [InlineData(1.01)]
-    public void Options_ShouldRefuseASoftShareOutsideZeroToOne(double share) =>
+    public void Options_ShouldRefuseASoftShareOutsideZeroToOne(double share)
+    {
         Failures(options => options.SoftShare = (decimal)share).Should().ContainSingle().Which.Should().Contain("SoftShare");
+    }
 
     [Theory]
     [InlineData(0)]
     [InlineData(29)]
     [InlineData(-1)]
-    public void Options_ShouldRefuseACycleStartDayOutsideOneToTwentyEight(int day) =>
+    public void Options_ShouldRefuseACycleStartDayOutsideOneToTwentyEight(int day)
+    {
         Failures(options => options.CycleStartDay = day).Should().ContainSingle().Which.Should().Contain("CycleStartDay");
+    }
 
     [Theory]
     [InlineData("00:00:00")]
     [InlineData("-00:00:05")]
     [InlineData("01:00:01")]
-    public void Options_ShouldRefuseARefreshIntervalOfNoTimeOrOverAnHour(string interval) =>
+    public void Options_ShouldRefuseARefreshIntervalOfNoTimeOrOverAnHour(string interval)
+    {
         Failures(options => options.RefreshInterval = TimeSpan.Parse(interval)).Should().ContainSingle().Which.Should().Contain("RefreshInterval");
+    }
 
     [Fact]
     public void Options_ShouldAcceptTheBoundsAndTheDefaults()

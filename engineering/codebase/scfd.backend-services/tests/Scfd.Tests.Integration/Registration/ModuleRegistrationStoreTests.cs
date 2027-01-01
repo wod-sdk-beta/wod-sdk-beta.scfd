@@ -330,9 +330,15 @@ public sealed class ModuleRegistrationStoreTests
         moved.Type.Should().Be(AppErrorType.Validation);
     }
 
-    private static IRegistrationBroker Broker(ModuleHost host) =>
-        host.Services.CreateScope().ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    private static IRegistrationBroker Broker(ModuleHost host)
+    {
+        return host.Services.CreateScope().ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    }
 
-    private static AppError Error<T>(Result<T> result) where T : notnull =>
-        result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected a failure.");
+    private static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure failure
+            ? failure.Error
+            : throw new Xunit.Sdk.XunitException("Expected a failure.");
+    }
 }

@@ -7,6 +7,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 internal sealed class ApiSubscriptionPreviewBroker(HttpClient http) : ISubscriptionPreviewBroker
 {
     /// <inheritdoc />
-    public Task<Result<SubscriptionPreviewModel>> PreviewAsync(SubscriptionPreviewRequest request, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<SubscriptionPreviewModel>(http, HttpMethod.Post, DeliveryRouteConstants.SubscriptionPreview, request, cancellationToken);
+    public Task<Result<SubscriptionPreviewModel>> PreviewAsync(SubscriptionPreviewRequest request, CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<SubscriptionPreviewModel>(http, HttpMethod.Post, DeliveryRouteConstants.SubscriptionPreview, request, cancellationToken);
+    }
 }

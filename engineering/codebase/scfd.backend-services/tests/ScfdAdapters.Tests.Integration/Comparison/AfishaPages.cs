@@ -55,8 +55,10 @@ internal static class AfishaPages
     }
 
     /// <summary>Reads the recorded listing and adds a card that links an article under its date alone.</summary>
-    private static string RecordedListing() =>
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Afisha", "Fixtures", "ru-fashion-listing.html"))
+    private static string RecordedListing()
+    {
+        return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Afisha", "Fixtures", "ru-fashion-listing.html"))
             .Replace("  </section>", $"    <article class=\"card_card__item\"><a href=\"{new Uri(WithoutSection).AbsolutePath}\">Fixture city</a></article>\n  </section>",
                 StringComparison.Ordinal);
+    }
 }

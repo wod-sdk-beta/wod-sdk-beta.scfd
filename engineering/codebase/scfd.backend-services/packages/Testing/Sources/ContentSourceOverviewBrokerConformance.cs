@@ -64,7 +64,10 @@ public abstract class ContentSourceOverviewBrokerConformance
     /// <param name="source">The source whose host pauses.</param>
     /// <param name="until">When the pause ends.</param>
     /// <returns>Whether the form can pause a host; the default cannot, so a case needing one reads nothing.</returns>
-    protected virtual Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until) => Task.FromResult(false);
+    protected virtual Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until)
+    {
+        return Task.FromResult(false);
+    }
 
     /// <summary>Lets a form whose post store checks run references learn a run the case started.</summary>
     /// <param name="run">The started run.</param>
@@ -79,7 +82,10 @@ public abstract class ContentSourceOverviewBrokerConformance
     protected virtual Task<bool> FinishRunAsync(
         RunModel run,
         RunStatus status,
-        DateTimeOffset at) => Task.FromResult(false);
+        DateTimeOffset at)
+    {
+        return Task.FromResult(false);
+    }
 
     /// <summary>Ends a run as a refusal leaves it, failed with a refusal or challenge outcome, in the store.</summary>
     /// <param name="run">The run to end.</param>
@@ -89,13 +95,19 @@ public abstract class ContentSourceOverviewBrokerConformance
     protected virtual Task<bool> RefuseRunAsync(
         RunModel run,
         FetchOutcomeType outcome,
-        DateTimeOffset at) => Task.FromResult(false);
+        DateTimeOffset at)
+    {
+        return Task.FromResult(false);
+    }
 
     /// <summary>Records a source's host failures in a row, in the implementation's store.</summary>
     /// <param name="source">The source whose host failed.</param>
     /// <param name="failures">The failures in a row.</param>
     /// <returns>Whether the form can record them; the default cannot, so a case needing them reads nothing.</returns>
-    protected virtual Task<bool> FailHostAsync(ContentSourceModel source, int failures) => Task.FromResult(false);
+    protected virtual Task<bool> FailHostAsync(ContentSourceModel source, int failures)
+    {
+        return Task.FromResult(false);
+    }
 
     /// <summary>Sets when a pipeline's schedule row of a work kind is next due, in the store.</summary>
     /// <param name="pipeline">The pipeline.</param>
@@ -105,7 +117,10 @@ public abstract class ContentSourceOverviewBrokerConformance
     protected virtual Task<bool> SetNextDueAsync(
         PipelineModel pipeline,
         WorkType kind,
-        DateTimeOffset due) => Task.FromResult(false);
+        DateTimeOffset due)
+    {
+        return Task.FromResult(false);
+    }
 
     /// <summary>Holds a section's discovered items awaiting a details capture, in the implementation's store.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
@@ -115,7 +130,10 @@ public abstract class ContentSourceOverviewBrokerConformance
     protected virtual Task<bool> SeedDetailsBacklogAsync(
         PipelineModel pipeline,
         int pending,
-        int failed) => Task.FromResult(false);
+        int failed)
+    {
+        return Task.FromResult(false);
+    }
 
     /// <summary>Every registered source has one overview, named by its display name or else its handle.</summary>
     [Fact]
@@ -1106,9 +1124,12 @@ public abstract class ContentSourceOverviewBrokerConformance
         Single(await Overview.GetAllOverviewsAsync()).Should().Match<ContentSourceOverviewModel>(value =>
             value.Status == ContentSourceCollectionStatus.Idle && value.LastPostFollowUpCapture!.Status == RunStatus.Failed);
 
-        static (Guid, string?, string?, TimeSpan?, TimeSpan?, int?, Guid?, int, int) Stored(ContentSourceSectionModel section) =>
-            (section.PipelineId, section.Name, section.Url, section.CaptureEvery, section.CheckEvery, section.MaxPages,
+        static (Guid, string?, string?, TimeSpan?, TimeSpan?, int?, Guid?, int, int) Stored(ContentSourceSectionModel section)
+        {
+            return (section.PipelineId, section.Name, section.Url, section.CaptureEvery, section.CheckEvery,
+                section.MaxPages,
                 section.LastRun?.RunId, section.Posts, section.Subscribers);
+        }
     }
 
     /// <summary>The operator's pipeline switch and the host's cooldown stay apart from the package.</summary>
@@ -1170,11 +1191,14 @@ public abstract class ContentSourceOverviewBrokerConformance
         (await Overview.GetSummaryAsync(context.ContentSource.Id)).ValueOrThrow().Should().BeEquivalentTo(loaded);
     }
 
-    private async Task<PipelineModel> StagedPipelineAsync(Context context) => (await Registry.DeclarePipelineAsync(new PipelineDeclaration
+    private async Task<PipelineModel> StagedPipelineAsync(Context context)
     {
-        ContentSourceId = context.ContentSource.Id, Name = "Whole site",
-        Schedules = [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
-    })).ValueOrThrow();
+        return (await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = context.ContentSource.Id, Name = "Whole site",
+            Schedules = [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
+        })).ValueOrThrow();
+    }
 
     private async Task<Context> ContextAsync()
     {
@@ -1203,19 +1227,25 @@ public abstract class ContentSourceOverviewBrokerConformance
     }
 
     /// <summary>The overviews of this case's own sources: the shared pool holds the other cases' sources too.</summary>
-    private List<ContentSourceOverviewModel> Own(Result<IReadOnlyList<ContentSourceOverviewModel>> result) => result.ValueOrThrow().Where(overview => _ownContentSources.Contains(overview.ContentSourceId)).ToList();
-
-    private async Task<PipelineModel> PipelineAsync(Context context) => (await Registry.DeclarePipelineAsync(new PipelineDeclaration
+    private List<ContentSourceOverviewModel> Own(Result<IReadOnlyList<ContentSourceOverviewModel>> result)
     {
-        ContentSourceId = context.ContentSource.Id, Name = "Afisha · Events",
-        Scope = new PipelineScope { Url = $"https://{context.ContentSource.Url.IdnHost}/ru/fashion" },
-        Limits = new PipelineLimits { MaxPages = 5 },
-        Schedules =
-        [
-            new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) },
-            new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromDays(1) },
-        ],
-    })).ValueOrThrow();
+        return result.ValueOrThrow().Where(overview => _ownContentSources.Contains(overview.ContentSourceId)).ToList();
+    }
+
+    private async Task<PipelineModel> PipelineAsync(Context context)
+    {
+        return (await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = context.ContentSource.Id, Name = "Afisha · Events",
+            Scope = new PipelineScope { Url = $"https://{context.ContentSource.Url.IdnHost}/ru/fashion" },
+            Limits = new PipelineLimits { MaxPages = 5 },
+            Schedules =
+            [
+                new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) },
+                new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromDays(1) },
+            ],
+        })).ValueOrThrow();
+    }
 
     private async Task<RunModel> CancelledRunAsync(Context context, PipelineModel pipeline)
     {
@@ -1225,18 +1255,24 @@ public abstract class ContentSourceOverviewBrokerConformance
         return (await Runs.CancelAsync(run.Id)).ValueOrThrow();
     }
 
-    private Capture Capture(Context context, string key) => new()
+    private Capture Capture(Context context, string key)
     {
-        ExternalKey = key, Url = $"https://{context.ContentSource.Url.IdnHost}/{key}", RequestUrl = $"https://{context.ContentSource.Url.IdnHost}/{key}",
-        FinalUrl = $"https://{context.ContentSource.Url.IdnHost}/{key}", CapturedAtUtc = Clock.UtcNow,
-        Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
-    };
+        return new()
+        {
+            ExternalKey = key, Url = $"https://{context.ContentSource.Url.IdnHost}/{key}", RequestUrl = $"https://{context.ContentSource.Url.IdnHost}/{key}",
+            FinalUrl = $"https://{context.ContentSource.Url.IdnHost}/{key}", CapturedAtUtc = Clock.UtcNow,
+            Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
+        };
+    }
 
-    private static PostEnvelope Envelope(string title) => new()
+    private static PostEnvelope Envelope(string title)
     {
-        Title = title, Text = title, Type = PostType.Event,
-        Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            Title = title, Text = title, Type = PostType.Event,
+            Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 
     private async Task<Guid> SavePostAsync(
         Context context,
@@ -1250,21 +1286,38 @@ public abstract class ContentSourceOverviewBrokerConformance
         return (await Posts.SaveCaptureAsync(context.ContentSource.Id, runId, Capture(context, key), shape?.Invoke(envelope) ?? envelope)).ValueOrThrow().Post.Id;
     }
 
-    private static IEnumerable<Guid> Ids(Result<ContentSourceProcessedPage> result) => result.ValueOrThrow().Items.Select(post => post.PostId);
+    private static IEnumerable<Guid> Ids(Result<ContentSourceProcessedPage> result)
+    {
+        return result.ValueOrThrow().Items.Select(post => post.PostId);
+    }
 
-    private static Dictionary<string, IReadOnlyList<string>> Filter(string key, params string[] values) => new() { [key] = values };
+    private static Dictionary<string, IReadOnlyList<string>> Filter(string key, params string[] values)
+    {
+        return new() { [key] = values };
+    }
 
-    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    private static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
 
-    private ContentSourceOverviewModel Single(Result<IReadOnlyList<ContentSourceOverviewModel>> result) => Own(result).Should().ContainSingle().Subject;
+    private ContentSourceOverviewModel Single(Result<IReadOnlyList<ContentSourceOverviewModel>> result)
+    {
+        return Own(result).Should().ContainSingle().Subject;
+    }
 
-    private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error
-        : throw new Xunit.Sdk.XunitException("Expected a failed result.");
+    private static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure failure ? failure.Error
+            : throw new Xunit.Sdk.XunitException("Expected a failed result.");
+    }
 
     // A client reads the path as the wire writes it, in camelCase.
-    private static void Refused<T>(Result<T> result, string field) where T : notnull =>
+    private static void Refused<T>(Result<T> result, string field) where T : notnull
+    {
         Error(result).Should().BeOfType<ValidationError>().Which.Failures.Select(failure => $"{failure.Property} {failure.Code}").Should()
             .ContainSingle().Which.Should().BeEquivalentTo(field);
+    }
 
     private sealed record Context(Guid Tenant, ContentSourceModel ContentSource);
 }

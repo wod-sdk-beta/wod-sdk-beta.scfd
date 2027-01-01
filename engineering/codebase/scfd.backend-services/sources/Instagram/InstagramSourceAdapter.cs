@@ -69,12 +69,14 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     public PipelineLimits ResolveRunLimits(
         ContentSourceModel source,
         PipelineLimits limits,
-        WorkType kind) =>
-        kind is WorkType.Capture or WorkType.Sweep ? limits with
+        WorkType kind)
+    {
+        return kind is WorkType.Capture or WorkType.Sweep ? limits with
         {
             MaxItems = InstagramCollectionLimits.PostsPerRun(limits),
             PageSize = InstagramCollectionLimits.RequestSize, MaxPages = InstagramCollectionLimits.MaximumPages,
         } : limits;
+    }
 
     /// <summary>Holds the adapter's stable key.</summary>
     public const string AdapterKey = "instagram-business-discovery";
@@ -82,22 +84,30 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     private const int MaxPageSize = 50;
     /// <inheritdoc />
     public string Key => AdapterKey;
+
     /// <inheritdoc />
-    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Instagram
-        && (InstagramPublishers.IsLegacyDomain(InstagramPublishers.HandleOf(source.Url)) || InstagramPublishers.TryReadContentSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out _));
-    /// <inheritdoc />
-    public AdapterDescriptor Describe(ContentSourceModel source) => new()
+    public bool CanServe(ContentSourceModel source)
     {
-        SourceUrl = InstagramPublishers.TryReadContentSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out string profile) ? profile : null,
-        HostKey = InstagramPublishers.IsLegacyDomain(InstagramPublishers.HandleOf(source.Url)) ? null : InstagramConstants.Host,
-        Steps = [new()
+        return source.PlatformInstanceType == PlatformInstanceType.Instagram
+            && (InstagramPublishers.IsLegacyDomain(InstagramPublishers.HandleOf(source.Url)) || InstagramPublishers.TryReadContentSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out _));
+    }
+
+    /// <inheritdoc />
+    public AdapterDescriptor Describe(ContentSourceModel source)
+    {
+        return new()
         {
-            Key = "enumerate", RoleType = StepRoleType.Enumerate,
-            Requires = new() { ShouldQueueAtHostPace = true },
-        }],
-        Plans = new Dictionary<WorkType, IReadOnlyList<string>>
-        {
-            [WorkType.Capture] = ["enumerate"], [WorkType.Sweep] = ["enumerate"],
-        },
-    };
+            SourceUrl = InstagramPublishers.TryReadContentSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out string profile) ? profile : null,
+            HostKey = InstagramPublishers.IsLegacyDomain(InstagramPublishers.HandleOf(source.Url)) ? null : InstagramConstants.Host,
+            Steps = [new()
+            {
+                Key = "enumerate", RoleType = StepRoleType.Enumerate,
+                Requires = new() { ShouldQueueAtHostPace = true },
+            }],
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>>
+            {
+                [WorkType.Capture] = ["enumerate"], [WorkType.Sweep] = ["enumerate"],
+            },
+        };
+    }
 }

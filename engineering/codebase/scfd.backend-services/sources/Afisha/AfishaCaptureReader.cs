@@ -21,12 +21,14 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
     public string Key => "afisha-uz";
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) =>
-        destination.IsAbsoluteUri && destination.Scheme is ("http" or "https")
-        && destination.IsDefaultPort && destination.UserInfo.Length == 0
-        && AfishaUrls.IsHost(destination.IdnHost) && AfishaUrls.IsRussianPath(destination)
-        && (destination.AbsolutePath is "/ru" or "/ru/"
-            || AfishaUrls.IsArticle(destination) || AfishaUrls.IsCategory(destination));
+    public bool IsAllowed(Uri destination)
+    {
+        return destination.IsAbsoluteUri && destination.Scheme is ("http" or "https")
+            && destination.IsDefaultPort && destination.UserInfo.Length == 0
+            && AfishaUrls.IsHost(destination.IdnHost) && AfishaUrls.IsRussianPath(destination)
+            && (destination.AbsolutePath is "/ru" or "/ru/"
+                || AfishaUrls.IsArticle(destination) || AfishaUrls.IsCategory(destination));
+    }
 
     /// <inheritdoc />
     public bool CanRead(FetchedDocument document)

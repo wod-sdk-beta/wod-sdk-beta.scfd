@@ -43,11 +43,14 @@ public static class StorableText
         }
     }
 
-    private static bool IsStorable(JsonElement element) => element.ValueKind switch
+    private static bool IsStorable(JsonElement element)
     {
-        JsonValueKind.String => IsStorable(element.GetString()!),
-        JsonValueKind.Object => element.EnumerateObject().All(property => IsStorable(property.Name) && IsStorable(property.Value)),
-        JsonValueKind.Array => element.EnumerateArray().All(IsStorable),
-        _ => true,
-    };
+        return element.ValueKind switch
+        {
+            JsonValueKind.String => IsStorable(element.GetString()!),
+            JsonValueKind.Object => element.EnumerateObject().All(property => IsStorable(property.Name) && IsStorable(property.Value)),
+            JsonValueKind.Array => element.EnumerateArray().All(IsStorable),
+            _ => true,
+        };
+    }
 }

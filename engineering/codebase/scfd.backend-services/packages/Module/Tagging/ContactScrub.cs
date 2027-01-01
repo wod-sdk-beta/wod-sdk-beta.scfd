@@ -9,11 +9,16 @@ internal static partial class ContactScrub
     internal const string Removed = "…";
 
     /// <summary>Removes every contact; a price, a date or a size stays.</summary>
-    internal static string? Apply(string? value) => string.IsNullOrEmpty(value) ? value : PhoneScrub.Apply(ApplyToNames(value));
+    internal static string? Apply(string? value)
+    {
+        return string.IsNullOrEmpty(value) ? value : PhoneScrub.Apply(ApplyToNames(value));
+    }
 
     /// <summary>Removes the contacts that are no phone number.</summary>
-    internal static string ApplyToNames(string value) =>
-        Handle().Replace(Messenger().Replace(Email().Replace(value, Removed), Removed), Removed);
+    internal static string ApplyToNames(string value)
+    {
+        return Handle().Replace(Messenger().Replace(Email().Replace(value, Removed), Removed), Removed);
+    }
 
     [GeneratedRegex(@"[\w.+-]+@[\w-]+\.[\w.-]+", RegexOptions.CultureInvariant)]
     private static partial Regex Email();

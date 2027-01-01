@@ -48,8 +48,10 @@ public sealed class ConsoleQueryEnumTests
     [InlineData("news")]
     [InlineData("0")]
     [InlineData("event,listing")]
-    public void TryRead_ShouldRefuseAnythingButAName(string value) =>
+    public void TryRead_ShouldRefuseAnythingButAName(string value)
+    {
         SubjectQueryRules.TryRead<SubjectType>(value, out _).Should().BeFalse();
+    }
 
     [Fact]
     public void TryRead_ShouldReadABlankValueAsNone()

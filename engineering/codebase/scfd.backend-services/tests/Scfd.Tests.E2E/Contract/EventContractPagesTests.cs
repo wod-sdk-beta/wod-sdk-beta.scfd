@@ -330,39 +330,60 @@ public sealed class EventContractPagesTests
 
     private const string RichSlug = "designers-show";
 
-    private static Capture Rich(DateTimeOffset at, string price) => EventCapture(at, RichSlug, """
-        {"@context":"https://schema.org","@type":"Event","name":"Показ коллекций молодых дизайнеров","description":"Дизайнеры показывают одежду из атласа и адраса. Справки: +998 71 000 00 00.","startDate":"2026-12-05T19:00:00+05:00","endDate":"2026-12-06","inLanguage":"ru","location":{"@type":"Place","name":"Дворец Истиклол","address":{"@type":"PostalAddress","addressLocality":"Ташкент","streetAddress":"ул. Амира Темура, 107"},"geo":{"@type":"GeoCoordinates","latitude":41.3139,"longitude":69.2803}},"organizer":{"@type":"Organization","name":"Tashkent Designers Club","url":"https://designers.example.test/"},"offers":{"@type":"Offer","price":"PRICE","priceCurrency":"UZS","url":"https://HOST/events/SLUG/tickets"},"image":"https://HOST/media/SLUG.jpg"}
-        """.Replace("PRICE", price).Replace("HOST", ContentSourceHost).Replace("SLUG", RichSlug), published: Start.AddDays(-2), links: [new() { Url = $"https://{ContentSourceHost}/venues/istiqlol", Text = "Дворец Истиклол" }]);
+    private static Capture Rich(DateTimeOffset at, string price)
+    {
+        return EventCapture(at, RichSlug, """
+            {"@context":"https://schema.org","@type":"Event","name":"Показ коллекций молодых дизайнеров","description":"Дизайнеры показывают одежду из атласа и адраса. Справки: +998 71 000 00 00.","startDate":"2026-12-05T19:00:00+05:00","endDate":"2026-12-06","inLanguage":"ru","location":{"@type":"Place","name":"Дворец Истиклол","address":{"@type":"PostalAddress","addressLocality":"Ташкент","streetAddress":"ул. Амира Темура, 107"},"geo":{"@type":"GeoCoordinates","latitude":41.3139,"longitude":69.2803}},"organizer":{"@type":"Organization","name":"Tashkent Designers Club","url":"https://designers.example.test/"},"offers":{"@type":"Offer","price":"PRICE","priceCurrency":"UZS","url":"https://HOST/events/SLUG/tickets"},"image":"https://HOST/media/SLUG.jpg"}
+            """.Replace("PRICE", price).Replace("HOST", ContentSourceHost).Replace("SLUG", RichSlug), published: Start.AddDays(-2), links: [new() { Url = $"https://{ContentSourceHost}/venues/istiqlol", Text = "Дворец Истиклол" }]);
+    }
 
     private const string PosterSlug = "autumn-collection";
 
-    private static string PosterUrl(int number) => $"https://{ContentSourceHost}/media/{PosterSlug}-{number}.jpg";
+    private static string PosterUrl(int number)
+    {
+        return $"https://{ContentSourceHost}/media/{PosterSlug}-{number}.jpg";
+    }
 
     /// <summary>A show with two images, for the case where SCFD copied the first.</summary>
-    private static Capture Posters(DateTimeOffset at) => EventCapture(at, PosterSlug, """
-        {"@context":"https://schema.org","@type":"Event","name":"Показ мод: осенняя коллекция дизайнеров","description":"Дизайнеры показывают осеннюю коллекцию. Вход по регистрации.","startDate":"2026-12-20","location":{"@type":"Place","name":"Ташкент"},"image":["URL1","URL2"]}
-        """.Replace("URL1", PosterUrl(1)).Replace("URL2", PosterUrl(2)));
+    private static Capture Posters(DateTimeOffset at)
+    {
+        return EventCapture(at, PosterSlug, """
+            {"@context":"https://schema.org","@type":"Event","name":"Показ мод: осенняя коллекция дизайнеров","description":"Дизайнеры показывают осеннюю коллекцию. Вход по регистрации.","startDate":"2026-12-20","location":{"@type":"Place","name":"Ташкент"},"image":["URL1","URL2"]}
+            """.Replace("URL1", PosterUrl(1)).Replace("URL2", PosterUrl(2)));
+    }
 
-    private static Capture Mirror(DateTimeOffset at) => EventCapture(at, RichSlug + "-copy", """
-        {"@context":"https://schema.org","@type":"Event","name":"Показ коллекций молодых дизайнеров (копия анонса)","description":"Повтор анонса на другой странице.","startDate":"2026-12-05T19:00:00+05:00","location":{"@type":"Place","name":"Дворец Истиклол"}}
-        """);
+    private static Capture Mirror(DateTimeOffset at)
+    {
+        return EventCapture(at, RichSlug + "-copy", """
+            {"@context":"https://schema.org","@type":"Event","name":"Показ коллекций молодых дизайнеров (копия анонса)","description":"Повтор анонса на другой странице.","startDate":"2026-12-05T19:00:00+05:00","location":{"@type":"Place","name":"Дворец Истиклол"}}
+            """);
+    }
 
     private static Capture Simple(
         DateTimeOffset at,
         string slug,
-        string title) => EventCapture(at, slug, """
-        {"@context":"https://schema.org","@type":"Event","name":"TITLE","description":"TITLE. Вход по регистрации.","startDate":"2026-12-12","location":{"@type":"Place","name":"Ташкент"}}
-        """.Replace("TITLE", title));
+        string title)
+    {
+        return EventCapture(at, slug, """
+            {"@context":"https://schema.org","@type":"Event","name":"TITLE","description":"TITLE. Вход по регистрации.","startDate":"2026-12-12","location":{"@type":"Place","name":"Ташкент"}}
+            """.Replace("TITLE", title));
+    }
 
     /// <summary>Shapes the event node as <c>CraftfairCaptureReader</c> writes it, with the call's deadline.</summary>
-    private static Capture CraftFair(DateTimeOffset at) => EventCapture(at, "craft-fair-2026", """
-        {"@context":"https://schema.org","@type":"Event","name":"Craft Fair 2026","description":"Garments and artisan crafts.","startDate":"2026-11-25","endDate":"2026-11-27","inLanguage":"en","location":{"name":"Example expo centre"},"craftfair":{"reader":"craftfair","recordKind":"event","eventDatesRaw":"25 - 27 November, 2026","applicationDeadline":"2026-10-26T23:59:59+05:00","applicationDeadlineRaw":"26 October, 2026","applicationStatusRaw":"Applications are closed","participation":{"artisan":"closed","visitor":"unknown","vendor":"unknown","exhibitor":"unknown","runway":"unknown"},"eligibility":"unknown","fees":"unknown"}}
-        """);
+    private static Capture CraftFair(DateTimeOffset at)
+    {
+        return EventCapture(at, "craft-fair-2026", """
+            {"@context":"https://schema.org","@type":"Event","name":"Craft Fair 2026","description":"Garments and artisan crafts.","startDate":"2026-11-25","endDate":"2026-11-27","inLanguage":"en","location":{"name":"Example expo centre"},"craftfair":{"reader":"craftfair","recordKind":"event","eventDatesRaw":"25 - 27 November, 2026","applicationDeadline":"2026-10-26T23:59:59+05:00","applicationDeadlineRaw":"26 October, 2026","applicationStatusRaw":"Applications are closed","participation":{"artisan":"closed","visitor":"unknown","vendor":"unknown","exhibitor":"unknown","runway":"unknown"},"eligibility":"unknown","fees":"unknown"}}
+            """);
+    }
 
     /// <summary>A show whose page states only "in December"; with <paramref name="start"/>, a later capture.</summary>
-    private static Capture Undated(DateTimeOffset at, string? start) => EventCapture(at, "fashion-week-winter", """
-        {"@context":"https://schema.org","@type":"Event","name":"Tashkent Fashion Week","description":"Показ коллекций пройдёт в декабре.",STARTDATE"location":{"@type":"Place","name":"Ташкент"}}
-        """.Replace("STARTDATE", start is null ? "" : $"\"startDate\":\"{start}\","));
+    private static Capture Undated(DateTimeOffset at, string? start)
+    {
+        return EventCapture(at, "fashion-week-winter", """
+            {"@context":"https://schema.org","@type":"Event","name":"Tashkent Fashion Week","description":"Показ коллекций пройдёт в декабре.",STARTDATE"location":{"@type":"Place","name":"Ташкент"}}
+            """.Replace("STARTDATE", start is null ? "" : $"\"startDate\":\"{start}\","));
+    }
 
     private static async Task RegisterPromptsAsync(IServiceProvider services)
     {
@@ -385,39 +406,47 @@ public sealed class EventContractPagesTests
     private static string TagsAnswer(
         string domain = "style-fashion",
         string topic = "fashion-week",
-        string titleEn = "Tashkent Fashion Week") =>
-        JsonSerializer.Serialize(new
+        string titleEn = "Tashkent Fashion Week")
+    {
+        return JsonSerializer.Serialize(new
         {
             subjectType = "event", domains = new[] { new { node = domain, primary = true } }, topics = new[] { topic },
             about = "a fashion week", timeframeType = "upcoming", items = 1, language = "ru", confidence = 0.9, titleEn,
             flags = Array.Empty<object>(),
         });
+    }
 
-    private static string EventAnswer() => JsonSerializer.Serialize(new
+    private static string EventAnswer()
     {
-        name = new { en = "Tashkent Fashion Week", original = "Tashkent Fashion Week" },
-        editionLabel = (string?)null,
-        occurrences = new[] { new { starts = "2026-12", ends = (string?)null, precisionLevel = "month", certaintyType = "estimated", evidence = "в декабре" } },
-        place = new { venue = (string?)null, city = "Tashkent", country = "Uzbekistan" },
-        organizer = (string?)null,
-        formatType = "runway",
-        accessType = "unknown",
-        prices = Array.Empty<object>(),
-        registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
-        participation = new[] { "visitor" },
-        status = "scheduled",
-        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
-        fashion = new { segments = new[] { "apparel" }, garmentCategories = Array.Empty<string>(), exhibitorProfile = new[] { "designers" }, audienceType = "mixed" },
-        flags = Array.Empty<object>(),
-    });
+        return JsonSerializer.Serialize(new
+        {
+            name = new { en = "Tashkent Fashion Week", original = "Tashkent Fashion Week" },
+            editionLabel = (string?)null,
+            occurrences = new[] { new { starts = "2026-12", ends = (string?)null, precisionLevel = "month", certaintyType = "estimated", evidence = "в декабре" } },
+            place = new { venue = (string?)null, city = "Tashkent", country = "Uzbekistan" },
+            organizer = (string?)null,
+            formatType = "runway",
+            accessType = "unknown",
+            prices = Array.Empty<object>(),
+            registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
+            participation = new[] { "visitor" },
+            status = "scheduled",
+            relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+            fashion = new { segments = new[] { "apparel" }, garmentCategories = Array.Empty<string>(), exhibitorProfile = new[] { "designers" }, audienceType = "mixed" },
+            flags = Array.Empty<object>(),
+        });
+    }
 
     private static Capture Afisha(
         DateTimeOffset at,
         string slug,
         string title,
-        string location) => EventCapture(at, slug, """
-        {"@context":"https://schema.org","@type":"Event","name":"TITLE","startDate":"2026-12-19T18:30:00+05:00","location":LOCATION}
-        """.Replace("TITLE", title).Replace("LOCATION", location.Trim()));
+        string location)
+    {
+        return EventCapture(at, slug, """
+            {"@context":"https://schema.org","@type":"Event","name":"TITLE","startDate":"2026-12-19T18:30:00+05:00","location":LOCATION}
+            """.Replace("TITLE", title).Replace("LOCATION", location.Trim()));
+    }
 
     private static Capture EventCapture(
         DateTimeOffset at,
@@ -437,10 +466,16 @@ public sealed class EventContractPagesTests
         };
     }
 
-    private static string EventUrl(string slug) => $"https://{ContentSourceHost}/events/{slug}";
+    private static string EventUrl(string slug)
+    {
+        return $"https://{ContentSourceHost}/events/{slug}";
+    }
 
     /// <summary>Whether an event payload carries a relevance verdict, which no page may.</summary>
-    private static bool HasVerdict(JsonElement data) => data.TryGetProperty("classification", out _);
+    private static bool HasVerdict(JsonElement data)
+    {
+        return data.TryGetProperty("classification", out _);
+    }
 
     private static async Task PurgeAsync(
         string database,
@@ -512,12 +547,20 @@ public sealed class EventContractPagesTests
         return json.RootElement.GetProperty("data").Clone();
     }
 
-    private static JsonElement[] Events(JsonElement page) => page.GetProperty("data").EnumerateArray().ToArray();
+    private static JsonElement[] Events(JsonElement page)
+    {
+        return page.GetProperty("data").EnumerateArray().ToArray();
+    }
 
-    private static string Next(JsonElement page) => page.GetProperty("next").GetString()!;
+    private static string Next(JsonElement page)
+    {
+        return page.GetProperty("next").GetString()!;
+    }
 
-    private static string?[] MentionKinds(JsonElement data) =>
-        data.GetProperty("place").GetProperty("mentions").EnumerateArray().Select(mention => mention.GetProperty("type").GetString()).ToArray();
+    private static string?[] MentionKinds(JsonElement data)
+    {
+        return data.GetProperty("place").GetProperty("mentions").EnumerateArray().Select(mention => mention.GetProperty("type").GetString()).ToArray();
+    }
 }
 
 /// <summary>Holds one contract file: its name, the cases it carries and its stable bytes.</summary>
@@ -579,7 +622,10 @@ internal static class ContractFolder
             var at = 0;
             while (at < expected.Length && at < file.Bytes.Length && expected[at] == file.Bytes[at]) at++;
 
-            string Around(byte[] bytes) => Encoding.UTF8.GetString(bytes, Math.Max(0, at - 80), Math.Min(bytes.Length, at + 80) - Math.Max(0, at - 80));
+            string Around(byte[] bytes)
+            {
+                return Encoding.UTF8.GetString(bytes, Math.Max(0, at - 80), Math.Min(bytes.Length, at + 80) - Math.Max(0, at - 80));
+            }
 
             throw new Xunit.Sdk.XunitException(
                 $"{file.Name} drifted from the contract at byte {at}.\nchecked in: …{Around(expected)}…\nrendered:   …{Around(file.Bytes)}…\n" +

@@ -43,13 +43,21 @@ public sealed class OlxRunSelectionTests
         (await FrozenAsync(host, run.Id)).Selection.Should().BeNull();
     }
 
-    private static async Task<SetupHost> StartAsync() => await SetupHost.StartAsync(SetupHost.NewClock(),
-        services => services.AddScfdListingContentSources());
+    private static async Task<SetupHost> StartAsync()
+    {
+        return await SetupHost.StartAsync(SetupHost.NewClock(),
+            services => services.AddScfdListingContentSources());
+    }
 
-    private static async Task<PipelineModel> PlannedAsync(SetupHost host) =>
-        (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.GetAllPipelinesAsync()))
+    private static async Task<PipelineModel> PlannedAsync(SetupHost host)
+    {
+        return (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.GetAllPipelinesAsync()))
             .Single(row => row.TargetKey == OlxPipelinePlan.ApartmentsRent);
+    }
 
-    private static async Task<FrozenRun> FrozenAsync(SetupHost host, Guid runId) => JsonSerializer.Deserialize<FrozenRun>(
-        await host.ScalarAsync<string>($"SELECT frozen::text FROM scfd.runs WHERE id = '{runId}'"), JsonOptionsConstants.Default)!;
+    private static async Task<FrozenRun> FrozenAsync(SetupHost host, Guid runId)
+    {
+        return JsonSerializer.Deserialize<FrozenRun>(
+            await host.ScalarAsync<string>($"SELECT frozen::text FROM scfd.runs WHERE id = '{runId}'"), JsonOptionsConstants.Default)!;
+    }
 }

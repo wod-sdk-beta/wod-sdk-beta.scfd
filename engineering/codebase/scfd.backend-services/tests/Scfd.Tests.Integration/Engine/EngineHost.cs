@@ -185,8 +185,11 @@ internal sealed class EngineHost : IAsyncDisposable
         await command.ExecuteNonQueryAsync();
     }
 
-    internal static T Data<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
-        ? success.Value : throw new InvalidOperationException(((Result<T>.Failure)result).Error.Message);
+    internal static T Data<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Success success
+            ? success.Value : throw new InvalidOperationException(((Result<T>.Failure)result).Error.Message);
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -199,7 +202,11 @@ internal sealed class EngineHost : IAsyncDisposable
         private readonly ConcurrentDictionary<string, Func<FetchRequest, CancellationToken, Task<FetchResponse>>> _responses = new();
         internal ConcurrentQueue<string> Calls { get; } = [];
 
-        internal void Set(string url, Func<FetchRequest, CancellationToken, Task<FetchResponse>> response) => _responses[url] = response;
+        internal void Set(string url, Func<FetchRequest, CancellationToken, Task<FetchResponse>> response)
+        {
+            _responses[url] = response;
+        }
+
         internal void Set(
             string url,
             string body,
@@ -213,16 +220,19 @@ internal sealed class EngineHost : IAsyncDisposable
             string url,
             string body,
             string contentType = "text/html",
-            int status = 200) => new()
+            int status = 200)
         {
-            OutcomeType = status is 404 or 410 ? FetchOutcomeType.Gone : FetchOutcomeType.Ok,
-            ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
-            Document = new FetchedDocument
+            return new()
             {
-                RequestUrl = new(url), FinalUrl = new(url), StatusCode = status, ContentType = contentType,
-                Body = Encoding.UTF8.GetBytes(body), FetchedAtUtc = clock.GetUtcNow(),
-            },
-        };
+                OutcomeType = status is 404 or 410 ? FetchOutcomeType.Gone : FetchOutcomeType.Ok,
+                ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },
+                Document = new FetchedDocument
+                {
+                    RequestUrl = new(url), FinalUrl = new(url), StatusCode = status, ContentType = contentType,
+                    Body = Encoding.UTF8.GetBytes(body), FetchedAtUtc = clock.GetUtcNow(),
+                },
+            };
+        }
 
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
         {
@@ -234,18 +244,27 @@ internal sealed class EngineHost : IAsyncDisposable
 
     internal sealed class NoNetworkClients : IFetchClientFactory
     {
-        public HttpClient CreateClient(CookieContainer? cookies = null) => new(new NoNetworkHandler());
+        public HttpClient CreateClient(CookieContainer? cookies = null)
+        {
+            return new(new NoNetworkHandler());
+        }
     }
 
     private sealed class NoNetworkHandler : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
             throw new InvalidOperationException("The fixture must not send real HTTP requests.");
+        }
     }
 
     private sealed class NoChallenges : IChallengeDetector
     {
         public string Key => "fixture";
-        public ChallengeVerdict? Detect(ChallengeProbe probe) => null;
+
+        public ChallengeVerdict? Detect(ChallengeProbe probe)
+        {
+            return null;
+        }
     }
 }

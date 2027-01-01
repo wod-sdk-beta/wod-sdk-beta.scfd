@@ -42,5 +42,8 @@ internal static class ScfdEnumMappings
         npgsql.MapEnum<ContentSourceStatus>(ContentSourceStatusName, ScfdDbContext.Schema, Labels);
     }
 
-    private static string Qualified(string type) => $"{ScfdDbContext.Schema}.{type}";
+    private static string Qualified(string type)
+    {
+        return $"{ScfdDbContext.Schema}.{type}";
+    }
 }

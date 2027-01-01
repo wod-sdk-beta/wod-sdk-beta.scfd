@@ -21,9 +21,16 @@ public sealed class ModuleContentSourceDirectoryConformanceTests(PostModuleFixtu
     protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IContentSourceDirectoryBroker Broker => _scope.ServiceProvider.GetRequiredService<IContentSourceDirectoryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
-    protected override Task TurnOffCatalogEntryAsync(ContentSourceModel source) => CatalogEntrySeedWriter.TurnOffAsync(fixture.ConnectionString, source.Id);
 
-    public void Dispose() => _scope.Dispose();
+    protected override Task TurnOffCatalogEntryAsync(ContentSourceModel source)
+    {
+        return CatalogEntrySeedWriter.TurnOffAsync(fixture.ConnectionString, source.Id);
+    }
+
+    public void Dispose()
+    {
+        _scope.Dispose();
+    }
 }
 
 /// <summary>Runs the same conformance through the HTTP broker.</summary>
@@ -35,5 +42,9 @@ public sealed class ClientContentSourceDirectoryConformanceTests(PostClientFixtu
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IContentSourceDirectoryBroker Broker => fixture.Services.GetRequiredService<IContentSourceDirectoryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
-    protected override Task TurnOffCatalogEntryAsync(ContentSourceModel source) => CatalogEntrySeedWriter.TurnOffAsync(fixture.ConnectionString, source.Id);
+
+    protected override Task TurnOffCatalogEntryAsync(ContentSourceModel source)
+    {
+        return CatalogEntrySeedWriter.TurnOffAsync(fixture.ConnectionString, source.Id);
+    }
 }

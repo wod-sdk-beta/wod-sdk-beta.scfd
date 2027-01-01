@@ -131,25 +131,36 @@ public static class SubscriptionSelectorMatcher
     }
 
     /// <summary>Returns a verdict as a channel's filter gives it: null when the selector cannot judge yet.</summary>
-    internal static bool? IsPassing(SelectorVerdictType verdict) => verdict == SelectorVerdictType.Pending ? null : verdict == SelectorVerdictType.Match;
+    internal static bool? IsPassing(SelectorVerdictType verdict)
+    {
+        return verdict == SelectorVerdictType.Pending ? null : verdict == SelectorVerdictType.Match;
+    }
 
     /// <summary>Tells whether the tag value names one of the selector's values.</summary>
-    private static bool IsHolding<TEnum>(IReadOnlyList<TEnum> values, string tag) where TEnum : struct, Enum =>
-        values.Any(value => JsonNamingPolicy.CamelCase.ConvertName(value.ToString()) == tag);
+    private static bool IsHolding<TEnum>(IReadOnlyList<TEnum> values, string tag) where TEnum : struct, Enum
+    {
+        return values.Any(value => JsonNamingPolicy.CamelCase.ConvertName(value.ToString()) == tag);
+    }
 
-    private static SelectorEvaluation Verdict(SelectorVerdictType verdict, string clause) =>
-        new(verdict, [clause], new Dictionary<string, string>());
+    private static SelectorEvaluation Verdict(SelectorVerdictType verdict, string clause)
+    {
+        return new(verdict, [clause], new Dictionary<string, string>());
+    }
 
-    private static IEnumerable<string> Values(IEnumerable<string> tags, string prefix) =>
-        tags.Where(tag => tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag[prefix.Length..]);
+    private static IEnumerable<string> Values(IEnumerable<string> tags, string prefix)
+    {
+        return tags.Where(tag => tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag[prefix.Length..]);
+    }
 
     private static bool IsMatch(
         SelectorContentSourceRef reference,
         SelectorLink link,
-        IReadOnlyDictionary<Guid, SelectorSection> sections) =>
-        reference.ContentPublisherId is { } publisher ? link.ContentPublisherId == publisher
-        : reference.ContentSourceId is { } source ? link.ContentSourceId == source
-        : reference.PipelineId is { } pipeline && sections.TryGetValue(pipeline, out var section) && section.LinkIds.Contains(link.LinkId);
+        IReadOnlyDictionary<Guid, SelectorSection> sections)
+    {
+        return reference.ContentPublisherId is { } publisher ? link.ContentPublisherId == publisher
+            : reference.ContentSourceId is { } source ? link.ContentSourceId == source
+            : reference.PipelineId is { } pipeline && sections.TryGetValue(pipeline, out var section) && section.LinkIds.Contains(link.LinkId);
+    }
 
     private static IReadOnlyDictionary<string, string> MergeContext(
         IReadOnlyDictionary<string, string> subscriptionContext,

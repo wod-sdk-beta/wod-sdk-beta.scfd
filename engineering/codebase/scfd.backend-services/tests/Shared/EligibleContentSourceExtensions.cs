@@ -11,8 +11,10 @@ public static class EligibleContentSourceExtensions
     /// <summary>Adds a source to its host's eligible set and keeps the sources already there.</summary>
     /// <param name="services">The host's services.</param>
     /// <param name="contentSourceId">The source's id.</param>
-    public static void MakeContentSourceEligible(this IServiceProvider services, Guid contentSourceId) =>
+    public static void MakeContentSourceEligible(this IServiceProvider services, Guid contentSourceId)
+    {
         services.SetContentSourceEligible(contentSourceId, isEligible: true);
+    }
 
     /// <summary>Adds a source to its host's eligible set or takes it out, and keeps every other source there.</summary>
     /// <param name="services">The host's services.</param>

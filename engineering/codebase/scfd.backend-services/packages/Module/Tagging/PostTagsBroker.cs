@@ -185,23 +185,32 @@ internal sealed partial class PostTagsBroker(
     private async Task<bool> IsAnsweredAsync(
         PostTagsSubject subject,
         PostWorkClaim claim,
-        CancellationToken ct) =>
-        claim is { RunId: null, IsExplicit: false }
-        && await PostgresPostTagsRepository.HasDoneAnswerAsync(dataSource, claim.PostId, PostTagsContent.Hash(subject.Post.Base), ct);
+        CancellationToken ct)
+    {
+        return claim is { RunId: null, IsExplicit: false }
+            && await PostgresPostTagsRepository.HasDoneAnswerAsync(dataSource, claim.PostId, PostTagsContent.Hash(subject.Post.Base), ct);
+    }
 
     /// <summary>Lists the routes the row's text may still ask with this prompt and these models; null once given up.</summary>
     private Task<IReadOnlyList<string>?> OpenRoutesAsync(
         PostTagsSubject subject,
         PostWorkClaim claim,
-        CancellationToken ct) =>
-        InvalidAnswerLimit.GetOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models, options.Value.PromptVersion,
+        CancellationToken ct)
+    {
+        return InvalidAnswerLimit.GetOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models, options.Value.PromptVersion,
             options.Value.MaxInvalidAnswers, IsReadable, ct);
+    }
 
     /// <summary>Extends a claim's lease by a whole one; false when the row is no longer this worker's.</summary>
-    private Task<bool> RenewAsync(PostWorkClaim claim, CancellationToken ct) =>
-        PostgresPostWorkRepository.RenewAsync(dataSource, claim, clock.UtcNow + options.Value.LeaseDuration, ct);
+    private Task<bool> RenewAsync(PostWorkClaim claim, CancellationToken ct)
+    {
+        return PostgresPostWorkRepository.RenewAsync(dataSource, claim, clock.UtcNow + options.Value.LeaseDuration, ct);
+    }
 
-    private static bool IsReadable(string output) => PostTagsDefinition.Parse(output) is not null;
+    private static bool IsReadable(string output)
+    {
+        return PostTagsDefinition.Parse(output) is not null;
+    }
 
     /// <summary>Asks the routes and stores the answer; an operator's direct call has no claim and asks them all.</summary>
     private async Task<PostTagsRunModel> TagAsync(
@@ -321,8 +330,10 @@ internal sealed partial class PostTagsBroker(
         }
     }
 
-    private static string? SourceCategory(PostTagsSubject subject) =>
-        subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
+    private static string? SourceCategory(PostTagsSubject subject)
+    {
+        return subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
+    }
 
     private sealed record CallResult(
         ExtractionStatus Status,
@@ -334,7 +345,10 @@ internal sealed partial class PostTagsBroker(
         /// <summary>Gets whether another worker took the row before the call, so nothing is asked or stored.</summary>
         internal bool IsRowLost { get; init; }
 
-        internal static CallResult Unavailable(AiFailureReasonType reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null, 0);
+        internal static CallResult Unavailable(AiFailureReasonType reason)
+        {
+            return new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null, 0);
+        }
     }
 
     [LoggerMessage(EventId = 1406, Level = LogLevel.Error, Message = "Post tagging failed for post {PostId} ({ExceptionType}); it retries later")]

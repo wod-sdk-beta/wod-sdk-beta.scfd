@@ -323,10 +323,13 @@ public sealed class PostExtractionValidationTests
             Extras = Olx(attributes: new Dictionary<string, string> { ["Комиссионные"] = "Нет", ["Количество комнат"] = "2" }),
         });
 
-        ListingRentalTerms Terms(string quote) => ListingRentalTerms.Empty with
+        ListingRentalTerms Terms(string quote)
         {
-            Commission = new(RentalTermStatus.Absent, [new(quote, null)]),
-        };
+            return ListingRentalTerms.Empty with
+            {
+                Commission = new(RentalTermStatus.Absent, [new(quote, null)]),
+            };
+        }
 
         var fromAttributes = PostExtractionValidation.ValidateListing(Listing() with { RentalTerms = Terms("Комиссионные: Нет") }, corpus, Rental);
         var elsewhere = PostExtractionValidation.ValidateListing(Listing() with { RentalTerms = Terms("Комиссионные: Да") }, corpus, Rental);
@@ -953,41 +956,60 @@ public sealed class PostExtractionValidationTests
         validated.Flags.Should().ContainSingle().Which.Should().Be(new PostTagsFlag("occurrences", PostExtractionValidation.DateNotQuoted, "2026-12-13"));
     }
 
-    private static ExtractionCorpus Corpus(int maxTextChars = 6000) =>
-        PostExtractionContent.Corpus(new PostEnvelope
+    private static ExtractionCorpus Corpus(int maxTextChars = 6000)
+    {
+        return PostExtractionContent.Corpus(new PostEnvelope
         {
             Title = Title, Text = Text, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         }, SiteListingMaps.All, maxTextChars);
+    }
 
-    private static ExtractionCorpus Corpus(PostEnvelope envelope) => PostExtractionContent.Corpus(envelope, SiteListingMaps.All, 6000);
+    private static ExtractionCorpus Corpus(PostEnvelope envelope)
+    {
+        return PostExtractionContent.Corpus(envelope, SiteListingMaps.All, 6000);
+    }
 
-    private static ExtractionStamp Stamp() => new() { NormVersion = "test@1", RulesVersion = "test@1" };
+    private static ExtractionStamp Stamp()
+    {
+        return new() { NormVersion = "test@1", RulesVersion = "test@1" };
+    }
 
-    private static ExtractEventAnswer Event() => new(new EventName("Tashkent Fashion Week", "Toshkent moda haftaligi"), "2026", [],
-        new EventPlace(null, "Tashkent", "Uzbekistan"), null, EventFormatType.Runway, EventAccessType.Ticketed, [],
-        new EventRegistration(null, null, null), [EventParticipationType.Visitor], EventStatus.Scheduled,
-        new SubjectRelation(SubjectRoleType.Announcement, [], null), null, []);
+    private static ExtractEventAnswer Event()
+    {
+        return new(new EventName("Tashkent Fashion Week", "Toshkent moda haftaligi"), "2026", [],
+            new EventPlace(null, "Tashkent", "Uzbekistan"), null, EventFormatType.Runway, EventAccessType.Ticketed, [],
+            new EventRegistration(null, null, null), [EventParticipationType.Visitor], EventStatus.Scheduled,
+            new SubjectRelation(SubjectRoleType.Announcement, [], null), null, []);
+    }
 
     private static ListingAsk Ask(
         decimal amount,
         string quote,
-        ListingCurrencyType currency = ListingCurrencyType.Usd) =>
-        new(amount, currency, ListingAskPeriodType.Month, false, quote);
+        ListingCurrencyType currency = ListingCurrencyType.Usd)
+    {
+        return new(amount, currency, ListingAskPeriodType.Month, false, quote);
+    }
 
     /// <summary>Builds the <c>extra</c> map of an OLX ad whose source fields carry the given attributes.</summary>
-    private static Dictionary<string, JsonElement> Olx(Dictionary<string, string> attributes, bool? isBusiness = null) => new()
+    private static Dictionary<string, JsonElement> Olx(Dictionary<string, string> attributes, bool? isBusiness = null)
     {
-        ["source"] = JsonSerializer.SerializeToElement(new
+        return new()
         {
-            schema = "olx.ad.v1", parserVersion = "olx-html@2", fields = new Dictionary<string, object?>
+            ["source"] = JsonSerializer.SerializeToElement(new
             {
-                ["externalId"] = "ID0", ["title"] = "Kvartira", ["attributes"] = attributes, ["isBusiness"] = isBusiness,
-            },
-        }),
-    };
+                schema = "olx.ad.v1", parserVersion = "olx-html@2", fields = new Dictionary<string, object?>
+                {
+                    ["externalId"] = "ID0", ["title"] = "Kvartira", ["attributes"] = attributes, ["isBusiness"] = isBusiness,
+                },
+            }),
+        };
+    }
 
-    private static ExtractListingAnswer Listing() => new("2-room flat", ["Недвижимость", "Аренда"], ListingType.Apartment, null, ListingOfferType.Rent,
-        null, new ListingItem(null, null, null, 2, null, new ListingAreas(54m, null, null), 3, 9, null, new ListingBathrooms(null, null), null, null),
-        ListingFurnishedType.Unknown, [], [], new ListingLocation("Chilanzar", "Tashkent", null), [], new ListingAuthor(ListingAuthorType.Owner), false,
-        new SubjectRelation(SubjectRoleType.Announcement, [], null), null, [], [], false, []);
+    private static ExtractListingAnswer Listing()
+    {
+        return new("2-room flat", ["Недвижимость", "Аренда"], ListingType.Apartment, null, ListingOfferType.Rent,
+            null, new ListingItem(null, null, null, 2, null, new ListingAreas(54m, null, null), 3, 9, null, new ListingBathrooms(null, null), null, null),
+            ListingFurnishedType.Unknown, [], [], new ListingLocation("Chilanzar", "Tashkent", null), [], new ListingAuthor(ListingAuthorType.Owner), false,
+            new SubjectRelation(SubjectRoleType.Announcement, [], null), null, [], [], false, []);
+    }
 }

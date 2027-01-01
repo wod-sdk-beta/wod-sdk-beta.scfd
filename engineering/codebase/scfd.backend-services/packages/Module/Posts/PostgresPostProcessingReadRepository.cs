@@ -42,10 +42,12 @@ internal static class PostgresPostProcessingReadRepository
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid postId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.posts WHERE id=@post AND purged_at IS NULL",
             ct, ("post", postId)) is not null;
+    }
 
     /// <summary>Reads the newest processor results of the post's live links, up to <paramref name="limit"/>.</summary>
     private static async Task<List<PostProcessingModel>> ReadAsync(

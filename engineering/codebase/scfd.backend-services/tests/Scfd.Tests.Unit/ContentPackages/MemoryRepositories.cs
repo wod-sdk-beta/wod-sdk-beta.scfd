@@ -38,15 +38,25 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
     /// <summary>Gets the clock that stamps upserted rows.</summary>
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 
-    public Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Task.FromResult(CopyForRead(Rows.SingleOrDefault(row => row.Id == id)));
+    public Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(CopyForRead(Rows.SingleOrDefault(row => row.Id == id)));
+    }
 
-    public Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<T>>([.. Rows.Select(Copy)]);
+    public Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<T>>([.. Rows.Select(Copy)]);
+    }
 
-    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Rows.Any(row => row.Id == id));
+    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Rows.Any(row => row.Id == id));
+    }
 
-    public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(Rows.Count);
+    public Task<int> CountAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Rows.Count);
+    }
 
     public Task<Result<T>> CreateAsync(T entity, CancellationToken cancellationToken = default)
     {
@@ -135,7 +145,10 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
     }
 
     /// <summary>Copies a stored row for a read, so a caller's edit never reaches the store.</summary>
-    protected T? CopyForRead(T? row) => row is null ? null : Copy(row);
+    protected T? CopyForRead(T? row)
+    {
+        return row is null ? null : Copy(row);
+    }
 
     /// <summary>Validates the range with the rules the store applies.</summary>
     protected abstract RangeValidationModel Validate(
@@ -158,31 +171,47 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
 
 internal sealed class MemoryContentPublisherRepository : MemoryRepository<ContentPublisherEntity>, IContentPublisherRepository
 {
-    public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default) =>
-        Task.FromResult(CopyForRead(Rows.SingleOrDefault(row => row.Key == key)));
+    public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(CopyForRead(Rows.SingleOrDefault(row => row.Key == key)));
+    }
 
     protected override RangeValidationModel Validate(
         IReadOnlyList<ContentPublisherEntity> entities,
         UpsertRangeOptions options,
-        CancellationToken cancellationToken) =>
-        UpsertRangeValidator.Validate<ContentPublisherEntity, Guid, OrganizationKey>(
+        CancellationToken cancellationToken)
+    {
+        return UpsertRangeValidator.Validate<ContentPublisherEntity, Guid, OrganizationKey>(
             entities, new FluentValidationAdapter<ContentPublisherEntity>([new ContentPublisherValidator()]),
             static _ => null, options, cancellationToken);
+    }
 
-    protected override bool HasSameKey(ContentPublisherEntity stored, ContentPublisherEntity proposed) => stored.Key == proposed.Key;
+    protected override bool HasSameKey(ContentPublisherEntity stored, ContentPublisherEntity proposed)
+    {
+        return stored.Key == proposed.Key;
+    }
 
     protected override AppError? ValidateIdentity(
         ContentPublisherEntity stored,
-        ContentPublisherEntity proposed) => null;
-
-    protected override ContentPublisherEntity Copy(ContentPublisherEntity proposed) => proposed with { };
-
-    protected override ContentPublisherEntity Merge(ContentPublisherEntity stored, ContentPublisherEntity proposed) => stored with
+        ContentPublisherEntity proposed)
     {
-        Name = proposed.Name,
-        Description = proposed.Description,
-        LogoFileId = proposed.LogoFileId,
-    };
+        return null;
+    }
+
+    protected override ContentPublisherEntity Copy(ContentPublisherEntity proposed)
+    {
+        return proposed with { };
+    }
+
+    protected override ContentPublisherEntity Merge(ContentPublisherEntity stored, ContentPublisherEntity proposed)
+    {
+        return stored with
+        {
+            Name = proposed.Name,
+            Description = proposed.Description,
+            LogoFileId = proposed.LogoFileId,
+        };
+    }
 }
 
 internal sealed class MemoryContentSourceRepository : MemoryRepository<ContentSourceEntity>, IContentSourceRepository
@@ -190,12 +219,17 @@ internal sealed class MemoryContentSourceRepository : MemoryRepository<ContentSo
     protected override RangeValidationModel Validate(
         IReadOnlyList<ContentSourceEntity> entities,
         UpsertRangeOptions options,
-        CancellationToken cancellationToken) =>
-        UpsertRangeValidator.Validate<ContentSourceEntity, Guid, ContentSourceKey>(
+        CancellationToken cancellationToken)
+    {
+        return UpsertRangeValidator.Validate<ContentSourceEntity, Guid, ContentSourceKey>(
             entities, new FluentValidationAdapter<ContentSourceEntity>([new ContentSourceValidator()]),
             static _ => null, options, cancellationToken);
+    }
 
-    protected override bool HasSameKey(ContentSourceEntity stored, ContentSourceEntity proposed) => stored.Key == proposed.Key;
+    protected override bool HasSameKey(ContentSourceEntity stored, ContentSourceEntity proposed)
+    {
+        return stored.Key == proposed.Key;
+    }
 
     protected override AppError? ValidateIdentity(ContentSourceEntity stored, ContentSourceEntity proposed)
     {
@@ -211,13 +245,19 @@ internal sealed class MemoryContentSourceRepository : MemoryRepository<ContentSo
         return changed.Count == 0 ? null : ContentSourceSyncErrors.ImmutableFieldsChanged(proposed.Key.Value, changed);
     }
 
-    protected override ContentSourceEntity Copy(ContentSourceEntity proposed) => proposed with { };
-
-    protected override ContentSourceEntity Merge(ContentSourceEntity stored, ContentSourceEntity proposed) => stored with
+    protected override ContentSourceEntity Copy(ContentSourceEntity proposed)
     {
-        Name = proposed.Name,
-        ReadMethod = proposed.ReadMethod,
-    };
+        return proposed with { };
+    }
+
+    protected override ContentSourceEntity Merge(ContentSourceEntity stored, ContentSourceEntity proposed)
+    {
+        return stored with
+        {
+            Name = proposed.Name,
+            ReadMethod = proposed.ReadMethod,
+        };
+    }
 }
 
 internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<ContentSourceCategoryEntity>, IContentSourceCategoryRepository
@@ -233,21 +273,36 @@ internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<C
     protected override RangeValidationModel Validate(
         IReadOnlyList<ContentSourceCategoryEntity> entities,
         UpsertRangeOptions options,
-        CancellationToken cancellationToken) =>
-        UpsertRangeValidator.Validate<ContentSourceCategoryEntity, Guid, ContentSourceCategoryKey>(
+        CancellationToken cancellationToken)
+    {
+        return UpsertRangeValidator.Validate<ContentSourceCategoryEntity, Guid, ContentSourceCategoryKey>(
             entities, new FluentValidationAdapter<ContentSourceCategoryEntity>([new ContentSourceCategoryValidator()]),
             static _ => null, options, cancellationToken);
+    }
 
-    protected override bool HasSameKey(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed) =>
-        stored.ContentSourceKey == proposed.ContentSourceKey && stored.ExternalKey == proposed.ExternalKey;
+    protected override bool HasSameKey(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed)
+    {
+        return stored.ContentSourceKey == proposed.ContentSourceKey && stored.ExternalKey == proposed.ExternalKey;
+    }
 
-    protected override AppError? ValidateIdentity(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed) =>
-        stored.ContentSourceId == proposed.ContentSourceId
+    protected override AppError? ValidateIdentity(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed)
+    {
+        return stored.ContentSourceId == proposed.ContentSourceId
             ? null
             : ContentSourceCategoryErrors.SourceNotStored(proposed.ExternalKey, proposed.ContentSourceKey.Value);
+    }
 
-    protected override ContentSourceCategoryEntity Copy(ContentSourceCategoryEntity proposed) => proposed with { };
+    protected override ContentSourceCategoryEntity Copy(ContentSourceCategoryEntity proposed)
+    {
+        return proposed with { };
+    }
 
-    protected override ContentSourceCategoryEntity Merge(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed) =>
-        stored with { Route = proposed.Route, CategorySetKey = proposed.CategorySetKey ?? stored.CategorySetKey };
+    protected override ContentSourceCategoryEntity Merge(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed)
+    {
+        return stored with
+        {
+            Route = proposed.Route,
+            CategorySetKey = proposed.CategorySetKey ?? stored.CategorySetKey
+        };
+    }
 }

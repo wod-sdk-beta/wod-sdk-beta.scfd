@@ -29,8 +29,10 @@ public sealed class TelegramSourceAdapterTests
     public void CanServe_ShouldReturnTrueOnlyForATelegramSourceAtAChannelAddress(
         PlatformInstanceType type,
         string url,
-        bool canServe) =>
+        bool canServe)
+    {
         Adapter.CanServe(ContentSource(type, url)).Should().Be(canServe);
+    }
 
     [Fact]
     public void Describe_ShouldShareTheTMeLaneAndWaitTenSeconds_WhenChannelsDiffer()
@@ -165,12 +167,15 @@ public sealed class TelegramSourceAdapterTests
         TelegramChannels.TryReadSeed(seed, out _).Should().BeFalse();
     }
 
-    private static ContentSourceModel ContentSource(PlatformInstanceType type, string url) => new()
+    private static ContentSourceModel ContentSource(PlatformInstanceType type, string url)
     {
-        ContentPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = type, Url = new Uri(url), ReadMethod = ContentSourceReadMethod.Page,
-        RobotsPolicyType = RobotsPolicyType.Obey,
-        RetentionClass = "standard", CapabilityPolicy = new(),
-        Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
-    };
+        return new()
+        {
+            ContentPublisherId = Guid.CreateVersion7(),
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = type, Url = new Uri(url), ReadMethod = ContentSourceReadMethod.Page,
+            RobotsPolicyType = RobotsPolicyType.Obey,
+            RetentionClass = "standard", CapabilityPolicy = new(),
+            Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+    }
 }

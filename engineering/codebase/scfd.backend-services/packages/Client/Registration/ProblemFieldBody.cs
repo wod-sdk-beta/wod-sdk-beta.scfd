@@ -15,10 +15,13 @@ internal sealed record ProblemFieldBody(
     JsonElement? Params)
 {
     /// <summary>Returns the field error the service refused the request with.</summary>
-    internal FieldError ToFieldError() => new()
+    internal FieldError ToFieldError()
     {
-        Property = Property ?? string.Empty, Code = Code ?? string.Empty, Message = Message ?? string.Empty,
-        Params = ProblemParams.Read(Params) is { Count: > 0 } operands
-            ? operands.Where(entry => entry.Value is not null).ToDictionary(entry => entry.Key, entry => entry.Value!, StringComparer.Ordinal) : null,
-    };
+        return new()
+        {
+            Property = Property ?? string.Empty, Code = Code ?? string.Empty, Message = Message ?? string.Empty,
+            Params = ProblemParams.Read(Params) is { Count: > 0 } operands
+                ? operands.Where(entry => entry.Value is not null).ToDictionary(entry => entry.Key, entry => entry.Value!, StringComparer.Ordinal) : null,
+        };
+    }
 }

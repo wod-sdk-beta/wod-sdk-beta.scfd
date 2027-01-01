@@ -60,13 +60,18 @@ public sealed class ScfdClientIdentityTests : IDisposable
     public async Task EveryBroker_ShouldSendAToken_WhicheverRegistrationRunsFirst(bool isClientFirst)
     {
         var services = new ServiceCollection().AddLogging();
-        void AddClient() => services
-            .AddScfdClient(options =>
-            {
-                options.BaseAddress = Root;
-                options.Identity = Identity();
-            })
-            .ConfigurePrimaryHttpMessageHandler(() => _service);
+
+        void AddClient()
+        {
+            services
+                .AddScfdClient(options =>
+                {
+                    options.BaseAddress = Root;
+                    options.Identity = Identity();
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => _service);
+        }
+
         if (isClientFirst)
             AddClient();
         services.AddScfdDataClient();
@@ -115,7 +120,10 @@ public sealed class ScfdClientIdentityTests : IDisposable
             "harvest.links-submit", "harvest.entries-write", "harvest.posts-read");
     }
 
-    public void Dispose() => _issuer.Dispose();
+    public void Dispose()
+    {
+        _issuer.Dispose();
+    }
 
     private ServiceProvider Provider(Action<ScfdClientOptions> configure)
     {
@@ -139,13 +147,16 @@ public sealed class ScfdClientIdentityTests : IDisposable
         return services.BuildServiceProvider(validateScopes: true);
     }
 
-    private static ScfdClientIdentityOptions Identity() => new()
+    private static ScfdClientIdentityOptions Identity()
     {
-        TokenEndpoint = new Uri("https://identity.test/connect/token"),
-        ClientId = ClientId,
-        ClientSecret = "test-secret",
-        Scope = "harvest.events-read",
-    };
+        return new()
+        {
+            TokenEndpoint = new Uri("https://identity.test/connect/token"),
+            ClientId = ClientId,
+            ClientSecret = "test-secret",
+            Scope = "harvest.events-read",
+        };
+    }
 
     private static JsonElement Claims(string? bearer)
     {

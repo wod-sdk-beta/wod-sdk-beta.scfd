@@ -63,6 +63,8 @@ internal static class PostSearchQueryRoute
         }
     }
 
-    private static string? WireEnum<T>(T? value) where T : struct, Enum =>
-        value is { } present ? JsonNamingPolicy.CamelCase.ConvertName(present.ToString()) : null;
+    private static string? WireEnum<T>(T? value) where T : struct, Enum
+    {
+        return value is { } present ? JsonNamingPolicy.CamelCase.ConvertName(present.ToString()) : null;
+    }
 }

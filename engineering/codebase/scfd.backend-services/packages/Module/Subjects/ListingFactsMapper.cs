@@ -8,14 +8,17 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 internal static class ListingFactsMapper
 {
     /// <summary>Returns the facts of an ad that compare it with a listing.</summary>
-    internal static ListingFacts FactsOf(ExtractListingAnswer answer) => new()
+    internal static ListingFacts FactsOf(ExtractListingAnswer answer)
     {
-        OfferType = OfferType(answer.OfferType), CategoryPath = answer.CategoryPath ?? [], City = SubjectJson.Clean(answer.Location?.City),
-        District = SubjectJson.Clean(answer.Location?.District), Rooms = answer.Item?.Rooms, AreaM2 = answer.Item?.AreaM2?.Total, Floor = answer.Item?.Floor,
-        Floors = answer.Item?.Floors, Building = SubjectJson.Clean(answer.Item?.Building), YearBuilt = answer.Item?.YearBuilt,
-        Prices = answer.Price is { BasisType: null } price
-            ? [new ListingPrice(price.Amount, CurrencyCode(price.CurrencyType), PeriodName(price.PeriodType))] : [],
-    };
+        return new()
+        {
+            OfferType = OfferType(answer.OfferType), CategoryPath = answer.CategoryPath ?? [], City = SubjectJson.Clean(answer.Location?.City),
+            District = SubjectJson.Clean(answer.Location?.District), Rooms = answer.Item?.Rooms, AreaM2 = answer.Item?.AreaM2?.Total, Floor = answer.Item?.Floor,
+            Floors = answer.Item?.Floors, Building = SubjectJson.Clean(answer.Item?.Building), YearBuilt = answer.Item?.YearBuilt,
+            Prices = answer.Price is { BasisType: null } price
+                ? [new ListingPrice(price.Amount, CurrencyCode(price.CurrencyType), PeriodName(price.PeriodType))] : [],
+        };
+    }
 
     /// <summary>Reads a listing's merged facts and its offers' price range back into comparable facts.</summary>
     internal static ListingFacts FactsOf(JsonObject facts)
@@ -74,20 +77,26 @@ internal static class ListingFactsMapper
     }
 
     /// <summary>Returns the key a listing's city compares by, or null when it has none.</summary>
-    internal static string? CityKey(string? city) => SubjectNames.PlaceKey(city) is { Length: > 0 } key ? key : null;
+    internal static string? CityKey(string? city)
+    {
+        return SubjectNames.PlaceKey(city) is { Length: > 0 } key ? key : null;
+    }
 
     /// <summary>Returns what an ad offers: its author, price, link and source.</summary>
-    internal static JsonObject Offer(SubjectPost post, ExtractListingAnswer answer) => new()
+    internal static JsonObject Offer(SubjectPost post, ExtractListingAnswer answer)
     {
-        ["authorKind"] = SubjectJson.AnswerWire(answer.Author?.Type ?? ListingAuthorType.Unknown),
-        ["authorKey"] = post.AuthorKey,
-        ["price"] = Price(answer.Price),
-        ["link"] = post.Url,
-        ["contentSourceId"] = post.ContentSourceId?.ToString("D"),
-        ["contentSource"] = post.ContentSource,
-        ["externalKey"] = post.ExternalKey,
-        ["firstSeenAt"] = post.FirstSeenAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
-    };
+        return new()
+        {
+            ["authorKind"] = SubjectJson.AnswerWire(answer.Author?.Type ?? ListingAuthorType.Unknown),
+            ["authorKey"] = post.AuthorKey,
+            ["price"] = Price(answer.Price),
+            ["link"] = post.Url,
+            ["contentSourceId"] = post.ContentSourceId?.ToString("D"),
+            ["contentSource"] = post.ContentSource,
+            ["externalKey"] = post.ExternalKey,
+            ["firstSeenAt"] = post.FirstSeenAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+        };
+    }
 
     /// <summary>Computes the price spread over each author's latest offer, per currency and period.</summary>
     internal static JsonArray Spread(IEnumerable<(Guid PostId, JsonObject Offer)> offers)
@@ -119,17 +128,25 @@ internal static class ListingFactsMapper
         return price;
     }
 
-    private static string? OfferType(ListingOfferType type) => type == ListingOfferType.Unsure ? null : SubjectJson.AnswerWire(type);
+    private static string? OfferType(ListingOfferType type)
+    {
+        return type == ListingOfferType.Unsure ? null : SubjectJson.AnswerWire(type);
+    }
 
     /// <summary>Names a price's currency as the facts keep it (<c>USD</c>, <c>UZS</c>); unsure has none.</summary>
-    private static string? CurrencyCode(ListingCurrencyType currency) => currency switch
+    private static string? CurrencyCode(ListingCurrencyType currency)
     {
-        ListingCurrencyType.Usd => "USD",
-        ListingCurrencyType.Uzs => "UZS",
-        _ => null,
-    };
+        return currency switch
+        {
+            ListingCurrencyType.Usd => "USD",
+            ListingCurrencyType.Uzs => "UZS",
+            _ => null,
+        };
+    }
 
     /// <summary>Names a rent price's period as the answer writes it; none and an unsure period read as none.</summary>
-    private static string? PeriodName(ListingAskPeriodType? period) =>
-        period is { } named && named != ListingAskPeriodType.Unsure ? SubjectJson.AnswerWire(named) : null;
+    private static string? PeriodName(ListingAskPeriodType? period)
+    {
+        return period is { } named && named != ListingAskPeriodType.Unsure ? SubjectJson.AnswerWire(named) : null;
+    }
 }

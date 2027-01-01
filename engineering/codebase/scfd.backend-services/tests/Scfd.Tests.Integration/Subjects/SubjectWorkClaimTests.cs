@@ -143,11 +143,16 @@ public sealed class SubjectWorkClaimTests
         (await CountAsync(host)).Should().Be(0);
     }
 
-    private static NpgsqlDataSource Data(TagsHost host) => host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+    private static NpgsqlDataSource Data(TagsHost host)
+    {
+        return host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+    }
 
     /// <summary>Reads the hash of a post's current title and text, the only one the queue takes.</summary>
-    private static Task<byte[]> HashAsync(TagsHost host, Guid postId) =>
-        host.ScalarAsync<byte[]>($"SELECT {PostTagsContent.SqlHash("p.base")} FROM scfd.posts p WHERE p.id=@post", ("post", postId));
+    private static Task<byte[]> HashAsync(TagsHost host, Guid postId)
+    {
+        return host.ScalarAsync<byte[]>($"SELECT {PostTagsContent.SqlHash("p.base")} FROM scfd.posts p WHERE p.id=@post", ("post", postId));
+    }
 
     private static async Task<int> QueueAsync(
         TagsHost host,
@@ -167,8 +172,10 @@ public sealed class SubjectWorkClaimTests
         TagsHost host,
         string owner,
         DateTimeOffset now,
-        int batch = 1) =>
-        PostgresPostWorkRepository.ClaimAsync(Data(host), [SubjectConstants.WorkKind], owner, now, Lease, batch, CancellationToken.None);
+        int batch = 1)
+    {
+        return PostgresPostWorkRepository.ClaimAsync(Data(host), [SubjectConstants.WorkKind], owner, now, Lease, batch, CancellationToken.None);
+    }
 
     /// <summary>Releases <paramref name="workers"/> claimers from one gate together and returns every claim.</summary>
     private static async Task<List<PostWorkClaim>> RaceAsync(
@@ -188,11 +195,16 @@ public sealed class SubjectWorkClaimTests
         return [.. (await Task.WhenAll(claimers)).SelectMany(claims => claims)];
     }
 
-    private static Task<string> RowAsync(TagsHost host, Guid postId) => host.ScalarAsync<string>("""
-        SELECT COALESCE(run_id::text,'') || ':' || attempts || ':' || COALESCE(lease_owner,'') || ':' || COALESCE(last_error,'')
-        FROM scfd.post_work WHERE post_id=@post AND kind='subject-resolve'
-        """, ("post", postId));
+    private static Task<string> RowAsync(TagsHost host, Guid postId)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT COALESCE(run_id::text,'') || ':' || attempts || ':' || COALESCE(lease_owner,'') || ':' || COALESCE(last_error,'')
+            FROM scfd.post_work WHERE post_id=@post AND kind='subject-resolve'
+            """, ("post", postId));
+    }
 
-    private static Task<long> CountAsync(TagsHost host) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'");
+    private static Task<long> CountAsync(TagsHost host)
+    {
+        return host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'");
+    }
 }

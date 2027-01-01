@@ -590,7 +590,10 @@ public sealed class FetchTransportTests
         return (host, routes);
     }
 
-    private static FetchRequest Request() => new() { Uri = new Uri("https://example.com/event"), RobotsPolicyType = RobotsPolicyType.Ignore };
+    private static FetchRequest Request()
+    {
+        return new() { Uri = new Uri("https://example.com/event"), RobotsPolicyType = RobotsPolicyType.Ignore };
+    }
 
     private sealed class Routes(HttpMessageHandler handler) : IFetchTransportFactory
     {
@@ -634,8 +637,13 @@ public sealed class FetchTransportTests
         public bool IsPrivate => isPrivate;
         public string RouteKey => routeKey;
         public bool IsRobotsCachedByRoute => isCachingRobots;
-        public bool IsAllowed(Uri destination) => allows?.Invoke(destination)
-            ?? destination.GetLeftPart(UriPartial.Authority).Equals(origin.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+
+        public bool IsAllowed(Uri destination)
+        {
+            return allows?.Invoke(destination)
+                ?? destination.GetLeftPart(UriPartial.Authority).Equals(origin.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+        }
+
         public ValueTask DisposeAsync() { IsDisposed = true; Client.Dispose(); return ValueTask.CompletedTask; }
     }
 }

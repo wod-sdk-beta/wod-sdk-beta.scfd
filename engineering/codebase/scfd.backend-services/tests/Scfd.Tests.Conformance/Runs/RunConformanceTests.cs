@@ -22,13 +22,31 @@ public sealed class ModuleRunConformanceTests : RunBrokerConformance, IClassFixt
     protected override IRegistrationBroker Registry => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(_scope.ServiceProvider);
     protected override IRunBroker Runs => _scope.ServiceProvider.GetRequiredService<IRunBroker>();
-    protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(_fixture.ConnectionString, runs);
-    protected override Task SeedAttemptsAsync(Guid runId, IReadOnlyList<RunAttemptModel> attempts) =>
-        RunSeedWriter.WriteAttemptsAsync(_fixture.ConnectionString, runId, attempts);
-    protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => _fixture.Services.SetContentSourceEligible(contentSourceId, isLoaded);
-    protected override Task SeedHostPauseAsync(string hostKey, DateTimeOffset until) =>
-        HostPause.WriteWholeHostAsync(_fixture.ConnectionString, hostKey, until);
-    public void Dispose() => _scope.Dispose();
+
+    protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs)
+    {
+        return RunSeedWriter.WriteAsync(_fixture.ConnectionString, runs);
+    }
+
+    protected override Task SeedAttemptsAsync(Guid runId, IReadOnlyList<RunAttemptModel> attempts)
+    {
+        return RunSeedWriter.WriteAttemptsAsync(_fixture.ConnectionString, runId, attempts);
+    }
+
+    protected override void SetLoaded(Guid contentSourceId, bool isLoaded)
+    {
+        _fixture.Services.SetContentSourceEligible(contentSourceId, isLoaded);
+    }
+
+    protected override Task SeedHostPauseAsync(string hostKey, DateTimeOffset until)
+    {
+        return HostPause.WriteWholeHostAsync(_fixture.ConnectionString, hostKey, until);
+    }
+
+    public void Dispose()
+    {
+        _scope.Dispose();
+    }
 }
 
 public sealed class ClientRunConformanceTests(RunClientFixture fixture) : RunBrokerConformance, IClassFixture<RunClientFixture>
@@ -36,12 +54,26 @@ public sealed class ClientRunConformanceTests(RunClientFixture fixture) : RunBro
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IRunBroker Runs => fixture.Services.GetRequiredService<IRunBroker>();
-    protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
-    protected override Task SeedAttemptsAsync(Guid runId, IReadOnlyList<RunAttemptModel> attempts) =>
-        RunSeedWriter.WriteAttemptsAsync(fixture.ConnectionString, runId, attempts);
-    protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => fixture.HostServices.SetContentSourceEligible(contentSourceId, isLoaded);
-    protected override Task SeedHostPauseAsync(string hostKey, DateTimeOffset until) =>
-        HostPause.WriteWholeHostAsync(fixture.ConnectionString, hostKey, until);
+
+    protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs)
+    {
+        return RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
+    }
+
+    protected override Task SeedAttemptsAsync(Guid runId, IReadOnlyList<RunAttemptModel> attempts)
+    {
+        return RunSeedWriter.WriteAttemptsAsync(fixture.ConnectionString, runId, attempts);
+    }
+
+    protected override void SetLoaded(Guid contentSourceId, bool isLoaded)
+    {
+        fixture.HostServices.SetContentSourceEligible(contentSourceId, isLoaded);
+    }
+
+    protected override Task SeedHostPauseAsync(string hostKey, DateTimeOffset until)
+    {
+        return HostPause.WriteWholeHostAsync(fixture.ConnectionString, hostKey, until);
+    }
 }
 
 public sealed class FakeRunConformanceTests : RunBrokerConformance
@@ -64,7 +96,11 @@ public sealed class FakeRunConformanceTests : RunBrokerConformance
         return Task.CompletedTask;
     }
 
-    protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => _registry.SetLoaded(contentSourceId, isLoaded);
+    protected override void SetLoaded(Guid contentSourceId, bool isLoaded)
+    {
+        _registry.SetLoaded(contentSourceId, isLoaded);
+    }
+
     protected override Task SeedHostPauseAsync(string hostKey, DateTimeOffset until)
     {
         ((FakeRunBroker)Runs).SeedHostPause(hostKey, until);

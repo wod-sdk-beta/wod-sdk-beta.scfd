@@ -214,11 +214,15 @@ public sealed class ContentSourceSettingsRepositoryTests
         (await ReadAsync(host, source.Id))!.Id.Should().Be(settings.Id);
     }
 
-    private static async Task StoreAsync(RepositoryHost host, ContentSourceSettingsEntity settings) =>
+    private static async Task StoreAsync(RepositoryHost host, ContentSourceSettingsEntity settings)
+    {
         (await host.RunAsync<IContentSourceSettingsRepository, Result>(
             repository => repository.CreateRangeAsync([settings]))).IsSuccess.Should().BeTrue();
+    }
 
-    private static Task<ContentSourceSettingsEntity?> ReadAsync(RepositoryHost host, Guid contentSourceId) =>
-        host.RunAsync<IContentSourceSettingsRepository, ContentSourceSettingsEntity?>(
+    private static Task<ContentSourceSettingsEntity?> ReadAsync(RepositoryHost host, Guid contentSourceId)
+    {
+        return host.RunAsync<IContentSourceSettingsRepository, ContentSourceSettingsEntity?>(
             repository => repository.GetByContentSourceIdAsync(contentSourceId));
+    }
 }

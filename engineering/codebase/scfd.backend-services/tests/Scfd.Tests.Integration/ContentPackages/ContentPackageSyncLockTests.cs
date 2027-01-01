@@ -102,11 +102,14 @@ public sealed class ContentPackageSyncLockTests
         await catalog.SetAsync(CatalogKey, false, "operator");
     }
 
-    private static async Task<string[]> IdentitiesAsync(string connectionString) => (await ContentStoreProbe.ScalarAsync<string>(connectionString, """
-        SELECT string_agg(identity, ',' ORDER BY identity) FROM (
-            SELECT 'publisher:' || key || '=' || id AS identity FROM scfd.content_publishers
-            UNION ALL SELECT 'source:' || key || '=' || id FROM scfd.content_sources) rows
-        """)).Split(',');
+    private static async Task<string[]> IdentitiesAsync(string connectionString)
+    {
+        return (await ContentStoreProbe.ScalarAsync<string>(connectionString, """
+            SELECT string_agg(identity, ',' ORDER BY identity) FROM (
+                SELECT 'publisher:' || key || '=' || id AS identity FROM scfd.content_publishers
+                UNION ALL SELECT 'source:' || key || '=' || id FROM scfd.content_sources) rows
+            """)).Split(',');
+    }
 
     private async Task<World> WorldAsync()
     {

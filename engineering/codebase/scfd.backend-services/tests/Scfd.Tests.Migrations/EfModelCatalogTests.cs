@@ -145,38 +145,47 @@ public sealed class EfModelCatalogTests
         }
     }
 
-    private static Task<List<StoredColumn>> ColumnsAsync(string database, string[] tables) => ReadAsync(database, tables,
-        """
-        SELECT n.nspname || '.' || c.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,
-            a.atthasdef OR a.attidentity <> ''
-        FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname || '.' || c.relname = ANY(@tables) AND a.attnum > 0 AND NOT a.attisdropped
-        """,
-        row => new StoredColumn(row.GetString(0), row.GetString(1), row.GetString(2), row.GetBoolean(3), row.GetBoolean(4)));
+    private static Task<List<StoredColumn>> ColumnsAsync(string database, string[] tables)
+    {
+        return ReadAsync(database, tables,
+            """
+            SELECT n.nspname || '.' || c.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,
+                a.atthasdef OR a.attidentity <> ''
+            FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname || '.' || c.relname = ANY(@tables) AND a.attnum > 0 AND NOT a.attisdropped
+            """,
+            row => new StoredColumn(row.GetString(0), row.GetString(1), row.GetString(2), row.GetBoolean(3), row.GetBoolean(4)));
+    }
 
-    private static Task<List<StoredKey>> KeysAsync(string database, string[] tables) => ReadAsync(database, tables,
-        """
-        SELECT n.nspname || '.' || c.relname, k.conname, k.contype,
-            (SELECT string_agg(a.attname, ', ' ORDER BY u.position) FROM unnest(k.conkey) WITH ORDINALITY u(number, position)
-                JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = u.number),
-            coalesce((SELECT tn.nspname || '.' || t.relname FROM pg_class t JOIN pg_namespace tn ON tn.oid = t.relnamespace
-                WHERE t.oid = k.confrelid), ''),
-            k.confdeltype
-        FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname || '.' || c.relname = ANY(@tables) AND k.contype IN ('p', 'u', 'f')
-        """,
-        row => new StoredKey(row.GetString(0), row.GetString(1), row.GetChar(2), row.GetString(3), row.GetString(4), row.GetChar(5)));
+    private static Task<List<StoredKey>> KeysAsync(string database, string[] tables)
+    {
+        return ReadAsync(database, tables,
+            """
+            SELECT n.nspname || '.' || c.relname, k.conname, k.contype,
+                (SELECT string_agg(a.attname, ', ' ORDER BY u.position) FROM unnest(k.conkey) WITH ORDINALITY u(number, position)
+                    JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = u.number),
+                coalesce((SELECT tn.nspname || '.' || t.relname FROM pg_class t JOIN pg_namespace tn ON tn.oid = t.relnamespace
+                    WHERE t.oid = k.confrelid), ''),
+                k.confdeltype
+            FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname || '.' || c.relname = ANY(@tables) AND k.contype IN ('p', 'u', 'f')
+            """,
+            row => new StoredKey(row.GetString(0), row.GetString(1), row.GetChar(2), row.GetString(3), row.GetString(4), row.GetChar(5)));
+    }
 
-    private static Task<List<StoredIndex>> IndexesAsync(string database, string[] tables) => ReadAsync(database, tables,
-        """
-        SELECT n.nspname || '.' || t.relname, c.relname,
-            (SELECT string_agg(pg_get_indexdef(i.indexrelid, k, true), ', ' ORDER BY k) FROM generate_series(1, i.indnkeyatts) k),
-            i.indisunique
-        FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid
-        JOIN pg_namespace n ON n.oid = t.relnamespace
-        WHERE n.nspname || '.' || t.relname = ANY(@tables)
-        """,
-        row => new StoredIndex(row.GetString(0), row.GetString(1), row.GetString(2), row.GetBoolean(3)));
+    private static Task<List<StoredIndex>> IndexesAsync(string database, string[] tables)
+    {
+        return ReadAsync(database, tables,
+            """
+            SELECT n.nspname || '.' || t.relname, c.relname,
+                (SELECT string_agg(pg_get_indexdef(i.indexrelid, k, true), ', ' ORDER BY k) FROM generate_series(1, i.indnkeyatts) k),
+                i.indisunique
+            FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid
+            JOIN pg_namespace n ON n.oid = t.relnamespace
+            WHERE n.nspname || '.' || t.relname = ANY(@tables)
+            """,
+            row => new StoredIndex(row.GetString(0), row.GetString(1), row.GetString(2), row.GetBoolean(3)));
+    }
 
     private static async Task<List<T>> ReadAsync<T>(
         string database,

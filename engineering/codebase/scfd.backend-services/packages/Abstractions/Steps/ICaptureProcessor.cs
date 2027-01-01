@@ -20,14 +20,22 @@ public interface ICaptureProcessor
     bool IsAiRequired { get; }
 
     /// <summary>Whether the processor supports this source.</summary>
-    bool CanServe(ContentSourceModel source) => true;
+    bool CanServe(ContentSourceModel source)
+    {
+        return true;
+    }
 
     /// <summary>Checks readiness without making a model call or changing settings.</summary>
-    AppError? ValidateConfiguration(PipelineStageOptions options) => null;
+    AppError? ValidateConfiguration(PipelineStageOptions options)
+    {
+        return null;
+    }
 
     /// <summary>Checks database-backed readiness without calling a model.</summary>
-    Task<AppError?> ValidateConfigurationAsync(PipelineStageOptions options, CancellationToken cancellationToken = default) =>
-        Task.FromResult(ValidateConfiguration(options));
+    Task<AppError?> ValidateConfigurationAsync(PipelineStageOptions options, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(ValidateConfiguration(options));
+    }
 
     /// <summary>Gets the processor's operations in execution order, or an empty list for one operation.</summary>
     IReadOnlyList<string> OperationKeys => [];

@@ -113,8 +113,13 @@ internal sealed class PostReprocessingBroker(
     }
 
     /// <inheritdoc />
-    public async Task<PostProcessingStatusModel> GetStatusAsync(CancellationToken cancellationToken = default) =>
-        new() { Parked = await PostgresReprocessingRepository.ReadParkedCountsAsync(dataSource, cancellationToken) };
+    public async Task<PostProcessingStatusModel> GetStatusAsync(CancellationToken cancellationToken = default)
+    {
+        return new()
+        {
+            Parked = await PostgresReprocessingRepository.ReadParkedCountsAsync(dataSource, cancellationToken)
+        };
+    }
 
     /// <inheritdoc />
     public async Task<Result<PostEvalSetModel>> BuildEvalSetAsync(PostEvalSetRequest request, CancellationToken cancellationToken = default)

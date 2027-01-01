@@ -303,23 +303,35 @@ public sealed class ContentPackageCompositionRulesTests
         Assert.Throws<ArgumentException>(() => ContentPackageCompositionRules.Validate([Olx, null!]));
     }
 
-    private static ContentPackageDeclaration OlxLike() => Package(["olx_uz"], [("olx_uz_website", "olx_uz")],
-        Binding<OlxLikeCategoryType>("olx_uz_website"));
+    private static ContentPackageDeclaration OlxLike()
+    {
+        return Package(["olx_uz"], [("olx_uz_website", "olx_uz")],
+            Binding<OlxLikeCategoryType>("olx_uz_website"));
+    }
 
-    private static ContentPackageDeclaration AfishaLike() => Package(["afisha"], [("afisha_website", "afisha")]);
+    private static ContentPackageDeclaration AfishaLike()
+    {
+        return Package(["afisha"], [("afisha_website", "afisha")]);
+    }
 
     private static ContentPackageDeclaration Package(
         string[] publishers,
         (string Key, string Publisher)[] sources,
-        params ContentSourceCategoryBinding[] bindings) =>
-        SyncSamples.Package([.. publishers.Select(key => SyncSamples.Publisher(key))],
+        params ContentSourceCategoryBinding[] bindings)
+    {
+        return SyncSamples.Package([.. publishers.Select(key => SyncSamples.Publisher(key))],
             [.. sources.Select(source => SyncSamples.Source(source.Key, source.Publisher))], bindings);
+    }
 
-    private static ContentSourceCategoryBinding Binding<TExternal>(string source) where TExternal : struct, Enum =>
-        ContentSourceCategoryBinding.Of<TExternal>(new ContentSourceKey(source), "sample_categories");
+    private static ContentSourceCategoryBinding Binding<TExternal>(string source) where TExternal : struct, Enum
+    {
+        return ContentSourceCategoryBinding.Of<TExternal>(new ContentSourceKey(source), "sample_categories");
+    }
 
-    private static ContentPackageDeclaration[] Order(bool reversed, params ContentPackageDeclaration[] declarations) =>
-        reversed ? [.. Enumerable.Reverse(declarations)] : declarations;
+    private static ContentPackageDeclaration[] Order(bool reversed, params ContentPackageDeclaration[] declarations)
+    {
+        return reversed ? [.. Enumerable.Reverse(declarations)] : declarations;
+    }
 
     private static IReadOnlyList<FieldError> Fields(ValidationError? error)
     {
@@ -327,7 +339,10 @@ public sealed class ContentPackageCompositionRulesTests
         return error!.Failures;
     }
 
-    private static IEnumerable<string> Codes(ValidationError? error) => Fields(error).Select(field => field.Code);
+    private static IEnumerable<string> Codes(ValidationError? error)
+    {
+        return Fields(error).Select(field => field.Code);
+    }
 
     private enum OlxLikeCategoryType
     {

@@ -186,8 +186,13 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
     private static async Task<HttpResponseMessage> PostAsync(
         HttpClient client,
         string path,
-        object body) =>
-        await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+        object body)
+    {
+        return await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+    }
 
-    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    private static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
 }

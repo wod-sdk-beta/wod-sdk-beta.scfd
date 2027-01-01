@@ -62,11 +62,17 @@ public sealed class EventMatchAdvisorTests
         caller.Requests.Should().ContainSingle("without a candidate there is nothing to ask");
     }
 
-    private static EventMatchEvidence Evidence() => new("Poetry evening", null, null, "Teplo Store", "Tashkent", null, null, null, "report",
-        "2026-11-13", null, "Recap of the evening.");
+    private static EventMatchEvidence Evidence()
+    {
+        return new("Poetry evening", null, null, "Teplo Store", "Tashkent", null, null, null, "report",
+            "2026-11-13", null, "Recap of the evening.");
+    }
 
-    private static EventMatchCandidate Candidate() => new(Guid.Parse("5b0c4a52-6d1f-4c0e-9a53-0c1f5c1f7a11"), "Poetry Night", [], null, "Teplo Store",
-        "Tashkent", null, "2026-11-13", null, "An evening of poetry.");
+    private static EventMatchCandidate Candidate()
+    {
+        return new(Guid.Parse("5b0c4a52-6d1f-4c0e-9a53-0c1f5c1f7a11"), "Poetry Night", [], null, "Teplo Store",
+            "Tashkent", null, "2026-11-13", null, "An evening of poetry.");
+    }
 
     private static WebApplication Build(string database, IAiModelCaller caller)
     {

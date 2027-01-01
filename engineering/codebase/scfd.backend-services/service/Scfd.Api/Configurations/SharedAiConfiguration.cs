@@ -55,15 +55,21 @@ internal static class SharedAiConfiguration
     }
 
     /// <summary>Gets whether the host serves the internal audience, the one that composes the AI module.</summary>
-    internal static bool IsInternal(IConfiguration configuration) =>
-        ScfdSourcesSettings.ReadAudience(configuration) is ContentSourceAudienceType.Internal;
+    internal static bool IsInternal(IConfiguration configuration)
+    {
+        return ScfdSourcesSettings.ReadAudience(configuration) is ContentSourceAudienceType.Internal;
+    }
 
-    internal static bool IsEnabled(IConfiguration configuration) =>
-        IsInternal(configuration) && configuration.GetValue<bool>(EnabledSetting);
+    internal static bool IsEnabled(IConfiguration configuration)
+    {
+        return IsInternal(configuration) && configuration.GetValue<bool>(EnabledSetting);
+    }
 
-    internal static AiModelRef? ParseRoute(string route) =>
-        AiModelRef.TryParse(route, out var model) && model is not null && !model.Provider.Any(char.IsWhiteSpace)
+    internal static AiModelRef? ParseRoute(string route)
+    {
+        return AiModelRef.TryParse(route, out var model) && model is not null && !model.Provider.Any(char.IsWhiteSpace)
             && !model.Model.Any(char.IsWhiteSpace) ? model : null;
+    }
 
     /// <summary>Refuses, when the host starts, a lease shorter than the longest call of one of its routes.</summary>
     /// <remarks>Past the lease a second worker pays for the post (<c>packages/Module/Tagging/tagging.md</c>).</remarks>
@@ -71,10 +77,12 @@ internal static class SharedAiConfiguration
         this OptionsBuilder<T> builder,
         string section,
         Func<T, TimeSpan> lease,
-        Func<T, IReadOnlyList<string>> models) where T : class =>
-        builder.Validate<IOptions<AiModuleOptions>, IOptions<AiProvidersOptions>>(
+        Func<T, IReadOnlyList<string>> models) where T : class
+    {
+        return builder.Validate<IOptions<AiModuleOptions>, IOptions<AiProvidersOptions>>(
             (options, module, providers) => models(options).All(route => lease(options) >= LongestCall(route, module.Value, providers.Value)),
             $"{section}:LeaseDuration must last at least one model call with its retries: Ai:Providers:*:TimeoutSeconds, Ai:Module:RetriesPerModel.");
+    }
 
     /// <summary>Returns how long a route's call lasts when every try times out, the waits between them included.</summary>
     internal static TimeSpan LongestCall(
@@ -88,9 +96,11 @@ internal static class SharedAiConfiguration
     }
 
     /// <summary>Composes the AI module over SCFD's own database, with its <c>Ai:Module</c> settings.</summary>
-    private static void AddAiModule(this IServiceCollection services) =>
+    private static void AddAiModule(this IServiceCollection services)
+    {
         services.AddAi().BindConfiguration("Ai:Module")
             .Configure<IOptions<ScfdModuleOptions>>((options, scfd) => options.ConnectionString = scfd.Value.ConnectionString);
+    }
 
     /// <summary>Composes the module's read side alone: what <c>AddAi</c> registers, less the call side.</summary>
     private static void AddInferenceLog(this IServiceCollection services)
@@ -102,9 +112,11 @@ internal static class SharedAiConfiguration
     }
 
     /// <summary>Gets whether a service <c>AddAi</c> registers serves the call side, not the inference log.</summary>
-    private static bool IsCallSide(ServiceDescriptor descriptor) =>
-        descriptor.ServiceType != typeof(IInferencesBroker)
-        && (descriptor.ServiceType.Assembly == typeof(IInferencesBroker).Assembly
-            || (descriptor.ServiceType.Assembly == typeof(AiModuleAssembly).Assembly
-                && !typeof(DbContext).IsAssignableFrom(descriptor.ServiceType)));
+    private static bool IsCallSide(ServiceDescriptor descriptor)
+    {
+        return descriptor.ServiceType != typeof(IInferencesBroker)
+            && (descriptor.ServiceType.Assembly == typeof(IInferencesBroker).Assembly
+                || (descriptor.ServiceType.Assembly == typeof(AiModuleAssembly).Assembly
+                    && !typeof(DbContext).IsAssignableFrom(descriptor.ServiceType)));
+    }
 }

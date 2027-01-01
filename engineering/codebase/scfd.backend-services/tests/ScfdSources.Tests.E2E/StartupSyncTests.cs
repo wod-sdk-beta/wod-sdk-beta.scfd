@@ -166,22 +166,33 @@ public sealed class StartupSyncTests
         internal ProfileAdapter Adapter { get; } = adapter;
         internal string Before { get; set; } = "";
 
-        internal async Task<string> StateAsync() => await Scalar<string>("""
-            SELECT (SELECT coalesce(string_agg(key||':'||is_turned_on||':'||updated_by,',' ORDER BY key),'-') FROM scfd.catalog_sources)
-                || '|' || (SELECT string_agg(content_source_id::text||'='||coalesce(catalog_key,'-')||'@'||updated_at::text,',' ORDER BY content_source_id)
-                    FROM scfd.content_source_settings)
-                || '|' || (SELECT string_agg(id::text,',' ORDER BY id) FROM scfd.pipelines)
-                || '|' || (SELECT count(*) FROM scfd.schedules)
-            """);
+        internal async Task<string> StateAsync()
+        {
+            return await Scalar<string>("""
+                SELECT (SELECT coalesce(string_agg(key||':'||is_turned_on||':'||updated_by,',' ORDER BY key),'-') FROM scfd.catalog_sources)
+                    || '|' || (SELECT string_agg(content_source_id::text||'='||coalesce(catalog_key,'-')||'@'||updated_at::text,',' ORDER BY content_source_id)
+                        FROM scfd.content_source_settings)
+                    || '|' || (SELECT string_agg(id::text,',' ORDER BY id) FROM scfd.pipelines)
+                    || '|' || (SELECT count(*) FROM scfd.schedules)
+                """);
+        }
 
-        internal async Task<string> Switches() => await Scalar<string>(
-            "SELECT string_agg(key||':'||is_turned_on||':'||updated_by,',' ORDER BY key) FROM scfd.catalog_sources");
+        internal async Task<string> Switches()
+        {
+            return await Scalar<string>(
+                "SELECT string_agg(key||':'||is_turned_on||':'||updated_by,',' ORDER BY key) FROM scfd.catalog_sources");
+        }
 
-        internal async Task<long> Pipelines(Guid contentSourceId) =>
-            await Scalar<long>("SELECT count(*) FROM scfd.pipelines WHERE content_source_id=@id", ("id", contentSourceId));
+        internal async Task<long> Pipelines(Guid contentSourceId)
+        {
+            return await Scalar<long>("SELECT count(*) FROM scfd.pipelines WHERE content_source_id=@id", ("id", contentSourceId));
+        }
 
-        internal async Task<long> Stages(Guid pipelineId) => await Scalar<long>(
-            "SELECT count(*) FROM scfd.schedules WHERE pipeline_id=@id AND type='post_follow_up_capture'", ("id", pipelineId));
+        internal async Task<long> Stages(Guid pipelineId)
+        {
+            return await Scalar<long>(
+                "SELECT count(*) FROM scfd.schedules WHERE pipeline_id=@id AND type='post_follow_up_capture'", ("id", pipelineId));
+        }
 
         internal async Task<T> Scalar<T>(string sql, params (string Name, object Value)[] parameters)
         {
@@ -204,7 +215,10 @@ public sealed class StartupSyncTests
             await command.ExecuteNonQueryAsync();
         }
 
-        public ValueTask DisposeAsync() => database.DisposeAsync();
+        public ValueTask DisposeAsync()
+        {
+            return database.DisposeAsync();
+        }
     }
 
     /// <summary>A catalog that offers one entry and finds both sources under it.</summary>
@@ -212,16 +226,23 @@ public sealed class StartupSyncTests
     {
         public string Key => "test";
 
-        public IReadOnlyList<CatalogEntry> Entries() =>
-        [
-            new() { Key = LiveKey, Catalog = "test", Name = "Live", Type = CatalogType.Events, Channels = 1, Hosts = [new CatalogHost(PlatformInstanceType.Instagram, new Uri("https://www.instagram.com/"))] },
-        ];
+        public IReadOnlyList<CatalogEntry> Entries()
+        {
+            return
+            [
+                new() { Key = LiveKey, Catalog = "test", Name = "Live", Type = CatalogType.Events, Channels = 1, Hosts = [new CatalogHost(PlatformInstanceType.Instagram, new Uri("https://www.instagram.com/"))] },
+            ];
+        }
 
-        public Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<CatalogSetUp>.Ok(new CatalogSetUp([])));
+        public Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Result<CatalogSetUp>.Ok(new CatalogSetUp([])));
+        }
 
-        public Task<IReadOnlyList<CatalogContentSourceLink>> FindContentSourcesAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<CatalogContentSourceLink>>([new(LiveKey, live), new(LiveKey, absent)]);
+        public Task<IReadOnlyList<CatalogContentSourceLink>> FindContentSourcesAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<CatalogContentSourceLink>>([new(LiveKey, live), new(LiveKey, absent)]);
+        }
     }
 
     /// <summary>An Instagram adapter that reads a profile.</summary>
@@ -229,13 +250,19 @@ public sealed class StartupSyncTests
     {
         public string Key => "startup-profile-fixture";
 
-        public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Instagram;
-
-        public AdapterDescriptor Describe(ContentSourceModel source) => new()
+        public bool CanServe(ContentSourceModel source)
         {
-            SourceUrl = $"https://www.instagram.com/{source.Url.AbsolutePath.Trim('/')}/", HostKey = "www.instagram.com",
-            Steps = [new() { Key = "profile", RoleType = StepRoleType.Enumerate }],
-            Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = ["profile"] },
-        };
+            return source.PlatformInstanceType == PlatformInstanceType.Instagram;
+        }
+
+        public AdapterDescriptor Describe(ContentSourceModel source)
+        {
+            return new()
+            {
+                SourceUrl = $"https://www.instagram.com/{source.Url.AbsolutePath.Trim('/')}/", HostKey = "www.instagram.com",
+                Steps = [new() { Key = "profile", RoleType = StepRoleType.Enumerate }],
+                Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = ["profile"] },
+            };
+        }
     }
 }

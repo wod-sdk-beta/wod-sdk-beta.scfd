@@ -68,11 +68,16 @@ public static partial class SelectorRules
     }
 
     /// <summary>Tells whether the value can name a selector subscription.</summary>
-    public static bool IsName(string? name) => name is not null && NameRegex().IsMatch(name);
+    public static bool IsName(string? name)
+    {
+        return name is not null && NameRegex().IsMatch(name);
+    }
 
     /// <summary>Tells whether <paramref name="node"/> is <paramref name="key"/> or sits under it.</summary>
-    public static bool IsAtOrUnder(string node, string key) =>
-        node == key || node.StartsWith(key + "/", StringComparison.Ordinal);
+    public static bool IsAtOrUnder(string node, string key)
+    {
+        return node == key || node.StartsWith(key + "/", StringComparison.Ordinal);
+    }
 
     /// <summary>Tells whether the term's hyphen tokens occur as one run of the topic's hyphen tokens.</summary>
     public static bool IsTokenMatch(string topic, string term)
@@ -102,37 +107,59 @@ public static partial class SelectorRules
     }
 
     /// <summary>Tells whether the selector has any tag clause; one without follows its sources alone.</summary>
-    public static bool HasTagClause(SubscriptionSelector selector) =>
-        selector.SubjectTypes.Count > 0 || selector.Domains.Count > 0 || selector.Topics.Count > 0
-        || selector.ExcludeDomains.Count > 0 || selector.ExcludeTopics.Count > 0 || selector.ExcludeTimeframes.Count > 0;
+    public static bool HasTagClause(SubscriptionSelector selector)
+    {
+        return selector.SubjectTypes.Count > 0 || selector.Domains.Count > 0 || selector.Topics.Count > 0
+            || selector.ExcludeDomains.Count > 0 || selector.ExcludeTopics.Count > 0 || selector.ExcludeTimeframes.Count > 0;
+    }
 
     /// <summary>Tells whether a tag is a Layer 1 answer: tier <c>SmallModel</c> or <c>Rules</c>.</summary>
     /// <param name="tag">The envelope's tag.</param>
-    public static bool IsAnswerTag(PostTag tag) => tag.TierLevel is ExtractionTierLevel.SmallModel or ExtractionTierLevel.Rules;
+    public static bool IsAnswerTag(PostTag tag)
+    {
+        return tag.TierLevel is ExtractionTierLevel.SmallModel or ExtractionTierLevel.Rules;
+    }
 
-    private static IReadOnlyList<T> Items<T>(IReadOnlyList<T>? list) => list ?? [];
+    private static IReadOnlyList<T> Items<T>(IReadOnlyList<T>? list)
+    {
+        return list ?? [];
+    }
 
     /// <summary>Returns a term or key in its stored form: trimmed and lowercased, empty for null.</summary>
-    internal static string CleanOne(string? value) => (value ?? string.Empty).Trim().ToLowerInvariant();
+    internal static string CleanOne(string? value)
+    {
+        return (value ?? string.Empty).Trim().ToLowerInvariant();
+    }
 
     /// <summary>Returns a list of terms or keys in its stored form, each once.</summary>
-    internal static IReadOnlyList<string> Clean(IEnumerable<string>? values) =>
-        [.. (values ?? []).Select(CleanOne).Distinct(StringComparer.Ordinal)];
+    internal static IReadOnlyList<string> Clean(IEnumerable<string>? values)
+    {
+        return [.. (values ?? []).Select(CleanOne).Distinct(StringComparer.Ordinal)];
+    }
 
     /// <summary>Returns a list of source refs in its stored form, a repeated ref once.</summary>
-    internal static IReadOnlyList<SelectorContentSourceRef> Refs(IReadOnlyList<SelectorContentSourceRef>? refs) =>
-    [
-        .. Items(refs).Where(reference => reference is not null)
-            .Select(reference => reference with { Context = new Dictionary<string, string>(reference.Context ?? new Dictionary<string, string>(), StringComparer.Ordinal) })
-            .DistinctBy(reference => string.Join('|', reference.ContentPublisherId, reference.ContentSourceId, reference.PipelineId,
-                string.Join('\u0001', reference.Context.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + '\u0002' + pair.Value)))),
-    ];
+    internal static IReadOnlyList<SelectorContentSourceRef> Refs(IReadOnlyList<SelectorContentSourceRef>? refs)
+    {
+        return
+        [
+            .. Items(refs).Where(reference => reference is not null)
+                .Select(reference => reference with { Context = new Dictionary<string, string>(reference.Context ?? new Dictionary<string, string>(), StringComparer.Ordinal) })
+                .DistinctBy(reference => string.Join('|', reference.ContentPublisherId, reference.ContentSourceId, reference.PipelineId,
+                    string.Join('\u0001', reference.Context.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + '\u0002' + pair.Value)))),
+        ];
+    }
 
     /// <summary>Tells whether a value has the form of a taxonomy key.</summary>
-    internal static bool IsKey(string? key) => key is not null && KeyRegex().IsMatch(key);
+    internal static bool IsKey(string? key)
+    {
+        return key is not null && KeyRegex().IsMatch(key);
+    }
 
     /// <summary>Tells whether a value has the form of a topic term.</summary>
-    internal static bool IsTopic(string? topic) => topic is not null && topic.Length <= MaxTopicLength && TopicRegex().IsMatch(topic);
+    internal static bool IsTopic(string? topic)
+    {
+        return topic is not null && topic.Length <= MaxTopicLength && TopicRegex().IsMatch(topic);
+    }
 
     [GeneratedRegex(@"^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex KeyRegex();

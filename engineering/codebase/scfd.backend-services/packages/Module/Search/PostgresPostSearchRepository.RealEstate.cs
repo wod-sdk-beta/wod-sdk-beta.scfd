@@ -64,8 +64,10 @@ internal sealed partial class PostgresPostSearchRepository
         command.Parameters.AddWithValue("propertyUse", NpgsqlDbType.Text, (object?)ToWireName(filter?.PropertyUseType) ?? DBNull.Value);
     }
 
-    private static string? ToWireName<T>(T? value) where T : struct, Enum =>
-        value is { } present ? JsonNamingPolicy.CamelCase.ConvertName(present.ToString()) : null;
+    private static string? ToWireName<T>(T? value) where T : struct, Enum
+    {
+        return value is { } present ? JsonNamingPolicy.CamelCase.ConvertName(present.ToString()) : null;
+    }
 
     private ListingSearchFacts? ReadListing(
         NpgsqlDataReader reader,

@@ -75,30 +75,39 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
     }
 
     /// <summary>Reads every route endpoint the host maps, minus probes, with its template filled in.</summary>
-    private static IReadOnlyList<MappedEndpoint> Endpoints(IServiceProvider services) =>
-    [
-        .. services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .Where(endpoint => !Template(endpoint.RoutePattern).StartsWith(TestRoutes, StringComparison.Ordinal))
-            .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods is { Count: > 0 } methods ? methods : ["GET"])
-                .Select(method => new MappedEndpoint(
-                    $"{method} {Template(endpoint.RoutePattern)}",
-                    method,
-                    "/" + Fill(endpoint.RoutePattern),
-                    endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count > 0 || endpoint.Metadata.GetMetadata<AuthorizationPolicy>() is not null,
-                    endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)))
-            .OrderBy(endpoint => endpoint.Name, StringComparer.Ordinal),
-    ];
+    private static IReadOnlyList<MappedEndpoint> Endpoints(IServiceProvider services)
+    {
+        return
+        [
+            .. services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+                .Where(endpoint => !Template(endpoint.RoutePattern).StartsWith(TestRoutes, StringComparison.Ordinal))
+                .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods is { Count: > 0 } methods ? methods : ["GET"])
+                    .Select(method => new MappedEndpoint(
+                        $"{method} {Template(endpoint.RoutePattern)}",
+                        method,
+                        "/" + Fill(endpoint.RoutePattern),
+                        endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count > 0 || endpoint.Metadata.GetMetadata<AuthorizationPolicy>() is not null,
+                        endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)))
+                .OrderBy(endpoint => endpoint.Name, StringComparer.Ordinal),
+        ];
+    }
 
-    private static string Template(RoutePattern pattern) => (pattern.RawText ?? string.Empty).TrimStart('/');
+    private static string Template(RoutePattern pattern)
+    {
+        return (pattern.RawText ?? string.Empty).TrimStart('/');
+    }
 
     /// <summary>Fills each route parameter: a Guid, a number for a numeric constraint, else a plain segment.</summary>
-    private static string Fill(RoutePattern pattern) => string.Join('/', pattern.PathSegments.Select(segment => string.Concat(segment.Parts.Select(part => part switch
+    private static string Fill(RoutePattern pattern)
     {
-        RoutePatternLiteralPart literal => literal.Content,
-        RoutePatternSeparatorPart separator => separator.Content,
-        RoutePatternParameterPart parameter => Value(parameter),
-        _ => string.Empty,
-    }))));
+        return string.Join('/', pattern.PathSegments.Select(segment => string.Concat(segment.Parts.Select(part => part switch
+        {
+            RoutePatternLiteralPart literal => literal.Content,
+            RoutePatternSeparatorPart separator => separator.Content,
+            RoutePatternParameterPart parameter => Value(parameter),
+            _ => string.Empty,
+        }))));
+    }
 
     private static string Value(RoutePatternParameterPart parameter)
     {

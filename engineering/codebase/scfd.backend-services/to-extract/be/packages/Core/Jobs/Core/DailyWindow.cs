@@ -9,5 +9,8 @@ public readonly record struct DailyWindow(TimeOnly Start, TimeOnly End)
     /// <summary>Gets whether the window is open at a local time.</summary>
     /// <param name="time">The local time.</param>
     /// <returns>True from the start up to, not including, the end.</returns>
-    public bool Contains(TimeOnly time) => Start == End || time.IsBetween(Start, End);
+    public bool Contains(TimeOnly time)
+    {
+        return Start == End || time.IsBetween(Start, End);
+    }
 }

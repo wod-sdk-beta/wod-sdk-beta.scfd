@@ -56,46 +56,74 @@ internal static class EventSpans
     }
 
     /// <summary>Returns the days a run is on.</summary>
-    internal static EventSpan Of(OccurrenceEntity row) => new(row.Starts, row.Ends, row.Precision, row.Certainty);
+    internal static EventSpan Of(OccurrenceEntity row)
+    {
+        return new(row.Starts, row.Ends, row.Precision, row.Certainty);
+    }
 
     /// <summary>Reads the dates a history entry holds, or null when it holds none.</summary>
-    internal static EventSpan? Of(JsonNode? was) => SubjectDates.Parse(SubjectJson.Text(was, "starts"), "day") is not { } starts ? null
-        : new(starts, SubjectDates.Parse(SubjectJson.Text(was, "ends"), "day"), SubjectJson.Text(was, "precision")!, SubjectJson.Text(was, "certainty")!);
+    internal static EventSpan? Of(JsonNode? was)
+    {
+        return SubjectDates.Parse(SubjectJson.Text(was, "starts"), "day") is not { } starts ? null
+            : new(starts, SubjectDates.Parse(SubjectJson.Text(was, "ends"), "day"), SubjectJson.Text(was, "precision")!, SubjectJson.Text(was, "certainty")!);
+    }
 
     /// <summary>Returns the dates a run had before each move.</summary>
-    internal static IEnumerable<EventSpan> EarlierDates(OccurrenceEntity row) => SubjectEntityRules.Earlier(row, "dates").Select(Of).OfType<EventSpan>();
+    internal static IEnumerable<EventSpan> EarlierDates(OccurrenceEntity row)
+    {
+        return SubjectEntityRules.Earlier(row, "dates").Select(Of).OfType<EventSpan>();
+    }
 
     /// <summary>Returns the days as one JSON value for a run's history.</summary>
-    internal static JsonObject Dates(EventSpan span) => new()
+    internal static JsonObject Dates(EventSpan span)
     {
-        ["starts"] = SubjectDates.Format(span.Starts), ["ends"] = span.Ends is { } ends ? SubjectDates.Format(ends) : null,
-        ["precision"] = span.Precision, ["certainty"] = span.Certainty,
-    };
+        return new()
+        {
+            ["starts"] = SubjectDates.Format(span.Starts), ["ends"] = span.Ends is { } ends ? SubjectDates.Format(ends) : null,
+            ["precision"] = span.Precision, ["certainty"] = span.Certainty,
+        };
+    }
 
     /// <summary>Whether a span states days, as a source wrote them.</summary>
-    internal static bool HasDays(EventSpan span) => span.IsStated && Rank(span.Precision) >= DayRank;
+    internal static bool HasDays(EventSpan span)
+    {
+        return span.IsStated && Rank(span.Precision) >= DayRank;
+    }
 
     /// <summary>Ranks a date's precision, finer higher; <see cref="DayRank"/> is a day.</summary>
-    internal static int Rank(string precision) => precision switch
+    internal static int Rank(string precision)
     {
-        "year" => 0,
-        "month" => 1,
-        "day" => DayRank,
-        _ => DayRank + 1,
-    };
+        return precision switch
+        {
+            "year" => 0,
+            "month" => 1,
+            "day" => DayRank,
+            _ => DayRank + 1,
+        };
+    }
 
     /// <summary>Whether two spans share a day.</summary>
-    internal static bool HasOverlap(EventSpan left, EventSpan right) => SubjectDates.HasOverlap(left.Starts, left.Last, right.Starts, right.Last, 0);
+    internal static bool HasOverlap(EventSpan left, EventSpan right)
+    {
+        return SubjectDates.HasOverlap(left.Starts, left.Last, right.Starts, right.Last, 0);
+    }
 
     /// <summary>Whether a run is on the very days of a span, as precise and as sure.</summary>
-    internal static bool IsSame(OccurrenceEntity row, EventSpan span) =>
-        row.Starts == span.Starts && row.Ends == span.Ends && row.Precision == span.Precision && row.Certainty == span.Certainty;
+    internal static bool IsSame(OccurrenceEntity row, EventSpan span)
+    {
+        return row.Starts == span.Starts && row.Ends == span.Ends && row.Precision == span.Precision && row.Certainty == span.Certainty;
+    }
 
     /// <summary>Whether a run shares a day with a span.</summary>
-    internal static bool IsOverlapping(OccurrenceEntity row, EventSpan span) =>
-        SubjectDates.HasOverlap(row.Starts, SubjectEntityRules.Last(row), span.Starts, span.Last, 0);
+    internal static bool IsOverlapping(OccurrenceEntity row, EventSpan span)
+    {
+        return SubjectDates.HasOverlap(row.Starts, SubjectEntityRules.Last(row), span.Starts, span.Last, 0);
+    }
 
     /// <summary>Whether a span states the days of an occurrence, no coarser and no less sure.</summary>
-    internal static bool IsStating(EventSpan span, OccurrenceEntity row) => IsOverlapping(row, span) && (span.IsStated || row.Certainty != "stated")
-        && Math.Min(Rank(span.Precision), DayRank) >= Math.Min(Rank(row.Precision), DayRank);
+    internal static bool IsStating(EventSpan span, OccurrenceEntity row)
+    {
+        return IsOverlapping(row, span) && (span.IsStated || row.Certainty != "stated")
+            && Math.Min(Rank(span.Precision), DayRank) >= Math.Min(Rank(row.Precision), DayRank);
+    }
 }

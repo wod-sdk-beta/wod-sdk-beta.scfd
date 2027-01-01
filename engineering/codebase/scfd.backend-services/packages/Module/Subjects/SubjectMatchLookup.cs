@@ -149,10 +149,15 @@ internal static class SubjectMatchLookup
         return await new SubjectResolver(connection, transaction, options, now).CanBindEventAsync(post, extract, domains, ct);
     }
 
-    private static string? MatchableUrl(string? value) =>
-        value is { Length: <= 200 } && Uri.TryCreate(value, UriKind.Absolute, out var uri)
-        && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0 && uri.Query.Length == 0
-        && uri.AbsolutePath.Trim('/').Length >= 3 ? value : null;
+    private static string? MatchableUrl(string? value)
+    {
+        return value is { Length: <= 200 } && Uri.TryCreate(value, UriKind.Absolute, out var uri)
+            && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0 && uri.Query.Length == 0
+            && uri.AbsolutePath.Trim('/').Length >= 3 ? value : null;
+    }
 
-    private static string? Clip(string? value) => PostgresEventMatchRepository.ToClippedText(value);
+    private static string? Clip(string? value)
+    {
+        return PostgresEventMatchRepository.ToClippedText(value);
+    }
 }

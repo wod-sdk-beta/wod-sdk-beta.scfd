@@ -22,14 +22,20 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
     public string Key => "uzexpocentre-uz";
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
-        && destination.IsDefaultPort && destination.UserInfo.Length == 0
-        && destination.IdnHost is "uzexpocentre.uz" or "www.uzexpocentre.uz"
-        && destination.AbsolutePath.TrimEnd('/') == "/en/menu/krgazmalar-rezhasi";
+    public bool IsAllowed(Uri destination)
+    {
+        return destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
+            && destination.IsDefaultPort && destination.UserInfo.Length == 0
+            && destination.IdnHost is "uzexpocentre.uz" or "www.uzexpocentre.uz"
+            && destination.AbsolutePath.TrimEnd('/') == "/en/menu/krgazmalar-rezhasi";
+    }
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl)
-        && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
+    public bool CanRead(FetchedDocument document)
+    {
+        return IsAllowed(document.FinalUrl)
+            && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
+    }
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
@@ -137,7 +143,10 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
     }
 
     /// <summary>Tells a heading row, one cell spanning every column, from an exhibition row.</summary>
-    private static bool IsHeading(IElement?[] row) => row[0] is { } cell && row.All(other => ReferenceEquals(other, cell));
+    private static bool IsHeading(IElement?[] row)
+    {
+        return row[0] is { } cell && row.All(other => ReferenceEquals(other, cell));
+    }
 
     /// <summary>Reads the organizer's name and site from the cell, leaving out the contact lines.</summary>
     private static (string Name, string? Url) Organizer(
@@ -229,8 +238,16 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
         catch (ArgumentOutOfRangeException) { return (null, null); }
     }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.SerializationFailed));
-    private static string Clean(string? text) => Space().Replace(text ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.SerializationFailed));
+    }
+
+    private static string Clean(string? text)
+    {
+        return Space().Replace(text ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
+    }
+
     [GeneratedRegex(@"\b20\d{2}\b", RegexOptions.CultureInvariant)]
     private static partial Regex Year();
     [GeneratedRegex(@"(?<!\S)\S+@\S|(?<![\w-])\+?\d[\d\s().\-–]{6,}\d|\b(?:tel|phone|fax|web-?site|e-?mail)\b|\bwww\.|https?://",

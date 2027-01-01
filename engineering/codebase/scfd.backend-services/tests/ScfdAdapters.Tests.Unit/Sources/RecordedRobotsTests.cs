@@ -166,14 +166,17 @@ public sealed class RecordedRobotsTests
         return services.BuildServiceProvider();
     }
 
-    private static ContentSourceModel ContentSource(string host) => new()
+    private static ContentSourceModel ContentSource(string host)
     {
-        ContentPublisherId = Guid.CreateVersion7(),
-        Id = Guid.CreateVersion7(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri($"https://{host}/"), ReadMethod = ContentSourceReadMethod.Page, RobotsPolicyType = RobotsPolicyType.Obey,
-        RetentionClass = "standard", CapabilityPolicy = new(), Status = ContentSourceStatus.Active,
-        StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
-    };
+        return new()
+        {
+            ContentPublisherId = Guid.CreateVersion7(),
+            Id = Guid.CreateVersion7(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri($"https://{host}/"), ReadMethod = ContentSourceReadMethod.Page, RobotsPolicyType = RobotsPolicyType.Obey,
+            RetentionClass = "standard", CapabilityPolicy = new(), Status = ContentSourceStatus.Active,
+            StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+    }
 
     /// <summary>Serves the recorded files, and one results page that links an ad and the page after it.</summary>
     private sealed class RecordedSite : HttpMessageHandler, IFetchTransportFactory
@@ -184,8 +187,10 @@ public sealed class RecordedRobotsTests
         public ValueTask<IFetchTransportLease> AcquireAsync(
             Uri destination,
             CookieContainer? runCookies = null,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false), destination.IdnHost));
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false), destination.IdnHost));
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -210,7 +215,11 @@ public sealed class RecordedRobotsTests
         public CookieContainer? Cookies => null;
         public bool IsPrivate => false;
         public string RouteKey => "test-route";
-        public bool IsAllowed(Uri destination) => destination.IdnHost == host;
+
+        public bool IsAllowed(Uri destination)
+        {
+            return destination.IdnHost == host;
+        }
 
         public ValueTask DisposeAsync()
         {

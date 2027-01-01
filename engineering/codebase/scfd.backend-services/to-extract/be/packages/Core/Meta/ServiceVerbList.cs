@@ -51,8 +51,10 @@ public sealed class ServiceVerbList(string command, string serving)
     public Task<int> RunAsync(
         string[] args,
         Action<WebApplicationBuilder> configureBuilder,
-        Func<WebApplication, Task> configureApp) =>
-        ServiceHost.RunAsync(WithHelpVerb(args), configureBuilder, configureApp, Register);
+        Func<WebApplication, Task> configureApp)
+    {
+        return ServiceHost.RunAsync(WithHelpVerb(args), configureBuilder, configureApp, Register);
+    }
 
     /// <summary>Answers a verb, <c>help</c> included, or serves, on the given streams.</summary>
     /// <remarks>For tests: <paramref name="ct"/> cancels a verb or stops a serving host.</remarks>
@@ -69,10 +71,15 @@ public sealed class ServiceVerbList(string command, string serving)
         Func<WebApplication, Task> configureApp,
         TextWriter output,
         TextWriter error,
-        CancellationToken ct) =>
-        ServiceHost.RunAsync(WithHelpVerb(args), configureBuilder, configureApp, Register, output, error, ct);
+        CancellationToken ct)
+    {
+        return ServiceHost.RunAsync(WithHelpVerb(args), configureBuilder, configureApp, Register, output, error, ct);
+    }
 
-    private static string[] WithHelpVerb(string[] args) => args is ["--help" or "-h", ..] ? [HelpVerb] : args;
+    private static string[] WithHelpVerb(string[] args)
+    {
+        return args is ["--help" or "-h", ..] ? [HelpVerb] : args;
+    }
 
     private void Register(ServiceVerbs verbs)
     {
@@ -85,8 +92,10 @@ public sealed class ServiceVerbList(string command, string serving)
         });
     }
 
-    private string Help() =>
-        $"Usage: {command} [<verb> [arguments]]\n"
-        + "Verbs: " + string.Join(", ", Names) + "\n"
-        + $"With no verb the host {serving}; a verb with wrong arguments prints its own usage and exits 2.";
+    private string Help()
+    {
+        return $"Usage: {command} [<verb> [arguments]]\n"
+            + "Verbs: " + string.Join(", ", Names) + "\n"
+            + $"With no verb the host {serving}; a verb with wrong arguments prints its own usage and exits 2.";
+    }
 }

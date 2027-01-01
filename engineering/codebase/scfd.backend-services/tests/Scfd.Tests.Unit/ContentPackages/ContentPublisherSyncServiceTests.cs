@@ -264,7 +264,10 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         uploads.Specs.Should().BeEmpty("the stored file holds the declared bytes");
     }
 
-    public async ValueTask DisposeAsync() => await _files.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _files.DisposeAsync();
+    }
 
     private ContentPublisherSyncService Sync(IFileUploadsBroker? uploads = null, IFileStoreBroker? reads = null)
     {
@@ -289,23 +292,35 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     private static ContentPublisherEntity Expected(
         string key,
         string name,
-        IReadOnlyDictionary<OrganizationKey, Guid> logos) => new()
+        IReadOnlyDictionary<OrganizationKey, Guid> logos)
     {
-        Id = Guid.Empty, Key = new OrganizationKey(key), Name = name, Description = $"The {key} market.",
-        LogoFileId = logos[new OrganizationKey(key)],
-    };
+        return new()
+        {
+            Id = Guid.Empty, Key = new OrganizationKey(key), Name = name, Description = $"The {key} market.",
+            LogoFileId = logos[new OrganizationKey(key)],
+        };
+    }
 
-    private static Dictionary<OrganizationKey, Guid> Logos(params string[] keys) =>
-        keys.ToDictionary(key => new OrganizationKey(key), _ => Guid.CreateVersion7());
+    private static Dictionary<OrganizationKey, Guid> Logos(params string[] keys)
+    {
+        return keys.ToDictionary(key => new OrganizationKey(key), _ => Guid.CreateVersion7());
+    }
 
-    private static Dictionary<OrganizationKey, Guid> Logos(string key, Guid fileId) => new() { [new OrganizationKey(key)] = fileId };
+    private static Dictionary<OrganizationKey, Guid> Logos(string key, Guid fileId)
+    {
+        return new() { [new OrganizationKey(key)] = fileId };
+    }
 
-    private static ContentPublisherSyncOutcome Applied(Result<ContentPublisherSyncOutcome> result) =>
-        result.Should().BeOfType<Result<ContentPublisherSyncOutcome>.Success>().Subject.Value;
+    private static ContentPublisherSyncOutcome Applied(Result<ContentPublisherSyncOutcome> result)
+    {
+        return result.Should().BeOfType<Result<ContentPublisherSyncOutcome>.Success>().Subject.Value;
+    }
 
-    private static ContentPackageSyncError Failed(Result<ContentPublisherSyncOutcome> result) =>
-        result.Should().BeOfType<Result<ContentPublisherSyncOutcome>.Failure>().Subject.Error
+    private static ContentPackageSyncError Failed(Result<ContentPublisherSyncOutcome> result)
+    {
+        return result.Should().BeOfType<Result<ContentPublisherSyncOutcome>.Failure>().Subject.Error
             .Should().BeOfType<ContentPackageSyncError>().Subject;
+    }
 
     /// <summary>Records the uploads and refuses every one.</summary>
     private sealed class CountingUploads : IFileUploadsBroker
@@ -331,41 +346,60 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         public async Task<Result<FileModel>> UploadAsync(
             Stream content,
             UploadSpec spec,
-            CancellationToken cancellationToken = default) =>
-            Upper(await _uploads.UploadAsync(content, spec, cancellationToken));
+            CancellationToken cancellationToken = default)
+        {
+            return Upper(await _uploads.UploadAsync(content, spec, cancellationToken));
+        }
 
-        public async Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default) =>
-            Upper(await _inner.GetAsync(id, cancellationToken));
+        public async Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default)
+        {
+            return Upper(await _inner.GetAsync(id, cancellationToken));
+        }
 
         public Task<Result<FileContent>> OpenReadAsync(
             FileId id,
             ByteRange? range = null,
-            CancellationToken cancellationToken = default) =>
-            _inner.OpenReadAsync(id, range, cancellationToken);
+            CancellationToken cancellationToken = default)
+        {
+            return _inner.OpenReadAsync(id, range, cancellationToken);
+        }
 
         public Task<Result<FileContent>> OpenImageAsync(
             FileId id,
             string preset,
-            CancellationToken cancellationToken = default) =>
-            _inner.OpenImageAsync(id, preset, cancellationToken);
+            CancellationToken cancellationToken = default)
+        {
+            return _inner.OpenImageAsync(id, preset, cancellationToken);
+        }
 
-        public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default) =>
-            _inner.ListAsync(query, cancellationToken);
+        public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default)
+        {
+            return _inner.ListAsync(query, cancellationToken);
+        }
 
         public Task<Result<FileModel>> UpdateAsync(
             FileId id,
             FilePatch patch,
-            CancellationToken cancellationToken = default) =>
-            _inner.UpdateAsync(id, patch, cancellationToken);
+            CancellationToken cancellationToken = default)
+        {
+            return _inner.UpdateAsync(id, patch, cancellationToken);
+        }
 
-        public Task<Result<FileModel>> DeleteAsync(FileId id, CancellationToken cancellationToken = default) =>
-            _inner.DeleteAsync(id, cancellationToken);
+        public Task<Result<FileModel>> DeleteAsync(FileId id, CancellationToken cancellationToken = default)
+        {
+            return _inner.DeleteAsync(id, cancellationToken);
+        }
 
-        public Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default) =>
-            _inner.RestoreAsync(id, cancellationToken);
+        public Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default)
+        {
+            return _inner.RestoreAsync(id, cancellationToken);
+        }
 
-        private static Result<FileModel> Upper(Result<FileModel> answer) => answer is Result<FileModel>.Success { Value: var file }
-            ? Result<FileModel>.Ok(file with { Sha256 = file.Sha256!.ToUpperInvariant() })
-            : answer;
+        private static Result<FileModel> Upper(Result<FileModel> answer)
+        {
+            return answer is Result<FileModel>.Success { Value: var file }
+                ? Result<FileModel>.Ok(file with { Sha256 = file.Sha256!.ToUpperInvariant() })
+                : answer;
+        }
     }
 }

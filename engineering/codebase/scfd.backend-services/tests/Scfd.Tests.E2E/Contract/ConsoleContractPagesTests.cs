@@ -81,50 +81,59 @@ public sealed partial class ConsoleContractPagesTests
     }
 
     /// <summary>Lists each read of the console's kit under the client method that makes it.</summary>
-    private static IEnumerable<(string Name, string Path, object? Body)> Reads(ConsoleSeeded seeded) =>
-    [
-        ("listTenants", "/api/tenants", null),
-        ("listContentSources", "/api/content-sources", null),
-        ("listPipelines", "/api/pipelines", null),
-        ("listContentSourceOverview", "/api/content-sources/overview", null),
-        ("listContentSourceCatalog", "/api/content-sources/catalog", null),
-        ("listContentPublishers", "/api/content-publishers", null),
-        ("getContentSourceImagePolicy", "/api/settings/content-source-images", null),
-        ("getContentSourceCapabilities", $"/api/content-sources/{seeded.Listings}/capabilities", null),
-        ("getContentSourceSummary", $"/api/content-sources/{seeded.Events}/summary", null),
-        ("listContentSourceRuns", $"/api/content-sources/{seeded.Events}/runs?pageSize=3", null),
-        ("listRuns", $"/api/runs?pipelineId={seeded.FollowUp}", null),
-        ("pipelineStages.run", $"/api/runs/{seeded.FailedRun}", null),
-        ("pipelineStages.audit", $"/api/runs/{seeded.FailedRun}/audit?offset=0&limit=50", null),
-        ("pipelineStages.runSteps", $"/api/runs/{seeded.FailedRun}/steps", null),
-        ("pipelineStages.list", $"/api/pipelines/{seeded.FollowUp}/stages", null),
-        ("pipelineStages.list.preview", $"/api/pipelines/{seeded.Preview}/stages", null),
-        ("pipelineStages.discoveries", $"/api/pipelines/{seeded.Preview}/discoveries?limit=50", null),
-        ("listHosts", "/api/hosts", null),
-        ("listPosts", "/api/posts", null),
-        ("getPost", $"/api/posts/{seeded.Post}", null),
-        ("getPost.merged", $"/api/posts/{seeded.MergedPost}", null),
-        ("listPostRevisions", $"/api/posts/{seeded.Post}/revisions", null),
-        ("listPostProcessing", $"/api/posts/{seeded.Post}/processing?limit=50", null),
-        ("listContentSourcePosts", $"/api/content-sources/{seeded.Events}/posts?limit=200", null),
-        ("listContentSourcePosts.listing", $"/api/content-sources/{seeded.Listings}/posts?limit=200", null),
-        ("queryContentSourcePosts", $"/api/content-sources/{seeded.Events}/posts/query", new { limit = 2 }),
-        ("queryContentSourcePosts.post", $"/api/content-sources/{seeded.Events}/posts/query", new { postId = seeded.Post }),
-        ("queryContentSourcePosts.listing", $"/api/content-sources/{seeded.Listings}/posts/query", new { limit = 10 }),
-        ("queryContentSourceProcessed", $"/api/content-sources/{seeded.Events}/processed/query", new { limit = 10 }),
-        ("queryContentSourceProcessed.listing", $"/api/content-sources/{seeded.Listings}/processed/query", new { limit = 10 }),
-        ("getContentSourceProcessedPost", $"/api/content-sources/{seeded.Events}/processed/{seeded.Post}", null),
-        ("getContentSourceProcessedPost.listing", $"/api/content-sources/{seeded.Listings}/processed/{seeded.ListingPost}", null),
-        ("getContentSourceProcessedPost.failed", $"/api/content-sources/{seeded.Events}/processed/{seeded.FailedPost}", null),
-        ("listSubscriptions", "/api/subscriptions", null),
-        ("pull", $"/api/subscriptions/{seeded.Channel}/events", null),
-        ("subjects.search", "/api/subjects?q=craft", null),
-        ("subjects.get", $"/api/subjects/{seeded.MergedSubject}", null),
-        ("subjects.get.gone", $"/api/subjects/{seeded.GoneSubject}", null),
-        ("subjects.posts", $"/api/subjects/{seeded.Subject}/posts", null),
-        ("subjects.calendar", "/api/subjects/calendar?from=2026-12-01&to=2027-11-30", null),
-        ("subjects.events", "/api/subjects/events", null),
-    ];
+    private static IEnumerable<(string Name, string Path, object? Body)> Reads(ConsoleSeeded seeded)
+    {
+        return
+        [
+            ("listTenants", "/api/tenants", null),
+            ("listContentSources", "/api/content-sources", null),
+            ("listPipelines", "/api/pipelines", null),
+            ("listContentSourceOverview", "/api/content-sources/overview", null),
+            ("listContentSourceCatalog", "/api/content-sources/catalog", null),
+            ("listContentPublishers", "/api/content-publishers", null),
+            ("getContentSourceImagePolicy", "/api/settings/content-source-images", null),
+            ("getContentSourceCapabilities", $"/api/content-sources/{seeded.Listings}/capabilities", null),
+            ("getContentSourceSummary", $"/api/content-sources/{seeded.Events}/summary", null),
+            ("listContentSourceRuns", $"/api/content-sources/{seeded.Events}/runs?pageSize=3", null),
+            ("listRuns", $"/api/runs?pipelineId={seeded.FollowUp}", null),
+            ("pipelineStages.run", $"/api/runs/{seeded.FailedRun}", null),
+            ("pipelineStages.audit", $"/api/runs/{seeded.FailedRun}/audit?offset=0&limit=50", null),
+            ("pipelineStages.runSteps", $"/api/runs/{seeded.FailedRun}/steps", null),
+            ("pipelineStages.list", $"/api/pipelines/{seeded.FollowUp}/stages", null),
+            ("pipelineStages.list.preview", $"/api/pipelines/{seeded.Preview}/stages", null),
+            ("pipelineStages.discoveries", $"/api/pipelines/{seeded.Preview}/discoveries?limit=50", null),
+            ("listHosts", "/api/hosts", null),
+            ("listPosts", "/api/posts", null),
+            ("getPost", $"/api/posts/{seeded.Post}", null),
+            ("getPost.merged", $"/api/posts/{seeded.MergedPost}", null),
+            ("listPostRevisions", $"/api/posts/{seeded.Post}/revisions", null),
+            ("listPostProcessing", $"/api/posts/{seeded.Post}/processing?limit=50", null),
+            ("listContentSourcePosts", $"/api/content-sources/{seeded.Events}/posts?limit=200", null),
+            ("listContentSourcePosts.listing", $"/api/content-sources/{seeded.Listings}/posts?limit=200", null),
+            ("queryContentSourcePosts", $"/api/content-sources/{seeded.Events}/posts/query", new { limit = 2 }),
+            ("queryContentSourcePosts.post", $"/api/content-sources/{seeded.Events}/posts/query", new { postId = seeded.Post }),
+            (
+                "queryContentSourcePosts.listing",
+                $"/api/content-sources/{seeded.Listings}/posts/query",
+                new { limit = 10 }),
+            (
+                "queryContentSourceProcessed",
+                $"/api/content-sources/{seeded.Events}/processed/query",
+                new { limit = 10 }),
+            ("queryContentSourceProcessed.listing", $"/api/content-sources/{seeded.Listings}/processed/query", new { limit = 10 }),
+            ("getContentSourceProcessedPost", $"/api/content-sources/{seeded.Events}/processed/{seeded.Post}", null),
+            ("getContentSourceProcessedPost.listing", $"/api/content-sources/{seeded.Listings}/processed/{seeded.ListingPost}", null),
+            ("getContentSourceProcessedPost.failed", $"/api/content-sources/{seeded.Events}/processed/{seeded.FailedPost}", null),
+            ("listSubscriptions", "/api/subscriptions", null),
+            ("pull", $"/api/subscriptions/{seeded.Channel}/events", null),
+            ("subjects.search", "/api/subjects?q=craft", null),
+            ("subjects.get", $"/api/subjects/{seeded.MergedSubject}", null),
+            ("subjects.get.gone", $"/api/subjects/{seeded.GoneSubject}", null),
+            ("subjects.posts", $"/api/subjects/{seeded.Subject}/posts", null),
+            ("subjects.calendar", "/api/subjects/calendar?from=2026-12-01&to=2027-11-30", null),
+            ("subjects.events", "/api/subjects/events", null),
+        ];
+    }
 
     private static async Task<long> CountAsync(NpgsqlDataSource database, string sql)
     {
@@ -208,22 +217,28 @@ public sealed partial class ConsoleContractPagesTests
         return drift;
     }
 
-    private static IEnumerable<string> Shape(JsonNode? node, string path) => node switch
+    private static IEnumerable<string> Shape(JsonNode? node, string path)
     {
-        JsonObject value => value.SelectMany(property => Shape(property.Value, $"{path}.{Stable.Key(property.Key)}")).Prepend($"{path}:object"),
-        JsonArray items => items.SelectMany(item => Shape(item, path + "[]")).Prepend($"{path}:array"),
-        null => [$"{path}:null"],
-        _ => [$"{path}:{(node.GetValueKind() is JsonValueKind.True or JsonValueKind.False ? "boolean" : node.GetValueKind().ToString().ToLowerInvariant())}"],
-    };
+        return node switch
+        {
+            JsonObject value => value.SelectMany(property => Shape(property.Value, $"{path}.{Stable.Key(property.Key)}")).Prepend($"{path}:object"),
+            JsonArray items => items.SelectMany(item => Shape(item, path + "[]")).Prepend($"{path}:array"),
+            null => [$"{path}:null"],
+            _ => [$"{path}:{(node.GetValueKind() is JsonValueKind.True or JsonValueKind.False ? "boolean" : node.GetValueKind().ToString().ToLowerInvariant())}"],
+        };
+    }
 
-    private static SortedSet<string> CaptureFlags(IEnumerable<JsonNode?> nodes) => new(nodes.SelectMany(node => node switch
+    private static SortedSet<string> CaptureFlags(IEnumerable<JsonNode?> nodes)
     {
-        JsonObject value => value.SelectMany(property => property.Key == "captureFlags"
-            ? property.Value!.AsArray().Select(flag => flag!.GetValue<string>())
-            : CaptureFlags([property.Value])),
-        JsonArray items => CaptureFlags(items),
-        _ => [],
-    }), StringComparer.Ordinal);
+        return new(nodes.SelectMany(node => node switch
+        {
+            JsonObject value => value.SelectMany(property => property.Key == "captureFlags"
+                ? property.Value!.AsArray().Select(flag => flag!.GetValue<string>())
+                : CaptureFlags([property.Value])),
+            JsonArray items => CaptureFlags(items),
+            _ => [],
+        }), StringComparer.Ordinal);
+    }
 
     private static string Folder()
     {
@@ -241,18 +256,24 @@ public sealed partial class ConsoleContractPagesTests
     {
         private readonly Dictionary<string, string> _ids = new(StringComparer.OrdinalIgnoreCase);
 
-        public static string Key(string name) => Guid.TryParse(name, out _) ? "{id}" : name;
-
-        public JsonNode? Of(JsonNode? node, string? key) => node switch
+        public static string Key(string name)
         {
-            JsonObject value => new JsonObject(value.Select(property =>
-                KeyValuePair.Create(Text(property.Key), Of(property.Value, property.Key)))),
-            JsonArray items => new JsonArray([.. items.Select(item => Of(item, key))]),
-            JsonValue value when value.GetValueKind() == JsonValueKind.Number => 1,
-            JsonValue value when value.GetValueKind() == JsonValueKind.String =>
-                key is "next" or "nextCursor" or "nextPageToken" ? "cursor" : Text(value.GetValue<string>()),
-            _ => node?.DeepClone(),
-        };
+            return Guid.TryParse(name, out _) ? "{id}" : name;
+        }
+
+        public JsonNode? Of(JsonNode? node, string? key)
+        {
+            return node switch
+            {
+                JsonObject value => new JsonObject(value.Select(property =>
+                    KeyValuePair.Create(Text(property.Key), Of(property.Value, property.Key)))),
+                JsonArray items => new JsonArray([.. items.Select(item => Of(item, key))]),
+                JsonValue value when value.GetValueKind() == JsonValueKind.Number => 1,
+                JsonValue value when value.GetValueKind() == JsonValueKind.String =>
+                    key is "next" or "nextCursor" or "nextPageToken" ? "cursor" : Text(value.GetValue<string>()),
+                _ => node?.DeepClone(),
+            };
+        }
 
         public string Text(string value)
         {

@@ -10,6 +10,8 @@ public sealed partial class UzexpocentreSourceAdapter : IApplicationDeadlineMapp
     public string Reader => "uzexpocentre";
 
     /// <inheritdoc />
-    public ApplicationDeadline? Map(JsonElement evidence) =>
-        new(SourceJson.TextOrNumber(evidence, "applicationDeadline"), null, CallStatus.Unknown);
+    public ApplicationDeadline? Map(JsonElement evidence)
+    {
+        return new(SourceJson.TextOrNumber(evidence, "applicationDeadline"), null, CallStatus.Unknown);
+    }
 }

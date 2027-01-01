@@ -52,8 +52,10 @@ internal static class StoreSelfTest
 
     /// <summary>Counts the ids from the snapshot's <c>xmax</c> through the number <paramref name="newest"/> reads.</summary>
     // Not xmin: an open transaction holds it back, and rows committed since are past it on a healthy store.
-    private static string CountAheadSql(string newest) =>
-        $"SELECT greatest(({newest})::text::numeric - pg_snapshot_xmax(pg_current_snapshot())::text::numeric + 1, 0)::bigint";
+    private static string CountAheadSql(string newest)
+    {
+        return $"SELECT greatest(({newest})::text::numeric - pg_snapshot_xmax(pg_current_snapshot())::text::numeric + 1, 0)::bigint";
+    }
 
     /// <summary>Lists what the probe shows is missing; empty when the database can hold SCFD.</summary>
     public static IReadOnlyList<string> Evaluate(StoreProbe probe)
@@ -82,8 +84,10 @@ internal static class StoreSelfTest
     }
 
     /// <summary>Formats the failures as the message boot stops with.</summary>
-    public static string Describe(IReadOnlyList<string> failures) =>
-        "SCFD refuses to start on this database: " + string.Join("; ", failures) + ".";
+    public static string Describe(IReadOnlyList<string> failures)
+    {
+        return "SCFD refuses to start on this database: " + string.Join("; ", failures) + ".";
+    }
 
     private static async Task<T?> ScalarAsync<T>(
         DbConnection connection,

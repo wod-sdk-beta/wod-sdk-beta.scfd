@@ -38,7 +38,10 @@ internal sealed class CollectionStepBroker(
 
     /// <summary>Takes the page's address out of a cursor, since the engine queues addresses only.</summary>
     /// <param name="cursor">The cursor, a route's number and an address.</param>
-    internal static string AddressIn(string cursor) => cursor[(cursor.IndexOf('|', StringComparison.Ordinal) + 1)..];
+    internal static string AddressIn(string cursor)
+    {
+        return cursor[(cursor.IndexOf('|', StringComparison.Ordinal) + 1)..];
+    }
 
     private static StepResult Read<T>(
         Result<T> read,

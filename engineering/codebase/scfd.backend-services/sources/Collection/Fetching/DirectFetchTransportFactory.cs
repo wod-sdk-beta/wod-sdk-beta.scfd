@@ -9,8 +9,10 @@ internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : 
     public ValueTask<IFetchTransportLease> AcquireAsync(
         Uri destination,
         CookieContainer? runCookies = null,
-        CancellationToken cancellationToken = default) =>
-        AcquireAsync(destination, runCookies, allowPrefix: false, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return AcquireAsync(destination, runCookies, allowPrefix: false, cancellationToken);
+    }
 
     /// <inheritdoc />
     public ValueTask<IFetchTransportLease> AcquireAsync(

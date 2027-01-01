@@ -265,11 +265,15 @@ public sealed class PipelinePlanRulesTests
         PipelinePlanRules.Normalize([Market, Market]).Should().ContainSingle();
     }
 
-    private static PipelinePlanDeclaration Plan(string source, params PipelineTargetSpec[] targets) =>
-        new() { ContentSourceKey = new ContentSourceKey(source), Targets = targets };
+    private static PipelinePlanDeclaration Plan(string source, params PipelineTargetSpec[] targets)
+    {
+        return new() { ContentSourceKey = new ContentSourceKey(source), Targets = targets };
+    }
 
-    private static IEnumerable<string> Codes(PipelineTargetSpec target) =>
-        PipelinePlanRules.Validate([Plan("market_site", target)], Packages, Now)?.Failures.Select(field => field.Code) ?? [];
+    private static IEnumerable<string> Codes(PipelineTargetSpec target)
+    {
+        return PipelinePlanRules.Validate([Plan("market_site", target)], Packages, Now)?.Failures.Select(field => field.Code) ?? [];
+    }
 
     private static IReadOnlyList<FieldError> Fields(IReadOnlyList<PipelinePlanDeclaration> plans)
     {

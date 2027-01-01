@@ -52,8 +52,10 @@ internal sealed class PostHost(
     }
 
     /// <summary>Builds the services of a second host on this database, whose pool holds one connection.</summary>
-    internal ServiceProvider BuildServicesOfOneConnection() =>
-        BuildServices(new NpgsqlConnectionStringBuilder(ConnectionString) { MaxPoolSize = 1, Timeout = 2 }.ConnectionString, Clock);
+    internal ServiceProvider BuildServicesOfOneConnection()
+    {
+        return BuildServices(new NpgsqlConnectionStringBuilder(ConnectionString) { MaxPoolSize = 1, Timeout = 2 }.ConnectionString, Clock);
+    }
 
     private static ServiceProvider BuildServices(string connectionString, TimeProvider clock)
     {
@@ -65,11 +67,13 @@ internal sealed class PostHost(
         return registration.BuildServiceProvider(validateScopes: true);
     }
 
-    internal async Task<Guid> ContentSourceAsync(string handle, string? publisher = null) =>
-        (await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+    internal async Task<Guid> ContentSourceAsync(string handle, string? publisher = null)
+    {
+        return (await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
         })).ValueOrThrow().Id;
+    }
 
     internal async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)
     {
@@ -85,8 +89,10 @@ internal sealed class PostHost(
         Guid subscriptionId,
         Func<CursorPage<DeliveryEvent>, bool> ready,
         string? cursor = null,
-        int limit = 100) =>
-        Delivery.PullUntilAsync(subscriptionId, ready, cursor, limit);
+        int limit = 100)
+    {
+        return Delivery.PullUntilAsync(subscriptionId, ready, cursor, limit);
+    }
 
     public async ValueTask DisposeAsync()
     {

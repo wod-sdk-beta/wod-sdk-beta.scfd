@@ -23,21 +23,28 @@ public sealed class ListingCaptureEndpointTests(ScfdApiFixture fixture)
         var contentSourceId = await fixture.DeclareContentSourceAsync(host);
         var url = $"https://{host}/flat";
 
-        object Capture(string listing) => new
+        object Capture(string listing)
         {
-            contentSourceId,
-            capture = new
+            return new
             {
-                externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = ScfdApiFixture.StartsAt,
-                body = Convert.ToBase64String(Encoding.UTF8.GetBytes("Flat")), contentProjection = "Flat", contentType = "text/plain",
-            },
-            envelope = new
-            {
-                schema = "wod.post.v1", type = "listing", title = "Flat", text = "Flat", media = Array.Empty<object>(),
-                extras = new { listing = JsonSerializer.Deserialize<JsonElement>(listing) },
-                extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" },
-            },
-        };
+                contentSourceId,
+                capture = new
+                {
+                    externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = ScfdApiFixture.StartsAt,
+                    body = Convert.ToBase64String(Encoding.UTF8.GetBytes("Flat")), contentProjection = "Flat", contentType = "text/plain",
+                },
+                envelope = new
+                {
+                    schema = "wod.post.v1",
+                    type = "listing",
+                    title = "Flat",
+                    text = "Flat",
+                    media = Array.Empty<object>(),
+                    extras = new { listing = JsonSerializer.Deserialize<JsonElement>(listing) },
+                    extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" },
+                },
+            };
+        }
 
         using var response = await client.PostAsJsonAsync("/api/posts/captures", Capture(refused));
 

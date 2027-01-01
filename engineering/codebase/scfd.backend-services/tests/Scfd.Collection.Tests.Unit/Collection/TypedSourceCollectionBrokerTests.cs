@@ -70,8 +70,11 @@ public sealed class TypedSourceCollectionBrokerTests
         return services;
     }
 
-    private static ServiceProvider Build(IServiceCollection services) =>
-        services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+    private static ServiceProvider Build(IServiceCollection services)
+    {
+        return services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+    }
 
     private sealed record TestGetAllRequest : SourceGetAllRequest;
 
@@ -84,8 +87,10 @@ public sealed class TypedSourceCollectionBrokerTests
 
         protected override IReadOnlyCollection<string> Hosts => TestRegistry.Hosts;
 
-        public Task<Result<SourceCollectionPage>> GetAllAsync(TestGetAllRequest request, CancellationToken cancellationToken = default) =>
-            base.GetAllAsync(request, cancellationToken);
+        public Task<Result<SourceCollectionPage>> GetAllAsync(TestGetAllRequest request, CancellationToken cancellationToken = default)
+        {
+            return base.GetAllAsync(request, cancellationToken);
+        }
     }
 
     private sealed class LaterTypedBroker(StaticPageCollector collector) : TestTypedBroker(collector)

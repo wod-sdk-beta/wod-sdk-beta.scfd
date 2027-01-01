@@ -21,14 +21,19 @@ public sealed class ConfiguredFetchTransportFactory(
     private readonly SharedProxyClients _shared = new();
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => _shared.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        return _shared.DisposeAsync();
+    }
 
     /// <inheritdoc />
     public ValueTask<IFetchTransportLease> AcquireAsync(
         Uri destination,
         CookieContainer? runCookies = null,
-        CancellationToken cancellationToken = default) =>
-        AcquireAsync(destination, runCookies, allowPrefix: false, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return AcquireAsync(destination, runCookies, allowPrefix: false, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async ValueTask<IFetchTransportLease> AcquireAsync(

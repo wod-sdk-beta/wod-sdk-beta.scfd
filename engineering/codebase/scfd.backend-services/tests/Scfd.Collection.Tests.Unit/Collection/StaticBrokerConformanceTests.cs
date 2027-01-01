@@ -12,7 +12,10 @@ public sealed class StaticBrokerConformanceTests : SourceCollectionBrokerConform
         .Page(TestRegistry.Ad("1"), "ad 1")
         .Page(TestRegistry.RouteB, $"item {TestRegistry.Ad("3")}");
 
-    public StaticBrokerConformanceTests() => Broker = new TestStaticBroker(new StaticPageCollector(_pages));
+    public StaticBrokerConformanceTests()
+    {
+        Broker = new TestStaticBroker(new StaticPageCollector(_pages));
+    }
 
     protected override ISourceCollectionBroker Broker { get; }
 
@@ -26,5 +29,8 @@ public sealed class StaticBrokerConformanceTests : SourceCollectionBrokerConform
 
     protected override Uri ItemUrl => TestRegistry.Ad("1");
 
-    protected override void AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null) => _pages.AnswerEveryRead(outcome, retryAfter);
+    protected override void AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null)
+    {
+        _pages.AnswerEveryRead(outcome, retryAfter);
+    }
 }

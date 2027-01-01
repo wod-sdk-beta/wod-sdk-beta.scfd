@@ -16,7 +16,10 @@ public sealed class FetchHostGateTests
 
     private RenderedPageCollector Collector => new(_host.Gate, _renderer, new UtcClock(_host.Clock));
 
-    private static PageCollectionRequest Request(Uri url) => new() { Url = url, Readers = [new LineReader()] };
+    private static PageCollectionRequest Request(Uri url)
+    {
+        return new() { Url = url, Readers = [new LineReader()] };
+    }
 
     [Fact]
     public async Task Collect_ShouldRenderOnceAndReadTheDom_WhenRobotsAllowThePage()

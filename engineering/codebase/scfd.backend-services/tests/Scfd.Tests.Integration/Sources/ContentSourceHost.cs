@@ -78,17 +78,23 @@ internal sealed class ContentSourceHost(
     internal Capture Capture(
         string handle,
         string key,
-        string text) => new()
+        string text)
     {
-        ExternalKey = key, Url = $"https://{handle}/{key}", RequestUrl = $"https://{handle}/{key}", FinalUrl = $"https://{handle}/{key}",
-        CapturedAtUtc = Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(text), ContentProjection = text, HttpStatus = 200, ContentType = "text/html",
-    };
+        return new()
+        {
+            ExternalKey = key, Url = $"https://{handle}/{key}", RequestUrl = $"https://{handle}/{key}", FinalUrl = $"https://{handle}/{key}",
+            CapturedAtUtc = Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(text), ContentProjection = text, HttpStatus = 200, ContentType = "text/html",
+        };
+    }
 
-    internal static PostEnvelope Envelope(string title, string text) => new()
+    internal static PostEnvelope Envelope(string title, string text)
     {
-        Type = PostType.Event, Title = title, Text = text, Language = new PostLanguage { Code = "ru" },
-        Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            Type = PostType.Event, Title = title, Text = text, Language = new PostLanguage { Code = "ru" },
+            Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 
     public async ValueTask DisposeAsync()
     {

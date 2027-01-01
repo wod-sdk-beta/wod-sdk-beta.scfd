@@ -34,9 +34,12 @@ public sealed class MigrationMarkerTests
             .Select(file => file.Key).Should().BeEmpty();
     }
 
-    private static Dictionary<string, string> Files() => typeof(ScfdModuleAssembly).Assembly.GetManifestResourceNames()
-        .Where(name => name.StartsWith("Migrations/", StringComparison.Ordinal) && name.EndsWith("/Apply.sql", StringComparison.Ordinal))
-        .ToDictionary(name => name, Read);
+    private static Dictionary<string, string> Files()
+    {
+        return typeof(ScfdModuleAssembly).Assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith("Migrations/", StringComparison.Ordinal) && name.EndsWith("/Apply.sql", StringComparison.Ordinal))
+            .ToDictionary(name => name, Read);
+    }
 
     private static string Read(string resource)
     {

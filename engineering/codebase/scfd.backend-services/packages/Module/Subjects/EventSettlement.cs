@@ -86,8 +86,12 @@ internal sealed class EventSettlement(EventRuns runs)
         Guid? postId)
     {
         var others = runs.Changes.Live(rows).Where(other => other.Id != row.Id).ToList();
+
         // Dates that another run is on are taken: two runs never share them.
-        bool IsFree(EventSpan span) => !others.Any(other => !other.IsPredicted && EventSpans.IsSame(other, span));
+        bool IsFree(EventSpan span)
+        {
+            return !others.Any(other => !other.IsPredicted && EventSpans.IsSame(other, span));
+        }
 
         // An estimate gives way to a date that an announcement or a move states for the same run.
         var surer = row.Certainty == "stated" ? null : said.All.Where(by => by.Role == "announcement" || by.IsMoving)
@@ -152,8 +156,10 @@ internal sealed class EventSettlement(EventRuns runs)
     }
 
     /// <summary>Whether a post's status changes a run it did not state before; an announced "scheduled" does not.</summary>
-    private static bool IsOverrulingStatus(EventStatement by) =>
-        by.Role != "announcement" || by.Status is OccurrenceStatus.Cancelled or OccurrenceStatus.Postponed;
+    private static bool IsOverrulingStatus(EventStatement by)
+    {
+        return by.Role != "announcement" || by.Status is OccurrenceStatus.Cancelled or OccurrenceStatus.Postponed;
+    }
 
     private void SettlePlace(
         SubjectEntity subject,
@@ -197,12 +203,17 @@ internal sealed class EventSettlement(EventRuns runs)
 
         return run.Voices.Select(by => SubjectJson.Text(by.Place, part)).FirstOrDefault(known => known is not null);
 
-        string? KeyOf(EventStatement? by) => PlaceKey(part, SubjectJson.Text(by?.Place, part));
+        string? KeyOf(EventStatement? by)
+        {
+            return PlaceKey(part, SubjectJson.Text(by?.Place, part));
+        }
     }
 
     /// <summary>Returns what a place's part compares by: a venue as written, the rest across languages.</summary>
-    private static string? PlaceKey(string part, string? value) =>
-        value is null ? null : part == "venue" || SubjectNames.PlaceKey(value) is not { Length: > 0 } key ? value.ToLowerInvariant() : key;
+    private static string? PlaceKey(string part, string? value)
+    {
+        return value is null ? null : part == "venue" || SubjectNames.PlaceKey(value) is not { Length: > 0 } key ? value.ToLowerInvariant() : key;
+    }
 
     /// <summary>Whether the post tells a new value for a run, against the one others still state.</summary>
     /// <param name="said">What the event's live posts state.</param>
@@ -213,8 +224,10 @@ internal sealed class EventSettlement(EventRuns runs)
         EventStatements said,
         string? before,
         string stated,
-        bool isOverruling) =>
-        !said.IsRepeat && (before is null ? isOverruling : before != stated);
+        bool isOverruling)
+    {
+        return !said.IsRepeat && (before is null ? isOverruling : before != stated);
+    }
 
     /// <summary>Represents one run beside the statements about it.</summary>
     /// <param name="Row">The run.</param>

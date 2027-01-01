@@ -18,16 +18,24 @@ internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactor
     /// <summary>Reads a recorded page and fills in what its braces name.</summary>
     /// <param name="name">The file of <c>Comparison/Pages</c>, without its extension.</param>
     /// <param name="values">The names in braces, each with its text.</param>
-    internal static string Recorded(string name, params (string Name, string Text)[] values) => values.Aggregate(
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Comparison", "Pages", name + ".html")),
-        (page, value) => page.Replace("{" + value.Name + "}", value.Text, StringComparison.Ordinal));
+    internal static string Recorded(string name, params (string Name, string Text)[] values)
+    {
+        return values.Aggregate(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Comparison", "Pages", name + ".html")),
+            (page, value) => page.Replace("{" + value.Name + "}", value.Text, StringComparison.Ordinal));
+    }
 
     /// <summary>Serves a page under its absolute URL, in place of what that URL answered before.</summary>
-    internal RecordedOrigin Page(string url, string body) => Answer(url, HttpStatusCode.OK, body, _ => { });
+    internal RecordedOrigin Page(string url, string body)
+    {
+        return Answer(url, HttpStatusCode.OK, body, _ => { });
+    }
 
     /// <summary>Sends a URL on to another one.</summary>
-    internal RecordedOrigin Redirect(string url, string location) =>
-        Answer(url, HttpStatusCode.MovedPermanently, "", response => response.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute));
+    internal RecordedOrigin Redirect(string url, string location)
+    {
+        return Answer(url, HttpStatusCode.MovedPermanently, "", response => response.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute));
+    }
 
     /// <summary>Answers a URL with an error status.</summary>
     /// <param name="url">The page's absolute URL.</param>
@@ -36,8 +44,10 @@ internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactor
     internal RecordedOrigin Fail(
         string url,
         HttpStatusCode status,
-        TimeSpan? retryAfter) =>
-        Answer(url, status, "<h1>" + (int)status + "</h1>", response => response.Headers.RetryAfter = retryAfter is { } wait ? new(wait) : null);
+        TimeSpan? retryAfter)
+    {
+        return Answer(url, status, "<h1>" + (int)status + "</h1>", response => response.Headers.RetryAfter = retryAfter is { } wait ? new(wait) : null);
+    }
 
     /// <summary>Leaves the next requests of a URL without an answer until their caller gives up.</summary>
     /// <returns>A task that ends when the first such request arrives.</returns>
@@ -49,14 +59,19 @@ internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactor
     }
 
     /// <summary>Answers a held URL again.</summary>
-    internal void Release(string url) => _held.Remove(url);
+    internal void Release(string url)
+    {
+        _held.Remove(url);
+    }
 
     /// <inheritdoc />
     public ValueTask<IFetchTransportLease> AcquireAsync(
         Uri destination,
         CookieContainer? runCookies = null,
-        CancellationToken cancellationToken = default) =>
-        ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(this, disposeHandler: false), destination.IdnHost));
+        CancellationToken cancellationToken = default)
+    {
+        return ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(this, disposeHandler: false), destination.IdnHost));
+    }
 
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -108,7 +123,10 @@ internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactor
         public string RouteKey => "recorded-origin";
 
         /// <inheritdoc />
-        public bool IsAllowed(Uri destination) => destination.IdnHost == host;
+        public bool IsAllowed(Uri destination)
+        {
+            return destination.IdnHost == host;
+        }
 
         /// <inheritdoc />
         public ValueTask DisposeAsync()

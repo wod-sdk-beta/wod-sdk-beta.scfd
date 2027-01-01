@@ -31,8 +31,10 @@ public static class SourceReaderBindings
 
     /// <summary>Leaves every plain website the host declares to the generic readers.</summary>
     /// <param name="services">The host's services, with the readers registered.</param>
-    public static IServiceCollection BindEveryGenericReader(this IServiceCollection services) =>
-        services.BindGenericReaders(ContentSourceReadMethod.Page, ContentSourceReadMethod.Sitemap, ContentSourceReadMethod.Feed);
+    public static IServiceCollection BindEveryGenericReader(this IServiceCollection services)
+    {
+        return services.BindGenericReaders(ContentSourceReadMethod.Page, ContentSourceReadMethod.Sitemap, ContentSourceReadMethod.Feed);
+    }
 
     /// <summary>Lets an adapter serve every source it can read that no binding names, whatever its read method.</summary>
     /// <remarks>For a host whose test declares its sources after the start, when nothing can be bound by key.</remarks>

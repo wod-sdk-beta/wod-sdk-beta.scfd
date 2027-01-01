@@ -75,8 +75,11 @@ internal sealed class SharedProxyClients : IAsyncDisposable
         string kind,
         string? server,
         string? username,
-        string? password) => string.Join('\n', kind,
-        server, username, password is null ? string.Empty : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password))));
+        string? password)
+    {
+        return string.Join('\n', kind,
+            server, username, password is null ? string.Empty : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password))));
+    }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

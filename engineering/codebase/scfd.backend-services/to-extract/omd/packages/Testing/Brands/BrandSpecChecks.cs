@@ -36,7 +36,13 @@ public static class BrandSpecChecks
         return [.. failures.OfType<string>()];
     }
 
-    private static bool IsKey(string? key) => key is { Length: > 0 and <= BrandConstants.MaxKeyLength } && Regex.IsMatch(key, BrandConstants.KeyPattern);
+    private static bool IsKey(string? key)
+    {
+        return key is { Length: > 0 and <= BrandConstants.MaxKeyLength } && Regex.IsMatch(key, BrandConstants.KeyPattern);
+    }
 
-    private static string? Failure(string member, string? message) => message is null ? null : $"{member}: {message}";
+    private static string? Failure(string member, string? message)
+    {
+        return message is null ? null : $"{member}: {message}";
+    }
 }

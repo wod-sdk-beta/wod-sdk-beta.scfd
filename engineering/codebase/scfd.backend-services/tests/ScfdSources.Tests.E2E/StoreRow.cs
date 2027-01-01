@@ -12,11 +12,16 @@ internal sealed record StoreRow(string Version, JsonElement Columns)
 
     /// <summary>Reads a column that holds text, a number or an identifier, as text.</summary>
     /// <param name="column">The column's name.</param>
-    internal string Text(string column) => Columns.GetProperty(column).ToString();
+    internal string Text(string column)
+    {
+        return Columns.GetProperty(column).ToString();
+    }
 
     /// <summary>Lists the columns whose value differs from the same row at an earlier moment.</summary>
     /// <param name="earlier">The row as it was.</param>
-    internal IReadOnlyList<string> ChangedColumns(StoreRow earlier) =>
-        [.. Columns.EnumerateObject().Where(column => earlier.Columns.GetProperty(column.Name).GetRawText() != column.Value.GetRawText())
+    internal IReadOnlyList<string> ChangedColumns(StoreRow earlier)
+    {
+        return [.. Columns.EnumerateObject().Where(column => earlier.Columns.GetProperty(column.Name).GetRawText() != column.Value.GetRawText())
             .Select(column => column.Name)];
+    }
 }

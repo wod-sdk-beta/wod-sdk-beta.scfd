@@ -114,8 +114,10 @@ public sealed class SectionRecoveryTests
         (await host.EventsAsync(section.SubscriptionId)).Should().ContainSingle().Which.Type.Should().Be(DeliveryEventType.PostNew);
     }
 
-    private static async Task<CollectedSection> StartAsync(string source) =>
-        source == "olx" ? await OlxSection.StartAsync() : await AfishaSection.StartAsync();
+    private static async Task<CollectedSection> StartAsync(string source)
+    {
+        return source == "olx" ? await OlxSection.StartAsync() : await AfishaSection.StartAsync();
+    }
 
     /// <summary>Claims the next item as a worker that then dies, and waits its lease out.</summary>
     private static async Task LoseAClaimAsync(SetupHost host)
@@ -147,8 +149,11 @@ public sealed class SectionRecoveryTests
     }
 
     /// <summary>Reads each listed link's state and failed reads in one section, by URL.</summary>
-    private static Task<string> DiscoveriesAsync(CollectedSection section) => section.Host.ScalarAsync<string>($"""
-        SELECT string_agg(d.detail_state || ' ' || d.detail_attempts, ',' ORDER BY d.url)
-        FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id = d.id WHERE s.pipeline_id = '{section.PipelineId}'
-        """);
+    private static Task<string> DiscoveriesAsync(CollectedSection section)
+    {
+        return section.Host.ScalarAsync<string>($"""
+            SELECT string_agg(d.detail_state || ' ' || d.detail_attempts, ',' ORDER BY d.url)
+            FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id = d.id WHERE s.pipeline_id = '{section.PipelineId}'
+            """);
+    }
 }

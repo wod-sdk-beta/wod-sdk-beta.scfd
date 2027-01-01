@@ -233,9 +233,12 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         int hour = 0;
 
         // Each post is an hour newer than the one before, so a browse lists them newest first.
-        async Task<Guid> SaveNextAsync(string name, ListingProjection? listing = null) =>
-            (await SaveAsync(services, work with { Url = $"{work.Url}-{name}" }, $"Fixture {name}", $"The {name} post.",
+        async Task<Guid> SaveNextAsync(string name, ListingProjection? listing = null)
+        {
+            return (await SaveAsync(services, work with { Url = $"{work.Url}-{name}" }, $"Fixture {name}",
+                $"The {name} post.",
                 published: start.AddHours(++hour), listing: listing)).Post.Id;
+        }
 
         var rent = await SaveNextAsync("rent", Listing(ListingPropertyType.Apartment, ListingTransactionType.Rent));
         var commercialSale = await SaveNextAsync("commercial-sale", Listing(ListingPropertyType.Apartment, ListingTransactionType.Sale));
@@ -375,13 +378,16 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         last.GetProperty("hasMore").GetBoolean().Should().BeFalse();
     }
 
-    private static ListingProjection Listing(ListingPropertyType kind, ListingTransactionType transaction) => new()
+    private static ListingProjection Listing(ListingPropertyType kind, ListingTransactionType transaction)
     {
-        Property = new(kind),
-        Unit = new(Rooms: 2),
-        Offers = [new(TransactionType: transaction)],
-        Mapping = new("test-listing", null, "test@1"),
-    };
+        return new()
+        {
+            Property = new(kind),
+            Unit = new(Rooms: 2),
+            Offers = [new(TransactionType: transaction)],
+            Mapping = new("test-listing", null, "test@1"),
+        };
+    }
 
     [Fact]
     public async Task Search_ShouldRankCurrentPostsWithOriginalLinks()
@@ -628,8 +634,10 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         (await SearchAsync(admin, request with { DateFilter = new(PostSearchDateType.CollectedDate) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    private static IEnumerable<Guid> Hits(JsonElement data) =>
-        data.GetProperty("hits").EnumerateArray().Select(hit => hit.GetProperty("postId").GetGuid());
+    private static IEnumerable<Guid> Hits(JsonElement data)
+    {
+        return data.GetProperty("hits").EnumerateArray().Select(hit => hit.GetProperty("postId").GetGuid());
+    }
 
     private static async Task<(string Property, string Code)> RefusedAsync(HttpClient client, string path)
     {
@@ -939,8 +947,10 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         (await insert.ExecuteNonQueryAsync()).Should().Be(count);
     }
 
-    private static PostSearchQuery Request(SearchContentSource source, string text) =>
-        new() { SearchText = text, PageSize = 5 };
+    private static PostSearchQuery Request(SearchContentSource source, string text)
+    {
+        return new() { SearchText = text, PageSize = 5 };
+    }
 
     private static Task<HttpResponseMessage> SearchAsync(
         HttpClient client,
@@ -1040,10 +1050,13 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     private sealed class HardAfter(ScriptedAiModelCaller caller, int paidCalls) : IProcessingBudget
     {
         /// <inheritdoc />
-        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(new BudgetReading
+        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default)
         {
-            Status = caller.Requests.Count >= paidCalls ? BudgetStatus.Hard : BudgetStatus.Open,
-            WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 0, ReadAtUtc = DateTimeOffset.UnixEpoch,
-        });
+            return Task.FromResult(new BudgetReading
+            {
+                Status = caller.Requests.Count >= paidCalls ? BudgetStatus.Hard : BudgetStatus.Open,
+                WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 0, ReadAtUtc = DateTimeOffset.UnixEpoch,
+            });
+        }
     }
 }

@@ -68,10 +68,16 @@ public sealed class RequestValidatorTests
         Assert.True(early.Count == 0, string.Join(Environment.NewLine, early));
     }
 
-    private static bool IsMessage(Type type) => type.GetInterfaces().Any(contract => contract.IsGenericType
-        && (contract.GetGenericTypeDefinition() == typeof(ICommand<>) || contract.GetGenericTypeDefinition() == typeof(IQuery<>)));
+    private static bool IsMessage(Type type)
+    {
+        return type.GetInterfaces().Any(contract => contract.IsGenericType
+            && (contract.GetGenericTypeDefinition() == typeof(ICommand<>) || contract.GetGenericTypeDefinition() == typeof(IQuery<>)));
+    }
 
-    private static Type? Validated(Type type) => type.GetInterfaces()
-        .FirstOrDefault(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(FluentValidation.IValidator<>))
-        ?.GetGenericArguments()[0];
+    private static Type? Validated(Type type)
+    {
+        return type.GetInterfaces()
+            .FirstOrDefault(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(FluentValidation.IValidator<>))
+            ?.GetGenericArguments()[0];
+    }
 }

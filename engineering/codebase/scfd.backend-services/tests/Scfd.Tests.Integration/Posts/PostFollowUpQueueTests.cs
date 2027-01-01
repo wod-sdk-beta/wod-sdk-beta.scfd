@@ -252,11 +252,14 @@ public sealed class PostFollowUpQueueTests
         (await host.Scoped.GetRequiredService<IPostReprocessingBroker>().GetRunAsync(run.RunId!.Value)).ValueOrThrow().IsDone.Should().BeTrue();
     }
 
-    private static Task<TagsHost> StartEventsAsync() => PostExtractionTests.StartAsync(true, services =>
+    private static Task<TagsHost> StartEventsAsync()
     {
-        services.AddScfdSubjects().Configure(options => options.Enabled = true);
-        services.AddScfdPostReprocessing();
-    }, PostExtractionTests.Want("event", "style-fashion"));
+        return PostExtractionTests.StartAsync(true, services =>
+        {
+            services.AddScfdSubjects().Configure(options => options.Enabled = true);
+            services.AddScfdPostReprocessing();
+        }, PostExtractionTests.Want("event", "style-fashion"));
+    }
 
     /// <summary>Saves the week's announcement and lets the three passes bind it.</summary>
     private static async Task<Guid> BoundAsync(TagsHost host)
@@ -280,10 +283,13 @@ public sealed class PostFollowUpQueueTests
     }
 
     /// <summary>Reads <c>bound</c> or <c>free</c> for the post, then the starts of the event's runs.</summary>
-    private static Task<string> EventAsync(TagsHost host, Guid postId) => host.ScalarAsync<string>("""
-        SELECT CASE WHEN EXISTS (SELECT FROM scfd.subject_relations WHERE post_id=@post) THEN 'bound:' ELSE 'free:' END
-            || COALESCE((SELECT string_agg(starts::text, ',' ORDER BY starts) FROM scfd.subject_occurrences WHERE NOT is_predicted), 'none')
-        """, ("post", postId));
+    private static Task<string> EventAsync(TagsHost host, Guid postId)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT CASE WHEN EXISTS (SELECT FROM scfd.subject_relations WHERE post_id=@post) THEN 'bound:' ELSE 'free:' END
+                || COALESCE((SELECT string_agg(starts::text, ',' ORDER BY starts) FROM scfd.subject_occurrences WHERE NOT is_predicted), 'none')
+            """, ("post", postId));
+    }
 
     /// <summary>Saves, extracts and resolves a flat at 500 USD under one text, then at 450 USD under another.</summary>
     private static async Task<Guid> ResolvedTwiceAsync(
@@ -373,10 +379,13 @@ public sealed class PostFollowUpQueueTests
         (await PostTagsQueueTests.RowAsync(host, post, "extract-listing")).Should().Be("0:-:free:due");
     }
 
-    private static async Task<Guid> FollowAsync(TagsHost host) => (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+    private static async Task<Guid> FollowAsync(TagsHost host)
     {
-        TenantId = host.TenantId, PipelineId = host.PipelineId,
-    })).ValueOrThrow().Id;
+        return (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = host.TenantId, PipelineId = host.PipelineId,
+        })).ValueOrThrow().Id;
+    }
 
     /// <summary>Saves a flat at 500 USD and tags it, so its listing extraction waits in the queue.</summary>
     private static async Task<Guid> TaggedFlatAsync(TagsHost host)
@@ -401,14 +410,19 @@ public sealed class PostFollowUpQueueTests
     private static async Task<IEnumerable<decimal>> AnsweredPricesAsync(
         TagsHost host,
         Guid subscription,
-        int atLeast) =>
-        (await host.Delivery.PullUntilAsync(subscription, page => page.Data.Count(item => item.Type == DeliveryEventType.PostExtracted) >= atLeast, null, 100))
+        int atLeast)
+    {
+        return (await host.Delivery.PullUntilAsync(subscription, page => page.Data.Count(item => item.Type == DeliveryEventType.PostExtracted) >= atLeast, null, 100))
             .Data.Where(item => item.Type == DeliveryEventType.PostExtracted)
             .Select(item => item.Data!.Value.GetProperty("base").GetProperty("extras").GetProperty(ListingAiExtras.Key)
                 .GetProperty("answer").GetProperty("price").GetProperty("amount").GetDecimal());
+    }
 
-    private static Task<TagsHost> StartAsync() => PostExtractionTests.StartAsync(true,
-        services => services.AddScfdSubjects().Configure(options => options.Enabled = true), PostExtractionTests.Want("listing", "real-estate"));
+    private static Task<TagsHost> StartAsync()
+    {
+        return PostExtractionTests.StartAsync(true,
+            services => services.AddScfdSubjects().Configure(options => options.Enabled = true), PostExtractionTests.Want("listing", "real-estate"));
+    }
 
     private static Task<Guid> SaveAsync(
         TagsHost host,
@@ -448,9 +462,14 @@ public sealed class PostFollowUpQueueTests
         await host.Subjects().ProcessDueAsync();
     }
 
-    private static Task<string> QueueAsync(TagsHost host) =>
-        host.ScalarAsync<string>("SELECT COALESCE(string_agg(kind,',' ORDER BY kind),'none') FROM scfd.post_work");
+    private static Task<string> QueueAsync(TagsHost host)
+    {
+        return host.ScalarAsync<string>(
+            "SELECT COALESCE(string_agg(kind,',' ORDER BY kind),'none') FROM scfd.post_work");
+    }
 
-    private static Task<string> OfferAsync(TagsHost host, Guid postId) =>
-        host.ScalarAsync<string>("SELECT offer->'price'->>'amount' FROM scfd.subject_relations WHERE post_id=@post", ("post", postId));
+    private static Task<string> OfferAsync(TagsHost host, Guid postId)
+    {
+        return host.ScalarAsync<string>("SELECT offer->'price'->>'amount' FROM scfd.subject_relations WHERE post_id=@post", ("post", postId));
+    }
 }

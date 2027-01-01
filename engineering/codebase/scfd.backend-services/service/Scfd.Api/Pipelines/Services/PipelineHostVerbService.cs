@@ -83,7 +83,10 @@ internal static class PipelineHostVerbService
         return new { hosts };
 
         // A lane the read found no item for is held, as the claim holds any kind but Post Content Processing.
-        bool IsHeld(string hostKey, string lane) => heldByHost.GetValueOrDefault((hostKey, lane), true);
+        bool IsHeld(string hostKey, string lane)
+        {
+            return heldByHost.GetValueOrDefault((hostKey, lane), true);
+        }
     }
 
     /// <summary>Lifts a host's pause through <see cref="ScfdEngine.UnpauseHostAsync"/>.</summary>
@@ -174,17 +177,26 @@ internal static class PipelineHostVerbService
     }
 
     /// <summary>Spells a host's stored pause reason as its fetch outcome's camelCase wire value.</summary>
-    private static string HostPauseReason(string stored) =>
-        SnakeCaseEnum<FetchOutcomeType>.ReadStored(stored) is { } outcome
+    private static string HostPauseReason(string stored)
+    {
+        return SnakeCaseEnum<FetchOutcomeType>.ReadStored(stored) is { } outcome
             ? EnumNameMapper<FetchOutcomeType>.ToLabel(outcome, CaseStyle.Camel) : stored;
+    }
 
-    private static string Utc(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm'Z'", CultureInfo.InvariantCulture);
+    private static string Utc(DateTimeOffset value)
+    {
+        return value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm'Z'", CultureInfo.InvariantCulture);
+    }
 
-    private static string Label(ContentSourceModel source) =>
-        source.Key ?? source.Id.ToString("D");
+    private static string Label(ContentSourceModel source)
+    {
+        return source.Key ?? source.Id.ToString("D");
+    }
 
-    private static async Task<List<Entry>> ReadContentSourcesAsync(IRegistrationBroker registry, CancellationToken ct) =>
-        [.. (await registry.GetAllContentSourcesAsync(ct)).ValueOrRefuse().Select(source => new Entry(source, Label(source)))];
+    private static async Task<List<Entry>> ReadContentSourcesAsync(IRegistrationBroker registry, CancellationToken ct)
+    {
+        return [.. (await registry.GetAllContentSourcesAsync(ct)).ValueOrRefuse().Select(source => new Entry(source, Label(source)))];
+    }
 
     private static Entry Resolve(List<Entry> all, string token)
     {

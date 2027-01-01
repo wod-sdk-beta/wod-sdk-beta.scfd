@@ -28,12 +28,15 @@ public static class PostExtractionDefinitions
 
     /// <summary>Returns the variables a use case's prompt may use.</summary>
     /// <param name="useCase"><c>extract-event</c> or <c>extract-listing</c>.</param>
-    public static IReadOnlyList<string> VariablesOf(string useCase) => useCase switch
+    public static IReadOnlyList<string> VariablesOf(string useCase)
     {
-        PostExtractionConstants.EventUseCase => [.. Variables, "eventFormats"],
-        PostExtractionConstants.ListingUseCase => [.. Variables, .. ListingVariables],
-        _ => [],
-    };
+        return useCase switch
+        {
+            PostExtractionConstants.EventUseCase => [.. Variables, "eventFormats"],
+            PostExtractionConstants.ListingUseCase => [.. Variables, .. ListingVariables],
+            _ => [],
+        };
+    }
 
     // A required nullable member is a union, and a schema may hold 16: these listing members are left out instead.
     internal static IReadOnlyDictionary<Type, string[]> OmittedWhenUnknown { get; } = new Dictionary<Type, string[]>
@@ -55,12 +58,15 @@ public static class PostExtractionDefinitions
 
     /// <summary>Returns the schema of a use case, or null for another key.</summary>
     /// <param name="useCase"><c>extract-event</c> or <c>extract-listing</c>.</param>
-    public static string? OutputSchema(string useCase) => useCase switch
+    public static string? OutputSchema(string useCase)
     {
-        PostExtractionConstants.EventUseCase => EventSchema,
-        PostExtractionConstants.ListingUseCase => ListingSchema,
-        _ => null,
-    };
+        return useCase switch
+        {
+            PostExtractionConstants.EventUseCase => EventSchema,
+            PostExtractionConstants.ListingUseCase => ListingSchema,
+            _ => null,
+        };
+    }
 
     /// <summary>Reads a model answer after <see cref="AnswerNormalizer"/>, or null when its shape is wrong.</summary>
     internal static T? Parse<T>(string? output) where T : class
@@ -78,22 +84,26 @@ public static class PostExtractionDefinitions
         }
     }
 
-    private static string Describe(EventFormatType format) => format switch
+    private static string Describe(EventFormatType format)
     {
-        EventFormatType.Expo => "Large organized showcase with many exhibitors presenting work or products.",
-        EventFormatType.TradeFair => "Industry or business fair for exhibitors, buyers and professional trade.",
-        EventFormatType.Runway => "A fashion show with a runway or an organized presentation of a collection.",
-        EventFormatType.Festival => "A named festival with a program of activities or performances.",
-        EventFormatType.Competition => "A judged or scored contest, tournament or competition.",
-        EventFormatType.Conference => "An organized forum, summit or conference with professional or educational sessions.",
-        EventFormatType.Market => "A market or bazaar where vendors offer goods directly to visitors.",
-        EventFormatType.Exhibition => "A curated display of artworks, artifacts or collections.",
-        EventFormatType.Workshop => "A hands-on class or session in which participants practice or make something.",
-        EventFormatType.Concert => "A scheduled performance primarily centered on live music.",
-        EventFormatType.Other => "A recognizable event format outside the available categories, such as a public talk.",
-        EventFormatType.Unsure => "There is insufficient evidence to determine the format.",
-        _ => throw new ArgumentOutOfRangeException(nameof(format)),
-    };
+        return format switch
+        {
+            EventFormatType.Expo => "Large organized showcase with many exhibitors presenting work or products.",
+            EventFormatType.TradeFair => "Industry or business fair for exhibitors, buyers and professional trade.",
+            EventFormatType.Runway => "A fashion show with a runway or an organized presentation of a collection.",
+            EventFormatType.Festival => "A named festival with a program of activities or performances.",
+            EventFormatType.Competition => "A judged or scored contest, tournament or competition.",
+            EventFormatType.Conference => "An organized forum, summit or conference with professional or educational sessions.",
+            EventFormatType.Market => "A market or bazaar where vendors offer goods directly to visitors.",
+            EventFormatType.Exhibition => "A curated display of artworks, artifacts or collections.",
+            EventFormatType.Workshop => "A hands-on class or session in which participants practice or make something.",
+            EventFormatType.Concert => "A scheduled performance primarily centered on live music.",
+            EventFormatType.Other =>
+                "A recognizable event format outside the available categories, such as a public talk.",
+            EventFormatType.Unsure => "There is insufficient evidence to determine the format.",
+            _ => throw new ArgumentOutOfRangeException(nameof(format)),
+        };
+    }
 
     private static string BuildSchema(Type answer)
     {

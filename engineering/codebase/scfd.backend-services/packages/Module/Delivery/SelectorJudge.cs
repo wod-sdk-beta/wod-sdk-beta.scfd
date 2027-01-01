@@ -60,7 +60,10 @@ internal sealed class SelectorJudge(
     }
 
     /// <summary>Returns the verdict on a post, or null when it was never judged.</summary>
-    internal SelectorVerdictType? Find(Guid postId) => _judged.TryGetValue(postId, out var known) ? known.Evaluation.VerdictType : null;
+    internal SelectorVerdictType? Find(Guid postId)
+    {
+        return _judged.TryGetValue(postId, out var known) ? known.Evaluation.VerdictType : null;
+    }
 
     /// <summary>Writes the outcomes under the selector's version and returns the events written of each type.</summary>
     /// <param name="transaction">The transaction that holds the posts lock.</param>

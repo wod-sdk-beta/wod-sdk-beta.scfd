@@ -69,8 +69,10 @@ public sealed class ChannelDeliveryRulesTests
     public void IsReturning_ShouldCompareThePostBeforeAndAfterTheWrite(
         PostStatus? before,
         PostStatus? after,
-        bool expected) =>
+        bool expected)
+    {
         ChannelDeliveryRules.IsReturning(before, after).Should().Be(expected);
+    }
 
     [Theory]
     [InlineData(true, true, false, false, false)]
@@ -86,20 +88,26 @@ public sealed class ChannelDeliveryRulesTests
         bool wasSeen,
         bool isUnmatched,
         bool wasPassing,
-        bool expected) =>
+        bool expected)
+    {
         ChannelDeliveryRules.IsVerdictNew(verdict, wasSeen, isUnmatched, wasPassing).Should().Be(expected);
+    }
 
     [Theory]
     [InlineData("""{"base":{"title":"A","tags":["y"],"extras":{"postTags":{}}},"links":[{"id":"1","status":"suspect"}]}""", true)]
     [InlineData("""{"base":{"title":"B"},"links":[{"id":"1"}]}""", false)]
     [InlineData("""{"base":{"title":"A"},"links":[{"id":"1"},{"id":"2"}]}""", false)]
     [InlineData("""{"base":{"title":"A"},"links":[{"id":"2"}]}""", false)]
-    public void IsTagOnlyUpdate_ShouldAllowOnlyTags_AndNoOtherSetOfLinks(string current, bool expected) =>
+    public void IsTagOnlyUpdate_ShouldAllowOnlyTags_AndNoOtherSetOfLinks(string current, bool expected)
+    {
         ChannelDeliveryRules.IsTagOnlyUpdate(JsonNode.Parse("""{"base":{"title":"A","tags":["x"]},"links":[{"id":"1"}]}"""), JsonNode.Parse(current)).Should().Be(expected);
+    }
 
     private static DeliveryEventType? Choose(
         DeliveryEventType type,
         PostStatus? status,
-        bool isArriving = false) =>
-        ChannelDeliveryRules.Choose(type, true, wasSeen: false, isUnmatched: false, isStateUpdated: true, status, isArriving);
+        bool isArriving = false)
+    {
+        return ChannelDeliveryRules.Choose(type, true, wasSeen: false, isUnmatched: false, isStateUpdated: true, status, isArriving);
+    }
 }

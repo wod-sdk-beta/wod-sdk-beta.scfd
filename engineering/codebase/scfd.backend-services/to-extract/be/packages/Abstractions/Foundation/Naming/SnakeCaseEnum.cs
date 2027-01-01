@@ -7,16 +7,21 @@ public static class SnakeCaseEnum<TEnum> where TEnum : struct, Enum
     /// <summary>Returns the stored text of a value.</summary>
     /// <param name="value">The value.</param>
     /// <returns>Its snake_case name.</returns>
-    public static string ToText(TEnum value) => EnumSnakeCaseNames<TEnum>.Names[value];
+    public static string ToText(TEnum value)
+    {
+        return EnumSnakeCaseNames<TEnum>.Names[value];
+    }
 
     /// <summary>Returns the value of a stored text.</summary>
     /// <param name="text">The stored text, as <see cref="ToText"/> writes it.</param>
     /// <returns>The value.</returns>
     /// <exception cref="InvalidOperationException">The text names no member.</exception>
-    public static TEnum Parse(string text) =>
-        EnumSnakeCaseNames<TEnum>.Members.TryGetValue(text, out var value)
+    public static TEnum Parse(string text)
+    {
+        return EnumSnakeCaseNames<TEnum>.Members.TryGetValue(text, out var value)
             ? value
             : throw new InvalidOperationException($"'{text}' is not a stored {typeof(TEnum).Name}.");
+    }
 
     /// <summary>Reads a stored text into a value, ignoring case, and reports whether the text names one.</summary>
     /// <param name="text">The snake_case text, such as <c>post_follow_up_capture</c>.</param>

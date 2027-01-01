@@ -181,13 +181,25 @@ public sealed partial class ConsoleVocabularyTests
         return wire;
     }
 
-    private static IEnumerable<string> Of<TEnum>() where TEnum : struct, Enum => Of(typeof(TEnum));
+    private static IEnumerable<string> Of<TEnum>() where TEnum : struct, Enum
+    {
+        return Of(typeof(TEnum));
+    }
 
-    private static IEnumerable<string> Of(Type type) => Enum.GetValues(type).Cast<object>().Select(value => Text(value, type));
+    private static IEnumerable<string> Of(Type type)
+    {
+        return Enum.GetValues(type).Cast<object>().Select(value => Text(value, type));
+    }
 
-    private static IEnumerable<string> Of<TEnum>(TEnum value) where TEnum : struct, Enum => [Text(value, typeof(TEnum))];
+    private static IEnumerable<string> Of<TEnum>(TEnum value) where TEnum : struct, Enum
+    {
+        return [Text(value, typeof(TEnum))];
+    }
 
-    private static string Text(object value, Type type) => JsonSerializer.SerializeToElement(value, type, Wire).GetString()!;
+    private static string Text(object value, Type type)
+    {
+        return JsonSerializer.SerializeToElement(value, type, Wire).GetString()!;
+    }
 
     /// <summary>Reads each value of an enum property as its model writes it, so a converter on the property counts.</summary>
     private static IEnumerable<string> Written<TModel>(string property) where TModel : class
@@ -211,9 +223,12 @@ public sealed partial class ConsoleVocabularyTests
             .GroupBy(type => type.Name).Where(named => named.Count() == 1).ToDictionary(named => named.Key, named => named.Single());
     }
 
-    private static string? Constant(Type type, string member) => Convert.ToString(
-        type.GetField(char.ToUpperInvariant(member[0]) + member[1..], BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue(),
-        CultureInfo.InvariantCulture);
+    private static string? Constant(Type type, string member)
+    {
+        return Convert.ToString(
+            type.GetField(char.ToUpperInvariant(member[0]) + member[1..], BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue(),
+            CultureInfo.InvariantCulture);
+    }
 
     /// <summary>Lists the path of every controller action, with its leading slash.</summary>
     private static HashSet<string> ServedRoutes()

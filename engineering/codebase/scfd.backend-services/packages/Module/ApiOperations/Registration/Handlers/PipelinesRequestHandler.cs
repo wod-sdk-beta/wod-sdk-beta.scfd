@@ -110,19 +110,24 @@ internal sealed class PipelinesRequestHandler(
         return (await stages.DiscoveriesAsync(pipelineId, page.Status, page.Cursor, page.Limit, ct)).ToAppResult();
     }
 
-    private static bool IsSettingOperatorPacing(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> stored) =>
-        schedules.Any(schedule =>
+    private static bool IsSettingOperatorPacing(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> stored)
+    {
+        return schedules.Any(schedule =>
         {
             // Access is judged before the rows are validated, so a row may still be null here.
             var current = stored.FirstOrDefault(row => row.Type == schedule?.Type)?.Stage;
             return schedule?.Stage is { } stage && (stage.GapMs != current?.GapMs || stage.Parallel != current?.Parallel);
         });
+    }
 
     /// <summary>Tells whether a scope URL names a non-default port that <paramref name="stored"/> lacks.</summary>
-    private static bool IsNamingAnotherPort(PipelineScope? scope, PipelineScope? stored) =>
-        Uri.TryCreate(scope?.Url?.Trim(), UriKind.Absolute, out var url) && !url.IsDefaultPort
-        && !(Uri.TryCreate(stored?.Url?.Trim(), UriKind.Absolute, out var kept) && kept.Scheme == url.Scheme
-             && kept.Port == url.Port && string.Equals(kept.IdnHost, url.IdnHost, StringComparison.OrdinalIgnoreCase));
+    private static bool IsNamingAnotherPort(PipelineScope? scope, PipelineScope? stored)
+    {
+        return Uri.TryCreate(scope?.Url?.Trim(), UriKind.Absolute, out var url) && !url.IsDefaultPort
+            && !(Uri.TryCreate(stored?.Url?.Trim(), UriKind.Absolute, out var kept) && kept.Scheme == url.Scheme
+                 && kept.Port == url.Port
+                 && string.Equals(kept.IdnHost, url.IdnHost, StringComparison.OrdinalIgnoreCase));
+    }
 
     private async Task<(PipelineModel Pipeline, ContentSourceModel ContentSource)?> VisibleAsync(
         Guid pipelineId,

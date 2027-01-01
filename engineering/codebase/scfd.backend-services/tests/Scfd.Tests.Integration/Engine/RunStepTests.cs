@@ -129,7 +129,12 @@ public sealed class RunStepTests
         foreach (var step in steps)
         {
             var own = operations.Where(operation => operation.Key == step.Key).ToArray();
-            int Count(StepOperationStatus status) => own.Count(operation => operation.Result!.Status == status);
+
+            int Count(StepOperationStatus status)
+            {
+                return own.Count(operation => operation.Result!.Status == status);
+            }
+
             (step.Completed, step.Failed, step.Skipped, step.Running, step.Interrupted).Should().Be((
                 Count(StepOperationStatus.Completed), Count(StepOperationStatus.Failed), Count(StepOperationStatus.Skipped), 0,
                 Count(StepOperationStatus.Interrupted)), step.Key);
@@ -151,8 +156,12 @@ public sealed class RunStepTests
         var claim = (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None))!;
         var trace = new StepTrace(scope.ServiceProvider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), claim.Item, claim.Owner,
             scope.ServiceProvider.GetRequiredService<IUtcClock>(), NullLogger.Instance, CancellationToken.None);
-        async Task<string> StatesAsync() => string.Join(", ", EngineHost.Data(await runs.GetAllStepsAsync(runId))
-            .Select(step => $"{step.Key} {step.Completed}/{step.Running}/{step.Interrupted}"));
+
+        async Task<string> StatesAsync()
+        {
+            return string.Join(", ", EngineHost.Data(await runs.GetAllStepsAsync(runId))
+                .Select(step => $"{step.Key} {step.Completed}/{step.Running}/{step.Interrupted}"));
+        }
 
         await trace.RunAsync("fetch", () => Task.FromResult(1));
         await trace.BeginAsync("parse-response");
@@ -175,11 +184,20 @@ public sealed class RunStepTests
         plan.Should().Contain("ix_step_attempts_run");
     }
 
-    private static DateTimeOffset At(int second) => Start.AddSeconds(second);
+    private static DateTimeOffset At(int second)
+    {
+        return Start.AddSeconds(second);
+    }
 
-    private static TimeSpan Seconds(int count) => TimeSpan.FromSeconds(count);
+    private static TimeSpan Seconds(int count)
+    {
+        return TimeSpan.FromSeconds(count);
+    }
 
-    private static RunOperationModel Open(string key, int from) => new(key, At(from));
+    private static RunOperationModel Open(string key, int from)
+    {
+        return new(key, At(from));
+    }
 
     private static RunOperationModel Ended(
         string key,
@@ -187,12 +205,17 @@ public sealed class RunStepTests
         int to,
         StepOperationStatus status,
         int? input,
-        int? output) =>
-        new(key, At(from), At(to), new(status, input, output));
+        int? output)
+    {
+        return new(key, At(from), At(to), new(status, input, output));
+    }
 
     /// <summary>Queues a run, whose one work item the seeded attempts try.</summary>
-    private static async Task<Guid> QueueAsync(EngineHost host, IRunBroker runs) =>
-        EngineHost.Data(await runs.StartAsync((await host.RegisterAsync()).PipelineId, WorkType.PostPreviewCapture)).Id;
+    private static async Task<Guid> QueueAsync(EngineHost host, IRunBroker runs)
+    {
+        return EngineHost.Data(
+            await runs.StartAsync((await host.RegisterAsync()).PipelineId, WorkType.PostPreviewCapture)).Id;
+    }
 
     /// <summary>Writes an attempt as a claim leaves it, its operations in the form the engine stores.</summary>
     private static Task SeedAsync(
@@ -200,10 +223,12 @@ public sealed class RunStepTests
         Guid runId,
         int attempt,
         int? endedSecond,
-        params RunOperationModel[] operations) =>
-        host.ExecuteAsync("""
+        params RunOperationModel[] operations)
+    {
+        return host.ExecuteAsync("""
             INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,operations)
             SELECT run_id,id,@attempt,@started,@finished::timestamptz,@operations::jsonb FROM scfd.work_item WHERE run_id=@run
             """, ("run", runId), ("attempt", attempt), ("started", Start),
             ("finished", endedSecond is { } second ? At(second) : DBNull.Value), ("operations", StoreJson.Write(operations)));
+    }
 }

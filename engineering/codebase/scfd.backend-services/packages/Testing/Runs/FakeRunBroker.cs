@@ -188,35 +188,41 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     }
 
     // An operation an ended attempt left open ends with it, interrupted, as the store reads it.
-    private static RunStepModel[] Steps(RunAttemptModel[] history) =>
-    [
-        .. history.SelectMany(attempt => attempt.Operations.Select((operation, position) =>
-            {
-                DateTimeOffset? finished = operation.FinishedAtUtc ?? attempt.FinishedAtUtc;
-                StepOperationStatus? status = operation.FinishedAtUtc is not null ? operation.Result?.Status
-                    : finished is null ? null : StepOperationStatus.Interrupted;
+    private static RunStepModel[] Steps(RunAttemptModel[] history)
+    {
+        return
+        [
+            .. history.SelectMany(attempt => attempt.Operations.Select((operation, position) =>
+                {
+                    DateTimeOffset? finished = operation.FinishedAtUtc ?? attempt.FinishedAtUtc;
+                    StepOperationStatus? status = operation.FinishedAtUtc is not null ? operation.Result?.Status
+                        : finished is null ? null : StepOperationStatus.Interrupted;
 
-                return (operation.Key, Position: position, Started: operation.StartedAtUtc, Finished: finished, Status: status,
-                    operation.Result?.Input, operation.Result?.Output);
-            }))
-            .GroupBy(operation => operation.Key, StringComparer.Ordinal)
-            .OrderBy(step => step.Min(operation => operation.Started)).ThenBy(step => step.Min(operation => operation.Position))
-            .ThenBy(step => step.Key, StringComparer.Ordinal)
-            .Select(step => new RunStepModel(step.Key,
-                step.Count(operation => operation.Status == StepOperationStatus.Completed),
-                step.Count(operation => operation.Status == StepOperationStatus.Failed),
-                step.Count(operation => operation.Status == StepOperationStatus.Skipped),
-                step.Count(operation => operation.Finished is null),
-                step.Count(operation => operation.Status == StepOperationStatus.Interrupted),
-                step.Any(operation => operation.Input is not null) ? step.Sum(operation => (long)(operation.Input ?? 0)) : null,
-                step.Any(operation => operation.Output is not null) ? step.Sum(operation => (long)(operation.Output ?? 0)) : null,
-                TimeSpan.FromTicks(step.Sum(operation => ((operation.Finished ?? operation.Started) - operation.Started).Ticks)),
-                step.Min(operation => operation.Started),
-                step.All(operation => operation.Finished is not null) ? step.Max(operation => operation.Finished) : null)),
-    ];
+                    return (operation.Key, Position: position, Started: operation.StartedAtUtc, Finished: finished, Status: status,
+                        operation.Result?.Input, operation.Result?.Output);
+                }))
+                .GroupBy(operation => operation.Key, StringComparer.Ordinal)
+                .OrderBy(step => step.Min(operation => operation.Started)).ThenBy(step => step.Min(operation => operation.Position))
+                .ThenBy(step => step.Key, StringComparer.Ordinal)
+                .Select(step => new RunStepModel(step.Key,
+                    step.Count(operation => operation.Status == StepOperationStatus.Completed),
+                    step.Count(operation => operation.Status == StepOperationStatus.Failed),
+                    step.Count(operation => operation.Status == StepOperationStatus.Skipped),
+                    step.Count(operation => operation.Finished is null),
+                    step.Count(operation => operation.Status == StepOperationStatus.Interrupted),
+                    step.Any(operation => operation.Input is not null) ? step.Sum(operation => (long)(operation.Input ?? 0)) : null,
+                    step.Any(operation => operation.Output is not null) ? step.Sum(operation => (long)(operation.Output ?? 0)) : null,
+                    TimeSpan.FromTicks(step.Sum(operation => ((operation.Finished ?? operation.Started) - operation.Started).Ticks)),
+                    step.Min(operation => operation.Started),
+                    step.All(operation => operation.Finished is not null) ? step.Max(operation => operation.Finished) : null)),
+        ];
+    }
 
     // Only a read of one run carries its sections; the fake runs no work, so only a seeded run holds any.
-    private static RunModel Listed(RunModel run) => run with { Sections = null };
+    private static RunModel Listed(RunModel run)
+    {
+        return run with { Sections = null };
+    }
 
     /// <summary>Adds runs to the history as a worker would have left them; a run with a held id replaces it.</summary>
     /// <param name="history">The runs to add; each names a pipeline of the registry fake.</param>
@@ -335,7 +341,10 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
         return Result<ContentSourceHealthModel>.Ok(await HealthAsync(source, clock.UtcNow, cancellationToken));
     }
 
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 
     /// <summary>Gets every run the fake holds.</summary>
     internal IReadOnlyList<RunModel> Snapshot()
@@ -384,8 +393,13 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     };
 
     /// <summary>Gets until when a host's seeded pause lasts, read under the lock; null when none holds it.</summary>
-    private DateTimeOffset? PausedUntil(string hostKey, DateTimeOffset now) =>
-        _pauses.TryGetValue(hostKey, out var until) && until > now ? until : null;
+    private DateTimeOffset? PausedUntil(string hostKey, DateTimeOffset now)
+    {
+        return _pauses.TryGetValue(hostKey, out var until) && until > now ? until : null;
+    }
 
-    private static Result<RunModel> Missing() => Result<RunModel>.Fail(RunErrors.NotFound());
+    private static Result<RunModel> Missing()
+    {
+        return Result<RunModel>.Fail(RunErrors.NotFound());
+    }
 }

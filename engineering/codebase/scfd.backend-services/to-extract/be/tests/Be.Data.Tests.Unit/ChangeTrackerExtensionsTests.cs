@@ -71,10 +71,15 @@ public sealed class ChangeTrackerExtensionsTests
 
     private sealed class CrateContext : DbContext
     {
-        protected override void OnConfiguring(DbContextOptionsBuilder options) =>
+        protected override void OnConfiguring(DbContextOptionsBuilder options)
+        {
             options.UseNpgsql("Host=127.0.0.1;Port=1;Database=unused;Timeout=1");
+        }
 
-        protected override void OnModelCreating(ModelBuilder model) => model.Entity<CrateEntity>();
+        protected override void OnModelCreating(ModelBuilder model)
+        {
+            model.Entity<CrateEntity>();
+        }
     }
 
     private sealed class CrateEntity : IHasKey<string>

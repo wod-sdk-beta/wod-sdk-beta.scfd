@@ -98,5 +98,8 @@ internal sealed partial class ModuleContentSourceOverviewBroker
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
-    private static string Number(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    private static string Number(decimal value)
+    {
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
+    }
 }

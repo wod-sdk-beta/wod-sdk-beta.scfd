@@ -284,18 +284,23 @@ public sealed class PlannedSetupTests
         await using var host = await StartAsync(await SetupHost.NewDatabaseAsync());
         var planned = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.GetAllPipelinesAsync()))
             .First(row => isMarketplace ? row.TargetKey == OlxPipelinePlan.ApartmentsRent : row.Scope.Url!.Contains("afisha.uz", StringComparison.Ordinal));
+
         Task SaveAsync(
             string name,
             int captureHours,
-            bool isCheckOn) => UpdateAsync(host, planned, new PipelineUpdate
+            bool isCheckOn)
         {
-            Name = name, Scope = planned.Scope,
-            Schedules =
-            [
-                new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(captureHours), IsEnabled = false },
-                new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(24), IsEnabled = isCheckOn },
-            ],
-        });
+            return UpdateAsync(host, planned, new PipelineUpdate
+            {
+                Name = name, Scope = planned.Scope,
+                Schedules =
+                [
+                    new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(captureHours), IsEnabled = false },
+                    new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(24), IsEnabled = isCheckOn },
+                ],
+            });
+        }
+
         await SaveAsync("Before", captureHours: 6, isCheckOn: true);
 
         var leftOff = await RunBesideAsync(host, isMarketplace, () => SaveAsync("Renamed", captureHours: 7, isCheckOn: false));
@@ -372,8 +377,10 @@ public sealed class PlannedSetupTests
         await host.ValueAsync<PipelineStages, bool>(stages => stages.SaveAsync(pipeline, source, off, seedOnly: false, CancellationToken.None));
         (await StageAsync()).TurnedOffAtUtc.Should().Be(turnedOff, "a second save of an off stage is no second switch");
 
-        async Task<ScheduleModel> StageAsync() =>
-            (await PipelineAsync(host, OlxPipelinePlan.HousesRent)).Schedules.Single(row => row.Type == WorkType.PostPreviewCapture);
+        async Task<ScheduleModel> StageAsync()
+        {
+            return (await PipelineAsync(host, OlxPipelinePlan.HousesRent)).Schedules.Single(row => row.Type == WorkType.PostPreviewCapture);
+        }
     }
 
     [Theory]
@@ -496,23 +503,36 @@ public sealed class PlannedSetupTests
         return await setup;
     }
 
-    private static void Compose(IServiceCollection services) => services.AddScfdListingContentSources().AddOcharoEventContentSources();
+    private static void Compose(IServiceCollection services)
+    {
+        services.AddScfdListingContentSources().AddOcharoEventContentSources();
+    }
 
-    private static Task<SetupHost> StartAsync() => SetupHost.StartAsync(SetupHost.NewClock(), Compose);
+    private static Task<SetupHost> StartAsync()
+    {
+        return SetupHost.StartAsync(SetupHost.NewClock(), Compose);
+    }
 
-    private static Task<SetupHost> StartAsync(string connectionString) => SetupHost.StartAsync(connectionString, SetupHost.NewClock(), Compose);
+    private static Task<SetupHost> StartAsync(string connectionString)
+    {
+        return SetupHost.StartAsync(connectionString, SetupHost.NewClock(), Compose);
+    }
 
     private static Task<MarketplaceSetup> SetupAsync(
         SetupHost host,
         MarketplaceProfile profile,
-        bool schedules) =>
-        host.ValueAsync<MarketplaceProvisioner, MarketplaceSetup>(setup => setup.EnsureAsync(profile, enableSchedules: schedules));
+        bool schedules)
+    {
+        return host.ValueAsync<MarketplaceProvisioner, MarketplaceSetup>(setup => setup.EnsureAsync(profile, enableSchedules: schedules));
+    }
 
     private static Task<OcharoSetup> OcharoAsync(
         SetupHost host,
         bool schedules,
-        bool selector = false) =>
-        host.ValueAsync<OcharoContentSourceProvisioner, OcharoSetup>(setup => setup.EnsureAsync(enableSchedules: schedules, selector: selector));
+        bool selector = false)
+    {
+        return host.ValueAsync<OcharoContentSourceProvisioner, OcharoSetup>(setup => setup.EnsureAsync(enableSchedules: schedules, selector: selector));
+    }
 
     /// <summary>Reads each tenant's events per search as one line: type, ad and price, in log order.</summary>
     private static async Task<string[]> EventLinesAsync(SetupHost host)
@@ -535,16 +555,23 @@ public sealed class PlannedSetupTests
         return [.. lines.Order(StringComparer.Ordinal)];
     }
 
-    private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SetupHost host) =>
-        host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(async registry =>
+    private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SetupHost host)
+    {
+        return host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(async registry =>
             Result<IReadOnlyList<PipelineModel>>.Ok([.. ((Result<IReadOnlyList<PipelineModel>>.Success)await registry.GetAllPipelinesAsync()).Value
                 .Where(row => OlxPipelinePlan.Declaration.Targets.Any(target => target.Key == row.TargetKey))]));
+    }
 
-    private static async Task<PipelineModel> PipelineAsync(SetupHost host, string targetKey) => (await PipelinesAsync(host)).Single(row => row.TargetKey == targetKey);
+    private static async Task<PipelineModel> PipelineAsync(SetupHost host, string targetKey)
+    {
+        return (await PipelinesAsync(host)).Single(row => row.TargetKey == targetKey);
+    }
 
     private static Task UpdateAsync(
         SetupHost host,
         PipelineModel pipeline,
-        PipelineUpdate update) =>
-        host.ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.UpdatePipelineAsync(pipeline.Id, update));
+        PipelineUpdate update)
+    {
+        return host.ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.UpdatePipelineAsync(pipeline.Id, update));
+    }
 }

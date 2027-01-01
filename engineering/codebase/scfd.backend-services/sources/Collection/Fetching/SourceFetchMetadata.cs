@@ -18,6 +18,8 @@ internal sealed record SourceFetchMetadata(
     /// <summary>Where a read that is no direct fetch ended, after the redirects it followed by itself.</summary>
     internal static readonly HttpRequestOptionsKey<Uri> LandedKey = new("Sources.Landed");
 
-    internal static bool IsBodyPrefix(HttpResponseMessage response) =>
-        response.RequestMessage?.Options.TryGetValue(BodyPrefixKey, out bool prefix) == true && prefix;
+    internal static bool IsBodyPrefix(HttpResponseMessage response)
+    {
+        return response.RequestMessage?.Options.TryGetValue(BodyPrefixKey, out bool prefix) == true && prefix;
+    }
 }

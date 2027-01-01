@@ -145,11 +145,14 @@ internal static partial class PostExtractionValidation
     internal static string? RateIn(
         string? source,
         decimal amount,
-        string? quote) => source is null
-        ? null
-        : PerAreaPrice().Matches(source).FirstOrDefault(match =>
-            RentalTermEvidence.HasStatedAmount(match.Groups["amount"].Value, amount)
-            && (quote is null || RentalTermEvidence.IsQuoted(quote, match.Value, match.Length)))?.Value;
+        string? quote)
+    {
+        return source is null
+            ? null
+            : PerAreaPrice().Matches(source).FirstOrDefault(match =>
+                RentalTermEvidence.HasStatedAmount(match.Groups["amount"].Value, amount)
+                && (quote is null || RentalTermEvidence.IsQuoted(quote, match.Value, match.Length)))?.Value;
+    }
 
     [GeneratedRegex(BasementWordPattern, ListingRegexOptions)]
     private static partial Regex BasementName();

@@ -65,8 +65,10 @@ public sealed class ProcessingSlotTests
         (await ProcessingRunsAsync(host, pipeline.Id)).Should().Be(2);
     }
 
-    private static Task<long> ProcessingRunsAsync(EngineHost host, Guid pipelineId) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p AND type='post_content_processing'", ("p", pipelineId));
+    private static Task<long> ProcessingRunsAsync(EngineHost host, Guid pipelineId)
+    {
+        return host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p AND type='post_content_processing'", ("p", pipelineId));
+    }
 
     private static async Task ScheduleAsync(
         IServiceProvider services,

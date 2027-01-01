@@ -304,14 +304,23 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         };
     }
 
-    private bool IsNameTaken(Guid tenantId, string name) => _subscriptions.Values.Any(entry => entry.Subscription.TenantId == tenantId
-        && entry.Subscription.Name == name && entry.Subscription.Status != SubscriptionStatus.Archived);
+    private bool IsNameTaken(Guid tenantId, string name)
+    {
+        return _subscriptions.Values.Any(entry => entry.Subscription.TenantId == tenantId
+            && entry.Subscription.Name == name && entry.Subscription.Status != SubscriptionStatus.Archived);
+    }
 
     /// <summary>Tells whether a post a subscription never held may be delivered now.</summary>
-    private static bool IsDeliverable(PostModel post) => post.Status is PostStatus.Live or PostStatus.Suspect && post.MergedInto is null;
+    private static bool IsDeliverable(PostModel post)
+    {
+        return post.Status is PostStatus.Live or PostStatus.Suspect && post.MergedInto is null;
+    }
 
     /// <summary>Returns the post's status, or null when it is merged into another post.</summary>
-    private static PostStatus? StatusOf(PostModel post) => post.MergedInto is null ? post.Status : null;
+    private static PostStatus? StatusOf(PostModel post)
+    {
+        return post.MergedInto is null ? post.Status : null;
+    }
 
     /// <summary>Appends a write that was no capture, and the verdicts a lifecycle write changed.</summary>
     private void Observe(
@@ -423,8 +432,11 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <summary>Lists the active channels that hold the post or whose pipeline found it.</summary>
-    private List<Entry> Channels(PostModel post) => [.. _subscriptions.Values.Where(entry => entry.Subscription is { Type: SubscriptionType.Channel, Status: SubscriptionStatus.Active }
-        && (entry.Events.Any(item => item.PostId == post.Id) || _posts.LinkIds(post, PipelineOf(entry)).Any()))];
+    private List<Entry> Channels(PostModel post)
+    {
+        return [.. _subscriptions.Values.Where(entry => entry.Subscription is { Type: SubscriptionType.Channel, Status: SubscriptionStatus.Active }
+            && (entry.Events.Any(item => item.PostId == post.Id) || _posts.LinkIds(post, PipelineOf(entry)).Any()))];
+    }
 
     /// <summary>Judges a post, and the one before the write, by the active selectors that name a given finder.</summary>
     private List<(Entry Entry, SelectorEvaluation Evaluation, bool WasPassing)> JudgeSelectors(
@@ -439,16 +451,22 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         if (selectors.Count == 0) return [];
 
         var scope = ReadScope(_registry, _posts, selectors.Select(entry => entry.Subscription.Selector!), before is null ? [post] : [post, before]);
-        SelectorEvaluation Evaluate(Entry entry, PostModel judged) => SubscriptionSelectorMatcher.Evaluate(
-            entry.Subscription.Selector!, Facts(judged, scope.ContentPublishers), scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
+
+        SelectorEvaluation Evaluate(Entry entry, PostModel judged)
+        {
+            return SubscriptionSelectorMatcher.Evaluate(
+                entry.Subscription.Selector!, Facts(judged, scope.ContentPublishers), scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
+        }
 
         return [.. selectors.Select(entry => (entry, Evaluate(entry, post), before is not null && Evaluate(entry, before).VerdictType == SelectorVerdictType.Match))];
     }
 
     /// <summary>Reads a channel's pipeline as it stands now, so an edited section moves what the channel passes.</summary>
     /// <remarks>Runs under the post store's lock, where nothing can await; the registry fake answers at once.</remarks>
-    private PipelineModel PipelineOf(Entry entry) =>
-        ((Result<PipelineModel>.Success)_registry.GetPipelineAsync(entry.Subscription.PipelineId!.Value).GetAwaiter().GetResult()).Value;
+    private PipelineModel PipelineOf(Entry entry)
+    {
+        return ((Result<PipelineModel>.Success)_registry.GetPipelineAsync(entry.Subscription.PipelineId!.Value).GetAwaiter().GetResult()).Value;
+    }
 
     /// <summary>Judges a post by a channel's section and filter; null when the filter is absent or threw.</summary>
     private bool? Judge(Entry entry, PostModel post)
@@ -538,27 +556,40 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         catch (Exception) { return null; }
     }
 
-    private bool ShouldIgnoreTagOnlyUpdate(string? key) => key is not null && _postFilters.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
+    private bool ShouldIgnoreTagOnlyUpdate(string? key)
+    {
+        return key is not null && _postFilters.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
+    }
 
-    private static bool IsTagOnlyUpdate(JsonElement received, PostModel current) =>
-        ChannelDeliveryRules.IsTagOnlyUpdate(JsonObject.Create(received), JsonSerializer.SerializeToNode(current, TestWireJson.Options));
+    private static bool IsTagOnlyUpdate(JsonElement received, PostModel current)
+    {
+        return ChannelDeliveryRules.IsTagOnlyUpdate(JsonObject.Create(received), JsonSerializer.SerializeToNode(current, TestWireJson.Options));
+    }
 
-    private static bool IsSameChannel(SubscriptionModel held, SubscriptionDeclaration declaration) =>
-        held.TenantId == declaration.TenantId && held.PipelineId == declaration.PipelineId && held.Status != SubscriptionStatus.Archived
-        && held.Schema == declaration.Schema && held.FilterKey == declaration.FilterKey && held.Context.Count == declaration.Context.Count
-        && CopyContext(declaration.Context).All(entry => held.Context.TryGetValue(entry.Key, out string? value) && value == entry.Value);
+    private static bool IsSameChannel(SubscriptionModel held, SubscriptionDeclaration declaration)
+    {
+        return held.TenantId == declaration.TenantId && held.PipelineId == declaration.PipelineId && held.Status != SubscriptionStatus.Archived
+            && held.Schema == declaration.Schema && held.FilterKey == declaration.FilterKey && held.Context.Count == declaration.Context.Count
+            && CopyContext(declaration.Context).All(entry => held.Context.TryGetValue(entry.Key, out string? value) && value == entry.Value);
+    }
 
-    private static Dictionary<string, string> CopyContext(IReadOnlyDictionary<string, string> context) =>
-        JsonSerializer.Deserialize<Dictionary<string, string>>(JsonSerializer.Serialize(context, TestWireJson.Options))!;
+    private static Dictionary<string, string> CopyContext(IReadOnlyDictionary<string, string> context)
+    {
+        return JsonSerializer.Deserialize<Dictionary<string, string>>(JsonSerializer.Serialize(context, TestWireJson.Options))!;
+    }
 
     private static string ItemId(
         PostModel post,
         DeliveryEventType type,
-        string suffix) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
+        string suffix)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
+    }
 
-    private static bool IsSame(SubscriptionSelector left, SubscriptionSelector right) =>
-        JsonElement.DeepEquals(JsonSerializer.SerializeToElement(left, TestWireJson.Options), JsonSerializer.SerializeToElement(right, TestWireJson.Options));
+    private static bool IsSame(SubscriptionSelector left, SubscriptionSelector right)
+    {
+        return JsonElement.DeepEquals(JsonSerializer.SerializeToElement(left, TestWireJson.Options), JsonSerializer.SerializeToElement(right, TestWireJson.Options));
+    }
 
     /// <summary>Returns the event as a pull reads it, its payload rendered for the subscription's schema.</summary>
     private static DeliveryEvent Rendered(Entry entry, DeliveryEvent item)
@@ -588,12 +619,15 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <summary>Returns what a selector judges of a post revision: its envelope and links with publishers.</summary>
-    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid> publishers) => new()
+    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid> publishers)
     {
-        Envelope = post.Base,
-        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.ContentSourceId, publishers.GetValueOrDefault(link.ContentSourceId), link.Url))],
-        PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
-    };
+        return new()
+        {
+            Envelope = post.Base,
+            Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.ContentSourceId, publishers.GetValueOrDefault(link.ContentSourceId), link.Url))],
+            PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
+        };
+    }
 
     /// <summary>Reads the publisher of each source and the links of the posts each referenced pipeline found.</summary>
     /// <remarks>Runs under the post store's lock, where nothing can await.</remarks>
@@ -640,10 +674,16 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         return null;
     }
 
-    private static IEnumerable<SelectorContentSourceRef> Refs(SubscriptionSelector selector) =>
-        (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
+    private static IEnumerable<SelectorContentSourceRef> Refs(SubscriptionSelector selector)
+    {
+        return (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
+    }
 
-    private static string Encode(Guid subscriptionId, int offset) => Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subscriptionId:N}:{offset}"));
+    private static string Encode(Guid subscriptionId, int offset)
+    {
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subscriptionId:N}:{offset}"));
+    }
+
     private static bool TryCursor(
         Guid subscriptionId,
         string? cursor,
@@ -662,7 +702,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         catch (FormatException) { return false; }
     }
 
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 
     private sealed class Entry(SubscriptionModel subscription)
     {

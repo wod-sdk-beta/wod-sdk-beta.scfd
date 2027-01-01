@@ -36,12 +36,15 @@ internal sealed class FakeContentPackageSync
             provider.GetRequiredService<EligibleContentSources>(), new Lazy<IContentPackageSyncService>(() => HostSync(provider, host)))));
     }
 
-    private static IContentPackageSyncService HostSync(IServiceProvider provider, ServiceDescriptor host) => host switch
+    private static IContentPackageSyncService HostSync(IServiceProvider provider, ServiceDescriptor host)
     {
-        { ImplementationFactory: { } factory } => (IContentPackageSyncService)factory(provider),
-        { ImplementationType: { } type } => (IContentPackageSyncService)ActivatorUtilities.CreateInstance(provider, type),
-        _ => throw new InvalidOperationException("The host's content package sync has no implementation to run."),
-    };
+        return host switch
+        {
+            { ImplementationFactory: { } factory } => (IContentPackageSyncService)factory(provider),
+            { ImplementationType: { } type } => (IContentPackageSyncService)ActivatorUtilities.CreateInstance(provider, type),
+            _ => throw new InvalidOperationException("The host's content package sync has no implementation to run."),
+        };
+    }
 
     private sealed class Service(
         FakeContentPackageSync script,

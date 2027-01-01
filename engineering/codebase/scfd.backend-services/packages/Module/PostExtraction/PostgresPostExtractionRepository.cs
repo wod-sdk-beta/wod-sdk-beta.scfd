@@ -135,8 +135,9 @@ internal static class PostgresPostExtractionRepository
         CancellationToken ct,
         Guid? runId = null,
         bool explicitRow = false,
-        bool force = false) =>
-        connection.ExecuteAsync(transaction, $"""
+        bool force = false)
+    {
+        return connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,is_explicit)
             SELECT p.id,@kind,@hash,@now,@now,CAST(@run AS uuid),@explicit FROM scfd.posts p
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
@@ -150,6 +151,7 @@ internal static class PostgresPostExtractionRepository
             WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR scfd.post_work.lease_owner IS NOT NULL OR @force
             """, ct, ("kind", useCase), ("hash", contentHash), ("now", now), ("post", postId),
             ("run", runId), ("explicit", explicitRow), ("force", force));
+    }
 
     /// <summary>Stores an answer and settles its queue row inside the caller's transaction.</summary>
     /// <returns>Whether the answer was stored: a done one stays over a failure and over an older revision's.</returns>

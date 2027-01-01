@@ -35,8 +35,10 @@ public static partial class HostConfiguration
     }
 
     /// <summary>Refuses an unknown audience before the store changes; the start's own validation comes after.</summary>
-    private static void RequireSourcesSettings(this WebApplication app) =>
+    private static void RequireSourcesSettings(this WebApplication app)
+    {
         _ = app.Services.GetRequiredService<IOptions<ScfdSourcesSettings>>().Value;
+    }
 
     /// <summary>Configures the application builder (services).</summary>
     /// <param name="builder">The web application builder to configure.</param>

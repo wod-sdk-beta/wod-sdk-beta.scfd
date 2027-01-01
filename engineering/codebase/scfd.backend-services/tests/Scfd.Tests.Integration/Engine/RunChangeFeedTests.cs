@@ -186,9 +186,11 @@ public sealed class RunChangeFeedTests
         GC.KeepAlive(neverRead);
     }
 
-    private static Task DropListenerAsync(Lane lane) =>
-        lane.Host.ExecuteAsync("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+    private static Task DropListenerAsync(Lane lane)
+    {
+        return lane.Host.ExecuteAsync("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
             + "WHERE datname = current_database() AND query LIKE 'LISTEN %scfd_run_changed%'");
+    }
 
     private static async Task ReadRunsAsync(
         Lane lane,

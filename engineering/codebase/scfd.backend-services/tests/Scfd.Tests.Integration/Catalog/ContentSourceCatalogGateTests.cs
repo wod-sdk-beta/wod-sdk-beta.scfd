@@ -177,15 +177,20 @@ public sealed class ContentSourceCatalogGateTests
         before.Counts.Should().Be("1,1,1,1,1", "one source, pipeline, post, run and schedule exist, and none was deleted");
     }
 
-    private static async Task<Guid> ContentSourceOfAsync(IServiceScope scope, Guid pipelineId) =>
-        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId)).ContentSourceId;
-
-    private static Task<EngineHost> StartAsync(params IContentSourceCatalog[] catalogs) => EngineHost.StartAsync(services =>
+    private static async Task<Guid> ContentSourceOfAsync(IServiceScope scope, Guid pipelineId)
     {
-        services.AddScfdContentSources();
-        foreach (var catalog in catalogs)
-            services.AddSingleton(catalog);
-    });
+        return EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId)).ContentSourceId;
+    }
+
+    private static Task<EngineHost> StartAsync(params IContentSourceCatalog[] catalogs)
+    {
+        return EngineHost.StartAsync(services =>
+        {
+            services.AddScfdContentSources();
+            foreach (var catalog in catalogs)
+                services.AddSingleton(catalog);
+        });
+    }
 
     private static async Task<Snapshot> SnapshotAsync(
         EngineHost host,
@@ -211,15 +216,21 @@ public sealed class ContentSourceCatalogGateTests
         string Schedules,
         string Counts);
 
-    private static Capture CaptureOf(EngineHost host, string key) => new()
+    private static Capture CaptureOf(EngineHost host, string key)
     {
-        ExternalKey = key, Url = $"https://mstar.uz/{key}", RequestUrl = $"https://mstar.uz/{key}", FinalUrl = $"https://mstar.uz/{key}",
-        CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, HttpStatus = 200, ContentType = "text/html",
-    };
+        return new()
+        {
+            ExternalKey = key, Url = $"https://mstar.uz/{key}", RequestUrl = $"https://mstar.uz/{key}", FinalUrl = $"https://mstar.uz/{key}",
+            CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, HttpStatus = 200, ContentType = "text/html",
+        };
+    }
 
-    private static PostEnvelope EnvelopeOf(string title) => new()
+    private static PostEnvelope EnvelopeOf(string title)
     {
-        Type = PostType.Event, Title = title, Text = title, Language = new PostLanguage { Code = "en" },
-        Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            Type = PostType.Event, Title = title, Text = title, Language = new PostLanguage { Code = "en" },
+            Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 }

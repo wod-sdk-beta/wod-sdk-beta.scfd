@@ -19,7 +19,10 @@ internal sealed class LineReader : ICaptureReader
 {
     public string Key => "test-lines";
 
-    public bool CanRead(FetchedDocument document) => document.ContentType == "text/html";
+    public bool CanRead(FetchedDocument document)
+    {
+        return document.ContentType == "text/html";
+    }
 
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
@@ -46,12 +49,15 @@ internal sealed class LineReader : ICaptureReader
     private static Capture Capture(
         FetchedDocument document,
         string key,
-        IReadOnlyList<string> warnings) => new()
+        IReadOnlyList<string> warnings)
     {
-        ExternalKey = key, Url = document.FinalUrl.AbsoluteUri, RequestUrl = document.RequestUrl.AbsoluteUri,
-        FinalUrl = document.FinalUrl.AbsoluteUri, CapturedAtUtc = document.FetchedAtUtc, Body = document.Body,
-        ContentProjection = key, Warnings = warnings,
-    };
+        return new()
+        {
+            ExternalKey = key, Url = document.FinalUrl.AbsoluteUri, RequestUrl = document.RequestUrl.AbsoluteUri,
+            FinalUrl = document.FinalUrl.AbsoluteUri, CapturedAtUtc = document.FetchedAtUtc, Body = document.Body,
+            ContentProjection = key, Warnings = warnings,
+        };
+    }
 }
 
 /// <summary>The test registry's own categories: two live ones, one retired by a successor and one dropped.</summary>
@@ -93,13 +99,22 @@ internal static class TestRegistry
     internal static readonly Uri RouteB = new("https://www.test.uz/b/");
     internal static readonly IReadOnlyCollection<string> Hosts = ["www.test.uz", "test.uz"];
 
-    internal static Uri Ad(string id) => new($"https://www.test.uz/ad/{id}");
+    internal static Uri Ad(string id)
+    {
+        return new($"https://www.test.uz/ad/{id}");
+    }
 
-    internal static Result<IReadOnlyList<Uri>> Routes(Result<IReadOnlyList<string>> resolved) => resolved is Result<IReadOnlyList<string>>.Failure failure
-        ? Result<IReadOnlyList<Uri>>.Fail(failure.Error)
-        : Result<IReadOnlyList<Uri>>.Ok(((Result<IReadOnlyList<string>>.Success)resolved).Value.Select(route => new Uri(Origin + route)).ToArray());
+    internal static Result<IReadOnlyList<Uri>> Routes(Result<IReadOnlyList<string>> resolved)
+    {
+        return resolved is Result<IReadOnlyList<string>>.Failure failure
+            ? Result<IReadOnlyList<Uri>>.Fail(failure.Error)
+            : Result<IReadOnlyList<Uri>>.Ok(((Result<IReadOnlyList<string>>.Success)resolved).Value.Select(route => new Uri(Origin + route)).ToArray());
+    }
 
-    internal static Result<Uri>? Url(SourceGetByIdRequest request) => request.Id is { } id ? Result<Uri>.Ok(Ad(id)) : null;
+    internal static Result<Uri>? Url(SourceGetByIdRequest request)
+    {
+        return request.Id is { } id ? Result<Uri>.Ok(Ad(id)) : null;
+    }
 }
 
 internal sealed class TestStaticBroker(StaticPageCollector collector) : StaticSourceCollectionBroker(collector)
@@ -110,10 +125,15 @@ internal sealed class TestStaticBroker(StaticPageCollector collector) : StaticSo
 
     protected override IReadOnlyCollection<string> Hosts => TestRegistry.Hosts;
 
-    protected override Result<IReadOnlyList<Uri>> RoutesFor(SourceGetAllRequest request) =>
-        request.HasCategory ? TestRegistry.Routes(CategoryRoutes<TestExternalCategoryType, TestInternalCategoryType>(request)) : base.RoutesFor(request);
+    protected override Result<IReadOnlyList<Uri>> RoutesFor(SourceGetAllRequest request)
+    {
+        return request.HasCategory ? TestRegistry.Routes(CategoryRoutes<TestExternalCategoryType, TestInternalCategoryType>(request)) : base.RoutesFor(request);
+    }
 
-    protected override Result<Uri> UrlForId(SourceGetByIdRequest request) => TestRegistry.Url(request) ?? base.UrlForId(request);
+    protected override Result<Uri> UrlForId(SourceGetByIdRequest request)
+    {
+        return TestRegistry.Url(request) ?? base.UrlForId(request);
+    }
 }
 
 internal sealed class TestRenderedBroker(RenderedPageCollector collector) : BrowserRenderedSourceCollectionBroker(collector)
@@ -124,7 +144,10 @@ internal sealed class TestRenderedBroker(RenderedPageCollector collector) : Brow
 
     protected override IReadOnlyCollection<string> Hosts => TestRegistry.Hosts;
 
-    protected override Result<Uri> UrlForId(SourceGetByIdRequest request) => TestRegistry.Url(request) ?? base.UrlForId(request);
+    protected override Result<Uri> UrlForId(SourceGetByIdRequest request)
+    {
+        return TestRegistry.Url(request) ?? base.UrlForId(request);
+    }
 }
 
 /// <summary>The real host gate over scripted <c>robots.txt</c> replies and an in-memory host state.</summary>
@@ -152,8 +175,10 @@ internal sealed class GateHost
         public ValueTask<IFetchTransportLease> AcquireAsync(
             Uri destination,
             CookieContainer? runCookies = null,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(handler, disposeHandler: false), destination));
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(handler, disposeHandler: false), destination));
+        }
 
         private sealed class Lease(HttpClient client, Uri origin) : IFetchTransportLease
         {
@@ -161,7 +186,11 @@ internal sealed class GateHost
             public CookieContainer? Cookies => null;
             public bool IsPrivate => false;
             public string RouteKey => "test";
-            public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
+
+            public bool IsAllowed(Uri destination)
+            {
+                return destination.IdnHost == origin.IdnHost;
+            }
 
             public ValueTask DisposeAsync()
             {

@@ -268,6 +268,9 @@ public sealed class SharedProxyClientTests
 
     private sealed class LoopbackResolver : IOutboundAddressResolver
     {
-        public Task<IPAddress[]> ResolveAsync(string host, CancellationToken cancellationToken = default) => Task.FromResult(new[] { IPAddress.Loopback });
+        public Task<IPAddress[]> ResolveAsync(string host, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new[] { IPAddress.Loopback });
+        }
     }
 }

@@ -46,8 +46,10 @@ public sealed class RequestValidatorTests
             "Year subjects.year_out_of_range|Type subjects.type_unknown|Domain subjects.domain_malformed|Limit request.limit_out_of_range"
             + "|Cursor subjects.cursor_with_query");
 
-        static void Check(SubjectSearchPage page, string? expected) =>
+        static void Check(SubjectSearchPage page, string? expected)
+        {
             Codes(Search.Check(page)).Should().Equal(Expect(expected), page.ToString());
+        }
     }
 
     [Fact]
@@ -65,7 +67,10 @@ public sealed class RequestValidatorTests
         Check(page with { Limit = SubjectRouteConstants.MaxPostsLimit + 1 }, "Limit request.limit_out_of_range");
         Posts.Check(page with { Role = "x" })!.Message.Should().Be("The role is one of announcement, update, report, mention, unsure.");
 
-        static void Check(SubjectPostsPage page, string? expected) => Codes(Posts.Check(page)).Should().Equal(Expect(expected), page.ToString());
+        static void Check(SubjectPostsPage page, string? expected)
+        {
+            Codes(Posts.Check(page)).Should().Equal(Expect(expected), page.ToString());
+        }
     }
 
     [Fact]
@@ -83,8 +88,10 @@ public sealed class RequestValidatorTests
         Check(window with { To = first.AddDays(SubjectRouteConstants.MaxCalendarDays + 1) }, "To subjects.calendar_too_long");
         Check(window with { Type = "x", Domain = "x y" }, "Type subjects.type_unknown|Domain subjects.domain_malformed");
 
-        static void Check(SubjectCalendarWindow window, string? expected) =>
+        static void Check(SubjectCalendarWindow window, string? expected)
+        {
             Codes(Calendar.Check(window)).Should().Equal(Expect(expected), window.ToString());
+        }
     }
 
     [Fact]
@@ -98,7 +105,10 @@ public sealed class RequestValidatorTests
         Check(page with { Limit = SubjectRouteConstants.MaxEventsLimit + 1 }, "Limit request.limit_out_of_range");
         Check(page with { Type = "x", Domain = "Style/" }, "Type subjects.type_unknown|Domain subjects.domain_malformed");
 
-        static void Check(SubjectFeedPage page, string? expected) => Codes(Feed.Check(page)).Should().Equal(Expect(expected), page.ToString());
+        static void Check(SubjectFeedPage page, string? expected)
+        {
+            Codes(Feed.Check(page)).Should().Equal(Expect(expected), page.ToString());
+        }
     }
 
     [Fact]
@@ -119,8 +129,10 @@ public sealed class RequestValidatorTests
         Check(request with { Limit = 0 }, "Limit request.limit_out_of_range");
         Check(request with { Limit = SubjectRouteConstants.MaxSearchLimit + 1 }, "Limit request.limit_out_of_range");
 
-        void Check(SubjectSearchRequest value, string? expected) =>
+        void Check(SubjectSearchRequest value, string? expected)
+        {
             Codes(validator.Check(value)).Should().Equal(Expect(expected), value.ToString());
+        }
     }
 
     [Theory]
@@ -128,8 +140,10 @@ public sealed class RequestValidatorTests
     [InlineData(SubjectBackfillRequest.MaxLimit, null)]
     [InlineData(0, "Limit request.limit_out_of_range")]
     [InlineData(SubjectBackfillRequest.MaxLimit + 1, "Limit request.limit_out_of_range")]
-    public void Backfill_ShouldQueueWithinItsLimit(int limit, string? expected) =>
+    public void Backfill_ShouldQueueWithinItsLimit(int limit, string? expected)
+    {
         Codes(Adapt(new SubjectBackfillRequestValidator()).Check(new() { Limit = limit })).Should().Equal(Expect(expected));
+    }
 
     private static IEnumerable<string> Codes(ValidationError? error)
     {
@@ -138,7 +152,13 @@ public sealed class RequestValidatorTests
         return error is null ? [] : error.Failures.Select(failure => $"{failure.Property} {failure.Code}");
     }
 
-    private static string[] Expect(string? expected) => expected is null ? [] : expected.Split('|');
+    private static string[] Expect(string? expected)
+    {
+        return expected is null ? [] : expected.Split('|');
+    }
 
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 }

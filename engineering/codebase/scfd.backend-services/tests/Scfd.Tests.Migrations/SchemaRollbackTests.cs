@@ -79,11 +79,14 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
             // What already differed from the forward run came from a later file's rollback and is listed there.
             var standing = SchemaDump.Differences(forward[at], schema).ToHashSet(StringComparer.Ordinal);
             var found = report[name] = [];
+
             IEnumerable<string> News(
                 IEnumerable<SchemaLine> expected,
                 List<SchemaLine> read,
-                string what) =>
-                SchemaDump.Differences(expected, read).Where(line => !standing.Contains(line)).Select(line => what + " " + line);
+                string what)
+            {
+                return SchemaDump.Differences(expected, read).Where(line => !standing.Contains(line)).Select(line => what + " " + line);
+            }
 
             await RunAsync(name, "Apply");
             found.AddRange(News(forward[at], await SchemaDump.ReadAsync(_database), "a second apply gives"));
@@ -124,11 +127,14 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
     /// <remarks>A table or <c>table.column</c>. A rename, move or drop counts nothing as added.</remarks>
     private static HashSet<string> Added(List<SchemaLine> below, List<SchemaLine> applied)
     {
-        static HashSet<string> Parts(List<SchemaLine> lines) => lines.Where(line => line.Object.StartsWith("table ", StringComparison.Ordinal))
-            .Select(line => line.Line.StartsWith("  column ", StringComparison.Ordinal)
-                ? $"{line.Object["table ".Length..]}.{line.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1]}"
-                : line.Object["table ".Length..])
-            .ToHashSet(StringComparer.Ordinal);
+        static HashSet<string> Parts(List<SchemaLine> lines)
+        {
+            return lines.Where(line => line.Object.StartsWith("table ", StringComparison.Ordinal))
+                .Select(line => line.Line.StartsWith("  column ", StringComparison.Ordinal)
+                    ? $"{line.Object["table ".Length..]}.{line.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1]}"
+                    : line.Object["table ".Length..])
+                .ToHashSet(StringComparer.Ordinal);
+        }
 
         var before = Parts(below);
         var after = Parts(applied);
@@ -261,11 +267,14 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
 
         public string Last { get; set; } = last;
 
-        public Result<IReadOnlyList<RawMigration>> Read() => _embedded.Read() switch
+        public Result<IReadOnlyList<RawMigration>> Read()
         {
-            Result<IReadOnlyList<RawMigration>>.Success success => Result<IReadOnlyList<RawMigration>>.Ok(
-                success.Value.Where(migration => string.CompareOrdinal(migration.Name, Last) <= 0).ToList()),
-            var failure => failure,
-        };
+            return _embedded.Read() switch
+            {
+                Result<IReadOnlyList<RawMigration>>.Success success => Result<IReadOnlyList<RawMigration>>.Ok(
+                    success.Value.Where(migration => string.CompareOrdinal(migration.Name, Last) <= 0).ToList()),
+                var failure => failure,
+            };
+        }
     }
 }

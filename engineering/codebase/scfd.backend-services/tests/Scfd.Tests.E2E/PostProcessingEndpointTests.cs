@@ -220,7 +220,10 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         return connection;
     }
 
-    private static string Path(Guid postId) => $"/api/posts/{postId}/processing?";
+    private static string Path(Guid postId)
+    {
+        return $"/api/posts/{postId}/processing?";
+    }
 
     private static async Task<string> KeyAsync(
         HttpClient admin,

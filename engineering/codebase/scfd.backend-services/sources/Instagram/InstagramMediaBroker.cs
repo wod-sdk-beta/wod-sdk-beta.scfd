@@ -18,7 +18,9 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
         int pageSize = 25,
         string? after = null,
         CancellationToken cancellationToken = default)
-        => ReadAsync(username, pageSize, after, null, cancellationToken);
+    {
+        return ReadAsync(username, pageSize, after, null, cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<InstagramMediaPage> ReadTracedAsync(
@@ -27,7 +29,9 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
         string? after,
         IStepContext context,
         CancellationToken cancellationToken)
-        => ReadAsync(username, pageSize, after, context, cancellationToken);
+    {
+        return ReadAsync(username, pageSize, after, context, cancellationToken);
+    }
 
     private async Task<InstagramMediaPage> ReadAsync(
         string username,
@@ -40,7 +44,9 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
             string key,
             Func<Task<T>> execute,
             Func<T, StepOperationResult>? describe = null)
-            => context?.RunOperationAsync(key, execute, describe) ?? execute();
+        {
+            return context?.RunOperationAsync(key, execute, describe) ?? execute();
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -90,25 +96,31 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
                 Input: 1, Output: result.Media.Count, Message: result.OutcomeType.ToString()));
     }
 
-    private static InstagramMediaPage FromDiagnostics(InstagramRequestDiagnostics diagnostics) => new()
+    private static InstagramMediaPage FromDiagnostics(InstagramRequestDiagnostics diagnostics)
     {
-        OutcomeType = FetchOutcomeType.Ok, RequestUrl = diagnostics.RequestUrl, HttpStatus = diagnostics.HttpStatus,
-        ResourceUsage = new() { Requests = diagnostics.Requests, Bytes = diagnostics.Bytes }, RetryAfter = diagnostics.RetryAfter,
-    };
+        return new()
+        {
+            OutcomeType = FetchOutcomeType.Ok, RequestUrl = diagnostics.RequestUrl, HttpStatus = diagnostics.HttpStatus,
+            ResourceUsage = new() { Requests = diagnostics.Requests, Bytes = diagnostics.Bytes }, RetryAfter = diagnostics.RetryAfter,
+        };
+    }
 
-    private static FetchOutcomeType Map(InstagramFailureKind kind) => kind switch
+    private static FetchOutcomeType Map(InstagramFailureKind kind)
     {
-        InstagramFailureKind.CredentialsMissing => FetchOutcomeType.CapabilityUnavailable,
-        InstagramFailureKind.LoginRequired => FetchOutcomeType.LoginRequired,
-        InstagramFailureKind.Restricted => FetchOutcomeType.Restricted,
-        InstagramFailureKind.RateLimited => FetchOutcomeType.RateLimited,
-        InstagramFailureKind.InvalidRedirect => FetchOutcomeType.InvalidRedirect,
-        InstagramFailureKind.ResponseTooLarge => FetchOutcomeType.ResponseTooLarge,
-        InstagramFailureKind.InvalidRequest or InstagramFailureKind.UnexpectedContent => FetchOutcomeType.UnexpectedContent,
-        InstagramFailureKind.HttpError => FetchOutcomeType.HttpError,
-        InstagramFailureKind.ProviderFailed => FetchOutcomeType.ProviderFailed,
-        InstagramFailureKind.NetworkError => FetchOutcomeType.NetworkError,
-        InstagramFailureKind.Timeout => FetchOutcomeType.FetchTimeout,
-        _ => FetchOutcomeType.ProviderFailed,
-    };
+        return kind switch
+        {
+            InstagramFailureKind.CredentialsMissing => FetchOutcomeType.CapabilityUnavailable,
+            InstagramFailureKind.LoginRequired => FetchOutcomeType.LoginRequired,
+            InstagramFailureKind.Restricted => FetchOutcomeType.Restricted,
+            InstagramFailureKind.RateLimited => FetchOutcomeType.RateLimited,
+            InstagramFailureKind.InvalidRedirect => FetchOutcomeType.InvalidRedirect,
+            InstagramFailureKind.ResponseTooLarge => FetchOutcomeType.ResponseTooLarge,
+            InstagramFailureKind.InvalidRequest or InstagramFailureKind.UnexpectedContent => FetchOutcomeType.UnexpectedContent,
+            InstagramFailureKind.HttpError => FetchOutcomeType.HttpError,
+            InstagramFailureKind.ProviderFailed => FetchOutcomeType.ProviderFailed,
+            InstagramFailureKind.NetworkError => FetchOutcomeType.NetworkError,
+            InstagramFailureKind.Timeout => FetchOutcomeType.FetchTimeout,
+            _ => FetchOutcomeType.ProviderFailed,
+        };
+    }
 }

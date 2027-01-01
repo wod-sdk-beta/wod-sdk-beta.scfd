@@ -249,7 +249,10 @@ public sealed class PostDuplicateLookupTests
     private static Task<Guid> SaveAsync(
         PostHost host,
         string key,
-        string text) => SaveAsync(host, key, PostStoreTests.Envelope("Ad", text));
+        string text)
+    {
+        return SaveAsync(host, key, PostStoreTests.Envelope("Ad", text));
+    }
 
     private static async Task<Guid> SaveAsync(
         PostHost host,
@@ -262,10 +265,18 @@ public sealed class PostDuplicateLookupTests
             PostStoreTests.Capture(host, key, key + envelope.Text) with { OriginKey = origin ?? "https://example.com/" + key }, envelope)).ValueOrThrow().LinkId;
     }
 
-    private static PostEnvelope Priced(string text, decimal amount) =>
-        PostStoreTests.Envelope("Ad", text) with { Prices = [new PostPrice { Amount = amount, Currency = "USD" }] };
+    private static PostEnvelope Priced(string text, decimal amount)
+    {
+        return PostStoreTests.Envelope("Ad", text) with
+        {
+            Prices = [new PostPrice { Amount = amount, Currency = "USD" }]
+        };
+    }
 
-    private static PostMedia Image(string name) => new() { Type = MediaType.Image, Url = $"https://mstar.uz/{name}.jpg" };
+    private static PostMedia Image(string name)
+    {
+        return new() { Type = MediaType.Image, Url = $"https://mstar.uz/{name}.jpg" };
+    }
 
     /// <summary>Writes a text of 120 different words, the ones at the given places replaced.</summary>
     private static string Text(params IEnumerable<int> replaced)
@@ -278,7 +289,10 @@ public sealed class PostDuplicateLookupTests
         return string.Join(' ', words) + " end";
     }
 
-    private static string Letters(int value) => string.Concat((char)('a' + value / 26), (char)('a' + value % 26));
+    private static string Letters(int value)
+    {
+        return string.Concat((char)('a' + value / 26), (char)('a' + value % 26));
+    }
 
     private static async Task<List<T>> ReadAsync<T>(
         NpgsqlConnection connection,
@@ -319,6 +333,9 @@ public sealed class PostDuplicateLookupTests
 
         internal int Count => _commands.Count;
 
-        public void Dispose() => _listener.Dispose();
+        public void Dispose()
+        {
+            _listener.Dispose();
+        }
     }
 }

@@ -43,18 +43,27 @@ internal static class PipelineScopes
     }
 
     /// <summary>Returns a valid scope as it is stored, its parameters trimmed.</summary>
-    internal static PipelineScope Normalize(PipelineScope scope) => scope with
+    internal static PipelineScope Normalize(PipelineScope scope)
     {
-        Parameters = (scope.Parameters ?? new Dictionary<string, string>())
-            .ToDictionary(pair => pair.Key.Trim(), pair => pair.Value?.Trim() ?? string.Empty, StringComparer.Ordinal),
-    };
+        return scope with
+        {
+            Parameters = (scope.Parameters ?? new Dictionary<string, string>())
+                .ToDictionary(
+                    pair => pair.Key.Trim(),
+                    pair => pair.Value?.Trim() ?? string.Empty,
+                    StringComparer.Ordinal),
+        };
+    }
 
     /// <summary>Whether two scopes state the same URL, restriction and parameters, trimmed.</summary>
     internal static bool IsSame(PipelineScope stored, PipelineScope stated)
     {
-        static IEnumerable<(string, string)> Parameters(PipelineScope scope) => (scope.Parameters ?? new Dictionary<string, string>())
-            .Select(pair => (Name: pair.Key.Trim(), Value: pair.Value?.Trim() ?? string.Empty))
-            .OrderBy(pair => pair.Name, StringComparer.Ordinal).ThenBy(pair => pair.Value, StringComparer.Ordinal);
+        static IEnumerable<(string, string)> Parameters(PipelineScope scope)
+        {
+            return (scope.Parameters ?? new Dictionary<string, string>())
+                .Select(pair => (Name: pair.Key.Trim(), Value: pair.Value?.Trim() ?? string.Empty))
+                .OrderBy(pair => pair.Name, StringComparer.Ordinal).ThenBy(pair => pair.Value, StringComparer.Ordinal);
+        }
 
         return (stored.Url?.Trim() ?? string.Empty) == (stated.Url?.Trim() ?? string.Empty)
             && stored.IsRestrictedToPath == stated.IsRestrictedToPath

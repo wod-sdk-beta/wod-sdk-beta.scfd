@@ -128,13 +128,24 @@ public sealed class ContentSourceRequestGateTests
 
     private sealed class FixedClock : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => Now;
+        public override DateTimeOffset GetUtcNow()
+        {
+            return Now;
+        }
     }
     private sealed class MovableClock : TimeProvider
     {
         private DateTimeOffset _now = Now;
-        public override DateTimeOffset GetUtcNow() => _now;
-        internal void Advance(TimeSpan by) => _now += by;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            return _now;
+        }
+
+        internal void Advance(TimeSpan by)
+        {
+            _now += by;
+        }
     }
     private sealed class RecordingFetchHostRepository : IFetchHostRepository
     {
@@ -152,11 +163,20 @@ public sealed class ContentSourceRequestGateTests
         internal int Saves { get; private set; }
         internal bool IsDisposed { get; private set; }
         public Task SaveAsync(CancellationToken cancellationToken) { Saves++; return Task.CompletedTask; }
-        public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
         public Task SaveValidatorsAsync(
             string url,
             ResponseValidators validators,
-            CancellationToken cancellationToken) => throw new NotSupportedException();
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
         public ValueTask DisposeAsync() { IsDisposed = true; return ValueTask.CompletedTask; }
     }
 }

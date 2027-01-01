@@ -10,6 +10,8 @@ internal sealed class RegisterTenantCommandValidator : AbstractValidator<Registe
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="registration">The validator of the command's body.</param>
-    public RegisterTenantCommandValidator(FluentValidation.IValidator<TenantRegistration> registration) =>
+    public RegisterTenantCommandValidator(FluentValidation.IValidator<TenantRegistration> registration)
+    {
         this.RuleForPayload(command => command.Registration, registration);
+    }
 }

@@ -592,9 +592,15 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         return text is null ? null : EtagiSourceFields.ReadText(Whitespace().Replace(text, " "), limit);
     }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
-    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
+    private static Result<CaptureReadResult> Refused(AppError error)
+    {
+        return Result<CaptureReadResult>.Fail(error);
+    }
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();

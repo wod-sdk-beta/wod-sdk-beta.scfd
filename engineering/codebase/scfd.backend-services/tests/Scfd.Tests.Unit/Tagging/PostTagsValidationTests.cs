@@ -146,6 +146,9 @@ public sealed class PostTagsValidationTests
         PostTagsDefinition.Parse("not json").Should().BeNull();
     }
 
-    internal static PostTagsAnswer Answer() => new(PostSubjectType.Event, [new("style-fashion", true)], ["fashion-week"], "a fashion week",
-        PostTimeframeType.Upcoming, 1, "uz", 0.9, "Tashkent Fashion Week", []);
+    internal static PostTagsAnswer Answer()
+    {
+        return new(PostSubjectType.Event, [new("style-fashion", true)], ["fashion-week"], "a fashion week",
+            PostTimeframeType.Upcoming, 1, "uz", 0.9, "Tashkent Fashion Week", []);
+    }
 }

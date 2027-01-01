@@ -71,8 +71,10 @@ internal sealed class PostgresContentPublisherRepository(
         """;
 
     /// <inheritdoc />
-    public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default) =>
-        Rows.SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
+    public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default)
+    {
+        return Rows.SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
+    }
 
     /// <inheritdoc />
     protected override NpgsqlBatchCommand BuildConflictCheckCommand(IReadOnlyList<ContentPublisherEntity> rows)

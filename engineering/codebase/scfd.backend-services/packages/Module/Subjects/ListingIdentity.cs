@@ -104,8 +104,10 @@ internal static class ListingIdentity
     }
 
     // The stored side is written as ix_subjects_listing_item holds it, or the index would not serve it.
-    private static string FactAgreesSql(string fact) =>
-        $"(CAST(@{fact} AS int) IS NULL OR COALESCE(e.facts->'item'->'{fact}','null') IN ('null',to_jsonb(CAST(@{fact} AS int))))";
+    private static string FactAgreesSql(string fact)
+    {
+        return $"(CAST(@{fact} AS int) IS NULL OR COALESCE(e.facts->'item'->'{fact}','null') IN ('null',to_jsonb(CAST(@{fact} AS int))))";
+    }
 
     /// <summary>Scores the price against the listing's offers: +0.15 inside the band, -0.2 outside.</summary>
     private static double Band(
@@ -128,11 +130,20 @@ internal static class ListingIdentity
         return 0;
     }
 
-    private static bool IsAgreeing(string? left, string? right) => left is null || right is null || left == right;
+    private static bool IsAgreeing(string? left, string? right)
+    {
+        return left is null || right is null || left == right;
+    }
 
-    private static bool HasBoth(string? left, string? right) => !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right);
+    private static bool HasBoth(string? left, string? right)
+    {
+        return !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right);
+    }
 
-    private static bool IsSame(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    private static bool IsSame(string? left, string? right)
+    {
+        return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Whether two category paths agree: either is unknown, or one is a prefix of the other.</summary>
     private static bool IsPathAgreeing(IReadOnlyList<string> left, IReadOnlyList<string> right)

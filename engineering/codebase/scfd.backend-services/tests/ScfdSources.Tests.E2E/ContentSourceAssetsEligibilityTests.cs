@@ -229,12 +229,18 @@ public sealed partial class ContentSourceAssetsTests
         return (await SiteAsync(AwayHost), await SiteAsync(HereHost));
     }
 
-    private static Guid IdOf(Lane lane) => Guid.Parse(lane.ContentSource);
+    private static Guid IdOf(Lane lane)
+    {
+        return Guid.Parse(lane.ContentSource);
+    }
 
     /// <summary>Puts a source's jobs ahead of every other job of the same kind.</summary>
-    private static Task MakeFirstAsync(Fixture fixture, Lane lane) => fixture.ExecuteAsync(
-        "UPDATE scfd.source_assets SET retry_at=@due WHERE content_source_id=@source",
-        ("due", fixture.Now.AddDays(-1)), ("source", IdOf(lane)));
+    private static Task MakeFirstAsync(Fixture fixture, Lane lane)
+    {
+        return fixture.ExecuteAsync(
+            "UPDATE scfd.source_assets SET retry_at=@due WHERE content_source_id=@source",
+            ("due", fixture.Now.AddDays(-1)), ("source", IdOf(lane)));
+    }
 
     private static async Task RunPassesAsync(ContentSourceAssetWorker worker, int passes)
     {
@@ -243,12 +249,18 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     /// <summary>Reads everything a claim or an attempt writes on a source's jobs; empty when it has none.</summary>
-    private static Task<string> JobsAsync(Fixture fixture, Lane lane) => fixture.ScalarAsync<string>($"""
-        SELECT COALESCE(string_agg(concat_ws('|', kind, retry_at::text, COALESCE(outcome,'-'), COALESCE(finished_at::text,'-'),
-            COALESCE(file_id::text,'-')), ';' ORDER BY kind), '')
-        FROM scfd.source_assets WHERE content_source_id='{lane.ContentSource}'
-        """);
+    private static Task<string> JobsAsync(Fixture fixture, Lane lane)
+    {
+        return fixture.ScalarAsync<string>($"""
+            SELECT COALESCE(string_agg(concat_ws('|', kind, retry_at::text, COALESCE(outcome,'-'), COALESCE(finished_at::text,'-'),
+                COALESCE(file_id::text,'-')), ';' ORDER BY kind), '')
+            FROM scfd.source_assets WHERE content_source_id='{lane.ContentSource}'
+            """);
+    }
 
-    private static Task<string> CopiedKindsAsync(Fixture fixture, Lane lane) => fixture.ScalarAsync<string>(
-        $"SELECT COALESCE(string_agg(kind, ',' ORDER BY kind), '') FROM scfd.source_assets WHERE content_source_id='{lane.ContentSource}' AND file_id IS NOT NULL");
+    private static Task<string> CopiedKindsAsync(Fixture fixture, Lane lane)
+    {
+        return fixture.ScalarAsync<string>(
+            $"SELECT COALESCE(string_agg(kind, ',' ORDER BY kind), '') FROM scfd.source_assets WHERE content_source_id='{lane.ContentSource}' AND file_id IS NOT NULL");
+    }
 }

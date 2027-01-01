@@ -210,7 +210,10 @@ public sealed class PrecompressedStaticFileTests : IAsyncLifetime
         file.Length.Should().Be(Original(Asset).Length);
     }
 
-    private static byte[] Text(string line) => Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat(line + "\n", 200)));
+    private static byte[] Text(string line)
+    {
+        return Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat(line + "\n", 200)));
+    }
 
     private async Task<IFileInfo> LookUpAsync(
         string requested,
@@ -247,11 +250,20 @@ public sealed class PrecompressedStaticFileTests : IAsyncLifetime
         return await _client.SendAsync(request);
     }
 
-    private string FileOf(string path) => Path.GetFullPath(WebRoot + path);
+    private string FileOf(string path)
+    {
+        return Path.GetFullPath(WebRoot + path);
+    }
 
-    private byte[] Original(string path) => File.ReadAllBytes(FileOf(path));
+    private byte[] Original(string path)
+    {
+        return File.ReadAllBytes(FileOf(path));
+    }
 
-    private byte[] Copy(string path, string coding) => File.ReadAllBytes(FileOf(path) + (coding == "br" ? ".br" : ".gz"));
+    private byte[] Copy(string path, string coding)
+    {
+        return File.ReadAllBytes(FileOf(path) + (coding == "br" ? ".br" : ".gz"));
+    }
 
     private void Write(
         string path,

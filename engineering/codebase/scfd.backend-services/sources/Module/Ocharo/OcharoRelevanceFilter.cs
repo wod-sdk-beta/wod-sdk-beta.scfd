@@ -24,13 +24,20 @@ public sealed class OcharoRelevanceFilter : IDeliveryPostFilter
     public string Key => FilterKey;
 
     /// <inheritdoc />
-    public bool IsMatch(PostEnvelope envelope) => _rules.IsMatch(envelope) || IsInPair(envelope);
+    public bool IsMatch(PostEnvelope envelope)
+    {
+        return _rules.IsMatch(envelope) || IsInPair(envelope);
+    }
 
     /// <summary>Whether the model tagged the post an event under <c>style-fashion</c> with enough confidence.</summary>
-    internal static bool IsInPair(PostEnvelope envelope) =>
-        HasModelTag(envelope, PostTagsConstants.TypeTagPrefix + Wanted.SubjectType)
-        && HasModelTag(envelope, PostTagsConstants.DomainTagPrefix + Wanted.Domain);
+    internal static bool IsInPair(PostEnvelope envelope)
+    {
+        return HasModelTag(envelope, PostTagsConstants.TypeTagPrefix + Wanted.SubjectType)
+            && HasModelTag(envelope, PostTagsConstants.DomainTagPrefix + Wanted.Domain);
+    }
 
-    private static bool HasModelTag(PostEnvelope envelope, string key) =>
-        envelope.Tags.Any(tag => tag.TierLevel == ExtractionTierLevel.SmallModel && tag.Tag == key && tag.Score >= MinConfidence);
+    private static bool HasModelTag(PostEnvelope envelope, string key)
+    {
+        return envelope.Tags.Any(tag => tag.TierLevel == ExtractionTierLevel.SmallModel && tag.Tag == key && tag.Score >= MinConfidence);
+    }
 }

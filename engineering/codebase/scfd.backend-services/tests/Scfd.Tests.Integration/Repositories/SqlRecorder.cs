@@ -24,16 +24,23 @@ internal sealed class SqlRecorder : IDisposable
         Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
     };
 
-    internal SqlRecorder() => ActivitySource.AddActivityListener(_listener);
+    internal SqlRecorder()
+    {
+        ActivitySource.AddActivityListener(_listener);
+    }
 
     /// <summary>Gets the statements since the last reset, with array values flattened.</summary>
     internal IReadOnlyList<(string Sql, object?[] Values)> Statements => [.. _statements];
 
     /// <summary>Forgets the statements recorded so far.</summary>
-    internal void Reset() => _statements.Clear();
+    internal void Reset()
+    {
+        _statements.Clear();
+    }
 
     /// <summary>Replaces the module's data source with a recorded one over the same database and enum types.</summary>
-    internal void Register(IServiceCollection services) =>
+    internal void Register(IServiceCollection services)
+    {
         services.AddKeyedSingleton(ScfdModuleConstants.ServiceKey, (provider, _) =>
         {
             var labels = new NpgsqlSnakeCaseNameTranslator();
@@ -52,11 +59,17 @@ internal sealed class SqlRecorder : IDisposable
                 }));
             return builder.Build();
         });
+    }
 
     /// <inheritdoc />
-    public void Dispose() => _listener.Dispose();
+    public void Dispose()
+    {
+        _listener.Dispose();
+    }
 
-    private void Record(string sql, NpgsqlParameterCollection parameters) =>
+    private void Record(string sql, NpgsqlParameterCollection parameters)
+    {
         _statements.Enqueue((sql, [.. parameters.Select(parameter => parameter.Value)
             .SelectMany(value => value is Array column ? column.Cast<object?>() : [value])]));
+    }
 }

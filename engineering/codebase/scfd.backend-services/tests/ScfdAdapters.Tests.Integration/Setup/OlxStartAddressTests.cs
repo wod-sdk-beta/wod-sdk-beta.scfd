@@ -42,8 +42,10 @@ public sealed class OlxStartAddressTests
         }
     }
 
-    private static void Compose(IServiceCollection services, FakeOrigin origin) =>
+    private static void Compose(IServiceCollection services, FakeOrigin origin)
+    {
         services.AddScfdListingContentSources().AddSingleton<IPageFetcher>(new RobotsOrigin(origin));
+    }
 
     /// <summary>Declares a pipeline of OLX as an operator does, its capture on.</summary>
     private static async Task<PipelineModel> DeclareAsync(SetupHost host, string url)
@@ -61,19 +63,23 @@ public sealed class OlxStartAddressTests
         SetupHost host,
         Guid pipelineId,
         string url,
-        PipelineLimits? limits) =>
-        host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.UpdatePipelineAsync(pipelineId, new()
+        PipelineLimits? limits)
+    {
+        return host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.UpdatePipelineAsync(pipelineId, new()
         {
             Name = "Own search", Scope = new() { Url = url }, Limits = limits,
             Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(2), IsEnabled = false }],
         }));
+    }
 
     /// <summary>Refuses a filtered address as OLX's rules do, and leaves every other one to the origin.</summary>
     private sealed class RobotsOrigin(FakeOrigin origin) : IPageFetcher
     {
-        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) =>
-            request.Uri.Query.Contains("search", StringComparison.Ordinal)
+        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
+        {
+            return request.Uri.Query.Contains("search", StringComparison.Ordinal)
                 ? Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.RobotsDisallowed })
                 : origin.FetchAsync(request, cancellationToken);
+        }
     }
 }

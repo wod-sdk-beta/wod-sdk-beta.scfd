@@ -245,23 +245,33 @@ public static class OcharoSetupVerb
     }
 
     /// <summary>Names a channel subscription by its registry channel, and any other as every verb does.</summary>
-    private static string Label(SubscriptionModel subscription, IReadOnlyList<OcharoChannelStatus> channels) =>
-        channels.FirstOrDefault(channel => subscription.PipelineId is { } followed && channel.Pipeline?.Id == followed) is { } channel
-            ? channel.ContentPublisherId + "/" + channel.ChannelId : SubscriptionTextFormatter.Label(subscription);
-
-    private static string Cadence(ScheduleModel schedule) => schedule switch
+    private static string Label(SubscriptionModel subscription, IReadOnlyList<OcharoChannelStatus> channels)
     {
-        { Cron: { Length: > 0 } } => "cron",
-        { Every: { } every } when every.TotalDays >= 1 && every.TotalDays % 1 == 0 => $"{every.TotalDays:0}d",
-        { Every: { } every } when every.TotalHours >= 1 && every.TotalHours % 1 == 0 => $"{every.TotalHours:0}h",
-        { Every: { } every } => $"{every.TotalMinutes:0}m",
-        _ => "on",
-    };
+        return channels.FirstOrDefault(channel => subscription.PipelineId is { } followed && channel.Pipeline?.Id == followed) is { } channel
+            ? channel.ContentPublisherId + "/" + channel.ChannelId : SubscriptionTextFormatter.Label(subscription);
+    }
 
-    private static string Time(DateTimeOffset? at) =>
-        at?.UtcDateTime.ToString("MM-dd'T'HH:mm'Z'", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+    private static string Cadence(ScheduleModel schedule)
+    {
+        return schedule switch
+        {
+            { Cron: { Length: > 0 } } => "cron",
+            { Every: { } every } when every.TotalDays >= 1 && every.TotalDays % 1 == 0 => $"{every.TotalDays:0}d",
+            { Every: { } every } when every.TotalHours >= 1 && every.TotalHours % 1 == 0 => $"{every.TotalHours:0}h",
+            { Every: { } every } => $"{every.TotalMinutes:0}m",
+            _ => "on",
+        };
+    }
 
-    private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => CaseMapper.ToSnakeCase(value.ToString());
+    private static string Time(DateTimeOffset? at)
+    {
+        return at?.UtcDateTime.ToString("MM-dd'T'HH:mm'Z'", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+    }
+
+    private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum
+    {
+        return CaseMapper.ToSnakeCase(value.ToString());
+    }
 
     private static bool TryParse(
         IReadOnlyList<string> arguments,

@@ -14,40 +14,49 @@ namespace Scfd.Tests.Integration.Repositories;
 internal static class RepositoryRows
 {
     /// <summary>Builds a registered publisher named after its key.</summary>
-    public static ContentPublisherEntity Publisher(string key) => new()
+    public static ContentPublisherEntity Publisher(string key)
     {
-        Id = Guid.CreateVersion7(),
-        Key = new OrganizationKey(key),
-        Name = key,
-        Description = "Repository test publisher",
-        LogoFileId = Guid.CreateVersion7(),
-    };
+        return new()
+        {
+            Id = Guid.CreateVersion7(),
+            Key = new OrganizationKey(key),
+            Name = key,
+            Description = "Repository test publisher",
+            LogoFileId = Guid.CreateVersion7(),
+        };
+    }
 
     /// <summary>Builds a registered website source of a publisher.</summary>
-    public static ContentSourceEntity Source(ContentPublisherEntity publisher, string key) => new()
+    public static ContentSourceEntity Source(ContentPublisherEntity publisher, string key)
     {
-        Id = Guid.CreateVersion7(),
-        Key = new ContentSourceKey(key),
-        ContentPublisherId = publisher.Id,
-        ContentPublisherKey = publisher.Key,
-        Name = key,
-        PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri($"https://example.test/{key}"),
-        ReadMethod = ContentSourceReadMethod.Page,
-    };
+        return new()
+        {
+            Id = Guid.CreateVersion7(),
+            Key = new ContentSourceKey(key),
+            ContentPublisherId = publisher.Id,
+            ContentPublisherKey = publisher.Key,
+            Name = key,
+            PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri($"https://example.test/{key}"),
+            ReadMethod = ContentSourceReadMethod.Page,
+        };
+    }
 
     /// <summary>Builds the settings row of a source with the standard retention.</summary>
-    public static ContentSourceSettingsEntity Settings(ContentSourceEntity source) => new()
+    public static ContentSourceSettingsEntity Settings(ContentSourceEntity source)
     {
-        Id = Guid.CreateVersion7(),
-        ContentSourceId = source.Id,
-        RobotsPolicyType = Enum.GetValues<RobotsPolicyType>()[0],
-        RetentionClass = RegistrationConstants.StandardRetentionClass,
-        CapabilityPolicy = "{}",
-        Status = ContentSourceStatus.Active,
-        StateSince = DateTimeOffset.UtcNow,
-        CreatedAt = DateTimeOffset.UtcNow,
-    };
+        return new()
+        {
+            Id = Guid.CreateVersion7(),
+            ContentSourceId = source.Id,
+            RobotsPolicyType = Enum.GetValues<RobotsPolicyType>()[0],
+            RetentionClass = RegistrationConstants.StandardRetentionClass,
+            CapabilityPolicy = "{}",
+            Status = ContentSourceStatus.Active,
+            StateSince = DateTimeOffset.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+    }
 }
 
 /// <summary>The test source's external categories.</summary>

@@ -222,8 +222,9 @@ public sealed class ContentSourceQueryPagingTests
         DateTimeOffset at,
         string status = "done",
         bool current = true,
-        string domains = "[]") =>
-        host.ExecuteAsync($"""
+        string domains = "[]")
+    {
+        return host.ExecuteAsync($"""
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,model,subject_type,domains,timeframe_type,
                 status,error,created_at)
             SELECT p.id,CASE WHEN @current THEN {Hash} ELSE sha256(convert_to('earlier ' || p.id::text || CAST(@at AS timestamptz)::text,'UTF8')) END,p.revision,
@@ -231,7 +232,10 @@ public sealed class ContentSourceQueryPagingTests
                 @status,CASE WHEN @status='done' THEN NULL ELSE 'rateLimited' END,@at
             FROM scfd.posts p WHERE p.id=@post
             """, ("post", post), ("current", current), ("type", type ?? ""), ("domains", domains), ("status", status), ("at", at));
+    }
 
-    private static IEnumerable<(string, int)> Counts(IReadOnlyList<ContentSourcePostFacet> facets, string key) =>
-        facets.Single(facet => facet.Key == key).Options.Select(option => (option.Value, option.Count));
+    private static IEnumerable<(string, int)> Counts(IReadOnlyList<ContentSourcePostFacet> facets, string key)
+    {
+        return facets.Single(facet => facet.Key == key).Options.Select(option => (option.Value, option.Count));
+    }
 }

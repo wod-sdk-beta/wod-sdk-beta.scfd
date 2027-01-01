@@ -62,23 +62,31 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
     public Task<Result<FileContent>> OpenImageAsync(
         FileId id,
         string preset,
-        CancellationToken cancellationToken = default) =>
-        inner.OpenImageAsync(id, preset, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return inner.OpenImageAsync(id, preset, cancellationToken);
+    }
 
     /// <inheritdoc />
-    public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default) =>
-        inner.ListAsync(query, cancellationToken);
+    public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default)
+    {
+        return inner.ListAsync(query, cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<Result<FileModel>> UpdateAsync(
         FileId id,
         FilePatch patch,
-        CancellationToken cancellationToken = default) =>
-        inner.UpdateAsync(id, patch, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return inner.UpdateAsync(id, patch, cancellationToken);
+    }
 
     /// <inheritdoc />
-    public Task<Result<FileModel>> DeleteAsync(FileId id, CancellationToken cancellationToken = default) =>
-        inner.DeleteAsync(id, cancellationToken);
+    public Task<Result<FileModel>> DeleteAsync(FileId id, CancellationToken cancellationToken = default)
+    {
+        return inner.DeleteAsync(id, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default)

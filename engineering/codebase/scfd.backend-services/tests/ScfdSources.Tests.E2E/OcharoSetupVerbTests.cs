@@ -417,9 +417,15 @@ public sealed class OcharoSetupVerbTests
         include.Single(reference => reference.Context["contentPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");
     }
 
-    private static string[] SelectorSetup() => ["setup", .. SelectorPublishers.SelectMany(publisher => new[] { "--publisher", publisher }), "--selector"];
+    private static string[] SelectorSetup()
+    {
+        return ["setup", .. SelectorPublishers.SelectMany(publisher => new[] { "--publisher", publisher }), "--selector"];
+    }
 
-    private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement;
+    private static JsonElement Last(string output)
+    {
+        return JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement;
+    }
 
     private static async Task<List<SubscriptionModel>> SelectorSubscriptionsAsync(WebApplication host)
     {
@@ -504,6 +510,8 @@ public sealed class OcharoSetupVerbTests
         return host;
     }
 
-    private static Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, string[] arguments) =>
-        VerbOutput.CaptureAsync((output, error) => OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
+    private static Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, string[] arguments)
+    {
+        return VerbOutput.CaptureAsync((output, error) => OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
+    }
 }

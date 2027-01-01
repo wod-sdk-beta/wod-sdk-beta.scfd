@@ -495,11 +495,20 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         return Realt24SourceFields.ReadText(SourceJson.Scalar(node, key), limit);
     }
 
-    private static DateTimeOffset? Instant(JsonElement node, string key) => ContentSourcePostDates.Instant(SourceJson.Scalar(node, key));
+    private static DateTimeOffset? Instant(JsonElement node, string key)
+    {
+        return ContentSourcePostDates.Instant(SourceJson.Scalar(node, key));
+    }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
-    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
+    private static Result<CaptureReadResult> Refused(AppError error)
+    {
+        return Result<CaptureReadResult>.Fail(error);
+    }
 
     private readonly record struct CatalogRef(Realt24TransactionType TransactionType, int Page);
 }

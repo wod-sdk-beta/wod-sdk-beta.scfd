@@ -19,17 +19,27 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
     public string Key => "anons-uz";
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
-        && destination.IsDefaultPort && destination.UserInfo.Length == 0 && AnonsUrls.IsHost(destination.IdnHost)
-        && (AnonsUrls.IsArticle(destination) || AnonsUrls.IsListing(destination));
+    public bool IsAllowed(Uri destination)
+    {
+        return destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
+            && destination.IsDefaultPort && destination.UserInfo.Length == 0 && AnonsUrls.IsHost(destination.IdnHost)
+            && (AnonsUrls.IsArticle(destination) || AnonsUrls.IsListing(destination));
+    }
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl)
-        && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
-            || document.ContentType is null && Encoding.UTF8.GetString(document.Body.Span).TrimStart().StartsWith('<'));
+    public bool CanRead(FetchedDocument document)
+    {
+        return IsAllowed(document.FinalUrl)
+            && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
+                || document.ContentType is null
+                    && Encoding.UTF8.GetString(document.Body.Span).TrimStart().StartsWith('<'));
+    }
 
     /// <inheritdoc />
-    public bool CanCheck(FetchedDocument document) => IsAllowed(document.RequestUrl) && AnonsUrls.IsArticle(document.RequestUrl);
+    public bool CanCheck(FetchedDocument document)
+    {
+        return IsAllowed(document.RequestUrl) && AnonsUrls.IsArticle(document.RequestUrl);
+    }
 
     /// <inheritdoc />
     public async Task<LinkObservation?> ReadAvailabilityAsync(
@@ -134,9 +144,11 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         string? locale,
         IReadOnlyList<JsonElement> structured,
         IReadOnlyList<CaptureLink> links,
-        IReadOnlyList<CaptureMedia> media) =>
-        JsonSerializer.Serialize(new { canonical = identity, title, text, locale, structured, links, media })
+        IReadOnlyList<CaptureMedia> media)
+    {
+        return JsonSerializer.Serialize(new { canonical = identity, title, text, locale, structured, links, media })
             .Replace("\"hasTimeConflict\":", "\"timeConflict\":", StringComparison.Ordinal);
+    }
 
     private static IReadOnlyList<DiscoveredUrl> Discover(IDocument html, Uri basis)
     {
@@ -193,12 +205,15 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         return fields;
     }
 
-    private static IReadOnlyList<CaptureLink> Links(IElement? content, Uri basis) => content?.QuerySelectorAll("a[href]")
-        .Select(element => new { Element = element, Url = AnonsUrls.WebUrl(basis, element.GetAttribute("href")) })
-        .Where(item => item.Url is not null).Select(item => new CaptureLink
-        {
-            Url = item.Url!, Text = Clean(item.Element.TextContent), Rel = item.Element.GetAttribute("rel"),
-        }).DistinctBy(item => item.Url).ToArray() ?? [];
+    private static IReadOnlyList<CaptureLink> Links(IElement? content, Uri basis)
+    {
+        return content?.QuerySelectorAll("a[href]")
+            .Select(element => new { Element = element, Url = AnonsUrls.WebUrl(basis, element.GetAttribute("href")) })
+            .Where(item => item.Url is not null).Select(item => new CaptureLink
+            {
+                Url = item.Url!, Text = Clean(item.Element.TextContent), Rel = item.Element.GetAttribute("rel"),
+            }).DistinctBy(item => item.Url).ToArray() ?? [];
+    }
 
     private static IReadOnlyList<CaptureMedia> Images(
         IDocument html,
@@ -234,9 +249,15 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         return encoding.GetString(document.Body.Span).TrimStart('\uFEFF');
     }
 
-    private static DateTimeOffset? Timestamp(string? raw) => WoD.Sdk.Beta.Be.Scfd.Sources.ContentSourcePostDates.Instant(raw);
+    private static DateTimeOffset? Timestamp(string? raw)
+    {
+        return WoD.Sdk.Beta.Be.Scfd.Sources.ContentSourcePostDates.Instant(raw);
+    }
 
-    private static string Text(INode? node) => node is null ? string.Empty : Clean(string.Join(' ', TextNodes(node)));
+    private static string Text(INode? node)
+    {
+        return node is null ? string.Empty : Clean(string.Join(' ', TextNodes(node)));
+    }
 
     private static IEnumerable<string> TextNodes(INode node)
     {
@@ -248,7 +269,10 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
                     yield return value;
     }
 
-    private static string Clean(string? value) => Space().Replace(value ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
+    private static string Clean(string? value)
+    {
+        return Space().Replace(value ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
+    }
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Space();

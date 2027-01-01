@@ -252,9 +252,15 @@ public sealed class ContentSourceSyncServiceTests
         _store.Rows.Should().ContainSingle().Which.Should().BeSameAs(gone);
     }
 
-    private ContentSourceSyncService Sync() => new(_store, new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
+    private ContentSourceSyncService Sync()
+    {
+        return new(_store, new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
+    }
 
-    private Dictionary<OrganizationKey, Guid> Publishers() => new() { [Market] = _acceptedPublisherId };
+    private Dictionary<OrganizationKey, Guid> Publishers()
+    {
+        return new() { [Market] = _acceptedPublisherId };
+    }
 
     private ContentSourceEntity Stored(
         string key,
@@ -277,17 +283,24 @@ public sealed class ContentSourceSyncServiceTests
         OrganizationKey publisherKey,
         Guid publisherId,
         string url,
-        string name) => new()
+        string name)
     {
-        Id = Guid.Empty, Key = new ContentSourceKey(key), ContentPublisherId = publisherId, ContentPublisherKey = publisherKey,
-        Name = name, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri(url),
-        ReadMethod = ContentSourceReadMethod.Page,
-    };
+        return new()
+        {
+            Id = Guid.Empty, Key = new ContentSourceKey(key), ContentPublisherId = publisherId, ContentPublisherKey = publisherKey,
+            Name = name, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri(url),
+            ReadMethod = ContentSourceReadMethod.Page,
+        };
+    }
 
-    private static ContentSourceSyncOutcome Applied(Result<ContentSourceSyncOutcome> result) =>
-        result.Should().BeOfType<Result<ContentSourceSyncOutcome>.Success>().Subject.Value;
+    private static ContentSourceSyncOutcome Applied(Result<ContentSourceSyncOutcome> result)
+    {
+        return result.Should().BeOfType<Result<ContentSourceSyncOutcome>.Success>().Subject.Value;
+    }
 
-    private static ContentPackageSyncError Failed(Result<ContentSourceSyncOutcome> result) =>
-        result.Should().BeOfType<Result<ContentSourceSyncOutcome>.Failure>().Subject.Error
+    private static ContentPackageSyncError Failed(Result<ContentSourceSyncOutcome> result)
+    {
+        return result.Should().BeOfType<Result<ContentSourceSyncOutcome>.Failure>().Subject.Error
             .Should().BeOfType<ContentPackageSyncError>().Subject;
+    }
 }

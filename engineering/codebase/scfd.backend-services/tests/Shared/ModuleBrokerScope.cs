@@ -14,6 +14,8 @@ internal static class ModuleBrokerScope
     /// <summary>Reads the scope of a module broker.</summary>
     /// <param name="registry">The registry the test holds.</param>
     /// <returns>The scope's services, or none when the registry is not the module's broker.</returns>
-    internal static IServiceProvider? TryRead(IRegistrationBroker registry) =>
-        registry is ModuleRegistrationBroker ? ScopeField?.GetValue(registry) as IServiceProvider : null;
+    internal static IServiceProvider? TryRead(IRegistrationBroker registry)
+    {
+        return registry is ModuleRegistrationBroker ? ScopeField?.GetValue(registry) as IServiceProvider : null;
+    }
 }

@@ -17,7 +17,10 @@ internal sealed class SyncEventRecorder : ILoggerProvider
         [.. _events.Where(item => item.Level >= LogLevel.Information && item.Category.Contains("ContentPackageSync", StringComparison.Ordinal))];
 
     /// <inheritdoc />
-    public ILogger CreateLogger(string categoryName) => new Recorder(categoryName, _events);
+    public ILogger CreateLogger(string categoryName)
+    {
+        return new Recorder(categoryName, _events);
+    }
 
     /// <inheritdoc />
     public void Dispose()
@@ -41,16 +44,23 @@ internal sealed class SyncEventRecorder : ILoggerProvider
 
     private sealed class Recorder(string category, ConcurrentQueue<RecordedEvent> events) : ILogger
     {
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+        {
+            return null;
+        }
 
-        public bool IsEnabled(LogLevel logLevel) => true;
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            return true;
+        }
 
         public void Log<TState>(
             LogLevel logLevel,
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter) =>
+            Func<TState, Exception?, string> formatter)
+        {
             events.Enqueue(new RecordedEvent(
                 category,
                 logLevel,
@@ -58,5 +68,6 @@ internal sealed class SyncEventRecorder : ILoggerProvider
                 state is IReadOnlyList<KeyValuePair<string, object?>> properties ? properties.ToDictionary() : new Dictionary<string, object?>(),
                 formatter(state, exception),
                 exception));
+        }
     }
 }

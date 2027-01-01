@@ -5,11 +5,20 @@ internal sealed class SkippingClock(DateTimeOffset start) : TimeProvider
 {
     private DateTimeOffset _now = start;
 
-    public override DateTimeOffset GetUtcNow() => _now;
+    public override DateTimeOffset GetUtcNow()
+    {
+        return _now;
+    }
 
-    internal void Set(DateTimeOffset moment) => _now = moment;
+    internal void Set(DateTimeOffset moment)
+    {
+        _now = moment;
+    }
 
-    internal void Advance(TimeSpan step) => _now += step;
+    internal void Advance(TimeSpan step)
+    {
+        _now += step;
+    }
 
     public override ITimer CreateTimer(
         TimerCallback callback,

@@ -86,10 +86,16 @@ public sealed class EventSchemaMapperTitlesTests
         EventSchemaMapper.Map(listing).Should().BeNull();
     }
 
-    private static PostEnvelope Envelope() => new()
+    private static PostEnvelope Envelope()
     {
-        Type = PostType.Event, Title = "Выставка CAEx Build & Co 2026", Text = "Выставка строительных материалов.", Extraction = Stamp,
-    };
+        return new()
+        {
+            Type = PostType.Event, Title = "Выставка CAEx Build & Co 2026", Text = "Выставка строительных материалов.", Extraction = Stamp,
+        };
+    }
 
-    private static StoredPostTags Stored(string? titleEn) => new("event", [new("business-and-finance", true)], ["construction"], titleEn, 0.9m, 3);
+    private static StoredPostTags Stored(string? titleEn)
+    {
+        return new("event", [new("business-and-finance", true)], ["construction"], titleEn, 0.9m, 3);
+    }
 }

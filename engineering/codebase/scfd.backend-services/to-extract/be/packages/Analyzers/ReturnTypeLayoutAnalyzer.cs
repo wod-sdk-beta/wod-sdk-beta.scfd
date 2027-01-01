@@ -79,8 +79,10 @@ public sealed class ReturnTypeLayoutAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>Whether the return type spans lines, or its line up to the member's '(' runs over the limit.</summary>
-    internal static bool Applies(ReturnTypeModel model, SourceText text) =>
-        SpansLines(model, text) || HeadLength(model, text) > MaxLineLength;
+    internal static bool Applies(ReturnTypeModel model, SourceText text)
+    {
+        return SpansLines(model, text) || HeadLength(model, text) > MaxLineLength;
+    }
 
     /// <summary>Whether the opening ends a line, each item takes one line and the closing starts the last.</summary>
     internal static bool IsLaidOut(ReturnTypeModel model, SourceText text)
@@ -178,11 +180,16 @@ public sealed class ReturnTypeLayoutAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    private static bool IsSpace(SyntaxTriviaList trivia) =>
-        trivia.All(piece => piece.IsKind(SyntaxKind.WhitespaceTrivia) || piece.IsKind(SyntaxKind.EndOfLineTrivia));
+    private static bool IsSpace(SyntaxTriviaList trivia)
+    {
+        return trivia.All(
+            piece => piece.IsKind(SyntaxKind.WhitespaceTrivia) || piece.IsKind(SyntaxKind.EndOfLineTrivia));
+    }
 
-    private static bool SpansLines(ReturnTypeModel model, SourceText text) =>
-        LineOf(text, model.ReturnType.SpanStart) != LineOf(text, model.ReturnType.Span.End);
+    private static bool SpansLines(ReturnTypeModel model, SourceText text)
+    {
+        return LineOf(text, model.ReturnType.SpanStart) != LineOf(text, model.ReturnType.Span.End);
+    }
 
     // The return type's line up to the member's '('; where the name or the '(' stands lower, up to what is on the line.
     private static int HeadLength(ReturnTypeModel model, SourceText text)
@@ -224,7 +231,10 @@ public sealed class ReturnTypeLayoutAnalyzer : DiagnosticAnalyzer
         return true;
     }
 
-    private static int LineOf(SourceText text, int position) => text.Lines.GetLineFromPosition(position).LineNumber;
+    private static int LineOf(SourceText text, int position)
+    {
+        return text.Lines.GetLineFromPosition(position).LineNumber;
+    }
 
     private static string Join(SyntaxToken first, SyntaxToken last)
     {

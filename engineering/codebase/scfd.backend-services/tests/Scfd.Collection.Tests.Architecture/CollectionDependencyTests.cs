@@ -91,22 +91,30 @@ public sealed class CollectionDependencyTests
         }
     }
 
-    private static bool IsAllowed(string name) =>
-        FrameworkPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal))
-        || name.StartsWith(FamilyPrefix, StringComparison.Ordinal)
-        || name.StartsWith(CollectionFamilyPrefix, StringComparison.Ordinal)
-        || name == KernelName
-        || (name.StartsWith(CorePrefix, StringComparison.Ordinal)
-            && !EnginePrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
+    private static bool IsAllowed(string name)
+    {
+        return FrameworkPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal))
+            || name.StartsWith(FamilyPrefix, StringComparison.Ordinal)
+            || name.StartsWith(CollectionFamilyPrefix, StringComparison.Ordinal)
+            || name == KernelName
+            || (name.StartsWith(CorePrefix, StringComparison.Ordinal)
+                && !EnginePrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
+    }
 
-    private static bool IsOwn(string name) =>
-        name == OlxName || name == CollectionName || name.StartsWith(CollectionFamilyPrefix, StringComparison.Ordinal);
+    private static bool IsOwn(string name)
+    {
+        return name == OlxName
+            || name == CollectionName
+            || name.StartsWith(CollectionFamilyPrefix, StringComparison.Ordinal);
+    }
 
     /// <summary>The Collection family's assemblies and the OLX source, read from the test output.</summary>
-    private static IReadOnlyList<Assembly> OwnAssemblies() =>
-        Directory.EnumerateFiles(AppContext.BaseDirectory, CollectionName + "*.dll")
+    private static IReadOnlyList<Assembly> OwnAssemblies()
+    {
+        return Directory.EnumerateFiles(AppContext.BaseDirectory, CollectionName + "*.dll")
             .Concat(Directory.EnumerateFiles(AppContext.BaseDirectory, OlxName + ".dll"))
             .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
             .OrderBy(assembly => assembly.GetName().Name, StringComparer.Ordinal)
             .ToList();
+    }
 }

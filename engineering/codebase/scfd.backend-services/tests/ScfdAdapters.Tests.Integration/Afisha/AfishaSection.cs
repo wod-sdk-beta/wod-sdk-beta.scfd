@@ -60,17 +60,25 @@ internal sealed class AfishaSection : CollectedSection
 
     /// <summary>Builds the link of an article of the fashion section.</summary>
     /// <param name="article">The article's date and name, such as <c>2026/11/14/runway-week-closing</c>.</param>
-    internal static string ArticleUrl(string article) => Fashion + "/" + article;
+    internal static string ArticleUrl(string article)
+    {
+        return Fashion + "/" + article;
+    }
 
     /// <summary>Builds a listing page: the site's navigation and the given links.</summary>
     /// <param name="links">The links, as the page writes them.</param>
-    internal static string ListingPage(params string[] links) =>
-        "<html lang='ru'><nav><a href='/ru/fashion'>Мода</a><a href='/ru/concerts'>Концерты</a><a href='/ru/exhibitions'>Выставки</a></nav><main>"
+    internal static string ListingPage(params string[] links)
+    {
+        return "<html lang='ru'><nav><a href='/ru/fashion'>Мода</a><a href='/ru/concerts'>Концерты</a><a href='/ru/exhibitions'>Выставки</a></nav><main>"
             + string.Concat(links.Select(url => $"<article><a href='{url}'>Event</a></article>")) + "</main></html>";
+    }
 
     /// <summary>Builds an article page whose event starts on the usual day.</summary>
     /// <param name="article">The article's date and name.</param>
-    internal static string ArticlePage(string article) => ArticlePage(article, StartsOn(article));
+    internal static string ArticlePage(string article)
+    {
+        return ArticlePage(article, StartsOn(article));
+    }
 
     /// <summary>Builds an article page with a title, an image, a text and the event Afisha embeds.</summary>
     /// <param name="article">The article's date and name.</param>
@@ -88,7 +96,13 @@ internal sealed class AfishaSection : CollectedSection
 
     /// <summary>Gets the usual day of an article's event: the December day its link names in November.</summary>
     /// <param name="article">The article's date and name.</param>
-    internal static string StartsOn(string article) => "2026-12-" + article.Split('/')[2];
+    internal static string StartsOn(string article)
+    {
+        return "2026-12-" + article.Split('/')[2];
+    }
 
-    private static OcharoContentSourceRegistration Route(OcharoSetup setup, string listing) => setup.ContentSources.Single(item => item.Seed == listing);
+    private static OcharoContentSourceRegistration Route(OcharoSetup setup, string listing)
+    {
+        return setup.ContentSources.Single(item => item.Seed == listing);
+    }
 }

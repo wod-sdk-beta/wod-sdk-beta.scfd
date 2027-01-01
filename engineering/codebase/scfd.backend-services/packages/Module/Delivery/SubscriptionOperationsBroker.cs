@@ -228,9 +228,11 @@ internal sealed class SubscriptionOperationsBroker(
     private static IReadOnlyList<SelectorLink> Admitted(
         IReadOnlyList<SelectorLink> links,
         SubscriptionSelector contentSourceOnly,
-        IReadOnlyDictionary<Guid, SelectorSection> sections) =>
-        [.. links.Where(link => SubscriptionSelectorMatcher.Evaluate(contentSourceOnly, new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] },
+        IReadOnlyDictionary<Guid, SelectorSection> sections)
+    {
+        return [.. links.Where(link => SubscriptionSelectorMatcher.Evaluate(contentSourceOnly, new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] },
             sections, null, NoContext).VerdictType == SelectorVerdictType.Match)];
+    }
 
     private static SelectorDiffItem Item(
         Guid postId,
@@ -252,8 +254,10 @@ internal sealed class SubscriptionOperationsBroker(
     }
 
     /// <summary>Orders items by post id as PostgreSQL orders the uuid, so a listing reads oldest post first.</summary>
-    private static IEnumerable<SelectorDiffItem> InPostOrder(IEnumerable<SelectorDiffItem> items) =>
-        items.OrderBy(item => item.PostId.ToString("N"), StringComparer.Ordinal);
+    private static IEnumerable<SelectorDiffItem> InPostOrder(IEnumerable<SelectorDiffItem> items)
+    {
+        return items.OrderBy(item => item.PostId.ToString("N"), StringComparer.Ordinal);
+    }
 
     /// <summary>Reads the envelope's Layer 1 tags: subject type, most specific domains, topics and timeframe.</summary>
     private static (
@@ -268,8 +272,10 @@ internal sealed class SubscriptionOperationsBroker(
             [.. Values(small, PostTagsConstants.TopicTagPrefix).Distinct(StringComparer.Ordinal)], Values(small, PostTagsConstants.TimeframeTagPrefix).FirstOrDefault());
     }
 
-    private static IEnumerable<string> Values(IEnumerable<string> tags, string prefix) =>
-        tags.Where(tag => tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag[prefix.Length..]);
+    private static IEnumerable<string> Values(IEnumerable<string> tags, string prefix)
+    {
+        return tags.Where(tag => tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag[prefix.Length..]);
+    }
 
     /// <summary>Replaces the contacts in a title and cuts it to <see cref="MaxTitleLength"/> characters.</summary>
     internal static string? Clean(string? title)

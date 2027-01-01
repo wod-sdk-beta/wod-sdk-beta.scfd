@@ -22,7 +22,9 @@ internal static class StepBrokerReplacement
         });
     }
 
-    private static IStepBroker Create(ServiceDescriptor item, IServiceProvider provider) =>
-        (IStepBroker)(item.ImplementationInstance ?? item.ImplementationFactory?.Invoke(provider)
+    private static IStepBroker Create(ServiceDescriptor item, IServiceProvider provider)
+    {
+        return (IStepBroker)(item.ImplementationInstance ?? item.ImplementationFactory?.Invoke(provider)
             ?? ActivatorUtilities.CreateInstance(provider, item.ImplementationType!));
+    }
 }

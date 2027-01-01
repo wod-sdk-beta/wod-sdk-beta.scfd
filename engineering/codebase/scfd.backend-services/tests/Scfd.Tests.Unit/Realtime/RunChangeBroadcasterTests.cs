@@ -87,21 +87,44 @@ public sealed class RunChangeBroadcasterTests
             return Task.CompletedTask;
         }
 
-        IScfdHubClient IHubClients<IScfdHubClient>.AllExcept(IReadOnlyList<string> excludedConnectionIds) => throw new NotSupportedException();
-
-        IScfdHubClient IHubClients<IScfdHubClient>.Client(string connectionId) => throw new NotSupportedException();
-
-        IScfdHubClient IHubClients<IScfdHubClient>.Clients(IReadOnlyList<string> connectionIds) => throw new NotSupportedException();
-
-        IScfdHubClient IHubClients<IScfdHubClient>.Group(string groupName) => throw new NotSupportedException();
-
-        IScfdHubClient IHubClients<IScfdHubClient>.GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds) =>
+        IScfdHubClient IHubClients<IScfdHubClient>.AllExcept(IReadOnlyList<string> excludedConnectionIds)
+        {
             throw new NotSupportedException();
+        }
 
-        IScfdHubClient IHubClients<IScfdHubClient>.Groups(IReadOnlyList<string> groupNames) => throw new NotSupportedException();
+        IScfdHubClient IHubClients<IScfdHubClient>.Client(string connectionId)
+        {
+            throw new NotSupportedException();
+        }
 
-        IScfdHubClient IHubClients<IScfdHubClient>.User(string userId) => throw new NotSupportedException();
+        IScfdHubClient IHubClients<IScfdHubClient>.Clients(IReadOnlyList<string> connectionIds)
+        {
+            throw new NotSupportedException();
+        }
 
-        IScfdHubClient IHubClients<IScfdHubClient>.Users(IReadOnlyList<string> userIds) => throw new NotSupportedException();
+        IScfdHubClient IHubClients<IScfdHubClient>.Group(string groupName)
+        {
+            throw new NotSupportedException();
+        }
+
+        IScfdHubClient IHubClients<IScfdHubClient>.GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds)
+        {
+            throw new NotSupportedException();
+        }
+
+        IScfdHubClient IHubClients<IScfdHubClient>.Groups(IReadOnlyList<string> groupNames)
+        {
+            throw new NotSupportedException();
+        }
+
+        IScfdHubClient IHubClients<IScfdHubClient>.User(string userId)
+        {
+            throw new NotSupportedException();
+        }
+
+        IScfdHubClient IHubClients<IScfdHubClient>.Users(IReadOnlyList<string> userIds)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

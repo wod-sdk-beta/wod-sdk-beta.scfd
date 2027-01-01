@@ -79,7 +79,10 @@ internal sealed class PostgresFetchHostRepository(
     }
 
     /// <summary>Returns the robots answers as the row stores them, so a save tells whether they changed.</summary>
-    private static string ToStoredRobots(FetchHostState state) => JsonSerializer.Serialize(state.Robots, JsonOptionsConstants.Default);
+    private static string ToStoredRobots(FetchHostState state)
+    {
+        return JsonSerializer.Serialize(state.Robots, JsonOptionsConstants.Default);
+    }
 
     private sealed class Lease(
         NpgsqlConnection connection,

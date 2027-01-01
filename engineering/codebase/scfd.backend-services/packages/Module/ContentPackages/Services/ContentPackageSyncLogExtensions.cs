@@ -116,8 +116,10 @@ internal static partial class ContentPackageSyncLogExtensions
         int failureCount,
         string failures);
 
-    private static string Describe(RangeWriteFailureModel failure) =>
-        Describe((failure as IndexedRangeWriteFailureModel)?.InputIndex, failure.Type.ToString(), failure.Error);
+    private static string Describe(RangeWriteFailureModel failure)
+    {
+        return Describe((failure as IndexedRangeWriteFailureModel)?.InputIndex, failure.Type.ToString(), failure.Error);
+    }
 
     private static string Describe(
         int? position,

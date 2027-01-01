@@ -94,8 +94,10 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
     private static JsonObject Flag(
         string field,
         string reason,
-        string? proposed) =>
-        new() { ["field"] = field, ["reason"] = reason, ["proposed"] = proposed };
+        string? proposed)
+    {
+        return new() { ["field"] = field, ["reason"] = reason, ["proposed"] = proposed };
+    }
 
     /// <summary>Clips a rejected value for its flag; a contact is never kept.</summary>
     private static string? Proposed(string? raw)

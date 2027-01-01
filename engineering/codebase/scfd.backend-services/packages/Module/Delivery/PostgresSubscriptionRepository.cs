@@ -75,9 +75,11 @@ internal static class PostgresSubscriptionRepository
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         Guid tenantId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.tenants WHERE id=@id AND status='active'", ct, ("id", tenantId)) is not null;
+    }
 
     /// <summary>Reads the source and scope of a pipeline, or null when there is no such pipeline.</summary>
     internal static async Task<(Guid ContentSourceId, PipelineScope Scope)?> ReadPipelineSectionAsync(
@@ -98,23 +100,27 @@ internal static class PostgresSubscriptionRepository
         NpgsqlTransaction? transaction,
         Guid tenantId,
         string? name,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, "SELECT 1 FROM scfd.subscriptions WHERE tenant_id=@tenant AND name=@name AND status<>'archived'",
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, "SELECT 1 FROM scfd.subscriptions WHERE tenant_id=@tenant AND name=@name AND status<>'archived'",
             ct, ("tenant", tenantId), ("name", name)) is not null;
+    }
 
     /// <summary>Reads whether the tenant has an unarchived channel subscription that would deliver the same.</summary>
     internal static async Task<bool> IsChannelTakenAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         SubscriptionDeclaration declaration,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.subscriptions
             WHERE tenant_id=@tenant AND pipeline_id=@pipeline AND status<>'archived' AND context=CAST(@context AS jsonb)
               AND schema IS NOT DISTINCT FROM CAST(@schema AS text) AND filter_key IS NOT DISTINCT FROM CAST(@filter AS text)
             LIMIT 1
             """, ct, ("tenant", declaration.TenantId), ("pipeline", declaration.PipelineId), ("context", StoreJson.Write(declaration.Context)),
             ("schema", declaration.Schema), ("filter", declaration.FilterKey)) is not null;
+    }
 
     /// <summary>Inserts a channel subscription over a pipeline.</summary>
     internal static async Task InsertChannelAsync(
@@ -123,13 +129,15 @@ internal static class PostgresSubscriptionRepository
         Guid id,
         SubscriptionDeclaration declaration,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subscriptions(id,tenant_id,pipeline_id,type,mode_type,context,schema,filter_key,backfill_mode_type,backfill_since,created_at)
             VALUES(@id,@tenant,@pipeline,'channel','pull',CAST(@context AS jsonb),@schema,@filter,@backfill,@since,@now)
             """, ct, ("id", id), ("tenant", declaration.TenantId), ("pipeline", declaration.PipelineId), ("context", StoreJson.Write(declaration.Context)), ("schema", declaration.Schema),
             ("filter", declaration.FilterKey),
             ("backfill", declaration.BackfillModeType.ToString().ToLowerInvariant()), ("since", declaration.BackfillSinceUtc?.ToUniversalTime()), ("now", now));
+    }
 
     /// <summary>Inserts a selector subscription at version 1; a taken name raises the unique violation.</summary>
     internal static async Task InsertSelectorAsync(
@@ -140,12 +148,14 @@ internal static class PostgresSubscriptionRepository
         DateTimeOffset? since,
         string selectorJson,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subscriptions(id,tenant_id,pipeline_id,type,mode_type,context,schema,backfill_mode_type,backfill_since,name,selector,selector_version,created_at)
             VALUES(@id,@tenant,NULL,'selector','pull',CAST(@context AS jsonb),@schema,@backfill,@since,@name,CAST(@selector AS jsonb),1,@now)
             """, ct, ("id", id), ("tenant", declaration.TenantId), ("context", StoreJson.Write(declaration.Context)), ("schema", declaration.Schema),
             ("backfill", declaration.BackfillModeType.ToString().ToLowerInvariant()), ("since", since), ("name", declaration.Name), ("selector", selectorJson), ("now", now));
+    }
 
     /// <summary>Reads the deliverable posts a pipeline found that were first seen since the bound, by id.</summary>
     internal static async Task<List<SelectorCandidate>> ReadChannelCandidatesAsync(
@@ -179,7 +189,10 @@ internal static class PostgresSubscriptionRepository
             """, ReadUnseenCandidate, ct, ("since", since));
     }
 
-    private static SelectorCandidate ReadUnseenCandidate(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetInt32(1), WasSeen: false, IsUnmatched: false);
+    private static SelectorCandidate ReadUnseenCandidate(NpgsqlDataReader reader)
+    {
+        return new(reader.GetGuid(0), reader.GetInt32(1), WasSeen: false, IsUnmatched: false);
+    }
 
     /// <summary>Reads a page of a subscription's events past the cursor, below the snapshot horizon.</summary>
     internal static async Task<List<SubscriptionEventModel>> ReadEventsAsync(
@@ -214,9 +227,11 @@ internal static class PostgresSubscriptionRepository
         NpgsqlTransaction? transaction,
         Guid id,
         string selectorJson,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, "SELECT selector = CAST(@selector AS jsonb) FROM scfd.subscriptions WHERE id=@id",
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, "SELECT selector = CAST(@selector AS jsonb) FROM scfd.subscriptions WHERE id=@id",
             ct, ("id", id), ("selector", selectorJson)) is true;
+    }
 
     /// <summary>Stores a new selector and its version on the subscription.</summary>
     internal static async Task UpdateSelectorAsync(
@@ -225,9 +240,11 @@ internal static class PostgresSubscriptionRepository
         Guid id,
         string selectorJson,
         int version,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction, "UPDATE scfd.subscriptions SET selector=CAST(@selector AS jsonb),selector_version=@version WHERE id=@id",
             ct, ("id", id), ("selector", selectorJson), ("version", version));
+    }
 
     /// <summary>Records one selector version in the history, with the window it re-judged and its writes.</summary>
     internal static Task<int> InsertSelectorVersionAsync(
@@ -240,20 +257,24 @@ internal static class PostgresSubscriptionRepository
         (int Considered, int NewMatches, int Unmatched, int Rematched, int Pending) counts,
         string? updatedBy,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subscription_selectors(subscription_id,version,selector,window_since,counts,updated_by,created_at)
             VALUES(@subscription,@version,CAST(@selector AS jsonb),@window,CAST(@counts AS jsonb),@by,@now)
             """, ct, ("subscription", subscriptionId), ("version", version), ("selector", selector), ("window", window), ("by", updatedBy), ("now", now),
             ("counts", StoreJson.Write(new { considered = counts.Considered, newMatches = counts.NewMatches, unmatched = counts.Unmatched, rematched = counts.Rematched, pending = counts.Pending })));
+    }
 
     /// <summary>Reads the stored state of a subscription, or null when there is none.</summary>
     internal static async Task<string?> ReadStateAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid id,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, "SELECT status FROM scfd.subscriptions WHERE id=@id", ct, ("id", id)) as string;
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, "SELECT status FROM scfd.subscriptions WHERE id=@id", ct, ("id", id)) as string;
+    }
 
     /// <summary>Stores a new state on the subscription.</summary>
     internal static async Task UpdateStateAsync(
@@ -261,9 +282,11 @@ internal static class PostgresSubscriptionRepository
         NpgsqlTransaction transaction,
         Guid id,
         string state,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction, "UPDATE scfd.subscriptions SET status=@state WHERE id=@id", ct,
             ("id", id), ("state", state));
+    }
 
     /// <summary>Reads the fields an operation needs of one subscription, or null when none has the id.</summary>
     internal static async Task<SelectorSubscriptionModel?> ReadRowAsync(
@@ -309,11 +332,13 @@ internal static class PostgresSubscriptionRepository
         NpgsqlTransaction transaction,
         Guid subscriptionId,
         Guid postId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, $"""
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, $"""
             SELECT type FROM scfd.subscription_event WHERE subscription_id=@subscription AND post_id=@post AND type IN ({ContentTypes})
             ORDER BY id DESC LIMIT 1
             """, ct, ("subscription", subscriptionId), ("post", postId)) as string;
+    }
 
     /// <summary>Reads the posts <paramref name="into"/> would adopt, flagging those it holds.</summary>
     internal static async Task<List<SelectorCandidate>> ReadAdoptionCandidatesAsync(
@@ -412,8 +437,10 @@ internal static class PostgresSubscriptionRepository
         DateTimeOffset at,
         string? matched,
         string? itemSuffix,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, InsertEventSql, ct, BuildEventParameters(subscriptionId, post, type, runId, linkId, reason, at, matched, itemSuffix));
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, InsertEventSql, ct, BuildEventParameters(subscriptionId, post, type, runId, linkId, reason, at, matched, itemSuffix));
+    }
 
     /// <summary>Appends a chunk of events of stored posts to a subscription's log in one round trip, in order.</summary>
     /// <param name="connection">The connection that runs the batch.</param>
@@ -455,8 +482,10 @@ internal static class PostgresSubscriptionRepository
     internal static string ToItemId(
         PostModel post,
         DeliveryEventType type,
-        string? itemSuffix) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type.ToText()}{itemSuffix}"))).ToLowerInvariant();
+        string? itemSuffix)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type.ToText()}{itemSuffix}"))).ToLowerInvariant();
+    }
 
     private static (string Name, object? Value)[] BuildEventParameters(
         Guid subscriptionId,
@@ -467,26 +496,32 @@ internal static class PostgresSubscriptionRepository
         string reason,
         DateTimeOffset at,
         string? matched,
-        string? itemSuffix) =>
-    [
-        ("subscription", subscriptionId), ("event", Guid.CreateVersion7(at)),
-        ("item", ToItemId(post, type, itemSuffix)),
-        ("type", type.ToText()), ("post", post.Id), ("key", post.Id.ToString("N")), ("revision", post.Revision), ("link", linkId),
-        ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(post)), ("matched", matched),
-    ];
+        string? itemSuffix)
+    {
+        return
+        [
+            ("subscription", subscriptionId), ("event", Guid.CreateVersion7(at)),
+            ("item", ToItemId(post, type, itemSuffix)),
+            ("type", type.ToText()), ("post", post.Id), ("key", post.Id.ToString("N")), ("revision", post.Revision), ("link", linkId),
+            ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(post)), ("matched", matched),
+        ];
+    }
 
     /// <summary>Maps the current row of a <see cref="Columns"/> read.</summary>
-    internal static SubscriptionModel ReadSubscription(NpgsqlDataReader reader) => new()
+    internal static SubscriptionModel ReadSubscription(NpgsqlDataReader reader)
     {
-        Id = reader.GetGuid(0), TenantId = reader.GetGuid(1), PipelineId = reader.IsDBNull(2) ? null : reader.GetGuid(2),
-        Type = Enum.Parse<SubscriptionType>(reader.GetString(9), true),
-        ModeType = DeliveryModeType.Pull, Context = StoreJson.Read(reader, 3, new Dictionary<string, string>()),
-        Schema = reader.IsDBNull(4) ? null : reader.GetString(4), BackfillModeType = Enum.Parse<BackfillModeType>(reader.GetString(5), true),
-        Status = Enum.Parse<SubscriptionStatus>(reader.GetString(6), true), CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(7),
-        FilterKey = reader.IsDBNull(8) ? null : reader.GetString(8),
-        Name = reader.IsDBNull(10) ? null : reader.GetString(10),
-        Selector = reader.IsDBNull(11) ? null : PostgresSelectorRepository.ReadSelector(reader, 11),
-        SelectorVersion = reader.IsDBNull(12) ? null : reader.GetInt32(12),
-        Rules = StoreJson.Read<string[]>(reader, 13, []),
-    };
+        return new()
+        {
+            Id = reader.GetGuid(0), TenantId = reader.GetGuid(1), PipelineId = reader.IsDBNull(2) ? null : reader.GetGuid(2),
+            Type = Enum.Parse<SubscriptionType>(reader.GetString(9), true),
+            ModeType = DeliveryModeType.Pull, Context = StoreJson.Read(reader, 3, new Dictionary<string, string>()),
+            Schema = reader.IsDBNull(4) ? null : reader.GetString(4), BackfillModeType = Enum.Parse<BackfillModeType>(reader.GetString(5), true),
+            Status = Enum.Parse<SubscriptionStatus>(reader.GetString(6), true), CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(7),
+            FilterKey = reader.IsDBNull(8) ? null : reader.GetString(8),
+            Name = reader.IsDBNull(10) ? null : reader.GetString(10),
+            Selector = reader.IsDBNull(11) ? null : PostgresSelectorRepository.ReadSelector(reader, 11),
+            SelectorVersion = reader.IsDBNull(12) ? null : reader.GetInt32(12),
+            Rules = StoreJson.Read<string[]>(reader, 13, []),
+        };
+    }
 }

@@ -226,7 +226,9 @@ internal sealed class ContentPublisherSyncService(
         return answer;
     }
 
-    private static Result<IReadOnlyDictionary<OrganizationKey, Guid>> Failed(AppError error, ContentPublisherSpec spec) =>
-        Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Fail(
+    private static Result<IReadOnlyDictionary<OrganizationKey, Guid>> Failed(AppError error, ContentPublisherSpec spec)
+    {
+        return Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Fail(
             ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Logos, error, null, spec.Key));
+    }
 }

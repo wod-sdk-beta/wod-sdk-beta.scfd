@@ -44,14 +44,17 @@ internal sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCat
     public static ContentSourceCategoryEntity<TExternal> AsDeclared(
         Guid id,
         ContentSourceEntity source,
-        TExternal external) => new()
+        TExternal external)
     {
-        Id = id,
-        ContentSourceId = source.Id,
-        ContentSourceKey = source.Key,
-        External = external,
-        Route = EnumRoutes<TExternal>.RouteOf(external),
-    };
+        return new()
+        {
+            Id = id,
+            ContentSourceId = source.Id,
+            ContentSourceKey = source.Key,
+            External = external,
+            Route = EnumRoutes<TExternal>.RouteOf(external),
+        };
+    }
 
     /// <summary>Gets the external member, which identifies the row within its source.</summary>
     public TExternal External { get; private init; }

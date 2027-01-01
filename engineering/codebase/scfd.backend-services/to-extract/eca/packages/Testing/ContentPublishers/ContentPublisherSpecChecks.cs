@@ -52,6 +52,9 @@ public static class ContentPublisherSpecChecks
         return [.. failures.OfType<string>()];
     }
 
-    private static string? Failure(string member, string? message) => message is null ? null : $"{member}: {message}";
+    private static string? Failure(string member, string? message)
+    {
+        return message is null ? null : $"{member}: {message}";
+    }
 
 }

@@ -153,8 +153,12 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         string text = $"The autumn market returns to the old square with forty stalls, music and a workshop for children. {_run}";
-        async Task<Guid> SaveAsync(string key, PostType type) => (await Posts.SaveCaptureAsync(context.ContentSource, null,
-            Capture(key) with { ContentProjection = text }, Envelope(text) with { Type = type })).ValueOrThrow().Post.Id;
+
+        async Task<Guid> SaveAsync(string key, PostType type)
+        {
+            return (await Posts.SaveCaptureAsync(context.ContentSource, null,
+                Capture(key) with { ContentProjection = text }, Envelope(text) with { Type = type })).ValueOrThrow().Post.Id;
+        }
 
         var announcement = await SaveAsync("announcement", PostType.Event);
         var report = await SaveAsync("report", PostType.News);
@@ -170,17 +174,20 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         string text = $"The community choir rehearses in the old library hall and welcomes new voices of any age. {_run}";
+
         async Task<Guid> SaveAsync(
             string key,
             string day = "2026-11-05",
             decimal price = 500,
-            string phone = "+998901112233") =>
-            (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture(key) with { ContentProjection = text }, Envelope(text) with
+            string phone = "+998901112233")
+        {
+            return (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture(key) with { ContentProjection = text }, Envelope(text) with
             {
                 Dates = [new() { RoleType = DateRoleType.Start, Value = day, PrecisionLevel = DatePrecisionLevel.Day }],
                 Prices = [new() { Amount = price, Currency = "UZS" }],
                 Contacts = [new() { Type = ContactType.Phone, Value = phone }],
             })).ValueOrThrow().Post.Id;
+        }
 
         var first = await SaveAsync("first");
         var otherDate = await SaveAsync("other-date", day: "2026-11-12");
@@ -201,8 +208,12 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         string text = $"The autumn market returns to the old square with forty stalls, music and a workshop for children. {_run}";
-        async Task<Guid> SaveAsync(string key, LinkRoleType roleType) => (await Posts.SaveCaptureAsync(context.ContentSource, null,
-            Capture(key) with { ContentProjection = text, RoleType = roleType }, Envelope(text))).ValueOrThrow().Post.Id;
+
+        async Task<Guid> SaveAsync(string key, LinkRoleType roleType)
+        {
+            return (await Posts.SaveCaptureAsync(context.ContentSource, null,
+                Capture(key) with { ContentProjection = text, RoleType = roleType }, Envelope(text))).ValueOrThrow().Post.Id;
+        }
 
         var post = await SaveAsync("post", LinkRoleType.Primary);
         var other = await SaveAsync("other", role);
@@ -219,8 +230,12 @@ public abstract class PostDeliveryBrokerConformance
         var context = await ContextAsync();
         string full = $"The community garden opens its gates on Sunday with seed swaps, soup and a tour of the beds. {_run}";
         string brief = $"Seed swap {_run[..8]}";
-        async Task<Guid> SaveAsync(string key, string text) => (await Posts.SaveCaptureAsync(context.ContentSource, null,
-            Capture(key) with { ContentProjection = $"{key}: {text}" }, Envelope(text))).ValueOrThrow().Post.Id;
+
+        async Task<Guid> SaveAsync(string key, string text)
+        {
+            return (await Posts.SaveCaptureAsync(context.ContentSource, null,
+                Capture(key) with { ContentProjection = $"{key}: {text}" }, Envelope(text))).ValueOrThrow().Post.Id;
+        }
 
         (await SaveAsync("garden-board", full)).Should().Be(await SaveAsync("garden-feed", full));
         (await SaveAsync("swap-board", brief)).Should().NotBe(await SaveAsync("swap-feed", brief));
@@ -234,7 +249,12 @@ public abstract class PostDeliveryBrokerConformance
         var english = $"Two-room flat for rent near the central park, furnished, long term only, call after six. {_run}";
         var uzbek = $"Markaziy bog' yonida ikki xonali kvartira ijaraga beriladi, mebeli bilan, uzoq muddatga. {_run}";
         var origin = "urn:ad:" + Guid.NewGuid().ToString("N");
-        PostEnvelope In(string code, string text) => Envelope(text) with { Language = new PostLanguage { Code = code } };
+
+        PostEnvelope In(string code, string text)
+        {
+            return Envelope(text) with { Language = new PostLanguage { Code = code } };
+        }
+
         var first = (await Posts.SaveCaptureAsync(context.ContentSource, null,
             Capture("in-english") with { OriginKey = origin, ContentProjection = english }, In("en", english))).ValueOrThrow();
         var second = (await Posts.SaveCaptureAsync(context.ContentSource, null,
@@ -536,7 +556,11 @@ public abstract class PostDeliveryBrokerConformance
         var context = await ContextAsync();
         var capture = Capture("ahead");
         (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Ahead"))).ValueOrThrow();
-        LinkObservation Ahead(double minutes) => Gone(capture, minutes: 0) with { ObservedAtUtc = Clock.UtcNow.AddMinutes(minutes) };
+
+        LinkObservation Ahead(double minutes)
+        {
+            return Gone(capture, minutes: 0) with { ObservedAtUtc = Clock.UtcNow.AddMinutes(minutes) };
+        }
 
         var refused = Error(await Posts.ObserveLinkAsync(context.ContentSource, Ahead(minutes: 6)));
 
@@ -975,10 +999,15 @@ public abstract class PostDeliveryBrokerConformance
     public async Task DeclarePipeline_ShouldOwnTheLinksOfItsSource_ThatOnlyImportsBrought()
     {
         var siblings = await SiblingsAsync();
-        async Task<Guid> DeclareAsync(string name) => (await Registry.DeclarePipelineAsync(new PipelineDeclaration
+
+        async Task<Guid> DeclareAsync(string name)
         {
-            ContentSourceId = siblings.ContentSource, Name = name, Scope = new PipelineScope { Url = $"https://{siblings.Host}/{name}" },
-        })).ValueOrThrow().Id;
+            return (await Registry.DeclarePipelineAsync(new PipelineDeclaration
+            {
+                ContentSourceId = siblings.ContentSource, Name = name, Scope = new PipelineScope { Url = $"https://{siblings.Host}/{name}" },
+            })).ValueOrThrow().Id;
+        }
+
         var imported = Capture("imported");
         var found = Capture("found");
         var saved = (await Posts.SaveCaptureAsync(siblings.ContentSource, null, imported, Envelope("Imported"))).ValueOrThrow();
@@ -1183,20 +1212,24 @@ public abstract class PostDeliveryBrokerConformance
     private async Task<Guid> SubscribeAsync(
         Siblings siblings,
         Guid pipeline,
-        BackfillModeType backfill) =>
-        (await Delivery.SubscribeAsync(new SubscriptionDeclaration
+        BackfillModeType backfill)
+    {
+        return (await Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = siblings.Tenant, PipelineId = pipeline, BackfillModeType = backfill,
             Context = new Dictionary<string, string> { ["subscriber"] = Guid.NewGuid().ToString("N") },
         })).ValueOrThrow().Id;
+    }
 
     /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
     private async Task<CaptureSaveResult> FindAsync(
         Siblings siblings,
         Guid pipeline,
         Capture capture,
-        string title) =>
-        (await Posts.SaveCaptureAsync(siblings.ContentSource, await AddRunAsync(siblings.ContentSource, pipeline, WorkType.Capture), capture, Envelope(title))).ValueOrThrow();
+        string title)
+    {
+        return (await Posts.SaveCaptureAsync(siblings.ContentSource, await AddRunAsync(siblings.ContentSource, pipeline, WorkType.Capture), capture, Envelope(title))).ValueOrThrow();
+    }
 
     private async Task<Context> ContextAsync()
     {
@@ -1236,38 +1269,77 @@ public abstract class PostDeliveryBrokerConformance
 
     private readonly string _run = Guid.NewGuid().ToString("N");
 
-    private Capture Capture(string key) => new()
+    private Capture Capture(string key)
     {
-        ExternalKey = key, Url = $"https://fixture.example/{_run}/{key}", RequestUrl = $"https://fixture.example/{_run}/{key}", FinalUrl = $"https://fixture.example/{_run}/{key}",
-        CapturedAtUtc = Clock.UtcNow.AddMinutes(-30), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
-    };
-    private static Capture Later(Capture capture, string content) => capture with { ContentProjection = content, CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) };
-    private static LinkObservation Missing(Capture capture) => new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
-    private static LinkObservation SeenAgain(Capture capture) => new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 };
-    private static LinkObservation Present(Capture read) => new()
+        return new()
+        {
+            ExternalKey = key, Url = $"https://fixture.example/{_run}/{key}", RequestUrl = $"https://fixture.example/{_run}/{key}", FinalUrl = $"https://fixture.example/{_run}/{key}",
+            CapturedAtUtc = Clock.UtcNow.AddMinutes(-30), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
+        };
+    }
+
+    private static Capture Later(Capture capture, string content)
     {
-        ExternalKey = read.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200, ObservedAtUtc = read.CapturedAtUtc,
-    };
-    private static LinkObservation Gone(Capture capture, int minutes) => new()
+        return capture with { ContentProjection = content, CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) };
+    }
+
+    private static LinkObservation Missing(Capture capture)
     {
-        ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410,
-        ObservedAtUtc = capture.CapturedAtUtc.AddMinutes(minutes),
-    };
-    private static PostEnvelope Envelope(string title) => new() { Title = title, Text = title, Type = PostType.Event,
-        Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" } };
-    private static SubscriptionDeclaration Declaration(Context context) => new()
+        return new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
+    }
+
+    private static LinkObservation SeenAgain(Capture capture)
     {
-        TenantId = context.Tenant, PipelineId = context.Pipeline,
-        Context = new Dictionary<string, string> { ["catalog"] = "fixture" },
-    };
-    private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
+        return new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 };
+    }
+
+    private static LinkObservation Present(Capture read)
+    {
+        return new()
+        {
+            ExternalKey = read.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200, ObservedAtUtc = read.CapturedAtUtc,
+        };
+    }
+
+    private static LinkObservation Gone(Capture capture, int minutes)
+    {
+        return new()
+        {
+            ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410,
+            ObservedAtUtc = capture.CapturedAtUtc.AddMinutes(minutes),
+        };
+    }
+
+    private static PostEnvelope Envelope(string title)
+    {
+        return new() { Title = title, Text = title, Type = PostType.Event,
+            Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" } };
+    }
+
+    private static SubscriptionDeclaration Declaration(Context context)
+    {
+        return new()
+        {
+            TenantId = context.Tenant, PipelineId = context.Pipeline,
+            Context = new Dictionary<string, string> { ["catalog"] = "fixture" },
+        };
+    }
+
+    private static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
+    }
+
     private sealed class QuietFilter : IDeliveryPostFilter
     {
         /// <inheritdoc />
         public string Key => "conformance-tag-quiet-v1";
 
         /// <inheritdoc />
-        public bool IsMatch(PostEnvelope envelope) => true;
+        public bool IsMatch(PostEnvelope envelope)
+        {
+            return true;
+        }
 
         /// <inheritdoc />
         public bool ShouldIgnoreTagOnlyUpdate => true;

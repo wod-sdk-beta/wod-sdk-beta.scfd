@@ -111,25 +111,44 @@ internal static partial class ExtractionRules
     private static double Share(
         int words,
         int known,
-        int others) =>
-        known == 0 ? 0 : Math.Min((double)words * known / (known + others), known * WordsPerKnownWord);
+        int others)
+    {
+        return known == 0 ? 0 : Math.Min((double)words * known / (known + others), known * WordsPerKnownWord);
+    }
 
     // ў қ ғ ҳ and the Latin o' g' are Uzbek letters; an English 's after o or g is not one of them.
-    private static bool IsUzbek(string word) => UzbekWords.Contains(word) || word.AsSpan().IndexOfAny("ўқғҳ") >= 0
-        || (HasUzbekLatinLetter(word.AsSpan(1)) && !word.EndsWith("'s", StringComparison.Ordinal));
+    private static bool IsUzbek(string word)
+    {
+        return UzbekWords.Contains(word) || word.AsSpan().IndexOfAny("ўқғҳ") >= 0
+            || (HasUzbekLatinLetter(word.AsSpan(1)) && !word.EndsWith("'s", StringComparison.Ordinal));
+    }
 
     // Known only by the o' or g' it opens with, as an English o'clock or an Irish name is.
-    private static bool IsUzbekOpening(string word) => HasUzbekLatinLetter(word) && !IsUzbek(word) && !word.EndsWith("'s", StringComparison.Ordinal);
+    private static bool IsUzbekOpening(string word)
+    {
+        return HasUzbekLatinLetter(word) && !IsUzbek(word) && !word.EndsWith("'s", StringComparison.Ordinal);
+    }
 
-    private static bool HasUzbekLatinLetter(ReadOnlySpan<char> word) =>
-        word.Contains("o'", StringComparison.Ordinal) || word.Contains("g'", StringComparison.Ordinal);
+    private static bool HasUzbekLatinLetter(ReadOnlySpan<char> word)
+    {
+        return word.Contains("o'", StringComparison.Ordinal) || word.Contains("g'", StringComparison.Ordinal);
+    }
 
     // Uzbek Cyrillic has neither ы nor щ.
-    private static bool IsRussian(string word) => RussianWords.Contains(word) || word.AsSpan().IndexOfAny('ы', 'щ') >= 0;
+    private static bool IsRussian(string word)
+    {
+        return RussianWords.Contains(word) || word.AsSpan().IndexOfAny('ы', 'щ') >= 0;
+    }
 
-    private static bool IsCyrillic(char character) => character is >= '\u0400' and <= '\u052f';
+    private static bool IsCyrillic(char character)
+    {
+        return character is >= '\u0400' and <= '\u052f';
+    }
 
-    private static HashSet<string> Words(string list) => new(list.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+    private static HashSet<string> Words(string list)
+    {
+        return new(list.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+    }
 
     [GeneratedRegex(@"\p{L}+(?:'\p{L}+)*", RegexOptions.CultureInvariant)]
     private static partial Regex Word();

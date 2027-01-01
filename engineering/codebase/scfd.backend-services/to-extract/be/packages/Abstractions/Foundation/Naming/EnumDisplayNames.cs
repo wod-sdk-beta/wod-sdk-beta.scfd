@@ -15,15 +15,19 @@ public static class EnumDisplayNames<TEnum> where TEnum : struct, Enum
     /// <summary>Returns the display name of <paramref name="value"/>.</summary>
     /// <param name="value">The enum value to name.</param>
     /// <returns>The declared name, else the humanized member name; the number for an undefined value.</returns>
-    public static string Of(TEnum value) =>
-        Maps.Resolved.TryGetValue(value, out var name) ? name : value.ToString();
+    public static string Of(TEnum value)
+    {
+        return Maps.Resolved.TryGetValue(value, out var name) ? name : value.ToString();
+    }
 
     /// <summary>Returns the name a member declares with <see cref="EnumDisplayNameAttribute"/>, when it declares one.</summary>
     /// <param name="value">The enum value to look up.</param>
     /// <param name="name">The declared display name; null when the member declares none.</param>
     /// <returns><see langword="true"/> only when the member carries the attribute with a non-blank name.</returns>
-    public static bool TryGetDeclared(TEnum value, [NotNullWhen(true)] out string? name) =>
-        Maps.Declared.TryGetValue(value, out name);
+    public static bool TryGetDeclared(TEnum value, [NotNullWhen(true)] out string? name)
+    {
+        return Maps.Declared.TryGetValue(value, out name);
+    }
 
     private static (FrozenDictionary<TEnum, string> Declared, FrozenDictionary<TEnum, string> Resolved) Read()
     {
@@ -98,6 +102,8 @@ public static class EnumDisplayNames<TEnum> where TEnum : struct, Enum
         return char.IsUpper(previous) && index + 1 < name.Length && char.IsLower(name[index + 1]);
     }
 
-    private static bool IsCapitalRun(string word) =>
-        word.Length >= 2 && word.All(character => char.IsUpper(character) || char.IsDigit(character));
+    private static bool IsCapitalRun(string word)
+    {
+        return word.Length >= 2 && word.All(character => char.IsUpper(character) || char.IsDigit(character));
+    }
 }

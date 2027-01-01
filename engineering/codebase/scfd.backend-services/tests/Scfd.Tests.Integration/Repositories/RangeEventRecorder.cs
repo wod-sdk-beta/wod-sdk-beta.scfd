@@ -15,13 +15,22 @@ internal sealed class RangeEventRecorder : ILoggerProvider, ILogger
     internal IReadOnlyList<(LogLevel Level, IReadOnlyDictionary<string, object?> Properties)> Events => [.. _events];
 
     /// <inheritdoc />
-    public ILogger CreateLogger(string categoryName) => this;
+    public ILogger CreateLogger(string categoryName)
+    {
+        return this;
+    }
 
     /// <inheritdoc />
-    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+    {
+        return null;
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(LogLevel logLevel) => true;
+    public bool IsEnabled(LogLevel logLevel)
+    {
+        return true;
+    }
 
     /// <inheritdoc />
     public void Log<TState>(

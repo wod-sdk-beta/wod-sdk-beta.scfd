@@ -12,10 +12,13 @@ internal static class PostgresBackfillRepository
     private static readonly string PostOff = CatalogGate.PostOff.Replace("@post", "prepared.post_id", StringComparison.Ordinal);
 
     /// <summary>Creates the empty table, in place of one the session still has.</summary>
-    internal static Task<int> CreateAsync(NpgsqlConnection connection, CancellationToken ct) => connection.ExecuteAsync(null, """
-        DROP TABLE IF EXISTS pg_temp.prepared_backfill;
-        CREATE TEMP TABLE prepared_backfill(post_id uuid PRIMARY KEY,revision integer NOT NULL,item_id text NOT NULL,payload jsonb NOT NULL,matched jsonb)
-        """, ct);
+    internal static Task<int> CreateAsync(NpgsqlConnection connection, CancellationToken ct)
+    {
+        return connection.ExecuteAsync(null, """
+            DROP TABLE IF EXISTS pg_temp.prepared_backfill;
+            CREATE TEMP TABLE prepared_backfill(post_id uuid PRIMARY KEY,revision integer NOT NULL,item_id text NOT NULL,payload jsonb NOT NULL,matched jsonb)
+            """, ct);
+    }
 
     /// <summary>Prepares events of posts, each in place of the one prepared for an earlier revision.</summary>
     internal static async Task SetRangeAsync(

@@ -7,9 +7,14 @@ public static class SubjectErrors
 {
     /// <summary>Creates the error for a subject that does not exist.</summary>
     /// <param name="subjectId">The identifier.</param>
-    public static AppError SubjectNotFound(Guid subjectId) =>
-        SubjectErrorTexts.NotFound.ToError(AppErrorType.NotFound, [("subjectId", subjectId)]);
+    public static AppError SubjectNotFound(Guid subjectId)
+    {
+        return SubjectErrorTexts.NotFound.ToError(AppErrorType.NotFound, [("subjectId", subjectId)]);
+    }
 
     /// <summary>Creates the error for a cursor that is malformed or belongs to another feed or subject.</summary>
-    public static AppError InvalidCursor() => SubjectErrorTexts.CursorInvalid.ToError(AppErrorType.Validation);
+    public static AppError InvalidCursor()
+    {
+        return SubjectErrorTexts.CursorInvalid.ToError(AppErrorType.Validation);
+    }
 }

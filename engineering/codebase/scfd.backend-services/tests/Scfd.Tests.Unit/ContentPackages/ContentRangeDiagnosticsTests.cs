@@ -95,11 +95,14 @@ public sealed class ContentRangeDiagnosticsTests
                 .Select(field => $"{field.Code}:{field.Property}").ToArray()))];
     }
 
-    private static ContentPublisherEntity Publisher(string key) => new()
+    private static ContentPublisherEntity Publisher(string key)
     {
-        Id = Guid.CreateVersion7(), Key = new OrganizationKey(key), Name = "Market", Description = "A market.",
-        LogoFileId = Guid.CreateVersion7(),
-    };
+        return new()
+        {
+            Id = Guid.CreateVersion7(), Key = new OrganizationKey(key), Name = "Market", Description = "A market.",
+            LogoFileId = Guid.CreateVersion7(),
+        };
+    }
 
     private static ContentSourceEntity Source(string key)
     {
@@ -113,6 +116,8 @@ public sealed class ContentRangeDiagnosticsTests
         };
     }
 
-    private static ContentSourceCategoryEntity Category(string sourceKey) =>
-        new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), Source(sourceKey), SyncCategoryType.Fruit);
+    private static ContentSourceCategoryEntity Category(string sourceKey)
+    {
+        return new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), Source(sourceKey), SyncCategoryType.Fruit);
+    }
 }

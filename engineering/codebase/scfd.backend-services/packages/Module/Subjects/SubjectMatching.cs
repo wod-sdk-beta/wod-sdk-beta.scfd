@@ -55,8 +55,14 @@ internal static class SubjectMatching
         return domains.Any(domain => Top(domain.Node) == top);
     }
 
-    private static string Top(string node) => node.Split('/', 2)[0];
+    private static string Top(string node)
+    {
+        return node.Split('/', 2)[0];
+    }
 
     /// <summary>Rounds a score to the confidence a relation or a flag keeps.</summary>
-    internal static decimal Confidence(double score) => Math.Round((decimal)Math.Clamp(score, 0, 1), 3, MidpointRounding.AwayFromZero);
+    internal static decimal Confidence(double score)
+    {
+        return Math.Round((decimal)Math.Clamp(score, 0, 1), 3, MidpointRounding.AwayFromZero);
+    }
 }

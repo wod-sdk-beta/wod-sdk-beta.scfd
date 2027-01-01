@@ -76,8 +76,10 @@ internal static partial class RentalTermEvidence
     }
 
     /// <summary>Keeps the number after a name when the next one is the day after it; drops a house number.</summary>
-    private static string DayOrHouse(Match place) =>
-        NumberOf(place.Value) + 1 == NumberOf(place.Groups["next"].Value) ? place.Value : " ";
+    private static string DayOrHouse(Match place)
+    {
+        return NumberOf(place.Value) + 1 == NumberOf(place.Groups["next"].Value) ? place.Value : " ";
+    }
 
     private static List<StatedDate> StatedDates(string text)
     {
@@ -98,8 +100,10 @@ internal static partial class RentalTermEvidence
     private static bool IsJoined(
         string text,
         StatedDate first,
-        StatedDate second) =>
-        first.End <= second.Index && DateJoin().IsMatch(text[first.End..second.Index]);
+        StatedDate second)
+    {
+        return first.End <= second.Index && DateJoin().IsMatch(text[first.End..second.Index]);
+    }
 
     private static StatedDate? NumericDateOf(Match date)
     {
@@ -175,13 +179,22 @@ internal static partial class RentalTermEvidence
         return first > 0 ? days[first..] : days;
     }
 
-    private static int? YearOf(Match date) => date.Groups["year"] is not { Success: true, Value: var year } ? null
-        : NumberOf(year) + (year.Length == 2 ? 2000 : 0);
+    private static int? YearOf(Match date)
+    {
+        return date.Groups["year"] is not { Success: true, Value: var year } ? null
+            : NumberOf(year) + (year.Length == 2 ? 2000 : 0);
+    }
 
-    private static int MonthOf(Match name) =>
-        Enumerable.Range(1, 12).First(month => name.Groups["m" + month.ToString(CultureInfo.InvariantCulture)].Success);
+    private static int MonthOf(Match name)
+    {
+        return Enumerable.Range(1, 12)
+            .First(month => name.Groups["m" + month.ToString(CultureInfo.InvariantCulture)].Success);
+    }
 
-    private static int NumberOf(string digits) => int.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture);
+    private static int NumberOf(string digits)
+    {
+        return int.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture);
+    }
 
     /// <summary>Represents one month a quote names, with the days and the year beside it.</summary>
     private readonly record struct StatedDate(

@@ -10,5 +10,8 @@ public sealed record MarketplaceRegisteredSites(IReadOnlySet<string> SiteKeys)
 
     /// <summary>Returns whether a site is registered.</summary>
     /// <param name="site">The marketplace site.</param>
-    internal bool Includes(MarketplaceSite site) => SiteKeys.Contains(site.Key);
+    internal bool Includes(MarketplaceSite site)
+    {
+        return SiteKeys.Contains(site.Key);
+    }
 }

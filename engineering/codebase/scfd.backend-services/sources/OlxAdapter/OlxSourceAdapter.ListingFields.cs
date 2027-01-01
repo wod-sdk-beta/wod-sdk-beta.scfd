@@ -159,7 +159,10 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
         return current;
     }
 
-    private static bool IsFreeText(string? raw) => AliasKey(raw) is "бесплатно" or "bepul";
+    private static bool IsFreeText(string? raw)
+    {
+        return AliasKey(raw) is "бесплатно" or "bepul";
+    }
 
     private static ListingPropertyType? HousingKind(string? path)
     {
@@ -187,12 +190,15 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
     }
 
     /// <summary>Reads a seller badge, compared single-spaced, lowercased and with <c>ё</c> as <c>е</c>.</summary>
-    private static string Badge(string text) => BadgeSpace().Replace(text, " ").Trim().ToLowerInvariant().Replace('ё', 'е') switch
+    private static string Badge(string text)
     {
-        "бизнес" or "biznes" or "business" => "business",
-        "частное лицо" or "jismoniy shaxs" or "private" => "private",
-        _ => "",
-    };
+        return BadgeSpace().Replace(text, " ").Trim().ToLowerInvariant().Replace('ё', 'е') switch
+        {
+            "бизнес" or "biznes" or "business" => "business",
+            "частное лицо" or "jismoniy shaxs" or "private" => "private",
+            _ => "",
+        };
+    }
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex BadgeSpace();

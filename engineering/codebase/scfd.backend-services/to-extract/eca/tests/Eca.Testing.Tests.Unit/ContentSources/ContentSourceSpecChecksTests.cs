@@ -344,26 +344,29 @@ public sealed class ContentSourceSpecChecksTests
         ContentSourceSpecChecks.SpecsValid([CreateSpec(), CreateSpec(PlatformInstanceType.Telegram) with { Key = new ContentSourceKey("olx_uz_telegram") }]).Should().BeEmpty();
     }
 
-    private static ContentSourceSpec CreateSpec(PlatformInstanceType type = PlatformInstanceType.Other) => new()
+    private static ContentSourceSpec CreateSpec(PlatformInstanceType type = PlatformInstanceType.Other)
     {
-        Key = new ContentSourceKey("olx_uz_website"),
-        ContentPublisherKey = new OrganizationKey("olx_uz"),
-        Name = "OLX",
-        PlatformInstanceType = type,
-        Url = new Uri(type switch
+        return new()
         {
-            PlatformInstanceType.Telegram => "https://t.me/olx_uz",
-            PlatformInstanceType.Instagram => "https://www.instagram.com/olx_uz/",
-            PlatformInstanceType.X => "https://x.com/olx_uz",
-            PlatformInstanceType.Facebook => "https://www.facebook.com/olx.uz",
-            PlatformInstanceType.WhatsApp => $"https://www.whatsapp.com/channel/{WhatsAppChannelId}",
-            PlatformInstanceType.YouTube => "https://www.youtube.com/@olx_uz",
-            PlatformInstanceType.Threads => "https://www.threads.com/@olx_uz",
-            PlatformInstanceType.TikTok => "https://www.tiktok.com/@olx_uz",
-            _ => "https://olx.uz/",
-        }),
-        ReadMethod = AllowedReadMethods[type][0],
-    };
+            Key = new ContentSourceKey("olx_uz_website"),
+            ContentPublisherKey = new OrganizationKey("olx_uz"),
+            Name = "OLX",
+            PlatformInstanceType = type,
+            Url = new Uri(type switch
+            {
+                PlatformInstanceType.Telegram => "https://t.me/olx_uz",
+                PlatformInstanceType.Instagram => "https://www.instagram.com/olx_uz/",
+                PlatformInstanceType.X => "https://x.com/olx_uz",
+                PlatformInstanceType.Facebook => "https://www.facebook.com/olx.uz",
+                PlatformInstanceType.WhatsApp => $"https://www.whatsapp.com/channel/{WhatsAppChannelId}",
+                PlatformInstanceType.YouTube => "https://www.youtube.com/@olx_uz",
+                PlatformInstanceType.Threads => "https://www.threads.com/@olx_uz",
+                PlatformInstanceType.TikTok => "https://www.tiktok.com/@olx_uz",
+                _ => "https://olx.uz/",
+            }),
+            ReadMethod = AllowedReadMethods[type][0],
+        };
+    }
 
     private static void AssertInvalid(IReadOnlyList<string> failures, string field)
     {

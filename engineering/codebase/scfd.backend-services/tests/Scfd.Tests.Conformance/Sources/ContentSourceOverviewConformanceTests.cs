@@ -41,36 +41,68 @@ public sealed class ModuleContentSourceOverviewConformanceTests : ContentSourceO
     protected override IDeliveryBroker Delivery => _scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     protected override IContentSourceOverviewBroker Overview => _scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>();
     protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
-    protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed) => ProcessedAnswerSeedWriter.WriteAsync(_fixture.ConnectionString, seed);
-    protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable) =>
-        HostPackage.SetAsync(_fixture.Services, source.Id, isAvailable);
-    protected override Task SetContentSourceStatusAsync(ContentSourceModel source, ContentSourceStatus status) =>
-        ContentSourceRunControls.SetAsync(_fixture.Services, source.Id, status);
-    protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until) =>
-        HostPause.WriteAsync(_fixture.ConnectionString, source.Url.IdnHost, until);
+
+    protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed)
+    {
+        return ProcessedAnswerSeedWriter.WriteAsync(_fixture.ConnectionString, seed);
+    }
+
+    protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable)
+    {
+        return HostPackage.SetAsync(_fixture.Services, source.Id, isAvailable);
+    }
+
+    protected override Task SetContentSourceStatusAsync(ContentSourceModel source, ContentSourceStatus status)
+    {
+        return ContentSourceRunControls.SetAsync(_fixture.Services, source.Id, status);
+    }
+
+    protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until)
+    {
+        return HostPause.WriteAsync(_fixture.ConnectionString, source.Url.IdnHost, until);
+    }
+
     protected override Task<bool> FinishRunAsync(
         RunModel run,
         RunStatus status,
-        DateTimeOffset at) =>
-        RunFinish.WriteAsync(_fixture.ConnectionString, run.Id, status, at);
+        DateTimeOffset at)
+    {
+        return RunFinish.WriteAsync(_fixture.ConnectionString, run.Id, status, at);
+    }
+
     protected override Task<bool> RefuseRunAsync(
         RunModel run,
         FetchOutcomeType outcome,
-        DateTimeOffset at) =>
-        RunFinish.RefuseAsync(_fixture.ConnectionString, run.Id, outcome, at);
-    protected override Task<bool> FailHostAsync(ContentSourceModel source, int failures) =>
-        HostPause.FailAsync(_fixture.ConnectionString, source.Url.IdnHost, failures);
+        DateTimeOffset at)
+    {
+        return RunFinish.RefuseAsync(_fixture.ConnectionString, run.Id, outcome, at);
+    }
+
+    protected override Task<bool> FailHostAsync(ContentSourceModel source, int failures)
+    {
+        return HostPause.FailAsync(_fixture.ConnectionString, source.Url.IdnHost, failures);
+    }
+
     protected override Task<bool> SetNextDueAsync(
         PipelineModel pipeline,
         WorkType kind,
-        DateTimeOffset due) =>
-        ScheduleDue.WriteAsync(_fixture.ConnectionString, pipeline.Id, kind, due);
+        DateTimeOffset due)
+    {
+        return ScheduleDue.WriteAsync(_fixture.ConnectionString, pipeline.Id, kind, due);
+    }
+
     protected override Task<bool> SeedDetailsBacklogAsync(
         PipelineModel pipeline,
         int pending,
-        int failed) =>
-        DetailsBacklog.WriteAsync(_fixture.ConnectionString, pipeline, pending, failed);
-    public void Dispose() => _scope.Dispose();
+        int failed)
+    {
+        return DetailsBacklog.WriteAsync(_fixture.ConnectionString, pipeline, pending, failed);
+    }
+
+    public void Dispose()
+    {
+        _scope.Dispose();
+    }
 }
 
 /// <summary>Runs the same reads through the HTTP client against the service's routes.</summary>
@@ -83,35 +115,63 @@ public sealed class ClientContentSourceOverviewConformanceTests(ContentSourceCli
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
     protected override IContentSourceOverviewBroker Overview => fixture.Services.GetRequiredService<IContentSourceOverviewBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
-    protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed) => ProcessedAnswerSeedWriter.WriteAsync(fixture.ConnectionString, seed);
-    protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable) =>
-        HostPackage.SetAsync(fixture.HostServices, source.Id, isAvailable);
-    protected override Task SetContentSourceStatusAsync(ContentSourceModel source, ContentSourceStatus status) =>
-        ContentSourceRunControls.SetAsync(fixture.HostServices, source.Id, status);
-    protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until) =>
-        HostPause.WriteAsync(fixture.ConnectionString, source.Url.IdnHost, until);
+
+    protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed)
+    {
+        return ProcessedAnswerSeedWriter.WriteAsync(fixture.ConnectionString, seed);
+    }
+
+    protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable)
+    {
+        return HostPackage.SetAsync(fixture.HostServices, source.Id, isAvailable);
+    }
+
+    protected override Task SetContentSourceStatusAsync(ContentSourceModel source, ContentSourceStatus status)
+    {
+        return ContentSourceRunControls.SetAsync(fixture.HostServices, source.Id, status);
+    }
+
+    protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until)
+    {
+        return HostPause.WriteAsync(fixture.ConnectionString, source.Url.IdnHost, until);
+    }
+
     protected override Task<bool> FinishRunAsync(
         RunModel run,
         RunStatus status,
-        DateTimeOffset at) =>
-        RunFinish.WriteAsync(fixture.ConnectionString, run.Id, status, at);
+        DateTimeOffset at)
+    {
+        return RunFinish.WriteAsync(fixture.ConnectionString, run.Id, status, at);
+    }
+
     protected override Task<bool> RefuseRunAsync(
         RunModel run,
         FetchOutcomeType outcome,
-        DateTimeOffset at) =>
-        RunFinish.RefuseAsync(fixture.ConnectionString, run.Id, outcome, at);
-    protected override Task<bool> FailHostAsync(ContentSourceModel source, int failures) =>
-        HostPause.FailAsync(fixture.ConnectionString, source.Url.IdnHost, failures);
+        DateTimeOffset at)
+    {
+        return RunFinish.RefuseAsync(fixture.ConnectionString, run.Id, outcome, at);
+    }
+
+    protected override Task<bool> FailHostAsync(ContentSourceModel source, int failures)
+    {
+        return HostPause.FailAsync(fixture.ConnectionString, source.Url.IdnHost, failures);
+    }
+
     protected override Task<bool> SetNextDueAsync(
         PipelineModel pipeline,
         WorkType kind,
-        DateTimeOffset due) =>
-        ScheduleDue.WriteAsync(fixture.ConnectionString, pipeline.Id, kind, due);
+        DateTimeOffset due)
+    {
+        return ScheduleDue.WriteAsync(fixture.ConnectionString, pipeline.Id, kind, due);
+    }
+
     protected override Task<bool> SeedDetailsBacklogAsync(
         PipelineModel pipeline,
         int pending,
-        int failed) =>
-        DetailsBacklog.WriteAsync(fixture.ConnectionString, pipeline, pending, failed);
+        int failed)
+    {
+        return DetailsBacklog.WriteAsync(fixture.ConnectionString, pipeline, pending, failed);
+    }
 }
 
 /// <summary>Runs the same reads over the test kit's fakes.</summary>
@@ -142,7 +202,10 @@ public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOve
     protected override IContentSourceOverviewBroker Overview => _overview;
     protected override IUtcClock Clock => SystemUtcClock.Instance;
 
-    protected override void OnRunStarted(RunModel run, Guid contentSourceId) => _posts.RegisterRun(run.Id, contentSourceId, run.PipelineId);
+    protected override void OnRunStarted(RunModel run, Guid contentSourceId)
+    {
+        _posts.RegisterRun(run.Id, contentSourceId, run.PipelineId);
+    }
 
     protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed)
     {
@@ -195,8 +258,10 @@ public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOve
     protected override Task<bool> SetNextDueAsync(
         PipelineModel pipeline,
         WorkType kind,
-        DateTimeOffset due) =>
-        Task.FromResult(_registry.SetNextDue(pipeline.Id, kind, due) is Result<PipelineModel>.Success);
+        DateTimeOffset due)
+    {
+        return Task.FromResult(_registry.SetNextDue(pipeline.Id, kind, due) is Result<PipelineModel>.Success);
+    }
 
     protected override Task<bool> SeedDetailsBacklogAsync(
         PipelineModel pipeline,

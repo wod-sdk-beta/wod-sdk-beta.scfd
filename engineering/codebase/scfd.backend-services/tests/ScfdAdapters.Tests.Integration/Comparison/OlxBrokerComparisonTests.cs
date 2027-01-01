@@ -262,7 +262,11 @@ public sealed class OlxBrokerComparisonTests(OlxReadings readings) : IClassFixtu
     public async Task AdOnTheBareHost_ShouldBeListed_OnlyByTheTypedBroker()
     {
         const string bare = "https://olx.uz/d/obyavlenie/kvartira-IDEe005.html";
-        static RecordedOrigin Origin() => OneAd().Page(OlxPages.Listing, Grid(OlxPages.Readable, bare));
+
+        static RecordedOrigin Origin()
+        {
+            return OneAd().Page(OlxPages.Listing, Grid(OlxPages.Readable, bare));
+        }
 
         var (engine, typed) = await ComparedSection.PlayAsync(BrokerPair.Olx, Origin, async section =>
         {
@@ -309,10 +313,17 @@ public sealed class OlxBrokerComparisonTests(OlxReadings readings) : IClassFixtu
     }
 
     /// <summary>Builds the section with one readable ad on its one page.</summary>
-    private static RecordedOrigin OneAd() => OlxPages.Origin().Page(OlxPages.Listing, Grid(OlxPages.Readable));
+    private static RecordedOrigin OneAd()
+    {
+        return OlxPages.Origin().Page(OlxPages.Listing, Grid(OlxPages.Readable));
+    }
 
-    private static string Grid(params string[] ads) =>
-        "<div data-testid='listing-grid'>" + string.Concat(ads.Select(ad => $"<a href='{ad}'>Квартира</a>")) + "</div>";
+    private static string Grid(params string[] ads)
+    {
+        return "<div data-testid='listing-grid'>"
+            + string.Concat(ads.Select(ad => $"<a href='{ad}'>Квартира</a>"))
+            + "</div>";
+    }
 
     /// <summary>Collects one ad, reads it again under an error and tells how the attempt, the lane and the host end.</summary>
     private static async Task<string> RefreshAsync(

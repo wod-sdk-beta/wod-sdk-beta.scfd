@@ -8,8 +8,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Delivery.Validators;
 internal sealed class DeliveryEventPageValidator : AbstractValidator<DeliveryEventPage>
 {
     /// <summary>Creates the validator.</summary>
-    public DeliveryEventPageValidator() =>
+    public DeliveryEventPageValidator()
+    {
         RuleFor(page => page.Limit)
             .InclusiveBetween(1, DeliveryConstants.MaxPullLimit)
             .WithText(RequestLimitErrorTexts.OutOfRange);
+    }
 }

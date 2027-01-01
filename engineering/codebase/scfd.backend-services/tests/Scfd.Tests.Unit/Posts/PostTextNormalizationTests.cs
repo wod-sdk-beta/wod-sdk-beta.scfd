@@ -32,8 +32,11 @@ public sealed class PostTextNormalizationTests
         normalized.Should().HaveLength(words * 2 - 1, "no wall-clock limit cuts a long text");
     }
 
-    private static PostEnvelope Envelope(string? title, string? text) => new()
+    private static PostEnvelope Envelope(string? title, string? text)
     {
-        Type = PostType.Event, Title = title, Text = text, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            Type = PostType.Event, Title = title, Text = text, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 }

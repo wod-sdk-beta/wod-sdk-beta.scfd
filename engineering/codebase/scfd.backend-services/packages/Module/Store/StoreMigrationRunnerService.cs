@@ -24,75 +24,117 @@ internal sealed class StoreMigrationRunnerService(IMigrationRunnerService inner,
         """;
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<string>>> ApplyPendingAsync(string appliedBy, CancellationToken ct = default) =>
-        GuardAsync(() => inner.ApplyPendingAsync(appliedBy, ct), ct);
+    public Task<Result<IReadOnlyList<string>>> ApplyPendingAsync(string appliedBy, CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.ApplyPendingAsync(appliedBy, ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<MigrationOperationReport>> ApplyAsync(string appliedBy, CancellationToken ct = default) =>
-        GuardAsync(() => inner.ApplyAsync(appliedBy, ct), ct);
+    public Task<Result<MigrationOperationReport>> ApplyAsync(string appliedBy, CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.ApplyAsync(appliedBy, ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<MigrationDryRunReport>> DryRunPendingAsync(CancellationToken ct = default) =>
-        GuardAsync(() => inner.DryRunPendingAsync(ct), ct);
+    public Task<Result<MigrationDryRunReport>> DryRunPendingAsync(CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.DryRunPendingAsync(ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<MigrationPlan>> PlanAsync(CancellationToken ct = default) => GuardAsync(() => inner.PlanAsync(ct), ct);
+    public Task<Result<MigrationPlan>> PlanAsync(CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.PlanAsync(ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<MigrationStatus>> GetStatusAsync(CancellationToken ct = default) => GuardAsync(() => inner.GetStatusAsync(ct), ct);
+    public Task<Result<MigrationStatus>> GetStatusAsync(CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.GetStatusAsync(ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<MigrationLevelReport>> CheckLevelAsync(CancellationToken ct = default) =>
-        GuardAsync(() => inner.CheckLevelAsync(ct), ct);
+    public Task<Result<MigrationLevelReport>> CheckLevelAsync(CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.CheckLevelAsync(ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<string>>> RollbackAsync(int? targetOrdinal = null, CancellationToken ct = default) =>
-        GuardAsync(() => inner.RollbackAsync(targetOrdinal, ct), ct);
+    public Task<Result<IReadOnlyList<string>>> RollbackAsync(int? targetOrdinal = null, CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.RollbackAsync(targetOrdinal, ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<MigrationOperationReport>> RollbackToAsync(int targetOrdinal, CancellationToken ct = default) =>
-        GuardAsync(() => inner.RollbackToAsync(targetOrdinal, ct), ct);
+    public Task<Result<MigrationOperationReport>> RollbackToAsync(int targetOrdinal, CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.RollbackToAsync(targetOrdinal, ct), ct);
+    }
 
     /// <inheritdoc />
     public Task<Result<MigrationOperationReport>> ForgetAboveAsync(
         int aboveOrdinal,
         bool force = false,
-        CancellationToken ct = default) =>
-        GuardAsync(() => inner.ForgetAboveAsync(aboveOrdinal, force, ct), ct);
+        CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.ForgetAboveAsync(aboveOrdinal, force, ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<MigrationOperationReport>> RepairChecksumsAsync(CancellationToken ct = default) =>
-        GuardAsync(() => inner.RepairChecksumsAsync(ct), ct);
+    public Task<Result<MigrationOperationReport>> RepairChecksumsAsync(CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.RepairChecksumsAsync(ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<MigrationOperationReport>> BaselineToAsync(int? throughOrdinal = null, CancellationToken ct = default) =>
-        GuardAsync(() => inner.BaselineToAsync(throughOrdinal, ct), ct);
+    public Task<Result<MigrationOperationReport>> BaselineToAsync(int? throughOrdinal = null, CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.BaselineToAsync(throughOrdinal, ct), ct);
+    }
 
     /// <inheritdoc />
     public Task<Result<MigrationOperationReport>> ClaimSchemaAsync(
         string owner,
         string instance,
-        CancellationToken ct = default) =>
-        GuardAsync(() => inner.ClaimSchemaAsync(owner, instance, ct), ct);
+        CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.ClaimSchemaAsync(owner, instance, ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<MigrationOperationReport>> SeedAsync(string appliedBy, CancellationToken ct = default) =>
-        GuardAsync(() => inner.SeedAsync(appliedBy, ct), ct);
+    public Task<Result<MigrationOperationReport>> SeedAsync(string appliedBy, CancellationToken ct = default)
+    {
+        return GuardAsync(() => inner.SeedAsync(appliedBy, ct), ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<MigrationLockHolder>>> GetLockHoldersAsync(CancellationToken ct = default) => inner.GetLockHoldersAsync(ct);
+    public Task<Result<IReadOnlyList<MigrationLockHolder>>> GetLockHoldersAsync(CancellationToken ct = default)
+    {
+        return inner.GetLockHoldersAsync(ct);
+    }
 
     /// <inheritdoc />
-    public Task<Result<MigrationOperationReport>> UnlockAsync(CancellationToken ct = default) => inner.UnlockAsync(ct);
+    public Task<Result<MigrationOperationReport>> UnlockAsync(CancellationToken ct = default)
+    {
+        return inner.UnlockAsync(ct);
+    }
 
     /// <inheritdoc />
-    public Task<int?> ReadSetLevelAsync(string setName, CancellationToken ct = default) => inner.ReadSetLevelAsync(setName, ct);
+    public Task<int?> ReadSetLevelAsync(string setName, CancellationToken ct = default)
+    {
+        return inner.ReadSetLevelAsync(setName, ct);
+    }
 
     /// <inheritdoc />
-    public string? ReadDatabaseName() => inner.ReadDatabaseName();
+    public string? ReadDatabaseName()
+    {
+        return inner.ReadDatabaseName();
+    }
 
-    private async Task<Result<T>> GuardAsync<T>(Func<Task<Result<T>>> run, CancellationToken ct) where T : notnull =>
-        await HoldsEarlierStoreAsync(ct) ? Result<T>.Fail(AppErrorFactory.Conflict(Refusal)) : await run();
+    private async Task<Result<T>> GuardAsync<T>(Func<Task<Result<T>>> run, CancellationToken ct) where T : notnull
+    {
+        return await HoldsEarlierStoreAsync(ct) ? Result<T>.Fail(AppErrorFactory.Conflict(Refusal)) : await run();
+    }
 
     private async Task<bool> HoldsEarlierStoreAsync(CancellationToken ct)
     {

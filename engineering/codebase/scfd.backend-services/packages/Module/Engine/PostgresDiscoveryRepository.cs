@@ -169,13 +169,18 @@ internal static class PostgresDiscoveryRepository
     private static IEnumerable<StepTarget> ToAdmittedTargets(
         FrozenRun frozen,
         IReadOnlyList<StepTarget> next,
-        StepRoleType role) =>
-        next.Where(target => frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType == role
-            && RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)
-            && ToAddress(target.Target).Length <= RunPlanner.MaxAddressLength);
+        StepRoleType role)
+    {
+        return next.Where(
+            target => frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType == role
+                && RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)
+                && ToAddress(target.Target).Length <= RunPlanner.MaxAddressLength);
+    }
 
-    private static string ToExternalKey(StepTarget target) =>
-        StoredText.Clean(target.Discovery?.ExternalKey) is { Length: > 0 and <= 500 } id ? id : "url:" + ToAddressKey(ToAddress(target.Target));
+    private static string ToExternalKey(StepTarget target)
+    {
+        return StoredText.Clean(target.Discovery?.ExternalKey) is { Length: > 0 and <= 500 } id ? id : "url:" + ToAddressKey(ToAddress(target.Target));
+    }
 
     /// <summary>Marks a catalog page as read; the next run starts at the entry page when none is left.</summary>
     internal static Task<int> CompletePageAsync(
@@ -183,10 +188,12 @@ internal static class PostgresDiscoveryRepository
         NpgsqlTransaction transaction,
         StepItem item,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             UPDATE scfd.catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
             """, ct, ("pipeline", item.PipelineId), ("key", ToAddressKey(item.Target)), ("now", now));
+    }
 
     /// <summary>Saves listings of different keys; tells each one's id and whether it is new or pending again.</summary>
     private static Task<List<(Guid Id, bool IsNew)>> UpsertRangeAsync(
@@ -195,8 +202,9 @@ internal static class PostgresDiscoveryRepository
         StepItem item,
         (StepTarget Target, string Key)[] listings,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ReadAllAsync(transaction, $$"""
+        CancellationToken ct)
+    {
+        return connection.ReadAllAsync(transaction, $$"""
             WITH pending AS (
                 SELECT external_key FROM scfd.discoveries
                 WHERE content_source_id=@source AND external_key=ANY(@externals) AND detail_state='pending'
@@ -232,6 +240,7 @@ internal static class PostgresDiscoveryRepository
             ("published", listings.Select(listing => listing.Target.Discovery?.PublishedAtUtc?.ToUniversalTime()).ToArray()),
             ("modified", listings.Select(listing => listing.Target.Discovery?.LastModifiedUtc?.ToUniversalTime()).ToArray()),
             ("natives", listings.Select(listing => StoredText.CleanJson(listing.Target.Discovery?.NativeFields)).ToArray()));
+    }
 
     // Queues a Post FollowUp Capture run's details: the pending and failed discoveries whose next detail time has come.
     internal static async Task SeedDetailsAsync(
@@ -342,25 +351,33 @@ internal static class PostgresDiscoveryRepository
         NpgsqlTransaction transaction,
         StepItem item,
         Guid id,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.discoveries d JOIN scfd.host_lane l ON l.recovered_at>d.refused_at
             WHERE d.id=@id AND l.host_key=@host AND l.lane=@lane
             """, ct, ("id", id), ("host", item.HostKey), ("lane", item.Lane)) is not null;
+    }
 
     /// <summary>Reads an identifier the planner put into an item's payload, or null when it holds none.</summary>
-    internal static Guid? ReadPayloadId(StepItem item, string name) =>
-        item.Payload is { ValueKind: JsonValueKind.Object } payload && payload.TryGetProperty(name, out var value) && value.TryGetGuid(out var id)
+    internal static Guid? ReadPayloadId(StepItem item, string name)
+    {
+        return item.Payload is { ValueKind: JsonValueKind.Object } payload && payload.TryGetProperty(name, out var value) && value.TryGetGuid(out var id)
             ? id : null;
+    }
 
     /// <summary>Returns the SQL counting a section's items waiting for a details capture: pending and failed.</summary>
     /// <param name="pipeline">The SQL expression naming the section's pipeline.</param>
-    internal static string BuildPostFollowUpCaptureBacklogSql(string pipeline) => $"""
-        (SELECT count(*) FILTER (WHERE d.detail_state='pending') AS pending,
-                count(*) FILTER (WHERE d.detail_state='failed') AS failed
-         FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
-         WHERE s.pipeline_id={pipeline} AND d.detail_state IN ('pending','failed'))
-        """;
+    internal static string BuildPostFollowUpCaptureBacklogSql(string pipeline)
+    {
+        return
+            $"""
+            (SELECT count(*) FILTER (WHERE d.detail_state='pending') AS pending,
+                    count(*) FILTER (WHERE d.detail_state='failed') AS failed
+             FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
+             WHERE s.pipeline_id={pipeline} AND d.detail_state IN ('pending','failed'))
+            """;
+    }
 
     /// <summary>Counts a section's unread catalog pages and its items pending and failed for a details capture.</summary>
     internal static async Task<(long CatalogPages, long Pending, long Failed)> ReadStageBacklogAsync(
@@ -434,19 +451,25 @@ internal static class PostgresDiscoveryRepository
         NpgsqlTransaction transaction,
         Guid id,
         Guid runId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.discoveries WHERE id=@listing AND reserved_run_id IS DISTINCT FROM @run",
             ct, ("listing", id), ("run", runId)) is not null;
+    }
 
     /// <summary>Represents the listings a catalog page stored.</summary>
     /// <param name="Ids">The id of each listing, one per target.</param>
     /// <param name="HasNew">Whether one of them is new or went back to pending.</param>
     internal readonly record struct StoredListings(IReadOnlyList<Guid> Ids, bool HasNew);
 
-    internal static string ToAddress(string url) =>
-        new Uri(url).GetComponents(UriComponents.AbsoluteUri & ~UriComponents.Fragment, UriFormat.UriEscaped);
+    internal static string ToAddress(string url)
+    {
+        return new Uri(url).GetComponents(UriComponents.AbsoluteUri & ~UriComponents.Fragment, UriFormat.UriEscaped);
+    }
 
-    internal static string ToAddressKey(string value) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    internal static string ToAddressKey(string value)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    }
 }

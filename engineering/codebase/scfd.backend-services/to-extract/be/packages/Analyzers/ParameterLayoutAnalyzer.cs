@@ -33,24 +33,29 @@ public sealed class ParameterLayoutAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>The name of the member that declares a list; null for a list the rule does not cover.</summary>
-    internal static SyntaxToken? FindName(ParameterListSyntax list) => list.Parent switch
+    internal static SyntaxToken? FindName(ParameterListSyntax list)
     {
-        MethodDeclarationSyntax method => method.Identifier,
-        ConstructorDeclarationSyntax constructor => constructor.Identifier,
-        LocalFunctionStatementSyntax function => function.Identifier,
-        DelegateDeclarationSyntax declaration => declaration.Identifier,
-        ClassDeclarationSyntax type => type.Identifier,
-        StructDeclarationSyntax type => type.Identifier,
-        RecordDeclarationSyntax type => type.Identifier,
-        _ => null,
-    };
+        return list.Parent switch
+        {
+            MethodDeclarationSyntax method => method.Identifier,
+            ConstructorDeclarationSyntax constructor => constructor.Identifier,
+            LocalFunctionStatementSyntax function => function.Identifier,
+            DelegateDeclarationSyntax declaration => declaration.Identifier,
+            ClassDeclarationSyntax type => type.Identifier,
+            StructDeclarationSyntax type => type.Identifier,
+            RecordDeclarationSyntax type => type.Identifier,
+            _ => null,
+        };
+    }
 
     /// <summary>Whether at most 2 parameters stand on one line with both parentheses, or each takes its own line.</summary>
-    internal static bool IsLaidOut(ParameterListSyntax list, SourceText text) =>
-        list.Parameters.Count == 0
-        || (list.Parameters.Count <= MaxOneLineParameters
-            && LineOf(text, list.OpenParenToken.SpanStart) == LineOf(text, list.CloseParenToken.SpanStart))
-        || IsOnePerLine(list.OpenParenToken, list.Parameters, text);
+    internal static bool IsLaidOut(ParameterListSyntax list, SourceText text)
+    {
+        return list.Parameters.Count == 0
+            || (list.Parameters.Count <= MaxOneLineParameters
+                && LineOf(text, list.OpenParenToken.SpanStart) == LineOf(text, list.CloseParenToken.SpanStart))
+            || IsOnePerLine(list.OpenParenToken, list.Parameters, text);
+    }
 
     /// <summary>Whether every item starts on a line of its own, the first on a line after the opening token.</summary>
     internal static bool IsOnePerLine(
@@ -71,7 +76,10 @@ public sealed class ParameterLayoutAnalyzer : DiagnosticAnalyzer
         return true;
     }
 
-    private static int LineOf(SourceText text, int position) => text.Lines.GetLineFromPosition(position).LineNumber;
+    private static int LineOf(SourceText text, int position)
+    {
+        return text.Lines.GetLineFromPosition(position).LineNumber;
+    }
 
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {

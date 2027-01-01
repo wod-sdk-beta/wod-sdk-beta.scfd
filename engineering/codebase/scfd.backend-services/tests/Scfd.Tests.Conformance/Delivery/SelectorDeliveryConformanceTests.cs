@@ -55,7 +55,11 @@ public sealed class ModuleSelectorDeliveryConformanceTests : SelectorDeliveryCon
     protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => _scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
-    public void Dispose() => _scope.Dispose();
+
+    public void Dispose()
+    {
+        _scope.Dispose();
+    }
 }
 
 /// <summary>Runs the same rules through the HTTP client and operator-authorized service routes.</summary>

@@ -9,7 +9,10 @@ internal sealed class StoreSnapshot
 {
     private readonly IReadOnlyDictionary<string, IReadOnlyList<StoreRow>> _tables;
 
-    private StoreSnapshot(IReadOnlyDictionary<string, IReadOnlyList<StoreRow>> tables) => _tables = tables;
+    private StoreSnapshot(IReadOnlyDictionary<string, IReadOnlyList<StoreRow>> tables)
+    {
+        _tables = tables;
+    }
 
     /// <summary>Reads every row of every table in the <c>scfd</c> schema of the database a host runs over.</summary>
     /// <param name="host">The host.</param>
@@ -40,10 +43,15 @@ internal sealed class StoreSnapshot
 
     /// <summary>Gets the rows of one table.</summary>
     /// <param name="table">The table's name.</param>
-    internal IReadOnlyList<StoreRow> Rows(string table) => _tables[table];
+    internal IReadOnlyList<StoreRow> Rows(string table)
+    {
+        return _tables[table];
+    }
 
     /// <summary>Lists the tables whose rows differ from an earlier snapshot, by row version or by any column.</summary>
     /// <param name="earlier">The snapshot to compare with.</param>
-    internal IReadOnlyList<string> ChangedSince(StoreSnapshot earlier) =>
-        [.. _tables.Keys.Where(table => !_tables[table].Select(row => row.Signature).SequenceEqual(earlier._tables[table].Select(row => row.Signature)))];
+    internal IReadOnlyList<string> ChangedSince(StoreSnapshot earlier)
+    {
+        return [.. _tables.Keys.Where(table => !_tables[table].Select(row => row.Signature).SequenceEqual(earlier._tables[table].Select(row => row.Signature)))];
+    }
 }

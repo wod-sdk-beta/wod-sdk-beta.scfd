@@ -198,14 +198,22 @@ public sealed class EngineIsolationTests
         EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Failed);
     }
 
-    private static ScheduleDeclaration Every5Minutes() =>
-        new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(5) };
+    private static ScheduleDeclaration Every5Minutes()
+    {
+        return new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(5) };
+    }
 
-    private static Task<long> Runs(EngineHost host, Guid pipelineId) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline", ("pipeline", pipelineId));
+    private static Task<long> Runs(EngineHost host, Guid pipelineId)
+    {
+        return host.ScalarAsync<long>(
+            "SELECT count(*) FROM scfd.runs WHERE pipeline_id=@pipeline",
+            ("pipeline", pipelineId));
+    }
 
-    private static Task<DateTimeOffset> NextDue(EngineHost host, Guid pipelineId) =>
-        host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@pipeline", ("pipeline", pipelineId));
+    private static Task<DateTimeOffset> NextDue(EngineHost host, Guid pipelineId)
+    {
+        return host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@pipeline", ("pipeline", pipelineId));
+    }
 
     private static void Fixtures(
         EngineHost host,
@@ -274,9 +282,14 @@ public sealed class EngineIsolationTests
         public async Task<Result<PostEnvelope>> ExtractAsync(
             Capture capture,
             ExtractionRequest request,
-            CancellationToken cancellationToken = default) =>
-            (await inner.ExtractAsync(capture, request, cancellationToken)) is Result<PostEnvelope>.Success success
+            CancellationToken cancellationToken = default)
+        {
+            return (await inner.ExtractAsync(
+                capture,
+                request,
+                cancellationToken)) is Result<PostEnvelope>.Success success
                 ? Result<PostEnvelope>.Ok(success.Value with { Extraction = null! })
                 : throw new InvalidOperationException("The fixture's page must extract.");
+        }
     }
 }

@@ -24,7 +24,10 @@ public class StrictEnumConverter(JsonNamingPolicy? namingPolicy) : JsonConverter
     }
 
     /// <inheritdoc />
-    public override bool CanConvert(Type typeToConvert) => typeToConvert.IsEnum;
+    public override bool CanConvert(Type typeToConvert)
+    {
+        return typeToConvert.IsEnum;
+    }
 
     /// <inheritdoc />
     public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
@@ -67,14 +70,18 @@ public class StrictEnumConverter(JsonNamingPolicy? namingPolicy) : JsonConverter
         public override void Write(
             Utf8JsonWriter writer,
             TEnum value,
-            JsonSerializerOptions options) =>
+            JsonSerializerOptions options)
+        {
             names.Write(writer, value, options);
+        }
 
         public override void WriteAsPropertyName(
             Utf8JsonWriter writer,
             TEnum value,
-            JsonSerializerOptions options) =>
+            JsonSerializerOptions options)
+        {
             names.WriteAsPropertyName(writer, value, options);
+        }
 
         private static void RejectSeveral(ref Utf8JsonReader reader)
         {

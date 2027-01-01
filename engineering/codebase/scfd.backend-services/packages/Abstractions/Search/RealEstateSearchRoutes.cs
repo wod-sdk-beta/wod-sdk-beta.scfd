@@ -54,24 +54,27 @@ public static class RealEstateSearchRoutes
     public const string BedSpace = "api/bed-spaces/search";
 
     /// <summary>Gets the route for an evidenced listing type.</summary>
-    public static string ForType(RealEstateListingType type) => type switch
+    public static string ForType(RealEstateListingType type)
     {
-        RealEstateListingType.Apartment => Apartment,
-        RealEstateListingType.House => House,
-        RealEstateListingType.Room => Room,
-        RealEstateListingType.Townhouse => Townhouse,
-        RealEstateListingType.Cottage => Cottage,
-        RealEstateListingType.Villa => Villa,
-        RealEstateListingType.Land => Land,
-        RealEstateListingType.Commercial => Commercial,
-        RealEstateListingType.Office => Office,
-        RealEstateListingType.Retail => Retail,
-        RealEstateListingType.Warehouse => Warehouse,
-        RealEstateListingType.Industrial => Industrial,
-        RealEstateListingType.FoodService => FoodService,
-        RealEstateListingType.Parking => Parking,
-        RealEstateListingType.Basement => Basement,
-        RealEstateListingType.BedSpace => BedSpace,
-        _ => throw new ArgumentOutOfRangeException(nameof(type)),
-    };
+        return type switch
+        {
+            RealEstateListingType.Apartment => Apartment,
+            RealEstateListingType.House => House,
+            RealEstateListingType.Room => Room,
+            RealEstateListingType.Townhouse => Townhouse,
+            RealEstateListingType.Cottage => Cottage,
+            RealEstateListingType.Villa => Villa,
+            RealEstateListingType.Land => Land,
+            RealEstateListingType.Commercial => Commercial,
+            RealEstateListingType.Office => Office,
+            RealEstateListingType.Retail => Retail,
+            RealEstateListingType.Warehouse => Warehouse,
+            RealEstateListingType.Industrial => Industrial,
+            RealEstateListingType.FoodService => FoodService,
+            RealEstateListingType.Parking => Parking,
+            RealEstateListingType.Basement => Basement,
+            RealEstateListingType.BedSpace => BedSpace,
+            _ => throw new ArgumentOutOfRangeException(nameof(type)),
+        };
+    }
 }

@@ -16,10 +16,13 @@ internal sealed class SourceFetchClientFactory(
     RouteRobotsCache robotsByRoute) : IFetchClientFactory
 {
     /// <inheritdoc />
-    public HttpClient CreateClient(CookieContainer? cookies = null) => new(
-        new SourceFetchHandler(transports, hosts, options.Value, challenges, clock, timeProvider, cookies, robotsByRoute), disposeHandler: true)
+    public HttpClient CreateClient(CookieContainer? cookies = null)
     {
-        // The handler applies the deadline.
-        Timeout = System.Threading.Timeout.InfiniteTimeSpan
-    };
+        return new(
+            new SourceFetchHandler(transports, hosts, options.Value, challenges, clock, timeProvider, cookies, robotsByRoute), disposeHandler: true)
+        {
+            // The handler applies the deadline.
+            Timeout = System.Threading.Timeout.InfiniteTimeSpan
+        };
+    }
 }

@@ -13,28 +13,40 @@ namespace Scfd.Tests.Unit.ContentPackages;
 public sealed class MemoryRepositoryConformanceTests
 {
     [Fact]
-    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetry_OverPublishersInMemory() =>
-        WithPublishersAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetry_OverPublishersInMemory()
+    {
+        return WithPublishersAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    }
 
     [Fact]
-    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion_OverPublishersInMemory() =>
-        WithPublishersAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion_OverPublishersInMemory()
+    {
+        return WithPublishersAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetry_OverSourcesInMemory() =>
-        WithSourcesAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetry_OverSourcesInMemory()
+    {
+        return WithSourcesAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    }
 
     [Fact]
-    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion_OverSourcesInMemory() =>
-        WithSourcesAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion_OverSourcesInMemory()
+    {
+        return WithSourcesAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    }
 
     [Fact]
-    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetry_OverCategoriesInMemory() =>
-        WithCategoriesAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetry_OverCategoriesInMemory()
+    {
+        return WithCategoriesAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    }
 
     [Fact]
-    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion_OverCategoriesInMemory() =>
-        WithCategoriesAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion_OverCategoriesInMemory()
+    {
+        return WithCategoriesAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    }
 
     private static Task WithPublishersAsync(Func<IContentPublisherRepository, ContentPublisherEntity, ContentPublisherEntity, Task> check)
     {
@@ -43,8 +55,13 @@ public sealed class MemoryRepositoryConformanceTests
         return check(new MemoryContentPublisherRepository(), Publisher("market"), invalid);
     }
 
-    private static Task WithSourcesAsync(Func<IContentSourceRepository, ContentSourceEntity, ContentSourceEntity, Task> check) =>
-        check(new MemoryContentSourceRepository(), Source("market_website"), Source("fair_website") with { Name = "" });
+    private static Task WithSourcesAsync(Func<IContentSourceRepository, ContentSourceEntity, ContentSourceEntity, Task> check)
+    {
+        return check(
+            new MemoryContentSourceRepository(),
+            Source("market_website"),
+            Source("fair_website") with { Name = "" });
+    }
 
     private static Task WithCategoriesAsync(
         Func<IContentSourceCategoryRepository, ContentSourceCategoryEntity, ContentSourceCategoryEntity, Task> check)
@@ -59,11 +76,14 @@ public sealed class MemoryRepositoryConformanceTests
         return check(new MemoryContentSourceCategoryRepository(), valid, invalid);
     }
 
-    private static ContentPublisherEntity Publisher(string key) => new()
+    private static ContentPublisherEntity Publisher(string key)
     {
-        Id = Guid.CreateVersion7(), Key = new OrganizationKey(key), Name = key, Description = "A market.",
-        LogoFileId = Guid.CreateVersion7(),
-    };
+        return new()
+        {
+            Id = Guid.CreateVersion7(), Key = new OrganizationKey(key), Name = key, Description = "A market.",
+            LogoFileId = Guid.CreateVersion7(),
+        };
+    }
 
     private static ContentSourceEntity Source(string key)
     {

@@ -44,9 +44,13 @@ public abstract class DeliveryVerdictConformance
         Guid contentSourceId,
         Guid pipelineId,
         WorkType type);
+
     /// <summary>Gets delivery as the tenant itself calls it; a form without callers answers its one broker.</summary>
     /// <param name="tenantId">The tenant that reads its subscriptions.</param>
-    protected virtual Task<IDeliveryBroker> SubscriberAsync(Guid tenantId) => Task.FromResult(Delivery);
+    protected virtual Task<IDeliveryBroker> SubscriberAsync(Guid tenantId)
+    {
+        return Task.FromResult(Delivery);
+    }
 
     /// <summary>A selector's pipeline ref takes what that pipeline found, wherever the addresses lie.</summary>
     [Fact]
@@ -68,7 +72,12 @@ public abstract class DeliveryVerdictConformance
     public async Task PipelineRefs_ShouldGiveThePost_TheContextOfItsFinder()
     {
         var context = await ContextAsync();
-        static SelectorContentSourceRef Labeled(Guid pipeline, string label) => new() { PipelineId = pipeline, Context = new Dictionary<string, string> { ["found"] = label } };
+
+        static SelectorContentSourceRef Labeled(Guid pipeline, string label)
+        {
+            return new() { PipelineId = pipeline, Context = new Dictionary<string, string> { ["found"] = label } };
+        }
+
         var subscription = await SelectAsync(context, new SubscriptionSelector
         {
             ContentSources = new SelectorContentSources { Include = [Labeled(context.First, "first"), Labeled(context.Second, "second")] },
@@ -230,8 +239,11 @@ public abstract class DeliveryVerdictConformance
         await RemoveAsync(context, "newer", PostStatus.Live);
         await ImportAsync(context, Capture("mark"), Fashion, Sports);
 
-        async Task<IEnumerable<(DeliveryEventType, int?)>> OfThePostAsync(Guid subscription) =>
-            (await PollAsync(subscription, page => page.Data.Any(item => item.PostId != saved.Post.Id))).Where(item => item.PostId == saved.Post.Id).Select(item => (item.Type, item.Revision));
+        async Task<IEnumerable<(DeliveryEventType, int?)>> OfThePostAsync(Guid subscription)
+        {
+            return (await PollAsync(subscription, page => page.Data.Any(item => item.PostId != saved.Post.Id))).Where(item => item.PostId == saved.Post.Id).Select(item => (item.Type, item.Revision));
+        }
+
         foreach (var subscription in losing)
             (await OfThePostAsync(subscription)).Should().Equal((DeliveryEventType.PostNew, 2), (DeliveryEventType.LinkState, 3), (DeliveryEventType.PostUnmatched, 3));
         (await OfThePostAsync(every)).Should().Equal((DeliveryEventType.PostNew, 2), (DeliveryEventType.LinkState, 3));
@@ -360,11 +372,15 @@ public abstract class DeliveryVerdictConformance
     {
         var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "verdicts-" + _unique, Name = "Verdict conformance" })).ValueOrThrow().Id;
         var source = await SourceAsync();
-        async Task<Guid> DeclareAsync(string name, bool isRestricted) => (await Registry.DeclarePipelineAsync(new PipelineDeclaration
+
+        async Task<Guid> DeclareAsync(string name, bool isRestricted)
         {
-            ContentSourceId = source, Name = name, Scope = new PipelineScope { Url = Address(name), IsRestrictedToPath = isRestricted },
-            Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
-        })).ValueOrThrow().Id;
+            return (await Registry.DeclarePipelineAsync(new PipelineDeclaration
+            {
+                ContentSourceId = source, Name = name, Scope = new PipelineScope { Url = Address(name), IsRestrictedToPath = isRestricted },
+                Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
+            })).ValueOrThrow().Id;
+        }
 
         return new Context(tenant, source, await DeclareAsync("first", isRestricted: false), await DeclareAsync("second", isRestricted: true));
     }
@@ -382,44 +398,63 @@ public abstract class DeliveryVerdictConformance
     private async Task<Guid> FollowAsync(
         Context context,
         Guid pipeline,
-        string? filter = null) => (await Delivery.SubscribeAsync(new SubscriptionDeclaration
+        string? filter = null)
     {
-        TenantId = context.Tenant, PipelineId = pipeline, FilterKey = filter,
-    })).ValueOrThrow().Id;
+        return (await Delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = context.Tenant, PipelineId = pipeline, FilterKey = filter,
+        })).ValueOrThrow().Id;
+    }
 
     private async Task<Guid> SelectAsync(
         Context context,
         SubscriptionSelector selector,
-        string name = "selected") => (await Delivery.SubscribeAsync(new SubscriptionDeclaration
+        string name = "selected")
     {
-        TenantId = context.Tenant, Name = name, Selector = selector.ContentSources.Include.Count > 0 ? selector
-            : selector with { ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = context.ContentSource }] } },
-    })).ValueOrThrow().Id;
+        return (await Delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = context.Tenant, Name = name, Selector = selector.ContentSources.Include.Count > 0 ? selector
+                : selector with { ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = context.ContentSource }] } },
+        })).ValueOrThrow().Id;
+    }
 
-    private static SubscriptionSelector FoundBy(Guid pipeline) =>
-        new() { ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { PipelineId = pipeline }] } };
+    private static SubscriptionSelector FoundBy(Guid pipeline)
+    {
+        return new() { ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { PipelineId = pipeline }] } };
+    }
 
-    private static SubscriptionSelector Tagged(string domain) => new() { Domains = [new SelectorDomain { Key = domain }] };
+    private static SubscriptionSelector Tagged(string domain)
+    {
+        return new() { Domains = [new SelectorDomain { Key = domain }] };
+    }
 
     /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
     private async Task<CaptureSaveResult> FindAsync(
         Context context,
         Guid pipeline,
-        Capture capture) => (await Posts.SaveCaptureAsync(context.ContentSource,
-        await AddRunAsync(context.ContentSource, pipeline, WorkType.Capture), capture, Envelope(capture.ContentProjection, Fashion))).ValueOrThrow();
+        Capture capture)
+    {
+        return (await Posts.SaveCaptureAsync(context.ContentSource,
+            await AddRunAsync(context.ContentSource, pipeline, WorkType.Capture), capture, Envelope(capture.ContentProjection, Fashion))).ValueOrThrow();
+    }
 
     /// <summary>Saves a capture as an import does: without a run.</summary>
     private async Task<CaptureSaveResult> ImportAsync(
         Context context,
         Capture capture,
-        params string[] tags) =>
-        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope(capture.ContentProjection, tags))).ValueOrThrow();
+        params string[] tags)
+    {
+        return (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope(capture.ContentProjection, tags))).ValueOrThrow();
+    }
 
     private async Task RemoveAsync(
         Context context,
         string key,
-        PostStatus expected) => (await Posts.ObserveLinkAsync(context.ContentSource,
-        new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow().Status.Should().Be(expected);
+        PostStatus expected)
+    {
+        (await Posts.ObserveLinkAsync(context.ContentSource,
+            new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow().Status.Should().Be(expected);
+    }
 
     // A long transaction anywhere on the server holds new events back, so a busy machine needs longer than the events do.
     private async Task<IReadOnlyList<DeliveryEvent>> PollAsync(Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready)
@@ -463,29 +498,42 @@ public abstract class DeliveryVerdictConformance
 
     private readonly string _unique = Guid.NewGuid().ToString("N");
 
-    private string Address(string path) => $"https://fixture.example/{_unique}/{path}";
-
-    private Capture Capture(string key) => new()
+    private string Address(string path)
     {
-        ExternalKey = key, Url = Address(key), RequestUrl = Address(key), FinalUrl = Address(key), CapturedAtUtc = Clock.UtcNow.AddMinutes(-30),
-        Body = Encoding.UTF8.GetBytes(key), ContentProjection = $"{key} {_unique}", ContentType = "text/html", HttpStatus = 200,
-    };
+        return $"https://fixture.example/{_unique}/{path}";
+    }
 
-    private static Capture Later(Capture capture, int minutes) =>
-        capture with { ContentProjection = $"{capture.ContentProjection} later", CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(minutes) };
-
-    private static PostEnvelope Envelope(string text, params string[] tags) => new()
+    private Capture Capture(string key)
     {
-        Type = PostType.Event, Title = text, Text = text, Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
-        Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            ExternalKey = key, Url = Address(key), RequestUrl = Address(key), FinalUrl = Address(key), CapturedAtUtc = Clock.UtcNow.AddMinutes(-30),
+            Body = Encoding.UTF8.GetBytes(key), ContentProjection = $"{key} {_unique}", ContentType = "text/html", HttpStatus = 200,
+        };
+    }
+
+    private static Capture Later(Capture capture, int minutes)
+    {
+        return capture with { ContentProjection = $"{capture.ContentProjection} later", CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(minutes) };
+    }
+
+    private static PostEnvelope Envelope(string text, params string[] tags)
+    {
+        return new()
+        {
+            Type = PostType.Event, Title = text, Text = text, Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
+            Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 
     /// <summary>Returns the item id of an event, given its type and suffix as one text.</summary>
     private static string Item(
         Guid postId,
         int revision,
-        string typeAndSuffix) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{typeAndSuffix}"))).ToLowerInvariant();
+        string typeAndSuffix)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{typeAndSuffix}"))).ToLowerInvariant();
+    }
 
     private sealed record Context(
         Guid Tenant,

@@ -35,7 +35,10 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
 
     /// <summary>Wraps the store a host's scope holds and makes each declared source eligible.</summary>
     /// <param name="services">The scope of the module under test.</param>
-    public static ModuleSourceDeclarer From(IServiceProvider services) => new(services, services);
+    public static ModuleSourceDeclarer From(IServiceProvider services)
+    {
+        return new(services, services);
+    }
 
     /// <inheritdoc />
     public async Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
@@ -106,6 +109,8 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
     }
 
     /// <summary>Returns what stopped a sync stage, whose own failure names the stage alone.</summary>
-    private static AppError Cause(AppError error) =>
-        error is ContentPackageSyncError stopped ? stopped.Cause ?? stopped.Failures[0].Error : error;
+    private static AppError Cause(AppError error)
+    {
+        return error is ContentPackageSyncError stopped ? stopped.Cause ?? stopped.Failures[0].Error : error;
+    }
 }

@@ -42,6 +42,8 @@ public sealed class EnumWireMapTests
     [Theory]
     [InlineData("Email")]
     [InlineData("sms")]
-    public void Parse_ShouldThrow_WhenTheTextIsNotTheWireString(string text) =>
+    public void Parse_ShouldThrow_WhenTheTextIsNotTheWireString(string text)
+    {
         FluentActions.Invoking(() => EnumWireMap<SampleChannelType>.Parse(text)).Should().Throw<KeyNotFoundException>();
+    }
 }

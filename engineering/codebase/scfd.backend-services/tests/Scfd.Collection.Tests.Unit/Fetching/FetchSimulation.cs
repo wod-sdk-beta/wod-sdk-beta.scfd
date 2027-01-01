@@ -73,9 +73,15 @@ internal sealed class FetchSimulation
         await ended.Task;
     }
 
-    internal void Park() => Interlocked.Increment(ref _parked);
+    internal void Park()
+    {
+        Interlocked.Increment(ref _parked);
+    }
 
-    internal void Unpark() => Interlocked.Decrement(ref _parked);
+    internal void Unpark()
+    {
+        Interlocked.Decrement(ref _parked);
+    }
 
     /// <summary>Keeps virtual time; a delay parks its actor, a deadline's timer only fires.</summary>
     internal sealed class SimClock(FetchSimulation simulation) : TimeProvider
@@ -93,7 +99,10 @@ internal sealed class FetchSimulation
                 return _now;
         }
 
-        public override long GetTimestamp() => GetUtcNow().UtcTicks;
+        public override long GetTimestamp()
+        {
+            return GetUtcNow().UtcTicks;
+        }
 
         public override ITimer CreateTimer(
             TimerCallback callback,
@@ -316,11 +325,18 @@ internal sealed class FetchSimulation
                 return Task.CompletedTask;
             }
 
-            public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) => Task.FromResult<ResponseValidators?>(null);
+            public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<ResponseValidators?>(null);
+            }
+
             public Task SaveValidatorsAsync(
                 string url,
                 ResponseValidators validators,
-                CancellationToken cancellationToken) => Task.CompletedTask;
+                CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
 
             public ValueTask DisposeAsync()
             {
@@ -359,8 +375,10 @@ internal sealed class FetchSimulation
         public ValueTask<IFetchTransportLease> AcquireAsync(
             Uri destination,
             CookieContainer? runCookies = null,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false), destination));
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false), destination));
+        }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -391,7 +409,11 @@ internal sealed class FetchSimulation
             public CookieContainer? Cookies => null;
             public bool IsPrivate => false;
             public string RouteKey => "simulation";
-            public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
+
+            public bool IsAllowed(Uri destination)
+            {
+                return destination.IdnHost == origin.IdnHost;
+            }
 
             public ValueTask DisposeAsync()
             {

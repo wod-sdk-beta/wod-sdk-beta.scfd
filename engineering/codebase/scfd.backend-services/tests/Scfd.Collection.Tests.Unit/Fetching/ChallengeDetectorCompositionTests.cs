@@ -118,20 +118,25 @@ public sealed class ChallengeDetectorCompositionTests
         return services.BuildServiceProvider();
     }
 
-    private static ChallengeProbe Probe(int status, string body) => new()
+    private static ChallengeProbe Probe(int status, string body)
     {
-        RequestUri = new Uri("https://example.com/ad/1"), FinalUri = new Uri("https://example.com/ad/1"),
-        StatusCode = status, ContentType = "text/html", Body = body,
-    };
+        return new()
+        {
+            RequestUri = new Uri("https://example.com/ad/1"), FinalUri = new Uri("https://example.com/ad/1"),
+            StatusCode = status, ContentType = "text/html", Body = body,
+        };
+    }
 
     private sealed class HostDetector : IChallengeDetector
     {
         public string Key => "test-host";
 
-        public ChallengeVerdict? Detect(ChallengeProbe probe) =>
-            probe.FinalUri.IdnHost == "example.com" && probe.Body.Contains("<title>Access denied</title>", StringComparison.Ordinal)
+        public ChallengeVerdict? Detect(ChallengeProbe probe)
+        {
+            return probe.FinalUri.IdnHost == "example.com" && probe.Body.Contains("<title>Access denied</title>", StringComparison.Ordinal)
                 ? new() { OutcomeType = FetchOutcomeType.Challenge, Type = ChallengeType.CaptchaOther, DetectorKey = Key, Evidence = "test_title" }
                 : null;
+        }
     }
 
     private sealed class CountingDetector : IChallengeDetector
@@ -151,14 +156,21 @@ public sealed class ChallengeDetectorCompositionTests
     {
         public string Key => "refusing";
 
-        public ChallengeVerdict? Detect(ChallengeProbe probe) =>
-            probe.Body == Denied ? new() { OutcomeType = outcome, DetectorKey = Key, Evidence = "test_body" } : null;
+        public ChallengeVerdict? Detect(ChallengeProbe probe)
+        {
+            return probe.Body == Denied
+                ? new() { OutcomeType = outcome, DetectorKey = Key, Evidence = "test_body" }
+                : null;
+        }
     }
 
     private sealed class SilentDetector : IChallengeDetector
     {
         public string Key => "silent";
 
-        public ChallengeVerdict? Detect(ChallengeProbe probe) => null;
+        public ChallengeVerdict? Detect(ChallengeProbe probe)
+        {
+            return null;
+        }
     }
 }

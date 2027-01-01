@@ -40,18 +40,21 @@ public static class WorkTypeTexts
 
     /// <summary>Returns the name of a work kind.</summary>
     /// <param name="type">The work kind.</param>
-    public static ErrorText Of(WorkType type) => type switch
+    public static ErrorText Of(WorkType type)
     {
-        WorkType.Capture => Capture,
-        WorkType.PostPreviewCapture => PostPreviewCapture,
-        WorkType.PostFollowUpCapture => PostFollowUpCapture,
-        WorkType.PostContentProcessing => PostContentProcessing,
-        WorkType.Refresh => Refresh,
-        WorkType.Check => Check,
-        WorkType.Metrics => Metrics,
-        WorkType.Sweep => Sweep,
-        WorkType.Link => Link,
-        WorkType.Intake => Intake,
-        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "The work kind has no name."),
-    };
+        return type switch
+        {
+            WorkType.Capture => Capture,
+            WorkType.PostPreviewCapture => PostPreviewCapture,
+            WorkType.PostFollowUpCapture => PostFollowUpCapture,
+            WorkType.PostContentProcessing => PostContentProcessing,
+            WorkType.Refresh => Refresh,
+            WorkType.Check => Check,
+            WorkType.Metrics => Metrics,
+            WorkType.Sweep => Sweep,
+            WorkType.Link => Link,
+            WorkType.Intake => Intake,
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "The work kind has no name."),
+        };
+    }
 }

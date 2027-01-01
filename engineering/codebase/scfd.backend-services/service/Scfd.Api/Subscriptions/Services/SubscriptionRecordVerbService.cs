@@ -62,8 +62,10 @@ internal sealed class SubscriptionRecordVerbService(
         return new { subscriptionId = moved.Id, name = moved.Name, type = moved.Type, status = moved.Status };
     }
 
-    private static string Row(SubscriptionModel subscription) =>
-        $"{subscription.Id:D} {SubscriptionTextFormatter.Lower(subscription.Type)} {subscription.Name ?? "-"} "
-        + $"{(subscription.Type == SubscriptionType.Selector ? $"selector v{subscription.SelectorVersion}" : subscription.FilterKey ?? "-")} "
-        + $"{SubscriptionTextFormatter.Lower(subscription.Status)} {SubscriptionTextFormatter.Lag(subscription)}";
+    private static string Row(SubscriptionModel subscription)
+    {
+        return $"{subscription.Id:D} {SubscriptionTextFormatter.Lower(subscription.Type)} {subscription.Name ?? "-"} "
+            + $"{(subscription.Type == SubscriptionType.Selector ? $"selector v{subscription.SelectorVersion}" : subscription.FilterKey ?? "-")} "
+            + $"{SubscriptionTextFormatter.Lower(subscription.Status)} {SubscriptionTextFormatter.Lag(subscription)}";
+    }
 }

@@ -122,8 +122,10 @@ public static class ScfdModuleServiceCollectionExtensions
         return services;
     }
 
-    private static bool IsScfdSecret(string candidate) =>
-        candidate.Length == ApiKeyConstants.Marker.Length + ApiKeyConstants.RandomLength
-        && candidate.StartsWith(ApiKeyConstants.Marker, StringComparison.Ordinal)
-        && candidate.AsSpan(ApiKeyConstants.Marker.Length).IndexOfAnyExcept(ApiKeyOptions.Alphabet) < 0;
+    private static bool IsScfdSecret(string candidate)
+    {
+        return candidate.Length == ApiKeyConstants.Marker.Length + ApiKeyConstants.RandomLength
+            && candidate.StartsWith(ApiKeyConstants.Marker, StringComparison.Ordinal)
+            && candidate.AsSpan(ApiKeyConstants.Marker.Length).IndexOfAnyExcept(ApiKeyOptions.Alphabet) < 0;
+    }
 }

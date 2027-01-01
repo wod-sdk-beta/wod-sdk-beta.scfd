@@ -436,8 +436,10 @@ public sealed class PostExtractionQueueTests
     }
 
     /// <summary>Returns the operators' list the running host reads, which a test edits in place.</summary>
-    private static List<PostExtractionWant> Wanted(TagsHost host) =>
-        host.Scoped.GetRequiredService<IOptionsMonitor<PostExtractionOptions>>().CurrentValue.Wanted;
+    private static List<PostExtractionWant> Wanted(TagsHost host)
+    {
+        return host.Scoped.GetRequiredService<IOptionsMonitor<PostExtractionOptions>>().CurrentValue.Wanted;
+    }
 
     /// <summary>Saves a flat and tags it as a listing.</summary>
     private static async Task<Guid> TaggedFlatAsync(TagsHost host)
@@ -470,10 +472,15 @@ public sealed class PostExtractionQueueTests
     }
 
     /// <summary>Counts the extraction calls; the tagging calls use the other system prompt.</summary>
-    private static int Asked(TagsHost host) => host.Caller.Requests.Count(request => request.System == "Extract.");
+    private static int Asked(TagsHost host)
+    {
+        return host.Caller.Requests.Count(request => request.System == "Extract.");
+    }
 
-    private static Task<string> AnswerAsync(TagsHost host, Guid postId) =>
-        host.ScalarAsync<string>("SELECT status || ':' || error FROM scfd.post_extractions WHERE post_id=@post", ("post", postId));
+    private static Task<string> AnswerAsync(TagsHost host, Guid postId)
+    {
+        return host.ScalarAsync<string>("SELECT status || ':' || error FROM scfd.post_extractions WHERE post_id=@post", ("post", postId));
+    }
 
     private static Task<CaptureSaveResult> SaveAsync(
         TagsHost host,
@@ -497,9 +504,15 @@ public sealed class PostExtractionQueueTests
         return saved.Post.Id;
     }
 
-    private static Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(TagsHost host, string owner) => PostgresPostWorkRepository.ClaimAsync(
-        host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), PostExtractionConstants.UseCases, owner,
-        host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10, CancellationToken.None);
+    private static Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(TagsHost host, string owner)
+    {
+        return PostgresPostWorkRepository.ClaimAsync(
+            host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), PostExtractionConstants.UseCases, owner,
+            host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10, CancellationToken.None);
+    }
 
-    private static Task<string> RowAsync(TagsHost host, Guid postId) => PostTagsQueueTests.RowAsync(host, postId, Kind);
+    private static Task<string> RowAsync(TagsHost host, Guid postId)
+    {
+        return PostTagsQueueTests.RowAsync(host, postId, Kind);
+    }
 }

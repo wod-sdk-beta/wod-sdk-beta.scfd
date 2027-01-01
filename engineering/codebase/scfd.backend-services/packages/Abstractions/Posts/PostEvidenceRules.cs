@@ -7,5 +7,8 @@ internal static class PostEvidenceRules
     internal static readonly TimeSpan MaxClockLead = TimeSpan.FromMinutes(5);
 
     /// <summary>Tells whether a time lies further ahead of the store's clock than a caller's clock may run.</summary>
-    internal static bool IsAhead(DateTimeOffset? at, DateTimeOffset now) => at > now + MaxClockLead;
+    internal static bool IsAhead(DateTimeOffset? at, DateTimeOffset now)
+    {
+        return at > now + MaxClockLead;
+    }
 }

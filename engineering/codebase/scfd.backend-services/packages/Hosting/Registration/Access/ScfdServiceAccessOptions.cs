@@ -45,15 +45,22 @@ public sealed class ScfdServiceAccessOptions
         }
     }
 
-    internal bool HasValidIssuer() => Uri.TryCreate(Authority, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0
-        && uri.Query.Length == 0 && uri.Fragment.Length == 0 && uri.Host.Length != 0;
+    internal bool HasValidIssuer()
+    {
+        return Uri.TryCreate(Authority, UriKind.Absolute, out var uri)
+            && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0
+            && uri.Query.Length == 0 && uri.Fragment.Length == 0 && uri.Host.Length != 0;
+    }
 
-    internal bool HasValidGrants() => ClientGrants.Count > 0 && ClientGrants.All(entry =>
-        !string.IsNullOrWhiteSpace(entry.Key) && entry.Value is { } grant
-        && (grant.IsOperator ? grant.TenantId is null : grant.TenantId is { } tenant && tenant != Guid.Empty)
-        && grant.Scopes is { Length: > 0 }
-        && grant.Scopes.All((grant.IsOperator ? ScfdScopeConstants.All : ScfdScopeConstants.TenantScopes).Contains));
+    internal bool HasValidGrants()
+    {
+        return ClientGrants.Count > 0 && ClientGrants.All(entry =>
+            !string.IsNullOrWhiteSpace(entry.Key) && entry.Value is { } grant
+            && (grant.IsOperator ? grant.TenantId is null : grant.TenantId is { } tenant && tenant != Guid.Empty)
+            && grant.Scopes is { Length: > 0 }
+            && grant.Scopes.All(
+                (grant.IsOperator ? ScfdScopeConstants.All : ScfdScopeConstants.TenantScopes).Contains));
+    }
 
     internal sealed record ClientGrant(
         bool IsOperator,

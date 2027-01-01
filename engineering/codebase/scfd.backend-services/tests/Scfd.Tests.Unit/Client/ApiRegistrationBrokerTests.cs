@@ -81,8 +81,10 @@ public sealed class ApiRegistrationBrokerTests
         await read.Should().ThrowAsync<OperationCanceledException>();
     }
 
-    private static (IRegistrationBroker Broker, T Handler) Broker<T>(T handler) where T : HttpMessageHandler =>
-        Broker(handler, TimeSpan.FromSeconds(30));
+    private static (IRegistrationBroker Broker, T Handler) Broker<T>(T handler) where T : HttpMessageHandler
+    {
+        return Broker(handler, TimeSpan.FromSeconds(30));
+    }
 
     private static (IRegistrationBroker Broker, T Handler) Broker<T>(T handler, TimeSpan timeout) where T : HttpMessageHandler
     {
@@ -97,8 +99,10 @@ public sealed class ApiRegistrationBrokerTests
         return (services.BuildServiceProvider().GetRequiredService<IRegistrationBroker>(), handler);
     }
 
-    private static AppError Error<T>(Result<T> result) where T : notnull =>
-        result.Should().BeOfType<Result<T>.Failure>().Which.Error;
+    private static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result.Should().BeOfType<Result<T>.Failure>().Which.Error;
+    }
 
     /// <summary>Answers nothing until the request is cancelled.</summary>
     private sealed class HangingHandler : HttpMessageHandler
@@ -113,7 +117,9 @@ public sealed class ApiRegistrationBrokerTests
     /// <summary>Fails every request as a refused connection.</summary>
     private sealed class ThrowingHandler : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
             throw new HttpRequestException("refused");
+        }
     }
 }

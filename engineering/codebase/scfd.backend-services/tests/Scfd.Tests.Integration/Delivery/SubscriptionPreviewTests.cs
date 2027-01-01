@@ -339,26 +339,34 @@ public sealed class SubscriptionPreviewTests
         await host.SeedAsync(host.ContentSourceId, "listing", "A listing", PostType.Event, TagsFor("listing", "style-fashion/high-fashion"));
     }
 
-    private static SubscriptionSelector Fashion() => new()
+    private static SubscriptionSelector Fashion()
     {
-        SubjectTypes = [SubjectType.Event],
-        Domains = [new SelectorDomain { Key = "style-fashion", Except = [Beauty] }],
-        Topics = ["fashion-show"],
-    };
+        return new()
+        {
+            SubjectTypes = [SubjectType.Event],
+            Domains = [new SelectorDomain { Key = "style-fashion", Except = [Beauty] }],
+            Topics = ["fashion-show"],
+        };
+    }
 
     /// <summary>Lists the Layer 1 tags an answer writes: type, domain nodes with ancestors, topics.</summary>
     private static IReadOnlyList<string> TagsFor(
         string? type,
         string domain,
-        params string[] topics) =>
-    [
-        .. type is null ? [] : new[] { "type:" + type },
-        .. PostTagsOverlay.Lineage(domain).Select(node => "domain:" + node),
-        .. topics.Select(topic => "topic:" + topic),
-    ];
+        params string[] topics)
+    {
+        return
+        [
+            .. type is null ? [] : new[] { "type:" + type },
+            .. PostTagsOverlay.Lineage(domain).Select(node => "domain:" + node),
+            .. topics.Select(topic => "topic:" + topic),
+        ];
+    }
 
-    private static void Refused(Result<SubscriptionPreviewModel> result, AppErrorType type) =>
+    private static void Refused(Result<SubscriptionPreviewModel> result, AppErrorType type)
+    {
         result.Should().BeOfType<Result<SubscriptionPreviewModel>.Failure>().Which.Error.Type.Should().Be(type);
+    }
 
     /// <summary>The module wired as a Form 1 consumer wires it, with the preview, over a fresh database.</summary>
     private sealed class PreviewHost(
@@ -397,17 +405,21 @@ public sealed class SubscriptionPreviewTests
             return host;
         }
 
-        internal SubscriptionPreviewRequest Request(SubscriptionSelector selector) =>
-            new() { TenantId = TenantId, Selector = selector };
+        internal SubscriptionPreviewRequest Request(SubscriptionSelector selector)
+        {
+            return new() { TenantId = TenantId, Selector = selector };
+        }
 
         internal async Task<Guid> ContentSourceAsync(
             string handle,
             string? name = null,
-            string? publisher = null) =>
-            (await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+            string? publisher = null)
+        {
+            return (await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
             {
                 Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap, name) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
             })).ValueOrThrow().Id;
+        }
 
         /// <summary>Saves a capture with Layer 1 tags; one <paramref name="origin"/> is one post.</summary>
         internal async Task<Guid> SeedAsync(
@@ -436,14 +448,17 @@ public sealed class SubscriptionPreviewTests
             string text,
             PostType kind,
             IReadOnlyList<string> tags,
-            string? titleEn) => new()
+            string? titleEn)
         {
-            Type = kind, Title = title, Text = text, Language = new PostLanguage { Code = "en" },
-            Tags = [.. tags.Select(tag => new PostTag { Tag = tag, Score = 0.9, TierLevel = ExtractionTierLevel.SmallModel })],
-            Extras = titleEn is null ? new Dictionary<string, JsonElement>()
-                : new Dictionary<string, JsonElement> { [PostTagsConstants.ExtrasNamespace] = JsonSerializer.SerializeToElement(new { titleEn }) },
-            Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-        };
+            return new()
+            {
+                Type = kind, Title = title, Text = text, Language = new PostLanguage { Code = "en" },
+                Tags = [.. tags.Select(tag => new PostTag { Tag = tag, Score = 0.9, TierLevel = ExtractionTierLevel.SmallModel })],
+                Extras = titleEn is null ? new Dictionary<string, JsonElement>()
+                    : new Dictionary<string, JsonElement> { [PostTagsConstants.ExtrasNamespace] = JsonSerializer.SerializeToElement(new { titleEn }) },
+                Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+            };
+        }
 
         internal async Task<T> ScalarAsync<T>(string sql)
         {

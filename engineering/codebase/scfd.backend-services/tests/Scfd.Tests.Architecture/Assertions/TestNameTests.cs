@@ -23,9 +23,12 @@ public sealed partial class TestNameTests
     }
 
     /// <summary>Returns the name of each test method, reading the source without its comments and texts.</summary>
-    private static IEnumerable<string> Methods(string source) => TestMethod()
-        .Matches(SourceNameTests.StringOrComment().Replace(source, " "))
-        .Select(match => match.Groups["name"].Value);
+    private static IEnumerable<string> Methods(string source)
+    {
+        return TestMethod()
+            .Matches(SourceNameTests.StringOrComment().Replace(source, " "))
+            .Select(match => match.Groups["name"].Value);
+    }
 
     [GeneratedRegex(@"\[\s*(?:Fact|Theory)\b[^;]*?\bpublic\b[^;{}()=]*?\s(?<name>\w+)\s*(?:<[^()]*>)?\(")]
     private static partial Regex TestMethod();

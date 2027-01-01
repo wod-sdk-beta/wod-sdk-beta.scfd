@@ -38,6 +38,8 @@ internal sealed class PostSections(IServiceProvider services)
     internal static string? Key(
         IContentSourceSectionCatalog? catalog,
         ContentSourceModel source,
-        string address) =>
-        catalog?.Sections(source).FirstOrDefault(section => ContentSourceQuerySections.IsSameSection(section.Url, address))?.Key;
+        string address)
+    {
+        return catalog?.Sections(source).FirstOrDefault(section => ContentSourceQuerySections.IsSameSection(section.Url, address))?.Key;
+    }
 }

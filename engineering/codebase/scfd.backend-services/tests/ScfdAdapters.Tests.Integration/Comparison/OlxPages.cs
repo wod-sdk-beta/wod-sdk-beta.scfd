@@ -30,15 +30,18 @@ internal static class OlxPages
     private const string Robots = "https://www.olx.uz/robots.txt";
 
     /// <summary>Builds an origin that serves the section.</summary>
-    internal static RecordedOrigin Origin() => new RecordedOrigin()
-        .Page(Robots, "User-agent: *\nDisallow: */search/\nDisallow: /*?*reason=")
-        .Page(Listing, RecordedOrigin.Recorded("olx-listing-1"))
-        .Page(SecondListing, RecordedOrigin.Recorded("olx-listing-2"))
-        .Page(Readable, Ad(Readable, "Aa001", "Чиланзар", 700))
-        .Redirect(Renamed, NewName)
-        .Page(NewName, Ad(NewName, "Bb002", "Юнусабад", 550))
-        .Fail(Gone, HttpStatusCode.NotFound, null)
-        .Redirect(Withdrawn, Listing);
+    internal static RecordedOrigin Origin()
+    {
+        return new RecordedOrigin()
+            .Page(Robots, "User-agent: *\nDisallow: */search/\nDisallow: /*?*reason=")
+            .Page(Listing, RecordedOrigin.Recorded("olx-listing-1"))
+            .Page(SecondListing, RecordedOrigin.Recorded("olx-listing-2"))
+            .Page(Readable, Ad(Readable, "Aa001", "Чиланзар", 700))
+            .Redirect(Renamed, NewName)
+            .Page(NewName, Ad(NewName, "Bb002", "Юнусабад", 550))
+            .Fail(Gone, HttpStatusCode.NotFound, null)
+            .Redirect(Withdrawn, Listing);
+    }
 
     /// <summary>Builds the page of an ad.</summary>
     /// <param name="url">The address the page names as its own.</param>
@@ -49,6 +52,13 @@ internal static class OlxPages
         string url,
         string id,
         string district,
-        int amount) =>
-        RecordedOrigin.Recorded("olx-ad", ("url", url), ("id", id), ("district", district), ("amount", $"{amount}"));
+        int amount)
+    {
+        return RecordedOrigin.Recorded(
+            "olx-ad",
+            ("url", url),
+            ("id", id),
+            ("district", district),
+            ("amount", $"{amount}"));
+    }
 }

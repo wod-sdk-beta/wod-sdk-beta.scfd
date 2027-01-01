@@ -47,9 +47,12 @@ internal sealed class FetchRouteClient(
     }
 
     /// <summary>Gets the policy that may stop reading a page's body early; null when its whole body is read.</summary>
-    internal static IFetchHtmlPrefixPolicy? PrefixPolicy(HttpRequestMessage request, Uri uri) =>
-        request.Method == HttpMethod.Get && request.Options.TryGetValue(SourceFetchMetadata.RequestKey, out var policy)
-        && policy.HtmlPrefixPolicy is { } prefix && prefix.IsPrefixAllowed(uri) ? prefix : null;
+    internal static IFetchHtmlPrefixPolicy? PrefixPolicy(HttpRequestMessage request, Uri uri)
+    {
+        return request.Method == HttpMethod.Get
+            && request.Options.TryGetValue(SourceFetchMetadata.RequestKey, out var policy)
+            && policy.HtmlPrefixPolicy is { } prefix && prefix.IsPrefixAllowed(uri) ? prefix : null;
+    }
 
     /// <summary>Sends a request and reads its reply; the counters show it unanswered until the reply is read.</summary>
     /// <returns>The reply with its decoded body in memory, or without one when only its status could be read.</returns>

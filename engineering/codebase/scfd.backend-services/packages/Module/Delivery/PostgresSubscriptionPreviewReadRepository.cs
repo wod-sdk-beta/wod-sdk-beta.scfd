@@ -128,6 +128,8 @@ internal static class PostgresSubscriptionPreviewReadRepository
             ("useCases", subjects.Select(subject => subject.UseCase).ToArray()), ("wanted", subjects.Select(subject => subject.IsWanted).ToArray()))).ToHashSet();
     }
 
-    private static IEnumerable<string> ToTagValues(IReadOnlyList<PostTag> tags, string prefix) =>
-        tags.Where(tag => SelectorRules.IsAnswerTag(tag) && tag.Tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag.Tag[prefix.Length..]);
+    private static IEnumerable<string> ToTagValues(IReadOnlyList<PostTag> tags, string prefix)
+    {
+        return tags.Where(tag => SelectorRules.IsAnswerTag(tag) && tag.Tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag.Tag[prefix.Length..]);
+    }
 }

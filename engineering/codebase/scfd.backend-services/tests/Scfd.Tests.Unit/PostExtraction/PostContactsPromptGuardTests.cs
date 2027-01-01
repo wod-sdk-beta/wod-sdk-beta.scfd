@@ -56,25 +56,28 @@ public sealed class PostContactsPromptGuardTests
         PostExtractionContent.Variables(post, null, Listing, 6000)["text"].Should().NotContainAny(Forbidden);
     }
 
-    private static PostEnvelope Post() => new()
+    private static PostEnvelope Post()
     {
-        Type = PostType.Listing,
-        Title = $"Сдаю квартиру, {Number}",
-        Text = $"Цена 500 USD. Звоните {Number}. Депозит 500 USD.",
-        Author = new() { Name = Number },
-        Contacts = [new() { Type = ContactType.Phone, Value = "+998901234567", Raw = Number }],
-        Extraction = new() { NormVersion = "test@1", RulesVersion = "test@1" },
-        Extras = new Dictionary<string, JsonElement>
+        return new()
         {
-            ["source"] = JsonSerializer.SerializeToElement(new
+            Type = PostType.Listing,
+            Title = $"Сдаю квартиру, {Number}",
+            Text = $"Цена 500 USD. Звоните {Number}. Депозит 500 USD.",
+            Author = new() { Name = Number },
+            Contacts = [new() { Type = ContactType.Phone, Value = "+998901234567", Raw = Number }],
+            Extraction = new() { NormVersion = "test@1", RulesVersion = "test@1" },
+            Extras = new Dictionary<string, JsonElement>
             {
-                schema = "olx.ad.v1", parserVersion = "olx-html@2",
-                fields = new Dictionary<string, object?>
+                ["source"] = JsonSerializer.SerializeToElement(new
                 {
-                    ["externalId"] = "ID0", ["title"] = "Сдаю квартиру", ["sellerName"] = Number, ["isBusiness"] = false,
-                    ["attributes"] = new Dictionary<string, string> { ["Этаж"] = "3", ["Контакт"] = Number, ["Описание"] = $"Звоните {Number}" },
-                },
-            }),
-        },
-    };
+                    schema = "olx.ad.v1", parserVersion = "olx-html@2",
+                    fields = new Dictionary<string, object?>
+                    {
+                        ["externalId"] = "ID0", ["title"] = "Сдаю квартиру", ["sellerName"] = Number, ["isBusiness"] = false,
+                        ["attributes"] = new Dictionary<string, string> { ["Этаж"] = "3", ["Контакт"] = Number, ["Описание"] = $"Звоните {Number}" },
+                    },
+                }),
+            },
+        };
+    }
 }

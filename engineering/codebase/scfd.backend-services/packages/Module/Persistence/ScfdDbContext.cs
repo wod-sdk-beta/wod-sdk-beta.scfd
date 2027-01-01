@@ -36,10 +36,13 @@ internal sealed class ScfdDbContext(
     /// <summary>Gets the key of the source the host composed for an external enum.</summary>
     /// <typeparam name="TExternal">The source's external enum.</typeparam>
     /// <exception cref="InvalidOperationException">No source is composed for the enum.</exception>
-    public ContentSourceKey SourceOf<TExternal>() where TExternal : struct, Enum =>
-        _modelContributions.FirstOrDefault(contribution => contribution.ExternalType == typeof(TExternal)) is { } found
+    public ContentSourceKey SourceOf<TExternal>() where TExternal : struct, Enum
+    {
+        return _modelContributions.FirstOrDefault(
+            contribution => contribution.ExternalType == typeof(TExternal)) is { } found
             ? new ContentSourceKey(found.Key)
             : throw new InvalidOperationException($"No content source is composed for the enum {typeof(TExternal).FullName}.");
+    }
 
     #region Sources
 
@@ -134,5 +137,8 @@ internal sealed class ScfdDbContext(
     }
 
     /// <summary>Maps a JSON text property onto a jsonb column.</summary>
-    private static void Jsonb(PropertyBuilder<string> property) => property.HasColumnType("jsonb");
+    private static void Jsonb(PropertyBuilder<string> property)
+    {
+        property.HasColumnType("jsonb");
+    }
 }

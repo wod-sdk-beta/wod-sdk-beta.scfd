@@ -9,12 +9,18 @@ public sealed class SnakeCaseEnumConverter<TEnum>() : StrictEnumConverter(new St
     where TEnum : struct, Enum
 {
     /// <inheritdoc />
-    public override bool CanConvert(Type typeToConvert) => typeToConvert == typeof(TEnum);
+    public override bool CanConvert(Type typeToConvert)
+    {
+        return typeToConvert == typeof(TEnum);
+    }
 
     // The framework's snake_case policy keeps a digit on its word, so V2 would read v2 here and v_2 in the store.
     private sealed class StoredNames : JsonNamingPolicy
     {
         /// <inheritdoc />
-        public override string ConvertName(string name) => SnakeCaseNames.Of(name);
+        public override string ConvertName(string name)
+        {
+            return SnakeCaseNames.Of(name);
+        }
     }
 }

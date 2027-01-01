@@ -69,17 +69,22 @@ public sealed class RepositoryMethodNameAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(Diagnostic.Create(Rule, declaration, method.Name, fault));
     }
 
-    private static bool IsRepository(INamedTypeSymbol type) => type.Name.EndsWith(Suffix, StringComparison.Ordinal);
+    private static bool IsRepository(INamedTypeSymbol type)
+    {
+        return type.Name.EndsWith(Suffix, StringComparison.Ordinal);
+    }
 
     // Another interface fixes the name; a repository interface in source is reported at its own member.
-    private static bool IsNamedByContract(IMethodSymbol method) =>
-        method.ContainingType.AllInterfaces
+    private static bool IsNamedByContract(IMethodSymbol method)
+    {
+        return method.ContainingType.AllInterfaces
             .SelectMany(contract => contract.GetMembers(method.Name))
             .Where(member => SymbolEqualityComparer.Default.Equals(
                 method.ContainingType.FindImplementationForInterfaceMember(member),
                 method))
             .Any(member => !IsRepository(member.ContainingType)
                 || member.Locations.Any(location => location.IsInSource));
+    }
 
     // An interface member is public unless it says otherwise.
     private static string? ValidateName(IMethodSymbol method)

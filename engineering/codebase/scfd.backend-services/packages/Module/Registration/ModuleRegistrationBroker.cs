@@ -47,8 +47,10 @@ internal sealed partial class ModuleRegistrationBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContentSourceModel>>> GetAllContentSourcesAsync(CancellationToken cancellationToken = default) =>
-        Result<IReadOnlyList<ContentSourceModel>>.Ok(await GetAllModelsAsync(cancellationToken));
+    public async Task<Result<IReadOnlyList<ContentSourceModel>>> GetAllContentSourcesAsync(CancellationToken cancellationToken = default)
+    {
+        return Result<IReadOnlyList<ContentSourceModel>>.Ok(await GetAllModelsAsync(cancellationToken));
+    }
 
     /// <summary>Builds a source's model with its catalog entry's on/off state.</summary>
     private async Task<ContentSourceModel> ToModelAsync(ContentSourceSettingsEntity row, CancellationToken cancellationToken)

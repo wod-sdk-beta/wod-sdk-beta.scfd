@@ -42,9 +42,11 @@ internal static class PostgresSubjectNameRepository
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         double floor,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             SELECT set_config('pg_trgm.similarity_threshold',CAST(CAST(@floor AS float8) AS text),true),
                    set_config('pg_trgm.word_similarity_threshold',CAST(CAST(@floor AS float8) AS text),true)
             """, ct, ("floor", floor));
+    }
 }

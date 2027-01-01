@@ -152,18 +152,24 @@ internal sealed class PostgresContentSourceRepository(
     }
 
     /// <summary>Binds the columns no upsert may change, in the order every command lists them.</summary>
-    private static NpgsqlParameter[] BuildIdentityParameters(IReadOnlyList<ContentSourceEntity> rows) =>
-    [
-        BuildColumnParameter(rows, static row => row.ContentPublisherId),
-        BuildColumnParameter(rows, static row => row.ContentPublisherKey.Value),
-        BuildColumnParameter(rows, static row => row.PlatformInstanceType),
-        BuildColumnParameter(rows, static row => row.Url.AbsoluteUri),
-    ];
+    private static NpgsqlParameter[] BuildIdentityParameters(IReadOnlyList<ContentSourceEntity> rows)
+    {
+        return
+        [
+            BuildColumnParameter(rows, static row => row.ContentPublisherId),
+            BuildColumnParameter(rows, static row => row.ContentPublisherKey.Value),
+            BuildColumnParameter(rows, static row => row.PlatformInstanceType),
+            BuildColumnParameter(rows, static row => row.Url.AbsoluteUri),
+        ];
+    }
 
     /// <summary>Binds the columns an upsert writes, in the order every command lists them.</summary>
-    private static NpgsqlParameter[] BuildMutableValueParameters(IReadOnlyList<ContentSourceEntity> rows) =>
-    [
-        BuildColumnParameter(rows, static row => row.Name),
-        BuildColumnParameter(rows, static row => row.ReadMethod),
-    ];
+    private static NpgsqlParameter[] BuildMutableValueParameters(IReadOnlyList<ContentSourceEntity> rows)
+    {
+        return
+        [
+            BuildColumnParameter(rows, static row => row.Name),
+            BuildColumnParameter(rows, static row => row.ReadMethod),
+        ];
+    }
 }

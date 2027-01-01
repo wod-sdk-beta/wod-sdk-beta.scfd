@@ -74,7 +74,9 @@ internal static class ContentSourceRequestGate
 
         /// <inheritdoc />
         public Task CompleteAsync(FetchOutcomeType result, CancellationToken cancellationToken = default)
-            => CompleteAsync(result, null, cancellationToken);
+        {
+            return CompleteAsync(result, null, cancellationToken);
+        }
 
         /// <inheritdoc />
         public async Task CompleteAsync(
@@ -107,6 +109,9 @@ internal static class ContentSourceRequestGate
         }
 
         /// <inheritdoc />
-        public ValueTask DisposeAsync() => lease.DisposeAsync();
+        public ValueTask DisposeAsync()
+        {
+            return lease.DisposeAsync();
+        }
     }
 }

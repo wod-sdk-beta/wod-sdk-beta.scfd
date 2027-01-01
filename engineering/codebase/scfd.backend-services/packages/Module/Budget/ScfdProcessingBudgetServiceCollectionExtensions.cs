@@ -10,6 +10,8 @@ public static class ScfdProcessingBudgetServiceCollectionExtensions
     /// <remarks>Bind the settings once; the guard is off without a limit or an inference log.</remarks>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The options builder the host binds to <see cref="ProcessingBudgetConstants.SectionName"/>.</returns>
-    public static OptionsBuilder<ProcessingBudgetOptions> AddScfdProcessingBudget(this IServiceCollection services) =>
-        services.AddProcessingBudget(ProcessingBudgetConstants.SectionName);
+    public static OptionsBuilder<ProcessingBudgetOptions> AddScfdProcessingBudget(this IServiceCollection services)
+    {
+        return services.AddProcessingBudget(ProcessingBudgetConstants.SectionName);
+    }
 }

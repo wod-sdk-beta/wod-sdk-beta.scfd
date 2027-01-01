@@ -235,7 +235,10 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         after.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    private static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
 
     [Fact]
     public async Task Capabilities_ShouldUseTheInstalledAdapter()
@@ -293,16 +296,22 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         body.Should().Contain("selector");
     }
 
-    private static string Pipeline(string source) => $$"""
-        {"contentSourceId":"{{source}}",
-         "schedules":[{"type":"postPreviewCapture","modeType":"interval","every":"PT1H"}]}
-        """;
+    private static string Pipeline(string source)
+    {
+        return
+            $$"""
+            {"contentSourceId":"{{source}}",
+             "schedules":[{"type":"postPreviewCapture","modeType":"interval","every":"PT1H"}]}
+            """;
+    }
 
     private static async Task<HttpResponseMessage> PostAsync(
         HttpClient client,
         string path,
-        string json) =>
-        await client.PostAsync(path, new StringContent(json, Encoding.UTF8, "application/json"));
+        string json)
+    {
+        return await client.PostAsync(path, new StringContent(json, Encoding.UTF8, "application/json"));
+    }
 
     private static async Task<string> TenantAsync(HttpClient client)
     {
@@ -311,7 +320,10 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         return (await DataAsync(response)).GetProperty("id").GetString()!;
     }
 
-    private Task<string> ContentSourceAsync() => fixture.DeclareContentSourceAsync($"site-{Unique()}.example");
+    private Task<string> ContentSourceAsync()
+    {
+        return fixture.DeclareContentSourceAsync($"site-{Unique()}.example");
+    }
 
     private static async Task<string> KeyAsync(
         HttpClient client,

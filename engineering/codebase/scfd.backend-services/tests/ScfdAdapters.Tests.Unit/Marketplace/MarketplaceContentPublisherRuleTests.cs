@@ -39,10 +39,13 @@ public sealed class MarketplaceContentPublisherRuleTests
     }
 
     /// <summary>Lists the searches whose site declares no usable publisher, as <c>profile/search (site)</c>.</summary>
-    private static string[] WithoutPublisher(IEnumerable<MarketplaceProfile> profiles) =>
-    [
-        .. profiles.SelectMany(profile => profile.Searches.Select(search => (profile, search)))
-            .Where(entry => string.IsNullOrWhiteSpace(entry.search.Site.ContentPublisher) || entry.search.Site.ContentPublisher.Trim().Length > 200)
-            .Select(entry => $"{entry.profile.Key}/{entry.search.Key} ({entry.search.Site.Key})"),
-    ];
+    private static string[] WithoutPublisher(IEnumerable<MarketplaceProfile> profiles)
+    {
+        return
+        [
+            .. profiles.SelectMany(profile => profile.Searches.Select(search => (profile, search)))
+                .Where(entry => string.IsNullOrWhiteSpace(entry.search.Site.ContentPublisher) || entry.search.Site.ContentPublisher.Trim().Length > 200)
+                .Select(entry => $"{entry.profile.Key}/{entry.search.Key} ({entry.search.Site.Key})"),
+        ];
+    }
 }

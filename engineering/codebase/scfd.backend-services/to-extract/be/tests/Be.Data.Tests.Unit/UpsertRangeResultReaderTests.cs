@@ -61,24 +61,34 @@ public sealed class UpsertRangeResultReaderTests
     }
 
     [Fact]
-    public async Task ReadAsync_ShouldRefuseTheRange_WhenTheUpsertWroteARowOfNoInput() =>
+    public async Task ReadAsync_ShouldRefuseTheRange_WhenTheUpsertWroteARowOfNoInput()
+    {
         RefusesTheRange(await ReadAsync(["north"], [(North, true), (Stranger, true)], [(0, North, true)]));
+    }
 
     [Fact]
-    public async Task ReadAsync_ShouldRefuseTheRange_WhenTheUpsertReturnsOneRowTwice() =>
+    public async Task ReadAsync_ShouldRefuseTheRange_WhenTheUpsertReturnsOneRowTwice()
+    {
         RefusesTheRange(await ReadAsync(["north"], [(North, true), (North, false)], [(0, North, true)]));
+    }
 
     [Fact]
-    public async Task ReadAsync_ShouldRefuseTheRange_WhenTheReadbackLeavesOutAnInput() =>
+    public async Task ReadAsync_ShouldRefuseTheRange_WhenTheReadbackLeavesOutAnInput()
+    {
         RefusesTheRange(await ReadAsync(["north", "south"], [], [(0, North, true)]));
+    }
 
     [Fact]
-    public async Task ReadAsync_ShouldRefuseTheRange_WhenTheReadbackHasARowPastTheInputs() =>
+    public async Task ReadAsync_ShouldRefuseTheRange_WhenTheReadbackHasARowPastTheInputs()
+    {
         RefusesTheRange(await ReadAsync(["north"], [], [(0, North, true), (1, South, true)]));
+    }
 
     [Fact]
-    public async Task ReadAsync_ShouldRefuseTheRange_WhenTheReadbackIsOutOfOrder() =>
+    public async Task ReadAsync_ShouldRefuseTheRange_WhenTheReadbackIsOutOfOrder()
+    {
         RefusesTheRange(await ReadAsync(["north", "south"], [], [(1, South, true), (0, North, true)]));
+    }
 
     private static void RefusesTheRange(WrittenRangeModel written)
     {

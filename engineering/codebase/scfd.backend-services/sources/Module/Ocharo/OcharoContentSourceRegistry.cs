@@ -81,11 +81,14 @@ public sealed partial record OcharoContentSourceRegistry
         return Routes(includeInstagram, contentPublisherIds).Where(registered.Includes);
     }
 
-    internal static IReadOnlyList<OcharoContentSourcePreset> DefaultPresets() => Current.Routes(includeInstagram: true)
-        .GroupBy(route => route.Profile)
-        .Select(routes => new OcharoContentSourcePreset(routes.Key.Key, routes.Key.Name,
-            routes.Select(route => route.Channel.PipelineUrl).ToArray()) { PlatformInstanceType = routes.Key.PlatformInstanceType, ReadMethod = routes.Key.ReadMethod })
-        .ToArray();
+    internal static IReadOnlyList<OcharoContentSourcePreset> DefaultPresets()
+    {
+        return Current.Routes(includeInstagram: true)
+            .GroupBy(route => route.Profile)
+            .Select(routes => new OcharoContentSourcePreset(routes.Key.Key, routes.Key.Name,
+                routes.Select(route => route.Channel.PipelineUrl).ToArray()) { PlatformInstanceType = routes.Key.PlatformInstanceType, ReadMethod = routes.Key.ReadMethod })
+            .ToArray();
+    }
 
     private static OcharoContentSourceRegistry Load()
     {
@@ -177,9 +180,11 @@ public sealed partial record OcharoContentSourceRegistry
         }
     }
 
-    private static bool IsPublicUrl(string value, bool requireHttps = false) =>
-        Uri.TryCreate(value, UriKind.Absolute, out Uri? url) && url.UserInfo.Length == 0
-        && (url.Scheme == Uri.UriSchemeHttps || !requireHttps && url.Scheme == Uri.UriSchemeHttp);
+    private static bool IsPublicUrl(string value, bool requireHttps = false)
+    {
+        return Uri.TryCreate(value, UriKind.Absolute, out Uri? url) && url.UserInfo.Length == 0
+            && (url.Scheme == Uri.UriSchemeHttps || !requireHttps && url.Scheme == Uri.UriSchemeHttp);
+    }
 
     /// <summary>Matches a publisher id, which is the content publisher's key: lowercase snake_case.</summary>
     [GeneratedRegex(KeyConstants.SnakeCasePattern, RegexOptions.CultureInvariant)]
@@ -218,10 +223,13 @@ public sealed partial record OcharoContentSourceRegistry
         internal static CaptureCadence Default { get; } = new(ScheduleModeType.Cron, "0 1,7,13,19 * * *");
 
         /// <summary>Returns the capture schedule row, live or disabled.</summary>
-        internal ScheduleDeclaration Declare(bool isEnabled) => new()
+        internal ScheduleDeclaration Declare(bool isEnabled)
         {
-            Type = WorkType.Capture, ModeType = ModeType, Cron = Cron, Every = Every, TimeZone = TimeZone, IsEnabled = isEnabled,
-        };
+            return new()
+            {
+                Type = WorkType.Capture, ModeType = ModeType, Cron = Cron, Every = Every, TimeZone = TimeZone, IsEnabled = isEnabled,
+            };
+        }
     }
 
     internal sealed record CollectionRoute(

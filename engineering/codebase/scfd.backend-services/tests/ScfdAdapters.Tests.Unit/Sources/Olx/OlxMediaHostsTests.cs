@@ -27,12 +27,15 @@ public sealed class OlxMediaHostsTests
         new AfishaSourceAdapter().Describe(ContentSource("afisha.uz")).Media.Should().BeNull();
     }
 
-    private static ContentSourceModel ContentSource(string handle) => new()
+    private static ContentSourceModel ContentSource(string handle)
     {
-        ContentPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri($"https://{handle}/"), ReadMethod = ContentSourceReadMethod.Sitemap,
-        RobotsPolicyType = RobotsPolicyType.Obey,
-        RetentionClass = "standard", CapabilityPolicy = new(),
-        Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
-    };
+        return new()
+        {
+            ContentPublisherId = Guid.CreateVersion7(),
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri($"https://{handle}/"), ReadMethod = ContentSourceReadMethod.Sitemap,
+            RobotsPolicyType = RobotsPolicyType.Obey,
+            RetentionClass = "standard", CapabilityPolicy = new(),
+            Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+    }
 }

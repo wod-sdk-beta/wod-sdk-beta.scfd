@@ -101,7 +101,10 @@ internal static partial class TelegramMessageText
     /// <summary>Tells whether a link's label already is its address, bar scheme, slash or ellipsis.</summary>
     private static bool IsNaming(string label, string url)
     {
-        static string Bare(string value) => SchemePrefix().Replace(value.Trim(), string.Empty).TrimEnd('…', '.', '/').ToLowerInvariant();
+        static string Bare(string value)
+        {
+            return SchemePrefix().Replace(value.Trim(), string.Empty).TrimEnd('…', '.', '/').ToLowerInvariant();
+        }
 
         string shown = Bare(label);
         string address = Bare(url);

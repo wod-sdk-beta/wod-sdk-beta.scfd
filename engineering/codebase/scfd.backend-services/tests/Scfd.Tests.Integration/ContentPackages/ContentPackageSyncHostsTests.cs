@@ -60,18 +60,26 @@ public sealed class ContentPackageSyncHostsTests
         (await RowsOfAsync(connectionString, alphaPipeline, alphaSource)).Should().Be(alphaWorked, "alpha's due time, lease and status are as alpha left them");
     }
 
-    private static async Task<Guid> SourceIdAsync(string connectionString, string key) =>
-        await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", key));
+    private static async Task<Guid> SourceIdAsync(string connectionString, string key)
+    {
+        return await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", key));
+    }
 
-    private static async Task<Guid> DeclarePipelineAsync(SyncHost host, Guid contentSourceId) =>
-        (await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(
+    private static async Task<Guid> DeclarePipelineAsync(SyncHost host, Guid contentSourceId)
+    {
+        return (await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(
             registry => registry.DeclarePipelineAsync(new() { ContentSourceId = contentSourceId, Name = "Hosts", Schedules = [Hourly] }))).ValueOrThrow().Id;
+    }
 
-    private static async Task StartRunAsync(SyncHost host, Guid pipelineId) =>
+    private static async Task StartRunAsync(SyncHost host, Guid pipelineId)
+    {
         (await host.RunAsync<IRunBroker, Result<RunModel>>(runs => runs.StartAsync(pipelineId))).ValueOrThrow();
+    }
 
-    private static Task<int> QueueDueAsync(SyncHost host) =>
-        host.RunAsync<RunScheduler, int>(scheduler => scheduler.QueueDueAsync());
+    private static Task<int> QueueDueAsync(SyncHost host)
+    {
+        return host.RunAsync<RunScheduler, int>(scheduler => scheduler.QueueDueAsync());
+    }
 
     private static async Task<List<ScfdEngine.WorkClaim>> ClaimAllAsync(SyncHost host)
     {
@@ -107,8 +115,9 @@ public sealed class ContentPackageSyncHostsTests
         return string.Join('|', tables);
     }
 
-    private Task<SyncHost> StartAsync(string connectionString, string name) =>
-        SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock, configure: services =>
+    private Task<SyncHost> StartAsync(string connectionString, string name)
+    {
+        return SyncHost.StartAsync(connectionString, olx: false, afisha: false, _clock, configure: services =>
         {
             services.AddScfdFetching();
             services.AddScfdReaders().BindGenericReaders(ContentSourceReadMethod.Page);
@@ -116,4 +125,5 @@ public sealed class ContentPackageSyncHostsTests
             services.AddSingleton(PackageSamples.Package(
                 [PackageSamples.Publisher($"{name}_publisher", name)], [PackageSamples.Source(name, $"{name}_publisher")]));
         });
+    }
 }

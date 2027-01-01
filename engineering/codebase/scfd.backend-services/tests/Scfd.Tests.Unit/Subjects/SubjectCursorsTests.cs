@@ -22,8 +22,10 @@ public sealed class SubjectCursorsTests
     [Theory]
     [InlineData("not-a-cursor")]
     [InlineData("AAAA")]
-    public void Feed_ShouldRefuseAMalformedCursor(string cursor) =>
+    public void Feed_ShouldRefuseAMalformedCursor(string cursor)
+    {
         SubjectCursors.TryFeed(cursor, out _, out _).Should().BeFalse();
+    }
 
     [Fact]
     public void Feed_ShouldRefuseANegativeRowOrAnOverlongCursor()

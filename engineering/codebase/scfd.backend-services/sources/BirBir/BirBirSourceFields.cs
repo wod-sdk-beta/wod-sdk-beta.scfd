@@ -99,11 +99,17 @@ public sealed record BirBirSourceFields
 
     /// <summary>Serializes the declared listing fields, including nulls for unpublished values.</summary>
     /// <param name="parserVersion">The implementation that produced this reading.</param>
-    public JsonElement ToEnvelope(string parserVersion) =>
-        JsonSerializer.SerializeToElement(new NativeEnvelope(Schema, parserVersion, this), Wire);
+    public JsonElement ToEnvelope(string parserVersion)
+    {
+        return JsonSerializer.SerializeToElement(new NativeEnvelope(Schema, parserVersion, this), Wire);
+    }
 
-    internal static BirBirLocaleType LocaleOf(Uri url) =>
-        url.AbsolutePath.StartsWith("/uz/", StringComparison.Ordinal) ? BirBirLocaleType.Uz : BirBirLocaleType.Ru;
+    internal static BirBirLocaleType LocaleOf(Uri url)
+    {
+        return url.AbsolutePath.StartsWith("/uz/", StringComparison.Ordinal)
+            ? BirBirLocaleType.Uz
+            : BirBirLocaleType.Ru;
+    }
 
     /// <summary>Checks the canonical form of an imported rental URL against its original ID.</summary>
     public static bool IsListingMatch(Uri uri, string id)

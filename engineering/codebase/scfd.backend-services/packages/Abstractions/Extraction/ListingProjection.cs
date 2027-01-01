@@ -50,7 +50,10 @@ public sealed record ListingProjection
 
     /// <summary>Serializes the projection using its stable field names and enum values.</summary>
     /// <returns>The listing wire object.</returns>
-    public JsonElement ToJson() => JsonSerializer.SerializeToElement(this, Wire);
+    public JsonElement ToJson()
+    {
+        return JsonSerializer.SerializeToElement(this, Wire);
+    }
 
     /// <summary>Reads a projection of the supported version, tolerating malformed or older extension data.</summary>
     /// <param name="value">The contents of a post's listing extra.</param>
@@ -75,8 +78,10 @@ public sealed record ListingProjection
     /// <summary>Reports whether a listing enum field holds a number or comma-separated names.</summary>
     /// <remarks>A writer asks this to reject a listing, as <see cref="Read"/> returns none for it.</remarks>
     /// <param name="value">The contents of a post's listing extra.</param>
-    internal static bool HasCombinedOrNumericEnumValue(JsonElement value) =>
-        HasCombinedOrNumericEnumValue(value, typeof(ListingProjection));
+    internal static bool HasCombinedOrNumericEnumValue(JsonElement value)
+    {
+        return HasCombinedOrNumericEnumValue(value, typeof(ListingProjection));
+    }
 
     private static bool HasCombinedOrNumericEnumValue(JsonElement value, Type type)
     {

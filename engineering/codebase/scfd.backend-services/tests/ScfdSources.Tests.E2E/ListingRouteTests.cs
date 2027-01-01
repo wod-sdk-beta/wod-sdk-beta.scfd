@@ -147,7 +147,11 @@ public sealed class ListingRouteTests
         await using var scope = stack.Host.Services.CreateAsyncScope();
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
         var extraction = scope.ServiceProvider.GetRequiredService<IPostExtractionBroker>();
-        Task<long> QueuedAsync() => ScalarAsync<long>(stack, "SELECT count(*) FROM scfd.post_work");
+
+        Task<long> QueuedAsync()
+        {
+            return ScalarAsync<long>(stack, "SELECT count(*) FROM scfd.post_work");
+        }
 
         var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = tenant, Name = "flats", Selector = flats })).ValueOrThrow();
         (await QueuedAsync()).Should().Be(0, "a new subscription asks for no stored post");
@@ -227,7 +231,10 @@ public sealed class ListingRouteTests
         (await ScalarAsync<long>(stack, "SELECT count(*) FROM scfd.post_tags WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
     }
 
-    private static Task<Stack> StartAsync() => StartWantingAsync(("event", "style-fashion"), ("listing", "real-estate"));
+    private static Task<Stack> StartAsync()
+    {
+        return StartWantingAsync(("event", "style-fashion"), ("listing", "real-estate"));
+    }
 
     /// <summary>Starts the host with the wanted pairs an operator set.</summary>
     private static async Task<Stack> StartWantingAsync(params (string SubjectType, string Domain)[] wanted)
@@ -339,12 +346,17 @@ public sealed class ListingRouteTests
     private static Task<T> ScalarAsync<T>(
         Stack stack,
         string sql,
-        params (string Name, object Value)[] parameters) =>
-        SyncGateHost.ScalarAsync<T>(stack.Database, sql, parameters);
+        params (string Name, object Value)[] parameters)
+    {
+        return SyncGateHost.ScalarAsync<T>(stack.Database, sql, parameters);
+    }
 
     private sealed record Haven(Dictionary<string, JsonElement> Searches, Dictionary<Guid, Guid> Runs)
     {
-        internal Guid SubscriptionId(string search) => Searches[search].GetProperty("subscriptionId").GetGuid();
+        internal Guid SubscriptionId(string search)
+        {
+            return Searches[search].GetProperty("subscriptionId").GetGuid();
+        }
     }
 
     private sealed class Stack(

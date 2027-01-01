@@ -170,17 +170,26 @@ public sealed class InstagramClientTests
     private static InstagramMediaBroker Client(
         StubHttpFactory http,
         InstagramOptions settings,
-        InstagramIntegrationOptions? transport = null) => new(
-        new InstagramClient(http.CreateClient("fixture"), new TokenService(settings),
-            transport ?? new() { BaseAddress = new Uri(settings.BaseAddress) }, TimeProvider.System), Options.Create(settings));
+        InstagramIntegrationOptions? transport = null)
+    {
+        return new(
+            new InstagramClient(http.CreateClient("fixture"), new TokenService(settings),
+                transport ?? new() { BaseAddress = new Uri(settings.BaseAddress) }, TimeProvider.System), Options.Create(settings));
+    }
 
     private sealed class TokenService(InstagramOptions settings) : IAccessTokenService
     {
-        public Task<string?> GetAccessTokenAsync(CancellationToken ct = default) => Task.FromResult<string?>(settings.AccessToken);
+        public Task<string?> GetAccessTokenAsync(CancellationToken ct = default)
+        {
+            return Task.FromResult<string?>(settings.AccessToken);
+        }
     }
 
-    internal static InstagramOptions Settings() => new()
+    internal static InstagramOptions Settings()
     {
-        AccessToken = "secret-test-token", ProfessionalAccountId = "123456789", ApiVersion = "v1.0",
-    };
+        return new()
+        {
+            AccessToken = "secret-test-token", ProfessionalAccountId = "123456789", ApiVersion = "v1.0",
+        };
+    }
 }

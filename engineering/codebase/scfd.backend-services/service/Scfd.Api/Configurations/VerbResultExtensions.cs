@@ -9,6 +9,8 @@ internal static class VerbResultExtensions
     /// <typeparam name="T">The success value type.</typeparam>
     /// <param name="result">The broker's result.</param>
     /// <remarks>The verb catches its own exception only, so an <c>AppException</c> from deeper code still escapes.</remarks>
-    internal static T ValueOrRefuse<T>(this Result<T> result) where T : notnull =>
-        result.IsFailure(out var error, out var value) ? throw new VerbRefusal(error.Message) : value;
+    internal static T ValueOrRefuse<T>(this Result<T> result) where T : notnull
+    {
+        return result.IsFailure(out var error, out var value) ? throw new VerbRefusal(error.Message) : value;
+    }
 }

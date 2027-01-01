@@ -82,8 +82,9 @@
     <WarningsAsErrors>$(WarningsAsErrors);CA2254;CA2017</WarningsAsErrors>
   </PropertyGroup>
 
-  <!-- Code style runs in the build for IDE1006 alone: a private field name that breaks .editorconfig's naming rules fails
-       every build. No other code style rule has a severity there. -->
+  <!-- Code style runs in the build for IDE1006 (a private field name that breaks .editorconfig's naming rules) and for
+       IDE0021 to IDE0024 and IDE0061 (an expression body), so either fails every build. No other code style rule has a
+       severity there. -->
   <PropertyGroup>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>

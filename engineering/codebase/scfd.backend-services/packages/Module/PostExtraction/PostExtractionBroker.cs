@@ -84,8 +84,10 @@ internal sealed partial class PostExtractionBroker(
     }
 
     /// <inheritdoc />
-    public Task<Result<int>> BackfillAsync(PostExtractionBackfillRequest request, CancellationToken cancellationToken = default) =>
-        BackfillCoreAsync(request, cancellationToken);
+    public Task<Result<int>> BackfillAsync(PostExtractionBackfillRequest request, CancellationToken cancellationToken = default)
+    {
+        return BackfillCoreAsync(request, cancellationToken);
+    }
 
     private async Task<Result<int>> BackfillCoreAsync(PostExtractionBackfillRequest request, CancellationToken cancellationToken)
     {
@@ -203,8 +205,10 @@ internal sealed partial class PostExtractionBroker(
         ExtractionTags tags,
         CancellationToken ct)
     {
-        async Task<bool> IsWantedAsync() =>
-            PostExtractionDemand.Match(await gate.WantedAsync(ct), tags.SubjectType, tags.Domains) == claim.Kind;
+        async Task<bool> IsWantedAsync()
+        {
+            return PostExtractionDemand.Match(await gate.WantedAsync(ct), tags.SubjectType, tags.Domains) == claim.Kind;
+        }
 
         if (await IsWantedAsync())
             return false;
@@ -227,18 +231,26 @@ internal sealed partial class PostExtractionBroker(
     private Task<IReadOnlyList<string>?> OpenRoutesAsync(
         PostTagsSubject subject,
         PostWorkClaim claim,
-        CancellationToken ct) =>
-        InvalidAnswerLimit.GetOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models,
+        CancellationToken ct)
+    {
+        return InvalidAnswerLimit.GetOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision,
+            options.Value.Models,
             options.Value.PromptVersions.TryGetValue(claim.Kind, out var pinned) ? pinned : null, options.Value.MaxInvalidAnswers,
             output => IsReadable(claim.Kind, output), ct);
+    }
 
     /// <summary>Extends a claim's lease by a whole one; false when the row is no longer this worker's.</summary>
-    private Task<bool> RenewAsync(PostWorkClaim claim, CancellationToken ct) =>
-        PostgresPostWorkRepository.RenewAsync(dataSource, claim, clock.UtcNow + options.Value.LeaseDuration, ct);
+    private Task<bool> RenewAsync(PostWorkClaim claim, CancellationToken ct)
+    {
+        return PostgresPostWorkRepository.RenewAsync(dataSource, claim, clock.UtcNow + options.Value.LeaseDuration, ct);
+    }
 
-    private static bool IsReadable(string useCase, string output) => useCase == PostExtractionConstants.EventUseCase
-        ? PostExtractionDefinitions.Parse<ExtractEventAnswer>(output) is not null
-        : PostExtractionDefinitions.Parse<ExtractListingAnswer>(output) is not null;
+    private static bool IsReadable(string useCase, string output)
+    {
+        return useCase == PostExtractionConstants.EventUseCase
+            ? PostExtractionDefinitions.Parse<ExtractEventAnswer>(output) is not null
+            : PostExtractionDefinitions.Parse<ExtractListingAnswer>(output) is not null;
+    }
 
     /// <summary>Asks the routes and stores the checked answer; an operator's call has no claim and asks them all.</summary>
     private async Task<PostExtractionRunModel> ExtractAsync(
@@ -407,8 +419,10 @@ internal sealed partial class PostExtractionBroker(
         }
     }
 
-    private static string? SourceCategory(PostTagsSubject subject) =>
-        subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
+    private static string? SourceCategory(PostTagsSubject subject)
+    {
+        return subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
+    }
 
     private sealed record CallResult(
         ExtractionStatus Status,
@@ -420,7 +434,10 @@ internal sealed partial class PostExtractionBroker(
         /// <summary>Gets whether another worker took the row before the call, so nothing is asked or stored.</summary>
         internal bool IsRowLost { get; init; }
 
-        internal static CallResult Unavailable(AiFailureReasonType reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null, 0);
+        internal static CallResult Unavailable(AiFailureReasonType reason)
+        {
+            return new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null, 0);
+        }
     }
 
     [LoggerMessage(EventId = 1405, Level = LogLevel.Error,

@@ -72,19 +72,22 @@ public sealed class DeliveryParityTests
     private static async Task<Guid> SubscribeChannelAsync(
         PostHost host,
         BackfillModeType backfill,
-        DateTimeOffset? since = null) =>
-        (await host.Delivery.SubscribeAsync(new()
+        DateTimeOffset? since = null)
+    {
+        return (await host.Delivery.SubscribeAsync(new()
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId, BackfillModeType = backfill, BackfillSinceUtc = since,
             Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
         })).ValueOrThrow().Id;
+    }
 
     private static async Task<Guid> SubscribeSelectorAsync(
         PostHost host,
         string name,
         BackfillModeType backfill,
-        DateTimeOffset? since = null) =>
-        (await host.Delivery.SubscribeAsync(new()
+        DateTimeOffset? since = null)
+    {
+        return (await host.Delivery.SubscribeAsync(new()
         {
             TenantId = host.TenantId, Name = name, BackfillModeType = backfill, BackfillSinceUtc = since,
             Selector = new()
@@ -93,6 +96,7 @@ public sealed class DeliveryParityTests
                 ContentSources = new() { Include = [new SelectorContentSourceRef { ContentSourceId = host.ContentSourceId }] },
             },
         })).ValueOrThrow().Id;
+    }
 
     private static async Task<(Guid, int, DeliveryEventType)[]> ReadAsync(PostHost host, Guid subscriptionId)
     {

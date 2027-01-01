@@ -41,8 +41,10 @@ public sealed class ServiceVerbListTests
     }
 
     [Fact]
-    public async Task PreHostVerb_ShouldRunWithItsArgumentsBeforeAnyHostIsBuilt() =>
+    public async Task PreHostVerb_ShouldRunWithItsArgumentsBeforeAnyHostIsBuilt()
+    {
         (await RunAsync("keys generate --role signing")).Should().Be((0, "generate --role signing", "", false));
+    }
 
     [Fact]
     public async Task HostVerb_ShouldExitOneWithOneLine_WhenTheStoreFails()

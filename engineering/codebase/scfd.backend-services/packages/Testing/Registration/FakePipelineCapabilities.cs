@@ -7,8 +7,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 internal sealed class FakePipelineCapabilities(ICollection<string> processorKeys) : IPipelineCapabilities
 {
     /// <inheritdoc />
-    public bool HasProcessor(string key) => processorKeys.Contains(key);
+    public bool HasProcessor(string key)
+    {
+        return processorKeys.Contains(key);
+    }
 
     /// <inheritdoc />
-    public bool HasSlot(ScheduleDeclaration schedule) => true;
+    public bool HasSlot(ScheduleDeclaration schedule)
+    {
+        return true;
+    }
 }

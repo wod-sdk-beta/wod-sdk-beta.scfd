@@ -47,10 +47,13 @@ internal sealed partial class ModuleRegistrationBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<TenantModel>> GetTenantAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
-        await db.Tenants.AsNoTracking().SingleOrDefaultAsync(row => row.Id == tenantId, cancellationToken) is { } row
+    public async Task<Result<TenantModel>> GetTenantAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        return await db.Tenants.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == tenantId, cancellationToken) is { } row
             ? Result<TenantModel>.Ok(row.ToModel())
             : Result<TenantModel>.Fail(RegistrationErrors.TenantNotFound(tenantId));
+    }
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<TenantModel>>> GetAllTenantsAsync(CancellationToken cancellationToken = default)
@@ -92,10 +95,13 @@ internal sealed partial class ModuleRegistrationBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<ApiKeyModel>> GetApiKeyAsync(Guid keyId, CancellationToken cancellationToken = default) =>
-        await db.ApiKeys.AsNoTracking().SingleOrDefaultAsync(row => row.Id == keyId, cancellationToken) is { } row
+    public async Task<Result<ApiKeyModel>> GetApiKeyAsync(Guid keyId, CancellationToken cancellationToken = default)
+    {
+        return await db.ApiKeys.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == keyId, cancellationToken) is { } row
             ? Result<ApiKeyModel>.Ok(row.ToModel())
             : Result<ApiKeyModel>.Fail(RegistrationErrors.ApiKeyNotFound(keyId));
+    }
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<ApiKeyModel>>> GetAllApiKeysAsync(Guid tenantId, CancellationToken cancellationToken = default)

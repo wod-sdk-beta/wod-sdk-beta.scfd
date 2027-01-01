@@ -14,13 +14,23 @@ internal static class RequestValidators
 {
     internal static readonly IValidator<TenantRegistration> Tenant = Adapt(new TenantRegistrationValidator());
 
-    internal static IValidator<ApiKeyIssue> ApiKeyIssue(DateTimeOffset now) => Adapt(new ApiKeyIssueValidator(new UtcClock(new FakeTimeProvider(now))));
+    internal static IValidator<ApiKeyIssue> ApiKeyIssue(DateTimeOffset now)
+    {
+        return Adapt(new ApiKeyIssueValidator(new UtcClock(new FakeTimeProvider(now))));
+    }
 
-    internal static IValidator<PipelineDeclaration> Declaration(DateTimeOffset now, params string[] processors) =>
-        Adapt(new PipelineDeclarationValidator(new ModulePipelineCapabilities(processors.Contains, () => now)));
+    internal static IValidator<PipelineDeclaration> Declaration(DateTimeOffset now, params string[] processors)
+    {
+        return Adapt(new PipelineDeclarationValidator(new ModulePipelineCapabilities(processors.Contains, () => now)));
+    }
 
-    internal static IValidator<PipelineUpdate> Update(params string[] processors) =>
-        Adapt(new PipelineUpdateValidator(new ModulePipelineCapabilities(processors.Contains, () => DateTimeOffset.UnixEpoch)));
+    internal static IValidator<PipelineUpdate> Update(params string[] processors)
+    {
+        return Adapt(new PipelineUpdateValidator(new ModulePipelineCapabilities(processors.Contains, () => DateTimeOffset.UnixEpoch)));
+    }
 
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 }

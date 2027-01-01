@@ -93,23 +93,30 @@ public sealed class CaexCaptureReaderTests
         (await new CaexCaptureReader().ReadAsync(Document(untitled))).Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
 
-    private static FetchedDocument Document(string html) => new()
+    private static FetchedDocument Document(string html)
     {
-        RequestUrl = Calendar,
-        FinalUrl = Calendar,
-        Body = Encoding.UTF8.GetBytes(html),
-        FetchedAtUtc = new DateTimeOffset(2026, 11, 9, 8, 0, 0, TimeSpan.Zero),
-        StatusCode = 200,
-        ContentType = "text/html",
-    };
+        return new()
+        {
+            RequestUrl = Calendar,
+            FinalUrl = Calendar,
+            Body = Encoding.UTF8.GetBytes(html),
+            FetchedAtUtc = new DateTimeOffset(2026, 11, 9, 8, 0, 0, TimeSpan.Zero),
+            StatusCode = 200,
+            ContentType = "text/html",
+        };
+    }
 
-    private static string Row(string date) => $"""
-        <article class="caex-event-row">
-          <h3 class="wp-block-post-title"><a href='/2026/09/02/titf-2026/'>TITF 2026</a></h3>
-          <p class="caex-event-row-date">{date}</p>
-          <p class="caex-event-row-organizer">Iteca Exhibitions</p>
-          <p class="wp-block-post-excerpt__excerpt">The Silk Road tourism exhibition.</p>
-          <div class="caex-event-row-website"><a href='https://titf.uz/'>Website</a></div>
-        </article>
-        """;
+    private static string Row(string date)
+    {
+        return
+            $"""
+            <article class="caex-event-row">
+              <h3 class="wp-block-post-title"><a href='/2026/09/02/titf-2026/'>TITF 2026</a></h3>
+              <p class="caex-event-row-date">{date}</p>
+              <p class="caex-event-row-organizer">Iteca Exhibitions</p>
+              <p class="wp-block-post-excerpt__excerpt">The Silk Road tourism exhibition.</p>
+              <div class="caex-event-row-website"><a href='https://titf.uz/'>Website</a></div>
+            </article>
+            """;
+    }
 }

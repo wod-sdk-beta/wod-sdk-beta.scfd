@@ -16,5 +16,8 @@ public class BrokerStub : DispatchProxy
     }
 
     /// <inheritdoc />
-    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => _answer(targetMethod!.Name);
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        return _answer(targetMethod!.Name);
+    }
 }

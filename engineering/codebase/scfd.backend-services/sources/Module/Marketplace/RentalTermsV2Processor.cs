@@ -40,14 +40,20 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     public bool IsAiRequired => true;
 
     /// <inheritdoc />
-    public bool CanServe(ContentSourceModel source) =>
-        source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost is "www.olx.uz" or "olx.uz";
+    public bool CanServe(ContentSourceModel source)
+    {
+        return source.PlatformInstanceType == PlatformInstanceType.Other
+            && source.Url?.IdnHost is "www.olx.uz" or "olx.uz";
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<string> OperationKeys => ["resolve-model", "resolve-prompt", "call-model", "validate-result"];
 
     /// <inheritdoc />
-    public AppError? ValidateConfiguration(PipelineStageOptions stage) => ConfigurationError(stage.Model, stage.PromptVersion);
+    public AppError? ValidateConfiguration(PipelineStageOptions stage)
+    {
+        return ConfigurationError(stage.Model, stage.PromptVersion);
+    }
 
     /// <inheritdoc />
     public async Task<AppError?> ValidateConfigurationAsync(PipelineStageOptions stage, CancellationToken cancellationToken = default)
@@ -243,42 +249,52 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         AiRunModel run,
         string route,
         int version,
-        string promptHash) =>
-        run.Attempts is { Count: > 0 }
-        && run.Attempts.All(attempt => attempt.UseCase == RentalTermsDefinition.UseCase && attempt.PromptVersion == version
-            && attempt.PromptHash == promptHash
-            && string.Equals(route, $"{attempt.Provider}/{attempt.Model}", StringComparison.Ordinal))
-        && run.Final.Outcome == AiOutcome.Succeeded;
+        string promptHash)
+    {
+        return run.Attempts is { Count: > 0 }
+            && run.Attempts.All(attempt => attempt.UseCase == RentalTermsDefinition.UseCase && attempt.PromptVersion == version
+                && attempt.PromptHash == promptHash
+                && string.Equals(route, $"{attempt.Provider}/{attempt.Model}", StringComparison.Ordinal))
+            && run.Final.Outcome == AiOutcome.Succeeded;
+    }
 
-    private static StepOperationResult DescribeCall(Result<AiRunModel> result) =>
-        result is Result<AiRunModel>.Success { Value: var run }
+    private static StepOperationResult DescribeCall(Result<AiRunModel> result)
+    {
+        return result is Result<AiRunModel>.Success { Value: var run }
             ? run.Outcome == AiOutcome.Succeeded ? new(Input: 1, Output: 1)
                 : new(StepOperationStatus.Failed, Input: 1, Output: 0, Message: CallFailure(run))
             : new(StepOperationStatus.Failed, Input: 1, Output: 0, Message: RentalTermsTexts.PinnedModelUnavailable.ToText());
+    }
 
-    private static string CallFailure(AiRunModel run) => (run.Outcome switch
+    private static string CallFailure(AiRunModel run)
     {
-        AiOutcome.SchemaInvalid => RentalTermsTexts.AnswerOffSchema,
-        AiOutcome.Refused => RentalTermsTexts.ProviderRefused,
-        _ => run.Attempts.LastOrDefault()?.ErrorKind switch
+        return (run.Outcome switch
         {
-            AiErrorKind.NotConfigured or AiErrorKind.Unauthorized => RentalTermsTexts.ProviderUnavailable,
-            AiErrorKind.RateLimited => RentalTermsTexts.ProviderRateLimited,
-            AiErrorKind.Timeout => RentalTermsTexts.ProviderTimedOut,
-            _ => RentalTermsTexts.ProviderFailed,
-        },
-    }).ToText();
+            AiOutcome.SchemaInvalid => RentalTermsTexts.AnswerOffSchema,
+            AiOutcome.Refused => RentalTermsTexts.ProviderRefused,
+            _ => run.Attempts.LastOrDefault()?.ErrorKind switch
+            {
+                AiErrorKind.NotConfigured or AiErrorKind.Unauthorized => RentalTermsTexts.ProviderUnavailable,
+                AiErrorKind.RateLimited => RentalTermsTexts.ProviderRateLimited,
+                AiErrorKind.Timeout => RentalTermsTexts.ProviderTimedOut,
+                _ => RentalTermsTexts.ProviderFailed,
+            },
+        }).ToText();
+    }
 
-    private static FetchOutcomeType FailedOutcome(AiRunModel run) => run.Outcome switch
+    private static FetchOutcomeType FailedOutcome(AiRunModel run)
     {
-        AiOutcome.SchemaInvalid => FetchOutcomeType.UnexpectedContent,
-        _ => run.Attempts.LastOrDefault()?.ErrorKind switch
+        return run.Outcome switch
         {
-            AiErrorKind.NotConfigured or AiErrorKind.Unauthorized => FetchOutcomeType.CapabilityUnavailable,
-            AiErrorKind.Timeout => FetchOutcomeType.FetchTimeout,
-            _ => FetchOutcomeType.ProviderFailed,
-        },
-    };
+            AiOutcome.SchemaInvalid => FetchOutcomeType.UnexpectedContent,
+            _ => run.Attempts.LastOrDefault()?.ErrorKind switch
+            {
+                AiErrorKind.NotConfigured or AiErrorKind.Unauthorized => FetchOutcomeType.CapabilityUnavailable,
+                AiErrorKind.Timeout => FetchOutcomeType.FetchTimeout,
+                _ => FetchOutcomeType.ProviderFailed,
+            },
+        };
+    }
 
     private static CaptureProcessResult Failure(
         FetchOutcomeType outcome,
@@ -321,8 +337,10 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     }
 
     /// <summary>Names the saved description a result answers: the lowercase hex SHA-256 of its UTF-8 text.</summary>
-    internal static string DescriptionHash(string description) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(description)));
+    internal static string DescriptionHash(string description)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(description)));
+    }
 
     // The stored payload as it was, marked as not freshly answered; the step reports no spend.
     private static CaptureProcessResult Reused(JsonElement stored)
@@ -333,17 +351,22 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         return new(new StepResult { OutcomeType = FetchOutcomeType.Ok, ResourceUsage = ResourceUsage(null) }, JsonSerializer.SerializeToElement(payload));
     }
 
-    private static FetchResourceUsage ResourceUsage(AiRunModel? run) => new()
+    private static FetchResourceUsage ResourceUsage(AiRunModel? run)
     {
-        EstimatedUsd = run is { FromCache: false } ? run.CostMicroUsd / 1_000_000m : 0,
-    };
+        return new()
+        {
+            EstimatedUsd = run is { FromCache: false } ? run.CostMicroUsd / 1_000_000m : 0,
+        };
+    }
 
     private static FieldResult Field<T>(
         string key,
         string label,
-        RentalTerm<T> term) where T : class =>
-        new(key, label, term.Status, term.Claims.Select(claim => new ClaimResult(claim.Evidence,
+        RentalTerm<T> term) where T : class
+    {
+        return new(key, label, term.Status, term.Claims.Select(claim => new ClaimResult(claim.Evidence,
             claim.Value is null ? null : JsonSerializer.SerializeToElement(claim.Value, RentalTermsDefinition.Wire))).ToArray());
+    }
 
     // The document processing_results.result holds: a member renamed here needs a migration of the stored rows.
     private sealed record StoredResult(

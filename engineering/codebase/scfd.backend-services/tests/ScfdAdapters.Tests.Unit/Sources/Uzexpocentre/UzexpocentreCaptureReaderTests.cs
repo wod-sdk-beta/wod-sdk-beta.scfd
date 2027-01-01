@@ -243,21 +243,34 @@ public sealed class UzexpocentreCaptureReaderTests
             : throw new Xunit.Sdk.XunitException(((Result<CaptureReadResult>.Failure)result).Error.Message);
     }
 
-    private static FetchedDocument Document(string html) => new()
+    private static FetchedDocument Document(string html)
     {
-        RequestUrl = new Uri(Calendar), FinalUrl = new Uri(Calendar), StatusCode = 200, ContentType = "text/html",
-        Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
-    };
+        return new()
+        {
+            RequestUrl = new Uri(Calendar), FinalUrl = new Uri(Calendar), StatusCode = 200, ContentType = "text/html",
+            Body = Encoding.UTF8.GetBytes(html),
+            FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
+        };
+    }
 
-    private static string Page(int? year, string rows) => "<html><body><div class='content'>"
-        + (year is null ? "<p><strong>EXHIBITION PLAN</strong></p>" : $"<p><strong>EXHIBITION PLAN</strong></p><p><strong>JULY–DECEMBER {year}</strong></p><p>&nbsp;</p>")
-        + Table(rows) + "</div></body></html>";
+    private static string Page(int? year, string rows)
+    {
+        return "<html><body><div class='content'>"
+            + (year is null ? "<p><strong>EXHIBITION PLAN</strong></p>" : $"<p><strong>EXHIBITION PLAN</strong></p><p><strong>JULY–DECEMBER {year}</strong></p><p>&nbsp;</p>")
+            + Table(rows) + "</div></body></html>";
+    }
 
-    private static string Table(string rows) => "<table><tbody><tr><td>№</td><td>Topic</td><td>Organizer</td><td>Date</td><td>Venue (Pavilion №)</td></tr>"
-        + rows + "</tbody></table>";
+    private static string Table(string rows)
+    {
+        return "<table><tbody><tr><td>№</td><td>Topic</td><td>Organizer</td><td>Date</td><td>Venue (Pavilion №)</td></tr>"
+            + rows + "</tbody></table>";
+    }
 
     private static string Row(
         string number,
         string title,
-        string dates) => $"<tr><td>{number}</td><td>{title}</td><td>Fixture organizer</td><td>{dates}</td><td>Pavilion 1</td></tr>";
+        string dates)
+    {
+        return $"<tr><td>{number}</td><td>{title}</td><td>Fixture organizer</td><td>{dates}</td><td>Pavilion 1</td></tr>";
+    }
 }

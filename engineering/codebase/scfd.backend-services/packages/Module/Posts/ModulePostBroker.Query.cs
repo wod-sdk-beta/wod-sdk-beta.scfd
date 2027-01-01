@@ -135,16 +135,21 @@ internal sealed partial class ModulePostBroker
         return (StoreJson.Read(StoreJson.Write(values), readings[0].Envelope), provenance);
     }
 
-    private static bool HasValue(JsonElement value) => value.ValueKind switch
+    private static bool HasValue(JsonElement value)
     {
-        JsonValueKind.Null or JsonValueKind.Undefined => false,
-        JsonValueKind.Array => value.GetArrayLength() > 0,
-        JsonValueKind.Object => value.EnumerateObject().Any(),
-        JsonValueKind.String => !string.IsNullOrWhiteSpace(value.GetString()),
-        _ => true,
-    };
+        return value.ValueKind switch
+        {
+            JsonValueKind.Null or JsonValueKind.Undefined => false,
+            JsonValueKind.Array => value.GetArrayLength() > 0,
+            JsonValueKind.Object => value.EnumerateObject().Any(),
+            JsonValueKind.String => !string.IsNullOrWhiteSpace(value.GetString()),
+            _ => true,
+        };
+    }
 
     /// <summary>Hashes an envelope's dates and prices as <c>num_sig</c> stores them.</summary>
-    internal static byte[] NumberSignature(PostEnvelope value) =>
-        PostDuplicateRules.NumberSignature(value, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);
+    internal static byte[] NumberSignature(PostEnvelope value)
+    {
+        return PostDuplicateRules.NumberSignature(value, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);
+    }
 }

@@ -64,29 +64,34 @@ public sealed class PostSearchSnapshotTests
         tagged.IsCandidateLimitReached.Should().BeFalse("the search went on to the last match");
     }
 
-    private static async Task<PostSearchResult> StartAsync(IPostSearchService search, string? tag) =>
-        EngineHost.Data(await search.StartSearchAsync(new PostSearchStartQuery
+    private static async Task<PostSearchResult> StartAsync(IPostSearchService search, string? tag)
+    {
+        return EngineHost.Data(await search.StartSearchAsync(new PostSearchStartQuery
         {
             SearchText = "exhibition", ModeType = PostSearchModeType.Text, Pagination = new IndexedPaginationModel { PageIndex = 0, PageSize = 500 },
             Tag = tag, ShouldIncludeAnswer = false, ContentSourceFilter = new PostSearchSourceFilter(), HasRepeatedDateFields = false,
         }, tenantId: null, CancellationToken.None));
+    }
 
     /// <summary>Writes the numbered posts of a source, each matching the search, with its one link.</summary>
     private static Task SeedAsync(
         EngineHost host,
         Guid source,
         int first,
-        int last) => host.ExecuteAsync("""
-        WITH sample AS MATERIALIZED (
-            SELECT n, gen_random_uuid() AS post_id, gen_random_uuid() AS link_id FROM generate_series(@first, @last) n
-        ), posts AS (
-            INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,base,field_prov)
-            SELECT post_id,'event',now(),now(),now(),jsonb_build_object('title','Exhibition ' || n,
-                'extraction',jsonb_build_object('normVersion','test@1','rulesVersion','test@1')),jsonb_build_object('title',link_id::text)
-            FROM sample RETURNING id
-        )
-        INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,state_since,first_seen_at,last_updated_at)
-        SELECT link_id,@source,post_id,'n' || n,'https://mstar.uz/n/' || n,decode(md5('n' || n),'hex'),now(),now(),now()
-        FROM sample JOIN posts ON id=post_id
-        """, ("source", source), ("first", first), ("last", last));
+        int last)
+    {
+        return host.ExecuteAsync("""
+            WITH sample AS MATERIALIZED (
+                SELECT n, gen_random_uuid() AS post_id, gen_random_uuid() AS link_id FROM generate_series(@first, @last) n
+            ), posts AS (
+                INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,base,field_prov)
+                SELECT post_id,'event',now(),now(),now(),jsonb_build_object('title','Exhibition ' || n,
+                    'extraction',jsonb_build_object('normVersion','test@1','rulesVersion','test@1')),jsonb_build_object('title',link_id::text)
+                FROM sample RETURNING id
+            )
+            INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,state_since,first_seen_at,last_updated_at)
+            SELECT link_id,@source,post_id,'n' || n,'https://mstar.uz/n/' || n,decode(md5('n' || n),'hex'),now(),now(),now()
+            FROM sample JOIN posts ON id=post_id
+            """, ("source", source), ("first", first), ("last", last));
+    }
 }

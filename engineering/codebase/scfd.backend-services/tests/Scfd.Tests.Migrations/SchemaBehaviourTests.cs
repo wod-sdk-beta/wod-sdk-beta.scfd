@@ -172,20 +172,26 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
 
     [Theory]
     [MemberData(nameof(Taken))]
-    public async Task Write_ShouldBeTaken_WhenTheRulesAllowIt(string rule, string sql) =>
+    public async Task Write_ShouldBeTaken_WhenTheRulesAllowIt(string rule, string sql)
+    {
         (await ExecuteAsync(sql)).Should().BePositive(rule);
+    }
 
     [Theory]
     [MemberData(nameof(Defaults))]
-    public async Task Insert_ShouldTakeTheDefaults_WhenItGivesTheRequiredColumnsAlone(string filled, string insert) =>
+    public async Task Insert_ShouldTakeTheDefaults_WhenItGivesTheRequiredColumnsAlone(string filled, string insert)
+    {
         (await ScalarAsync<string>("INSERT INTO scfd." + insert)).Should().Be(filled);
+    }
 
     [Fact]
-    public async Task Settings_ShouldStateEveryPolicy_WithNoColumnDefault() =>
+    public async Task Settings_ShouldStateEveryPolicy_WithNoColumnDefault()
+    {
         (await ScalarAsync<string>("""
             SELECT string_agg(column_name, ',') FROM information_schema.columns
             WHERE table_schema = 'scfd' AND table_name = 'content_source_settings' AND (column_default IS NOT NULL OR is_nullable = 'YES')
             """)).Should().Be("catalog_key");
+    }
 
     [Fact]
     public async Task KeyCopies_ShouldFollow_WhenAPublisherAndASourceTakeNewKeys()
@@ -320,8 +326,10 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
     public async Task SearchDate_ShouldSpanTheWholeStatedPeriod_AndBeNothingWhenNoDate(
         string value,
         bool isUpperBound,
-        string day) =>
+        string day)
+    {
         (await ScalarAsync<string>($"SELECT concat_ws('|', scfd.search_date_boundary('{value}', {isUpperBound}))")).Should().Be(day);
+    }
 
     [Theory]
     [InlineData("""[{"roleType": "start", "value": "2026-03"}, {"roleType": "end", "value": "2026-05-02"}]""", "2026-03-01 2026-05-02")]
@@ -348,15 +356,19 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
     [InlineData("ix_runs_pipeline_outcome_keyset", "(pipeline_id, queued_at DESC, id DESC) WHERE (fetch_outcome_type IS NOT NULL)")]
     [InlineData("ix_subject_events_cursor", "(tx, id)")]
     [InlineData("ix_subscription_event_cursor", "(subscription_id, tx, id)")]
-    public async Task ReadIndex_ShouldHoldTheKeyItsReadTakes(string index, string key) =>
+    public async Task ReadIndex_ShouldHoldTheKeyItsReadTakes(string index, string key)
+    {
         (await ScalarAsync<string>($"SELECT pg_get_indexdef('scfd.{index}'::regclass)")).Should().EndWith(key);
+    }
 
     [Fact]
-    public async Task PostYearIndex_ShouldHoldEveryPost() =>
+    public async Task PostYearIndex_ShouldHoldEveryPost()
+    {
         // A partial one would let every lookup of surviving posts start from all of them.
         (await ScalarAsync<bool>("""
             SELECT indpred IS NULL AND pg_get_indexdef(indexrelid) LIKE '%postedAt%' FROM pg_index WHERE indexrelid = 'scfd.ix_posts_year'::regclass
             """)).Should().BeTrue();
+    }
 
     [Fact]
     public async Task ReadSections_ShouldAnswerNone_WhenNoListingWasRecorded()
@@ -371,7 +383,12 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
     public async Task ReadListingByLink_ShouldTakeTheListingFromTheOfferIndex_WhenManyOffersStand()
     {
         const int Offers = 3000;
-        static string Id(string key) => $"md5('{key}' || i)::uuid";
+
+        static string Id(string key)
+        {
+            return $"md5('{key}' || i)::uuid";
+        }
+
         // The plan is sent when the statement's portal closes, which a commit does, so this test has a database of its own.
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("listing_plan");
         await using var own = new NpgsqlConnection(database);
@@ -405,10 +422,15 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
     }
 
     /// <summary>Copies a table's first seeded row with some of its values replaced.</summary>
-    private static string Copy(string table, string values) =>
-        $"INSERT INTO scfd.{table} SELECT (jsonb_populate_record(t, '{values}')).* FROM scfd.{table} t ORDER BY t.ctid LIMIT 1";
+    private static string Copy(string table, string values)
+    {
+        return $"INSERT INTO scfd.{table} SELECT (jsonb_populate_record(t, '{values}')).* FROM scfd.{table} t ORDER BY t.ctid LIMIT 1";
+    }
 
-    private async Task<int> ExecuteAsync(string sql) => await _connection.ExecuteAsync(_transaction, sql, CancellationToken.None);
+    private async Task<int> ExecuteAsync(string sql)
+    {
+        return await _connection.ExecuteAsync(_transaction, sql, CancellationToken.None);
+    }
 
     /// <summary>Reads the first value a statement answers with; a NULL reads as the type's default.</summary>
     private async Task<T> ScalarAsync<T>(string sql)
@@ -435,6 +457,9 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
                 await connection.ExecuteAsync(null, rows, CancellationToken.None);
         }
 
-        public async Task DisposeAsync() => await _database.DisposeAsync();
+        public async Task DisposeAsync()
+        {
+            await _database.DisposeAsync();
+        }
     }
 }

@@ -16,13 +16,22 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
     private const string TemplateKey = "{OriginalFormat}";
 
     /// <inheritdoc />
-    public ILogger CreateLogger(string categoryName) => new RedactingLogger(inner.CreateLogger(categoryName));
+    public ILogger CreateLogger(string categoryName)
+    {
+        return new RedactingLogger(inner.CreateLogger(categoryName));
+    }
 
     /// <inheritdoc />
-    public void AddProvider(ILoggerProvider provider) => inner.AddProvider(provider);
+    public void AddProvider(ILoggerProvider provider)
+    {
+        inner.AddProvider(provider);
+    }
 
     /// <inheritdoc />
-    public void Dispose() => inner.Dispose();
+    public void Dispose()
+    {
+        inner.Dispose();
+    }
 
     private sealed class RedactingLogger(ILogger inner) : ILogger
     {
@@ -40,7 +49,10 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
         }
 
         /// <inheritdoc />
-        public bool IsEnabled(LogLevel logLevel) => inner.IsEnabled(logLevel);
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            return inner.IsEnabled(logLevel);
+        }
 
         /// <inheritdoc />
         public void Log<TState>(
@@ -108,12 +120,16 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
                 .OrderByDescending(replacement => replacement.Message.Length));
         }
 
-        public string Clean(string text) =>
-            _replacements.Aggregate(text, (written, replacement) =>
+        public string Clean(string text)
+        {
+            return _replacements.Aggregate(text, (written, replacement) =>
                 written.Replace(replacement.Text, replacement.Stand, StringComparison.Ordinal));
+        }
 
-        public RedactedState State(string message, IEnumerable<KeyValuePair<string, object?>> values) =>
-            new(message, [.. values.Select(pair => KeyValuePair.Create(pair.Key, Value(pair)))]);
+        public RedactedState State(string message, IEnumerable<KeyValuePair<string, object?>> values)
+        {
+            return new(message, [.. values.Select(pair => KeyValuePair.Create(pair.Key, Value(pair)))]);
+        }
 
         private object? Value(KeyValuePair<string, object?> pair)
         {
@@ -146,11 +162,20 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
         public KeyValuePair<string, object?> this[int index] => values[index];
 
         /// <inheritdoc />
-        public IEnumerator<KeyValuePair<string, object?>> GetEnumerator() => values.GetEnumerator();
+        public IEnumerator<KeyValuePair<string, object?>> GetEnumerator()
+        {
+            return values.GetEnumerator();
+        }
 
         /// <inheritdoc />
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
 
-        public override string ToString() => message;
+        public override string ToString()
+        {
+            return message;
+        }
     }
 }

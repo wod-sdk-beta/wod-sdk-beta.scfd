@@ -16,18 +16,28 @@ public abstract class PostgresReadRepository<TEntity>(DbContext context) : IRead
     protected virtual IQueryable<TEntity> Rows => context.Set<TEntity>().AsNoTracking();
 
     /// <inheritdoc />
-    public Task<TEntity?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        IsMapped ? Rows.SingleOrDefaultAsync(row => row.Id == id, cancellationToken) : Task.FromResult<TEntity?>(null);
+    public Task<TEntity?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return IsMapped
+            ? Rows.SingleOrDefaultAsync(row => row.Id == id, cancellationToken)
+            : Task.FromResult<TEntity?>(null);
+    }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<TEntity>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        IsMapped ? await Rows.ToListAsync(cancellationToken) : [];
+    public async Task<IReadOnlyList<TEntity>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        return IsMapped ? await Rows.ToListAsync(cancellationToken) : [];
+    }
 
     /// <inheritdoc />
-    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
-        IsMapped ? Rows.AnyAsync(row => row.Id == id, cancellationToken) : Task.FromResult(false);
+    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return IsMapped ? Rows.AnyAsync(row => row.Id == id, cancellationToken) : Task.FromResult(false);
+    }
 
     /// <inheritdoc />
-    public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
-        IsMapped ? Rows.CountAsync(cancellationToken) : Task.FromResult(0);
+    public Task<int> CountAsync(CancellationToken cancellationToken = default)
+    {
+        return IsMapped ? Rows.CountAsync(cancellationToken) : Task.FromResult(0);
+    }
 }

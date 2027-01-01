@@ -30,8 +30,10 @@ public sealed class SkippedAssertionTests
     [InlineData("(isOn ? a : b).Should().Be(x?.Y);", false)]
     [InlineData("var y = x?.Y; y.Should().Be(1);", false)]
     [InlineData("// x?.Y.Should()", false)]
-    public void Skipped_ShouldFindAnAssertion_OnlyWhereANullPassesIt(string code, bool isSkipped) =>
+    public void Skipped_ShouldFindAnAssertion_OnlyWhereANullPassesIt(string code, bool isSkipped)
+    {
         Assert.Equal(isSkipped, Skipped(code).Any());
+    }
 
     /// <summary>Returns the line of each assertion a null skips, in the source without its comments and texts.</summary>
     private static IEnumerable<int> Skipped(string source)

@@ -186,9 +186,12 @@ public sealed class TwoWorkerTests
         }
     }
 
-    private static ScfdWorker NewWorker(IServiceProvider process) => new(process.GetRequiredService<IServiceScopeFactory>(),
-        Options.Create(new ScfdEngineOptions { PollInterval = TimeSpan.FromMilliseconds(20), ParallelSlots = 8 }), SystemUtcClock.Instance, TimeProvider.System,
-        NullLogger<ScfdWorker>.Instance);
+    private static ScfdWorker NewWorker(IServiceProvider process)
+    {
+        return new(process.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new ScfdEngineOptions { PollInterval = TimeSpan.FromMilliseconds(20), ParallelSlots = 8 }), SystemUtcClock.Instance, TimeProvider.System,
+            NullLogger<ScfdWorker>.Instance);
+    }
 
     /// <summary>Queues a follow-up run over a section's listings, each still to be read.</summary>
     /// <returns>The pipeline and its run.</returns>
@@ -223,23 +226,29 @@ public sealed class TwoWorkerTests
     private static void PublishCatalog(
         EngineHost host,
         string site,
-        int items) => host.Fetcher.Set(Catalog(site),
-        "<urlset>" + string.Concat(Enumerable.Range(1, items).Select(index => $"<url><loc>{Listing(site, index)}</loc></url>")) + "</urlset>", "application/xml");
+        int items)
+    {
+        host.Fetcher.Set(Catalog(site),
+            "<urlset>" + string.Concat(Enumerable.Range(1, items).Select(index => $"<url><loc>{Listing(site, index)}</loc></url>")) + "</urlset>", "application/xml");
+    }
 
     /// <summary>Publishes an event page that takes a moment to answer, counted by the gauge meanwhile.</summary>
     private static void PublishEvent(
         EngineHost host,
         string site,
         int index,
-        Gauge gauge) => host.Fetcher.Set(Listing(site, index), async (_, token) =>
+        Gauge gauge)
     {
-        await gauge.HoldAsync(TimeSpan.FromMilliseconds(30), token);
+        host.Fetcher.Set(Listing(site, index), async (_, token) =>
+        {
+            await gauge.HoldAsync(TimeSpan.FromMilliseconds(30), token);
 
-        return host.Fetcher.Response(Listing(site, index), $$"""
-            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event","name":"Event {{index}} of {{site}}",
-            "description":"The evening number {{index}} at {{site}}.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
-            """);
-    });
+            return host.Fetcher.Response(Listing(site, index), $$"""
+                <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event","name":"Event {{index}} of {{site}}",
+                "description":"The evening number {{index}} at {{site}}.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
+                """);
+        });
+    }
 
     /// <summary>Makes a claim of the late worker wait inside its statement until the returned gate is disposed.</summary>
     private static async Task<NpgsqlConnection> HoldLateClaimsAsync(EngineHost host)
@@ -284,9 +293,15 @@ public sealed class TwoWorkerTests
         return await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ProcessNextAsync();
     }
 
-    private static string Catalog(string site) => $"https://{site}/sitemap.xml";
+    private static string Catalog(string site)
+    {
+        return $"https://{site}/sitemap.xml";
+    }
 
-    private static string Listing(string site, int index) => $"https://{site}/events/{index}";
+    private static string Listing(string site, int index)
+    {
+        return $"https://{site}/events/{index}";
+    }
 
     /// <summary>Counts how many fetches are under way at once, and holds them until that many were.</summary>
     private sealed class Gauge(int reach)

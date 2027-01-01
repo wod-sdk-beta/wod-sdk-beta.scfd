@@ -52,22 +52,30 @@ public sealed class SubjectOrderTests
     ];
 
     [Fact]
-    public async Task Event_ShouldShowWhatItsLivePostsState_AfterAnyOrderOfChanges() =>
+    public async Task Event_ShouldShowWhatItsLivePostsState_AfterAnyOrderOfChanges()
+    {
         (await BrokenAsync(Seeds, (host, seed) => PlayAsync(host, seed, isTimed: false))).Should().BeEmpty();
+    }
 
     [Fact]
-    public async Task Event_ShouldShowWhatItsLivePostsState_WhenDaysPassAndAnswersComeLate() =>
+    public async Task Event_ShouldShowWhatItsLivePostsState_WhenDaysPassAndAnswersComeLate()
+    {
         (await BrokenAsync(TimedSeeds, (host, seed) => PlayAsync(host, seed, isTimed: true))).Should().BeEmpty();
+    }
 
     [Fact]
-    public async Task Event_ShouldShowTheSameRuns_WhateverOrderTheAnswersComeIn() =>
+    public async Task Event_ShouldShowTheSameRuns_WhateverOrderTheAnswersComeIn()
+    {
         (await BrokenAsync(ShuffledSeeds, ShuffleAsync)).Should().BeEmpty();
+    }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Event_ShouldShowTheRunsItHad_OnceEveryMergeIsUndone(bool isChecked) =>
+    public async Task Event_ShouldShowTheRunsItHad_OnceEveryMergeIsUndone(bool isChecked)
+    {
         (await BrokenAsync(UndoneSeeds, (host, seed) => UndoAsync(host, seed, isChecked))).Should().BeEmpty();
+    }
 
     /// <summary>Plays each seed on one of three hosts; returns everything that broke, in one text.</summary>
     private static async Task<string> BrokenAsync(int[] seeds, Func<TagsHost, int, Task<string?>> play)
@@ -200,7 +208,10 @@ public sealed class SubjectOrderTests
 
         return after == before ? null : $"{log}    ! was {before}";
 
-        async Task<string> ShownAsync() => string.Join(" | ", (await RunsAsync(host)).Select(run => run.Told));
+        async Task<string> ShownAsync()
+        {
+            return string.Join(" | ", (await RunsAsync(host)).Select(run => run.Told));
+        }
 
         // Gives each live post's text the answer it already has, then resolves what took a merged post in.
         async Task AnswerAsync()
@@ -224,12 +235,18 @@ public sealed class SubjectOrderTests
         }
     }
 
-    private static Task ClearAsync(TagsHost host) => host.ExecuteAsync("""
-        TRUNCATE scfd.subject_events,scfd.subject_flags,scfd.subject_keep_apart,scfd.subject_relations,scfd.subject_occurrences,scfd.subjects CASCADE;
-        DELETE FROM scfd.post_extractions; DELETE FROM scfd.post_work
-        """);
+    private static Task ClearAsync(TagsHost host)
+    {
+        return host.ExecuteAsync("""
+            TRUNCATE scfd.subject_events,scfd.subject_flags,scfd.subject_keep_apart,scfd.subject_relations,scfd.subject_occurrences,scfd.subjects CASCADE;
+            DELETE FROM scfd.post_extractions; DELETE FROM scfd.post_work
+            """);
+    }
 
-    private static DateOnly Today(TagsHost host) => DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime);
+    private static DateOnly Today(TagsHost host)
+    {
+        return DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime);
+    }
 
     /// <summary>Plays one order of changes; returns the first broken rule with the order so far, or null.</summary>
     /// <param name="host">The host.</param>
@@ -376,8 +393,11 @@ public sealed class SubjectOrderTests
 
         return after == before ? null : $"{log}    ! time alone changes {before} to {after}";
 
-        async Task<string> StateAsync() => $"{string.Join(" | ", await RunsAsync(host))} after "
-            + $"{await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_events WHERE type<>'occurrence.predicted'")} events";
+        async Task<string> StateAsync()
+        {
+            return $"{string.Join(" | ", await RunsAsync(host))} after "
+                + $"{await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_events WHERE type<>'occurrence.predicted'")} events";
+        }
     }
 
     /// <summary>Returns the first rule the runs break against what the live posts state, or null.</summary>
@@ -469,8 +489,10 @@ public sealed class SubjectOrderTests
         var stored = runs.OrderBy(run => run.Id).Select(run => run.Told).ToList();
         return known.Values.SequenceEqual(stored) ? null : $"the feed tells {string.Join(" | ", known.Values)}, stored are {string.Join(" | ", stored)}";
 
-        static string Text(JsonElement json, string name) =>
-            json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "-";
+        static string Text(JsonElement json, string name)
+        {
+            return json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "-";
+        }
     }
 
     /// <summary>Returns the predicted run that is no plain guess after every run, or null.</summary>
@@ -486,9 +508,12 @@ public sealed class SubjectOrderTests
         return broken.Length == 0 ? null : $"a predicted run was touched, or is not the one after every run: {broken}";
     }
 
-    private static Task<int> RollAsync(TagsHost host) => SubjectBroker.RollPredictionsAsync(
-        host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
-        host.Scoped.GetRequiredService<IOptionsMonitor<SubjectOptions>>().CurrentValue, host.Clock.GetUtcNow(), CancellationToken.None);
+    private static Task<int> RollAsync(TagsHost host)
+    {
+        return SubjectBroker.RollPredictionsAsync(
+            host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
+            host.Scoped.GetRequiredService<IOptionsMonitor<SubjectOptions>>().CurrentValue, host.Clock.GetUtcNow(), CancellationToken.None);
+    }
 
     private static async Task<List<Run>> RunsAsync(TagsHost host)
     {
@@ -510,8 +535,10 @@ public sealed class SubjectOrderTests
     }
 
     /// <summary>Returns the dates counted from a day; with days passing, an estimate matches too much to judge.</summary>
-    private static Span[] DatesFrom(DateOnly today, bool isTimed) =>
-        [.. Dates.Where(date => !isTimed || date.IsStated).Select(date => date.Plus(today.DayNumber - FirstDay.DayNumber))];
+    private static Span[] DatesFrom(DateOnly today, bool isTimed)
+    {
+        return [.. Dates.Where(date => !isTimed || date.IsStated).Select(date => date.Plus(today.DayNumber - FirstDay.DayNumber))];
+    }
 
     /// <summary>Draws what a post says: mostly an announcement or an update, on none, one or two dates.</summary>
     private static Said Draw(Random random, Span[] days)
@@ -542,14 +569,23 @@ public sealed class SubjectOrderTests
 
         internal DateOnly Last => DateOnly.Parse(Ends ?? Starts);
 
-        internal static Span Read(string dates) => new(dates.Split('/')[0], dates.Split('/').ElementAtOrDefault(1));
-
-        internal bool IsOn(Span other) => First <= other.Last && other.First <= Last;
-
-        internal Span Plus(int days) => days == 0 ? this : this with
+        internal static Span Read(string dates)
         {
-            Starts = $"{First.AddDays(days):yyyy-MM-dd}", Ends = Ends is null ? null : $"{Last.AddDays(days):yyyy-MM-dd}",
-        };
+            return new(dates.Split('/')[0], dates.Split('/').ElementAtOrDefault(1));
+        }
+
+        internal bool IsOn(Span other)
+        {
+            return First <= other.Last && other.First <= Last;
+        }
+
+        internal Span Plus(int days)
+        {
+            return days == 0 ? this : this with
+            {
+                Starts = $"{First.AddDays(days):yyyy-MM-dd}", Ends = Ends is null ? null : $"{Last.AddDays(days):yyyy-MM-dd}",
+            };
+        }
 
         /// <summary>Returns the runs that dates listed by their first day state: stated ones that share a day are one.</summary>
         internal static Span[] Runs(Span[] listed)
@@ -564,7 +600,10 @@ public sealed class SubjectOrderTests
             return [.. runs];
         }
 
-        public override string ToString() => Starts + (Ends is null ? "" : "/" + Ends) + (IsStated ? "" : "~");
+        public override string ToString()
+        {
+            return Starts + (Ends is null ? "" : "/" + Ends) + (IsStated ? "" : "~");
+        }
     }
 
     /// <summary>Represents what one text of a post says; <c>Status</c> is what its role tells of its runs.</summary>
@@ -587,7 +626,10 @@ public sealed class SubjectOrderTests
         internal string Answer => Event(Fair, null, [.. Listed.Select(date => SubjectsHost.Run(date.Starts, date.Ends, date.Certainty))], role: Role, venue: Venue,
             changes: Changes, status: Role == "announcement" ? Status ?? "unsure" : "unsure", relationStatus: Role == "update" ? Status : null);
 
-        public override string ToString() => $"{Role} [{string.Join(", ", (object[])Listed)}] {Venue ?? "-"} {Status ?? "-"} {string.Join('+', Changes)}".TrimEnd();
+        public override string ToString()
+        {
+            return $"{Role} [{string.Join(", ", (object[])Listed)}] {Venue ?? "-"} {Status ?? "-"} {string.Join('+', Changes)}".TrimEnd();
+        }
     }
 
     /// <summary>Represents a post, every venue and status it ever told, and the merge it is away in, if any.</summary>
@@ -632,10 +674,19 @@ public sealed class SubjectOrderTests
 
         internal string Told => $"{Starts:yyyy-MM-dd} {(Ends is { } ends ? $"{ends:yyyy-MM-dd}" : "-")} {Status} {Venue ?? "-"}";
 
-        internal bool IsOn(Span date) => date.First <= Last && Starts <= date.Last;
+        internal bool IsOn(Span date)
+        {
+            return date.First <= Last && Starts <= date.Last;
+        }
 
-        internal bool Is(Span date) => date.First == Starts && date.Last == Last;
+        internal bool Is(Span date)
+        {
+            return date.First == Starts && date.Last == Last;
+        }
 
-        public override string ToString() => $"{Days} {Status} {Venue ?? "-"} [{History}]";
+        public override string ToString()
+        {
+            return $"{Days} {Status} {Venue ?? "-"} [{History}]";
+        }
     }
 }

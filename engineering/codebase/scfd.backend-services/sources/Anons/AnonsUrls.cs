@@ -4,23 +4,44 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 internal static partial class AnonsUrls
 {
-    internal static bool IsHost(string host) => host.Equals("anons.uz", StringComparison.OrdinalIgnoreCase)
-        || host.Equals("www.anons.uz", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsHost(string host)
+    {
+        return host.Equals("anons.uz", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("www.anons.uz", StringComparison.OrdinalIgnoreCase);
+    }
 
-    internal static bool IsArticle(Uri url) => ArticlePath().IsMatch(url.AbsolutePath);
+    internal static bool IsArticle(Uri url)
+    {
+        return ArticlePath().IsMatch(url.AbsolutePath);
+    }
 
-    internal static bool IsListing(Uri url) => ListingPath().IsMatch(url.AbsolutePath);
+    internal static bool IsListing(Uri url)
+    {
+        return ListingPath().IsMatch(url.AbsolutePath);
+    }
 
     /// <summary>Names the locale segment, such as <c>ru</c>; empty outside a locale route.</summary>
-    internal static string Locale(Uri url) => url.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is [{ } first, ..]
-        ? first : string.Empty;
+    internal static string Locale(Uri url)
+    {
+        return url.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is [{ } first, ..]
+            ? first : string.Empty;
+    }
 
-    internal static bool IsEvents(Uri url) => EventsPath().IsMatch(url.AbsolutePath);
+    internal static bool IsEvents(Uri url)
+    {
+        return EventsPath().IsMatch(url.AbsolutePath);
+    }
 
-    internal static bool IsFragment(Uri url) => url.AbsolutePath.Contains("/fragment/", StringComparison.Ordinal);
+    internal static bool IsFragment(Uri url)
+    {
+        return url.AbsolutePath.Contains("/fragment/", StringComparison.Ordinal);
+    }
 
     /// <summary>A calendar day of the events list, <c>/{locale}/events?date=YYYY-MM-DD</c>.</summary>
-    internal static bool IsCalendarDay(Uri url) => IsEvents(url) && CalendarQuery().IsMatch(url.Query);
+    internal static bool IsCalendarDay(Uri url)
+    {
+        return IsEvents(url) && CalendarQuery().IsMatch(url.Query);
+    }
 
     internal static Uri? Resolve(Uri basis, string? raw)
     {
@@ -28,15 +49,21 @@ internal static partial class AnonsUrls
             && uri.Scheme is "http" or "https" && uri.IsDefaultPort && uri.UserInfo.Length == 0 ? uri : null;
     }
 
-    internal static string Identity(Uri url) => new UriBuilder(url)
+    internal static string Identity(Uri url)
     {
-        Host = "anons.uz", Scheme = "https", Port = -1, Query = string.Empty, Fragment = string.Empty,
-    }.Uri.AbsoluteUri.TrimEnd('/');
+        return new UriBuilder(url)
+        {
+            Host = "anons.uz", Scheme = "https", Port = -1, Query = string.Empty, Fragment = string.Empty,
+        }.Uri.AbsoluteUri.TrimEnd('/');
+    }
 
-    internal static string Listing(Uri url) => new UriBuilder(url)
+    internal static string Listing(Uri url)
     {
-        Host = "anons.uz", Scheme = "https", Port = -1, Fragment = string.Empty,
-    }.Uri.AbsoluteUri.TrimEnd('/');
+        return new UriBuilder(url)
+        {
+            Host = "anons.uz", Scheme = "https", Port = -1, Fragment = string.Empty,
+        }.Uri.AbsoluteUri.TrimEnd('/');
+    }
 
     internal static string? WebUrl(Uri basis, string? raw)
     {

@@ -340,12 +340,16 @@ public sealed class ContentSourceHostTests
         Guid RunId,
         Guid PostId);
 
-    private static async Task<Dictionary<string, Guid>> SourceIdsAsync(HttpClient client) =>
-        (await DataAsync(await client.GetAsync("/api/content-sources"))).EnumerateArray()
+    private static async Task<Dictionary<string, Guid>> SourceIdsAsync(HttpClient client)
+    {
+        return (await DataAsync(await client.GetAsync("/api/content-sources"))).EnumerateArray()
             .ToDictionary(source => source.GetProperty("key").GetString()!, source => source.GetProperty("id").GetGuid());
+    }
 
-    private static async Task<int> ReadingPaceAsync(HttpClient client, Guid id) =>
-        (await DataAsync(await client.GetAsync("/api/content-sources/overview"))).EnumerateArray()
+    private static async Task<int> ReadingPaceAsync(HttpClient client, Guid id)
+    {
+        return (await DataAsync(await client.GetAsync("/api/content-sources/overview"))).EnumerateArray()
             .Single(source => source.GetProperty("contentSourceId").GetGuid() == id)
             .GetProperty("health").GetProperty("minDelayMs").GetInt32();
+    }
 }

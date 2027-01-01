@@ -74,12 +74,15 @@ public sealed class SalomUyCaptureReaderTests
         (await _reader.ReadAsync(outsideTashkent)).Should().BeOfType<Result<CaptureReadResult>.Failure>();
     }
 
-    private static FetchedDocument Page(string url, string html) => new()
+    private static FetchedDocument Page(string url, string html)
     {
-        RequestUrl = new Uri(url), FinalUrl = new Uri(url), Body = Encoding.UTF8.GetBytes(html),
-        StatusCode = 200, ContentType = "text/html; charset=utf-8",
-        FetchedAtUtc = new DateTimeOffset(2026, 11, 28, 7, 0, 0, TimeSpan.Zero),
-    };
+        return new()
+        {
+            RequestUrl = new Uri(url), FinalUrl = new Uri(url), Body = Encoding.UTF8.GetBytes(html),
+            StatusCode = 200, ContentType = "text/html; charset=utf-8",
+            FetchedAtUtc = new DateTimeOffset(2026, 11, 28, 7, 0, 0, TimeSpan.Zero),
+        };
+    }
 
     private const string Detail = $$$"""
         <link rel="canonical" href="{{{Listing}}}">

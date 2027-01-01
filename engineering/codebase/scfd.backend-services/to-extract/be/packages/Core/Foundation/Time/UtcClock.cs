@@ -8,8 +8,14 @@ public sealed class UtcClock(TimeProvider timeProvider) : IUtcClock
     public DateTimeOffset UtcNow => timeProvider.GetUtcNow().ToUniversalTime().ToMicroseconds();
 
     /// <inheritdoc />
-    public long GetTimestamp() => timeProvider.GetTimestamp();
+    public long GetTimestamp()
+    {
+        return timeProvider.GetTimestamp();
+    }
 
     /// <inheritdoc />
-    public TimeSpan GetElapsedTime(long startingTimestamp) => timeProvider.GetElapsedTime(startingTimestamp);
+    public TimeSpan GetElapsedTime(long startingTimestamp)
+    {
+        return timeProvider.GetElapsedTime(startingTimestamp);
+    }
 }

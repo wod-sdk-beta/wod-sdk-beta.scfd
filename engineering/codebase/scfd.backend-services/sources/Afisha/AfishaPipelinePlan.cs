@@ -21,20 +21,23 @@ public static class AfishaPipelinePlan
     };
 
     /// <summary>Builds the target of a section, whose key is the section's own name on the site.</summary>
-    private static PipelineTargetSpec Target(string section, string name) => new()
+    private static PipelineTargetSpec Target(string section, string name)
     {
-        Key = section,
-        Name = name,
-        Selection = new() { Section = section, Locale = AfishaUrls.CollectedLocale },
-        Url = $"https://www.afisha.uz/{AfishaUrls.CollectedLocale}/{section}",
-        Limits = new()
+        return new()
         {
-            MaxPages = 5, MaxItems = 150, MaxRequests = 180, MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10), MaxProbes = 100,
-        },
-        Operations =
-        [
-            new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Cron, Cron = "0 1,7,13,19 * * *" },
-            new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(24) },
-        ],
-    };
+            Key = section,
+            Name = name,
+            Selection = new() { Section = section, Locale = AfishaUrls.CollectedLocale },
+            Url = $"https://www.afisha.uz/{AfishaUrls.CollectedLocale}/{section}",
+            Limits = new()
+            {
+                MaxPages = 5, MaxItems = 150, MaxRequests = 180, MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10), MaxProbes = 100,
+            },
+            Operations =
+            [
+                new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Cron, Cron = "0 1,7,13,19 * * *" },
+                new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(24) },
+            ],
+        };
+    }
 }

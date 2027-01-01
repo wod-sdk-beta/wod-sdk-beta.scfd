@@ -42,45 +42,62 @@ public sealed class RunSentenceEndpointTests(ScfdApiFixture fixture)
     }
 
     /// <summary>One attempt with every kind of operation, and one without any.</summary>
-    private static Attempt[] Attempts() =>
-    [
-        new(Start, Start.AddSeconds(5), RunStepTexts.LeaseExpired.ToText(),
+    private static Attempt[] Attempts()
+    {
+        return
         [
-            new("read", Start, Start.AddSeconds(1), new(StepOperationStatus.Failed, 1, 0, RunStepTexts.JsonInvalidAt.ToText([("line", 7), ("offset", 42)]))),
-            new("fetch", Start.AddSeconds(1), Start.AddSeconds(2), new(StepOperationStatus.Failed, Message: Outside, HttpStatus: 502)),
-            new("save", Start.AddSeconds(2)),
-        ]),
-        new(Start.AddMinutes(1), Start.AddMinutes(2), "Worker lease expired.", []),
-    ];
+            new(Start, Start.AddSeconds(5), RunStepTexts.LeaseExpired.ToText(),
+            [
+                new("read", Start, Start.AddSeconds(1), new(StepOperationStatus.Failed, 1, 0, RunStepTexts.JsonInvalidAt.ToText([("line", 7), ("offset", 42)]))),
+                new("fetch", Start.AddSeconds(1), Start.AddSeconds(2), new(StepOperationStatus.Failed, Message: Outside, HttpStatus: 502)),
+                new("save", Start.AddSeconds(2)),
+            ]),
+            new(Start.AddMinutes(1), Start.AddMinutes(2), "Worker lease expired.", []),
+        ];
+    }
 
-    private static JsonElement Refusal(JsonElement overview, Seeded seed) => overview.EnumerateArray()
-        .Single(source => source.GetProperty("contentSourceId").GetString() == seed.ContentSource).GetProperty("health").GetProperty("lastRefusal");
+    private static JsonElement Refusal(JsonElement overview, Seeded seed)
+    {
+        return overview.EnumerateArray()
+            .Single(source => source.GetProperty("contentSourceId").GetString() == seed.ContentSource).GetProperty("health").GetProperty("lastRefusal");
+    }
 
-    private static JsonElement Processing(JsonElement stages) => stages.EnumerateArray().Single(stage => stage.GetProperty("type").GetString() == "postContentProcessing");
+    private static JsonElement Processing(JsonElement stages)
+    {
+        return stages.EnumerateArray().Single(stage => stage.GetProperty("type").GetString() == "postContentProcessing");
+    }
 
     /// <summary>The seeded run as the API answers it.</summary>
-    private static string Run(Seeded seed) => $$$"""
-        {"id":"{{{seed.Run}}}","pipelineId":"{{{seed.Pipeline}}}","type":"postPreviewCapture","triggerType":"schedule","status":"failed",
-        "queuedAtUtc":"2026-11-20T09:00:00+00:00","startedAtUtc":"2026-11-20T09:00:00+00:00","finishedAtUtc":"2026-11-20T09:05:00+00:00",
-        "discovered":0,"captured":0,"unchanged":0,"failed":1,"pages":2,"requests":3,"bytes":4,"fetchOutcomeType":"blocked","completionReasonType":"sourceOutcome",
-        "message":"The item was claimed 3 times without finishing; it is not claimed again. Worker lease expired.","isAttentionNeeded":true}
-        """.ReplaceLineEndings(string.Empty);
+    private static string Run(Seeded seed)
+    {
+        return
+            $$$"""
+            {"id":"{{{seed.Run}}}","pipelineId":"{{{seed.Pipeline}}}","type":"postPreviewCapture","triggerType":"schedule","status":"failed",
+            "queuedAtUtc":"2026-11-20T09:00:00+00:00","startedAtUtc":"2026-11-20T09:00:00+00:00","finishedAtUtc":"2026-11-20T09:05:00+00:00",
+            "discovered":0,"captured":0,"unchanged":0,"failed":1,"pages":2,"requests":3,"bytes":4,"fetchOutcomeType":"blocked","completionReasonType":"sourceOutcome",
+            "message":"The item was claimed 3 times without finishing; it is not claimed again. Worker lease expired.","isAttentionNeeded":true}
+            """.ReplaceLineEndings(string.Empty);
+    }
 
     /// <summary>The seeded attempts and their operations as the API answers them.</summary>
-    private static string Attempts(Seeded seed) => $$$"""
-        {"workItemId":"{{{seed.Item}}}","step":"detail","target":"https://sentences.example/ad-1","attempt":1,
-        "startedAtUtc":"2026-11-20T09:00:00+00:00","finishedAtUtc":"2026-11-20T09:00:05+00:00","outcomeType":"interrupted","message":"Worker lease expired.",
-        "httpStatus":502,"discovered":0,"operations":[
-        {"key":"read","startedAtUtc":"2026-11-20T09:00:00+00:00","finishedAtUtc":"2026-11-20T09:00:01+00:00",
-        "result":{"status":"failed","input":1,"output":0,"message":"Invalid JSON at line 7, byte 42."}},
-        {"key":"fetch","startedAtUtc":"2026-11-20T09:00:01+00:00","finishedAtUtc":"2026-11-20T09:00:02+00:00",
-        "result":{"status":"failed","message":"Provider said no.","httpStatus":502}},
-        {"key":"save","startedAtUtc":"2026-11-20T09:00:02+00:00","finishedAtUtc":"2026-11-20T09:00:05+00:00",
-        "result":{"status":"interrupted","message":"The attempt ended during this operation."}}]},
-        {"workItemId":"{{{seed.Item}}}","step":"detail","target":"https://sentences.example/ad-1","attempt":2,
-        "startedAtUtc":"2026-11-20T09:01:00+00:00","finishedAtUtc":"2026-11-20T09:02:00+00:00","outcomeType":"interrupted","message":"Worker lease expired.",
-        "httpStatus":502,"discovered":0,"operations":[]}
-        """.ReplaceLineEndings(string.Empty);
+    private static string Attempts(Seeded seed)
+    {
+        return
+            $$$"""
+            {"workItemId":"{{{seed.Item}}}","step":"detail","target":"https://sentences.example/ad-1","attempt":1,
+            "startedAtUtc":"2026-11-20T09:00:00+00:00","finishedAtUtc":"2026-11-20T09:00:05+00:00","outcomeType":"interrupted","message":"Worker lease expired.",
+            "httpStatus":502,"discovered":0,"operations":[
+            {"key":"read","startedAtUtc":"2026-11-20T09:00:00+00:00","finishedAtUtc":"2026-11-20T09:00:01+00:00",
+            "result":{"status":"failed","input":1,"output":0,"message":"Invalid JSON at line 7, byte 42."}},
+            {"key":"fetch","startedAtUtc":"2026-11-20T09:00:01+00:00","finishedAtUtc":"2026-11-20T09:00:02+00:00",
+            "result":{"status":"failed","message":"Provider said no.","httpStatus":502}},
+            {"key":"save","startedAtUtc":"2026-11-20T09:00:02+00:00","finishedAtUtc":"2026-11-20T09:00:05+00:00",
+            "result":{"status":"interrupted","message":"The attempt ended during this operation."}}]},
+            {"workItemId":"{{{seed.Item}}}","step":"detail","target":"https://sentences.example/ad-1","attempt":2,
+            "startedAtUtc":"2026-11-20T09:01:00+00:00","finishedAtUtc":"2026-11-20T09:02:00+00:00","outcomeType":"interrupted","message":"Worker lease expired.",
+            "httpStatus":502,"discovered":0,"operations":[]}
+            """.ReplaceLineEndings(string.Empty);
+    }
 
     /// <summary>Writes one failed run with its attempts, and a processing stage whose processor this host lacks.</summary>
     private async Task<Seeded> SeedAsync(

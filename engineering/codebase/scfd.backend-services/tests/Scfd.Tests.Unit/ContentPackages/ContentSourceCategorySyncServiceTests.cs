@@ -184,19 +184,34 @@ public sealed class ContentSourceCategorySyncServiceTests
     }
 
     // A row as an earlier sync left it.
-    private ContentSourceCategoryEntity<SyncCategoryType> Stored(SyncCategoryType member) =>
-        new(Guid.CreateVersion7(), _source, member) { CategorySetKey = "market_categories" };
+    private ContentSourceCategoryEntity<SyncCategoryType> Stored(SyncCategoryType member)
+    {
+        return new(Guid.CreateVersion7(), _source, member) { CategorySetKey = "market_categories" };
+    }
 
-    private ContentSourceCategorySyncService Sync() => new(_store, new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
+    private ContentSourceCategorySyncService Sync()
+    {
+        return new(_store, new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
+    }
 
-    private static ContentSourceCategoryBinding Binding() => ContentSourceCategoryBinding.Of<SyncCategoryType>(Key, "market_categories");
+    private static ContentSourceCategoryBinding Binding()
+    {
+        return ContentSourceCategoryBinding.Of<SyncCategoryType>(Key, "market_categories");
+    }
 
-    private Dictionary<ContentSourceKey, ContentSourceEntity> Accepted() => new() { [Key] = _source };
+    private Dictionary<ContentSourceKey, ContentSourceEntity> Accepted()
+    {
+        return new() { [Key] = _source };
+    }
 
-    private static ContentPackageSyncError Failed(Result<ContentSourceCategorySyncOutcome> result) =>
-        result.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Failure>().Subject.Error
+    private static ContentPackageSyncError Failed(Result<ContentSourceCategorySyncOutcome> result)
+    {
+        return result.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Failure>().Subject.Error
             .Should().BeOfType<ContentPackageSyncError>().Subject;
+    }
 
-    private static ContentSourceCategorySyncOutcome Applied(Result<ContentSourceCategorySyncOutcome> result) =>
-        result.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Success>().Subject.Value;
+    private static ContentSourceCategorySyncOutcome Applied(Result<ContentSourceCategorySyncOutcome> result)
+    {
+        return result.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Success>().Subject.Value;
+    }
 }

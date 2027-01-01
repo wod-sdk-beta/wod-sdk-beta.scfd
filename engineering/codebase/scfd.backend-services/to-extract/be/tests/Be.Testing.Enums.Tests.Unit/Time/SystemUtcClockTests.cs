@@ -19,6 +19,8 @@ public sealed class SystemUtcClockTests
     }
 
     [Fact]
-    public void GetElapsedTime_ShouldMeasureFromATimestamp() =>
+    public void GetElapsedTime_ShouldMeasureFromATimestamp()
+    {
         SystemUtcClock.Instance.GetElapsedTime(SystemUtcClock.Instance.GetTimestamp()).Should().BeGreaterThanOrEqualTo(TimeSpan.Zero);
+    }
 }

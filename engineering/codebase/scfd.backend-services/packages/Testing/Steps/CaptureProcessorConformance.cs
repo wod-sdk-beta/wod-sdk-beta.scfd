@@ -16,22 +16,31 @@ public abstract class CaptureProcessorConformance
 
     /// <summary>The suite holds the processors, so no case passes by looping over nothing.</summary>
     [Fact]
-    public virtual void Processors_ShouldNotBeEmpty() => Processors.Should().NotBeEmpty();
+    public virtual void Processors_ShouldNotBeEmpty()
+    {
+        Processors.Should().NotBeEmpty();
+    }
 
     /// <summary>The built-in saved-reading processor is registered, as a stage with no processor resolves it.</summary>
     [Fact]
-    public virtual void Processors_ShouldIncludeTheDefaultProcessor() =>
+    public virtual void Processors_ShouldIncludeTheDefaultProcessor()
+    {
         Processors.Select(processor => processor.Key).Should().Contain(ICaptureProcessor.DefaultKey,
             "a stage that names no processor resolves the default key");
+    }
 
     /// <summary>A key names one processor, so a repeated key cannot shadow another.</summary>
     [Fact]
-    public virtual void Key_ShouldBeUniqueAcrossTheRegisteredSet_SoNoProcessorIsSilentlyShadowed() =>
+    public virtual void Key_ShouldBeUniqueAcrossTheRegisteredSet_SoNoProcessorIsSilentlyShadowed()
+    {
         Processors.Select(processor => processor.Key).Should().OnlyHaveUniqueItems("the host resolves a processor by its key");
+    }
 
     /// <summary>A stage setting holds a processor key of at most 100 characters.</summary>
     [Fact]
-    public virtual void Key_ShouldFitTheStageSetting() =>
+    public virtual void Key_ShouldFitTheStageSetting()
+    {
         Processors.Select(processor => processor.Key).Should().OnlyContain(key => !string.IsNullOrEmpty(key) && key.Length <= MaxKeyLength,
             $"a stage's processor setting holds 1 to {MaxKeyLength} characters");
+    }
 }

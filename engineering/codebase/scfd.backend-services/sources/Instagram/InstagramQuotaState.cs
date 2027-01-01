@@ -6,5 +6,8 @@ internal sealed class InstagramQuotaState
     private int _isOver;
 
     /// <summary>Records a reading's side of the threshold; true when it differs from the last one's.</summary>
-    internal bool TryCross(bool isOver) => Interlocked.Exchange(ref _isOver, isOver ? 1 : 0) != (isOver ? 1 : 0);
+    internal bool TryCross(bool isOver)
+    {
+        return Interlocked.Exchange(ref _isOver, isOver ? 1 : 0) != (isOver ? 1 : 0);
+    }
 }

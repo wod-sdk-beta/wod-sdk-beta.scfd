@@ -80,10 +80,15 @@ public sealed class AnswerDeliveryTests
     public async Task Answer_ShouldSendItsPlainUnmatched_WhenTheLogAlreadyHeldOneAtThatRevision()
     {
         await using var host = await PostHost.StartAsync();
-        async Task<Guid> DeclareAsync(string name) => (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+
+        async Task<Guid> DeclareAsync(string name)
         {
-            ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/" + name },
-        })).ValueOrThrow().Id;
+            return (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+            {
+                ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/" + name },
+            })).ValueOrThrow().Id;
+        }
+
         var wanted = host.PipelineId;
         var excluded = await DeclareAsync("excluded");
         var other = await DeclareAsync("other");
@@ -116,10 +121,15 @@ public sealed class AnswerDeliveryTests
     public async Task RepeatedAnswer_ShouldSendItsPlainUnmatchedAgain_WhenThePostCameBackInBetween()
     {
         await using var host = await PostHost.StartAsync();
-        async Task<Guid> DeclareAsync(string name) => (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+
+        async Task<Guid> DeclareAsync(string name)
         {
-            ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/" + name },
-        })).ValueOrThrow().Id;
+            return (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+            {
+                ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/" + name },
+            })).ValueOrThrow().Id;
+        }
+
         var excluded = await DeclareAsync("excluded");
         var other = await DeclareAsync("other");
         var first = PostStoreTests.Capture(host, "first", "first") with { OriginKey = "urn:ad:two" };
@@ -174,8 +184,11 @@ public sealed class AnswerDeliveryTests
             PostStoreTests.Envelope("An advertisement", text) with { Tags = [new() { Tag = $"type:{kind}", TierLevel = ExtractionTierLevel.SmallModel }, new() { Tag = $"topic:{kind}", TierLevel = ExtractionTierLevel.SmallModel }] })).ValueOrThrow().Post;
     }
 
-    private static async Task<Guid> SelectAsync(PostHost host, BackfillModeType backfill) => (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+    private static async Task<Guid> SelectAsync(PostHost host, BackfillModeType backfill)
     {
-        TenantId = host.TenantId, Name = "wanted", Selector = new SubscriptionSelector { Topics = ["wanted"] }, BackfillModeType = backfill,
-    })).ValueOrThrow().Id;
+        return (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = host.TenantId, Name = "wanted", Selector = new SubscriptionSelector { Topics = ["wanted"] }, BackfillModeType = backfill,
+        })).ValueOrThrow().Id;
+    }
 }

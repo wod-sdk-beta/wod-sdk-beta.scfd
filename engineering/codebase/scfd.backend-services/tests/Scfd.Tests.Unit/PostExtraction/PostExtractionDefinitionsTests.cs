@@ -371,14 +371,23 @@ public sealed class PostExtractionDefinitionsTests
             Walk(items, path + "[]", names, open);
     }
 
-    private static JsonObject Parse(string schema) => JsonNode.Parse(schema)!.AsObject();
-
-    private static IEnumerable<string> Declared(JsonNode node) => node["properties"]!.AsObject().Select(property => property.Key);
-
-    private static List<string?> Names(JsonNode? node) => node switch
+    private static JsonObject Parse(string schema)
     {
-        JsonArray array => [.. array.Select(item => item?.GetValue<string>())],
-        JsonValue value => [value.GetValue<string>()],
-        _ => [],
-    };
+        return JsonNode.Parse(schema)!.AsObject();
+    }
+
+    private static IEnumerable<string> Declared(JsonNode node)
+    {
+        return node["properties"]!.AsObject().Select(property => property.Key);
+    }
+
+    private static List<string?> Names(JsonNode? node)
+    {
+        return node switch
+        {
+            JsonArray array => [.. array.Select(item => item?.GetValue<string>())],
+            JsonValue value => [value.GetValue<string>()],
+            _ => [],
+        };
+    }
 }

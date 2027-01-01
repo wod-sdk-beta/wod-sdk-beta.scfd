@@ -160,22 +160,31 @@ internal static class ListingInputs
 		}
 	}
 
-	internal static JsonElement Property(JsonElement value, string name) =>
-		value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var member) ? member : default;
-
-	internal static string? Text(JsonElement value, string name) =>
-		Property(value, name) is { ValueKind: JsonValueKind.String } member ? member.GetString() : null;
-
-	private static bool? Boolean(JsonElement value, string name) => Property(value, name).ValueKind switch
+	internal static JsonElement Property(JsonElement value, string name)
 	{
-		JsonValueKind.True => true,
-		JsonValueKind.False => false,
-		_ => null,
-	};
+		return value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var member) ? member : default;
+	}
 
-	private static bool IsDistrictLabel(string? text) =>
-		text is not null && (text.EndsWith(" район", StringComparison.OrdinalIgnoreCase)
-		                     || text.EndsWith(" tumani", StringComparison.OrdinalIgnoreCase));
+	internal static string? Text(JsonElement value, string name)
+	{
+		return Property(value, name) is { ValueKind: JsonValueKind.String } member ? member.GetString() : null;
+	}
+
+	private static bool? Boolean(JsonElement value, string name)
+	{
+		return Property(value, name).ValueKind switch
+		{
+			JsonValueKind.True => true,
+			JsonValueKind.False => false,
+			_ => null,
+		};
+	}
+
+	private static bool IsDistrictLabel(string? text)
+	{
+		return text is not null && (text.EndsWith(" район", StringComparison.OrdinalIgnoreCase)
+	   		                     || text.EndsWith(" tumani", StringComparison.OrdinalIgnoreCase));
+	}
 
 	private static IEnumerable<JsonElement> Rows(string file, string cohort)
 	{
@@ -201,6 +210,8 @@ internal static class ListingInputs
 		}
 	}
 
-	private static ReplayInputException InvalidRow(string cohort, int rowNumber) =>
-		new($"{cohort} input row {rowNumber} has an invalid format.");
+	private static ReplayInputException InvalidRow(string cohort, int rowNumber)
+	{
+		return new($"{cohort} input row {rowNumber} has an invalid format.");
+	}
 }

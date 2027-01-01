@@ -37,17 +37,21 @@ public sealed record SourceFailure
     /// <param name="outcome">The read's outcome; never <see cref="FetchOutcomeType.Ok"/>.</param>
     /// <returns>The group.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The outcome is <c>Ok</c> or undefined.</exception>
-    public static SourceFailureGroupType GroupOf(FetchOutcomeType outcome) => outcome switch
+    public static SourceFailureGroupType GroupOf(FetchOutcomeType outcome)
     {
-        FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited
-            or FetchOutcomeType.LoginRequired or FetchOutcomeType.RobotsDisallowed or FetchOutcomeType.Restricted
-            or FetchOutcomeType.NotApproved => SourceFailureGroupType.Blocker,
-        FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout or FetchOutcomeType.HttpError
-            or FetchOutcomeType.InvalidRedirect => SourceFailureGroupType.Network,
-        FetchOutcomeType.Gone or FetchOutcomeType.Unrecognized or FetchOutcomeType.UnexpectedContent or FetchOutcomeType.DecodeError
-            or FetchOutcomeType.ResponseTooLarge => SourceFailureGroupType.Content,
-        FetchOutcomeType.RenderRequired or FetchOutcomeType.CapabilityUnavailable or FetchOutcomeType.ProviderFailed
-            or FetchOutcomeType.QuotaExhausted or FetchOutcomeType.BudgetExceeded => SourceFailureGroupType.Capability,
-        _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Only a defined outcome other than Ok has a failure group."),
-    };
+        return outcome switch
+        {
+            FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited
+                or FetchOutcomeType.LoginRequired or FetchOutcomeType.RobotsDisallowed or FetchOutcomeType.Restricted
+                or FetchOutcomeType.NotApproved => SourceFailureGroupType.Blocker,
+            FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout or FetchOutcomeType.HttpError
+                or FetchOutcomeType.InvalidRedirect => SourceFailureGroupType.Network,
+            FetchOutcomeType.Gone or FetchOutcomeType.Unrecognized or FetchOutcomeType.UnexpectedContent or FetchOutcomeType.DecodeError
+                or FetchOutcomeType.ResponseTooLarge => SourceFailureGroupType.Content,
+            FetchOutcomeType.RenderRequired or FetchOutcomeType.CapabilityUnavailable or FetchOutcomeType.ProviderFailed
+                or FetchOutcomeType.QuotaExhausted or FetchOutcomeType.BudgetExceeded =>
+                    SourceFailureGroupType.Capability,
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Only a defined outcome other than Ok has a failure group."),
+        };
+    }
 }

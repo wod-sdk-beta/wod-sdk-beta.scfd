@@ -16,8 +16,10 @@ public sealed class ExceptionMessageProbeController : ControllerBase
 
     /// <summary>Throws an exception, and one inside it, that both carry the text.</summary>
     [HttpGet("controller")]
-    public IActionResult ThrowFromController([FromHeader(Name = PlantedHeader)] string text) =>
+    public IActionResult ThrowFromController([FromHeader(Name = PlantedHeader)] string text)
+    {
         throw new InvalidOperationException($"outer {text}", new ArgumentException($"inner {text}"));
+    }
 
     /// <summary>Runs an EF query PostgreSQL rejects with the text in its message.</summary>
     [HttpGet("ef")]

@@ -208,35 +208,45 @@ public sealed class PostExtractionContentTests
     private static PostEnvelope Joymee(
         object? advertiserType,
         Dictionary<string, string> attributes,
-        bool includeType = true) => new()
+        bool includeType = true)
     {
-        Title = "Сдается квартира", Text = "Цена 500 USD в месяц.", Extraction = Stamp,
-        Extras = new Dictionary<string, JsonElement>
+        return new()
         {
-            ["source"] = JsonSerializer.SerializeToElement(new
+            Title = "Сдается квартира", Text = "Цена 500 USD в месяц.", Extraction = Stamp,
+            Extras = new Dictionary<string, JsonElement>
             {
-                schema = "joymee.ad.v1",
-                fields = includeType
-                    ? new Dictionary<string, object?> { ["sellerName"] = "Seller Name", ["attributes"] = attributes, ["advertiserType"] = advertiserType }
-                    : new Dictionary<string, object?> { ["sellerName"] = "Seller Name", ["attributes"] = attributes },
-            }),
-        },
-    };
-
-    private static PostEnvelope Olx(Dictionary<string, string> attributes, bool? isBusiness = null) => new()
-    {
-        Title = "Сдается 2-комнатная квартира", Text = "Цена 500 USD в месяц.", Extraction = Stamp,
-        Extras = new Dictionary<string, JsonElement>
-        {
-            ["source"] = JsonSerializer.SerializeToElement(new
-            {
-                schema = "olx.ad.v1", parserVersion = "olx-html@2",
-                fields = new Dictionary<string, object?>
+                ["source"] = JsonSerializer.SerializeToElement(new
                 {
-                    ["externalId"] = "ID0", ["title"] = "Сдается 2-комнатная квартира", ["sellerName"] = "Seller Name", ["attributes"] = attributes,
-                    ["isBusiness"] = isBusiness,
-                },
-            }),
-        },
-    };
+                    schema = "joymee.ad.v1",
+                    fields = includeType
+                        ? new Dictionary<string, object?> { ["sellerName"] = "Seller Name", ["attributes"] = attributes, ["advertiserType"] = advertiserType }
+                        : new Dictionary<string, object?>
+                        {
+                            ["sellerName"] = "Seller Name",
+                            ["attributes"] = attributes
+                        },
+                }),
+            },
+        };
+    }
+
+    private static PostEnvelope Olx(Dictionary<string, string> attributes, bool? isBusiness = null)
+    {
+        return new()
+        {
+            Title = "Сдается 2-комнатная квартира", Text = "Цена 500 USD в месяц.", Extraction = Stamp,
+            Extras = new Dictionary<string, JsonElement>
+            {
+                ["source"] = JsonSerializer.SerializeToElement(new
+                {
+                    schema = "olx.ad.v1", parserVersion = "olx-html@2",
+                    fields = new Dictionary<string, object?>
+                    {
+                        ["externalId"] = "ID0", ["title"] = "Сдается 2-комнатная квартира", ["sellerName"] = "Seller Name", ["attributes"] = attributes,
+                        ["isBusiness"] = isBusiness,
+                    },
+                }),
+            },
+        };
+    }
 }

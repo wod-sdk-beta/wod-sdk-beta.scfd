@@ -125,25 +125,34 @@ public sealed class OcharoGenericRoutesFixtureTests
         read.Captures[0].Structured[0].GetProperty("title").GetString().Should().Be("Неделя моды открывает показы коллекций");
     }
 
-    private static ICaptureReader Pick(FetchedDocument document) => Registered.First(reader => reader.CanRead(document));
+    private static ICaptureReader Pick(FetchedDocument document)
+    {
+        return Registered.First(reader => reader.CanRead(document));
+    }
 
     private static FetchedDocument Fixture(
         string name,
         string url,
         string contentType,
-        string charset) => new()
+        string charset)
     {
-        RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType, Charset = charset,
-        Body = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Ocharo", "Fixtures", name)),
-        FetchedAtUtc = new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero),
-    };
+        return new()
+        {
+            RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType, Charset = charset,
+            Body = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Ocharo", "Fixtures", name)),
+            FetchedAtUtc = new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero),
+        };
+    }
 
     private static FetchedDocument Document(
         string body,
         string url,
-        string contentType) => new()
+        string contentType)
     {
-        RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType,
-        Body = System.Text.Encoding.UTF8.GetBytes(body), FetchedAtUtc = new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero),
-    };
+        return new()
+        {
+            RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType,
+            Body = System.Text.Encoding.UTF8.GetBytes(body), FetchedAtUtc = new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero),
+        };
+    }
 }

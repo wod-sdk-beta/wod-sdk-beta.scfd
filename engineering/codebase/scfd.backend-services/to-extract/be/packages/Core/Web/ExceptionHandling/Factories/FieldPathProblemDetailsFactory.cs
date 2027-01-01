@@ -38,15 +38,19 @@ internal sealed partial class FieldPathProblemDetailsFactory(
 
     /// <summary>Returns the operands with each word of its own, an <see cref="ErrorText"/>, as its key.</summary>
     /// <param name="operands">The operands the rule published.</param>
-    private static IReadOnlyDictionary<string, object>? ToWire(IReadOnlyDictionary<string, object>? operands) =>
-        operands is null || !operands.Values.Any(value => value is ErrorText)
+    private static IReadOnlyDictionary<string, object>? ToWire(IReadOnlyDictionary<string, object>? operands)
+    {
+        return operands is null || !operands.Values.Any(value => value is ErrorText)
             ? operands
             : operands.ToDictionary(entry => entry.Key, entry => entry.Value is ErrorText word ? word.Key : entry.Value, StringComparer.Ordinal);
+    }
 
     /// <summary>Returns a member path in camelCase, such as <c>schedules[0].timeZone</c>.</summary>
     /// <param name="path">The path as the validator or the binder names it.</param>
-    internal static string ToWirePath(string path) =>
-        string.IsNullOrEmpty(path) ? string.Empty : MemberName().Replace(path, member => JsonNamingPolicy.CamelCase.ConvertName(member.Value));
+    internal static string ToWirePath(string path)
+    {
+        return string.IsNullOrEmpty(path) ? string.Empty : MemberName().Replace(path, member => JsonNamingPolicy.CamelCase.ConvertName(member.Value));
+    }
 
     /// <summary>Matches a member's name; a key in brackets is the caller's own text and stays as sent.</summary>
     [GeneratedRegex(@"(?<=^|\.)[^.\[\]]+(?=$|[.\[])(?![^\[]*\])")]

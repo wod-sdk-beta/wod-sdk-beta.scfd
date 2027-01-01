@@ -102,7 +102,10 @@ public sealed partial class ListingFieldInput
 
     /// <summary>Raises a quality flag.</summary>
     /// <param name="reason">The flag, such as <c>unconfirmedZeroPrice</c>.</param>
-    public void Flag(string reason) => _flags.Add(reason);
+    public void Flag(string reason)
+    {
+        _flags.Add(reason);
+    }
 
     /// <summary>Raises a conflict flag and records the conflicting value as evidence.</summary>
     /// <param name="reason">The flag, such as <c>priceAmountConflict</c>.</param>
@@ -463,42 +466,58 @@ public sealed partial class ListingFieldInput
     /// <summary>Reads the period a rent price covers, such as <c>month</c> or <c>сутки</c>.</summary>
     /// <param name="stated">The native period.</param>
     /// <returns>The period, or null when absent or unmapped.</returns>
-    public ListingPeriodType? Period(ListingNativeValue? stated) => Enum("/offers/0/periodType", stated, Periods);
+    public ListingPeriodType? Period(ListingNativeValue? stated)
+    {
+        return Enum("/offers/0/periodType", stated, Periods);
+    }
 
     /// <summary>Reads an ISO currency code from a code or a sign, such as <c>usd</c>, <c>$</c> or <c>сум</c>.</summary>
     /// <param name="raw">The native currency.</param>
     /// <returns>The code, or null when unknown.</returns>
-    public static string? Currency(string? raw) => SourceCurrencies.Read(raw);
+    public static string? Currency(string? raw)
+    {
+        return SourceCurrencies.Read(raw);
+    }
 
     /// <summary>Reads a yes-or-no value in English, Russian or Uzbek.</summary>
     /// <param name="value">The native value.</param>
     /// <returns>The value, or null when unreadable.</returns>
-    public static bool? Boolean(string? value) => AliasKey(value) switch
+    public static bool? Boolean(string? value)
     {
-        "true" or "да" or "ha" => true,
-        "false" or "нет" or "yo'q" => false,
-        _ => null,
-    };
+        return AliasKey(value) switch
+        {
+            "true" or "да" or "ha" => true,
+            "false" or "нет" or "yo'q" => false,
+            _ => null,
+        };
+    }
 
     /// <summary>Normalizes a label for comparison, trimmed, lowercased and single-spaced.</summary>
     /// <param name="value">The label.</param>
     /// <returns>The normalized label; empty for null.</returns>
-    public static string AliasKey(string? value) => SourceLabels.Key(value);
+    public static string AliasKey(string? value)
+    {
+        return SourceLabels.Key(value);
+    }
 
     /// <summary>Builds a table of labels and their values, keyed by <see cref="AliasKey"/>.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="entries">The native labels and their values.</param>
     /// <returns>The table.</returns>
-    public static IReadOnlyDictionary<string, T> Aliases<T>(params (string Native, T Value)[] entries) =>
-        entries.ToDictionary(entry => AliasKey(entry.Native), entry => entry.Value, StringComparer.Ordinal);
+    public static IReadOnlyDictionary<string, T> Aliases<T>(params (string Native, T Value)[] entries)
+    {
+        return entries.ToDictionary(entry => AliasKey(entry.Native), entry => entry.Value, StringComparer.Ordinal);
+    }
 
     /// <summary>Looks a label up in a table built with <see cref="Aliases{T}"/>.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="value">The native label.</param>
     /// <param name="choices">The table.</param>
     /// <returns>The value, or null when the label is absent or unmapped.</returns>
-    public static T? Alias<T>(string? value, IReadOnlyDictionary<string, T> choices) where T : struct =>
-        choices.TryGetValue(AliasKey(value), out var result) ? result : null;
+    public static T? Alias<T>(string? value, IReadOnlyDictionary<string, T> choices) where T : struct
+    {
+        return choices.TryGetValue(AliasKey(value), out var result) ? result : null;
+    }
 
     private static readonly IReadOnlyDictionary<string, ListingPeriodType> Periods = Aliases(
         ("month", ListingPeriodType.Month), ("месяц", ListingPeriodType.Month), ("oyiga", ListingPeriodType.Month),
@@ -519,17 +538,26 @@ public sealed partial class ListingFieldInput
         return attributes;
     }
 
-    private static JsonElement Child(JsonElement node, string key) =>
-        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) ? value : default;
-
-    private static ListingNativeValue? Value(JsonElement element, string path) => element.ValueKind switch
+    private static JsonElement Child(JsonElement node, string key)
     {
-        JsonValueKind.String when !string.IsNullOrWhiteSpace(element.GetString()) => new(element.GetString()!, path),
-        JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => new(element.GetRawText(), path),
-        _ => null,
-    };
+        return node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) ? value : default;
+    }
 
-    private static string Pointer(string segment) => segment.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
+    private static ListingNativeValue? Value(JsonElement element, string path)
+    {
+        return element.ValueKind switch
+        {
+            JsonValueKind.String when !string.IsNullOrWhiteSpace(element.GetString()) =>
+                new(element.GetString()!, path),
+            JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => new(element.GetRawText(), path),
+            _ => null,
+        };
+    }
+
+    private static string Pointer(string segment)
+    {
+        return segment.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
+    }
 
     private static decimal? Decimal(string? raw)
     {

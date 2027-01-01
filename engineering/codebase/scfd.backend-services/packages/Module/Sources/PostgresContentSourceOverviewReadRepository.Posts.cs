@@ -27,10 +27,12 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         NpgsqlTransaction? transaction,
         Guid contentSourceId,
         Guid[] ids,
-        bool isExact) =>
-        connection.Command(transaction, PostsSql, ("source", contentSourceId), ("ids", ids), ("exact", isExact),
+        bool isExact)
+    {
+        return connection.Command(transaction, PostsSql, ("source", contentSourceId), ("ids", ids), ("exact", isExact),
             ("images", PostQueryConstants.MaxPostImages),
             ("asset_prefix", $"/api/content-sources/{contentSourceId:D}/{ContentSourceRouteConstants.Assets}/"));
+    }
 
     /// <summary>Selects the named posts in full, each with its first link of the source, newest first.</summary>
     private const string PostsSql = """
@@ -268,8 +270,14 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     internal static async Task<bool> IsPostPresentAsync(
         NpgsqlConnection connection,
         Guid postId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(null, "SELECT 1 FROM scfd.posts WHERE id=@post", ct, ("post", postId)) is not null;
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(
+            null,
+            "SELECT 1 FROM scfd.posts WHERE id=@post",
+            ct,
+            ("post", postId)) is not null;
+    }
 
     /// <summary>Reads the post's revisions, newest first.</summary>
     internal static async Task<List<PostRevisionModel>> ReadRevisionsAsync(

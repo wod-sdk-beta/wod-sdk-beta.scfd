@@ -209,15 +209,18 @@ public sealed class ContentSourceUrlTests
         build.Should().Throw<ArgumentException>();
     }
 
-    private static ContentSourceSpec Spec(PlatformInstanceType type, Uri url) => new()
+    private static ContentSourceSpec Spec(PlatformInstanceType type, Uri url)
     {
-        Key = new ContentSourceKey("mstar_uz_source"),
-        ContentPublisherKey = new OrganizationKey("mstar_uz"),
-        Name = "Mstar",
-        PlatformInstanceType = type,
-        Url = url,
-        ReadMethod = type == PlatformInstanceType.Instagram ? ContentSourceReadMethod.Api : ContentSourceReadMethod.Page,
-    };
+        return new()
+        {
+            Key = new ContentSourceKey("mstar_uz_source"),
+            ContentPublisherKey = new OrganizationKey("mstar_uz"),
+            Name = "Mstar",
+            PlatformInstanceType = type,
+            Url = url,
+            ReadMethod = type == PlatformInstanceType.Instagram ? ContentSourceReadMethod.Api : ContentSourceReadMethod.Page,
+        };
+    }
 
     private static void AssertRefused(IReadOnlyList<string> failures)
     {

@@ -66,7 +66,10 @@ public sealed partial class EventIdTestBaseTests
         Fails(new Tests("## Event ids\n\nNone yet.", typeof(SoundLog)).EventIds_ShouldNotReuseARetiredId, "*no table row*");
     }
 
-    private static void Fails(Action fact, string message) => fact.Should().Throw<XunitException>().WithMessage(message);
+    private static void Fails(Action fact, string message)
+    {
+        fact.Should().Throw<XunitException>().WithMessage(message);
+    }
 
     // Not public, so xUnit does not run its inherited facts; the tests above call them.
     private sealed class Tests(string document, Type logs) : EventIdTestBase
@@ -79,7 +82,10 @@ public sealed partial class EventIdTestBaseTests
     /// <summary>Holds one type, so each case reads only its own events.</summary>
     private sealed class OneTypeAssembly(Type type) : Assembly
     {
-        public override Type[] GetTypes() => [type];
+        public override Type[] GetTypes()
+        {
+            return [type];
+        }
     }
 
     private static partial class SoundLog

@@ -94,8 +94,10 @@ public abstract class SubjectsBrokerConformance
         };
         await SeedAsync(old);
 
-        async Task<IReadOnlyList<Guid>> OfYear(int year, string? domain) =>
-            [.. (await Subjects.SearchAsync(null, year, domain: domain, limit: SubjectRouteConstants.MaxSearchLimit)).ValueOrThrow().Data.Select(found => found.Id)];
+        async Task<IReadOnlyList<Guid>> OfYear(int year, string? domain)
+        {
+            return [.. (await Subjects.SearchAsync(null, year, domain: domain, limit: SubjectRouteConstants.MaxSearchLimit)).ValueOrThrow().Data.Select(found => found.Id)];
+        }
 
         // 2022 holds a post and no occurrence, 2026 the predicted run only.
         (await OfYear(2022, "style-fashion")).Should().Contain(context.Visa);
@@ -114,18 +116,26 @@ public abstract class SubjectsBrokerConformance
     {
         const int year = 1951;
         var newest = DaysAgo(40);
-        SubjectSeed Seen(DateTimeOffset at) => new()
+
+        SubjectSeed Seen(DateTimeOffset at)
         {
-            Name = $"Paged Fair {Guid.NewGuid():N}", PrimaryDomain = CraftDomain, SeenAtUtc = at,
-            Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(year, 5, 1), OccurrenceStatus.Held, null)],
-        };
+            return new()
+            {
+                Name = $"Paged Fair {Guid.NewGuid():N}", PrimaryDomain = CraftDomain, SeenAtUtc = at,
+                Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(year, 5, 1), OccurrenceStatus.Held, null)],
+            };
+        }
+
         // Thirty subjects share each time, so both page ends fall between subjects of one time.
         const int limit = 40;
         SubjectSeed[] seeds = [.. Enumerable.Range(0, SubjectRouteConstants.MaxSearchLimit + 5).Select(number => Seen(newest.AddMinutes(-(number / 30))))];
         foreach (var seed in seeds)
             await SeedAsync(seed);
-        async Task<CursorPage<SubjectSummaryModel>> PageAsync(string? cursor) =>
-            (await Subjects.SearchAsync(null, year, limit: limit, cursor: cursor)).ValueOrThrow();
+
+        async Task<CursorPage<SubjectSummaryModel>> PageAsync(string? cursor)
+        {
+            return (await Subjects.SearchAsync(null, year, limit: limit, cursor: cursor)).ValueOrThrow();
+        }
 
         var first = await PageAsync(null);
         var added = Seen(newest.AddMinutes(1));
@@ -150,15 +160,20 @@ public abstract class SubjectsBrokerConformance
     {
         const int year = 1952;
         var seen = DaysAgo(39);
+
         SubjectSeed Of(
             int minute,
             SubjectType type,
             string domain,
-            int held) => new()
+            int held)
         {
-            Name = $"Filtered Fair {Guid.NewGuid():N}", SubjectType = type, PrimaryDomain = domain, SeenAtUtc = seen.AddMinutes(-minute),
-            Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(held, 5, 1), OccurrenceStatus.Held, null)],
-        };
+            return new()
+            {
+                Name = $"Filtered Fair {Guid.NewGuid():N}", SubjectType = type, PrimaryDomain = domain, SeenAtUtc = seen.AddMinutes(-minute),
+                Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(held, 5, 1), OccurrenceStatus.Held, null)],
+            };
+        }
+
         SubjectSeed[] kept = [.. Enumerable.Range(0, 4).Select(number => Of(4 * number, SubjectType.Event, CraftDomain, year))];
         SubjectSeed[] dropped =
         [
@@ -170,8 +185,12 @@ public abstract class SubjectsBrokerConformance
         ];
         foreach (var seed in kept.Concat(dropped))
             await SeedAsync(seed);
-        async Task<CursorPage<SubjectSummaryModel>> PageAsync(string? cursor) =>
-            (await Subjects.SearchAsync(null, year, SubjectType.Event, "hobbies-interests", 2, cursor)).ValueOrThrow();
+
+        async Task<CursorPage<SubjectSummaryModel>> PageAsync(string? cursor)
+        {
+            return (await Subjects.SearchAsync(null, year, SubjectType.Event, "hobbies-interests", 2, cursor))
+                .ValueOrThrow();
+        }
 
         var first = await PageAsync(null);
         var second = await PageAsync(first.Next);
@@ -517,9 +536,11 @@ public abstract class SubjectsBrokerConformance
         string key,
         LinkSignalType signal,
         string reason,
-        PostStatus expected) =>
+        PostStatus expected)
+    {
         (await Posts.ObserveLinkAsync(source.Id, new LinkObservation { ExternalKey = key, SignalType = signal, Reason = reason }))
             .ValueOrThrow().Status.Should().Be(expected);
+    }
 
     /// <summary>Declares a source whose links are checked, so that a check can find a post gone.</summary>
     private async Task<ContentSourceModel> CheckedContentSourceAsync(string handle)
@@ -530,11 +551,13 @@ public abstract class SubjectsBrokerConformance
         return source;
     }
 
-    private async Task<ContentSourceModel> ContentSourceAsync(string handle) =>
-        (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+    private async Task<ContentSourceModel> ContentSourceAsync(string handle)
+    {
+        return (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
         })).ValueOrThrow();
+    }
 
     private async Task<Guid> PostAsync(
         ContentSourceModel source,
@@ -602,32 +625,46 @@ public abstract class SubjectsBrokerConformance
     }
 
     // On a whole second, which every store keeps as given.
-    private DateTimeOffset DaysAgo(int days) => new(Clock.UtcNow.UtcDateTime.Date.AddDays(-days), TimeSpan.Zero);
+    private DateTimeOffset DaysAgo(int days)
+    {
+        return new(Clock.UtcNow.UtcDateTime.Date.AddDays(-days), TimeSpan.Zero);
+    }
 
     private static OccurrenceModel Occurrence(
         Guid id,
         DateOnly starts,
         OccurrenceStatus status,
-        OccurrencePlaceModel? place) => new()
+        OccurrencePlaceModel? place)
     {
-        Id = id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts, Ends = starts.AddDays(5), PrecisionLevel = DatePrecisionLevel.Day,
-        CertaintyType = DateCertaintyType.Stated, Status = status, Place = place,
-    };
+        return new()
+        {
+            Id = id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts, Ends = starts.AddDays(5), PrecisionLevel = DatePrecisionLevel.Day,
+            CertaintyType = DateCertaintyType.Stated, Status = status, Place = place,
+        };
+    }
 
     private static SubjectRelationSeed Relation(
         Guid postId,
         Guid occurrenceId,
         SubjectRoleType role,
-        DateTimeOffset at) =>
-        new() { PostId = postId, OccurrenceId = occurrenceId, RoleType = role, BoundAtUtc = at };
+        DateTimeOffset at)
+    {
+        return new() { PostId = postId, OccurrenceId = occurrenceId, RoleType = role, BoundAtUtc = at };
+    }
 
-    private static AppError Error<T>(Result<T> result) where T : notnull =>
-        result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
+    private static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure failure
+            ? failure.Error
+            : throw new Xunit.Sdk.XunitException("Expected failure.");
+    }
 
     // A client reads the path as the wire writes it, in camelCase.
-    private static void Refused<T>(Result<T> result, string field) where T : notnull =>
+    private static void Refused<T>(Result<T> result, string field) where T : notnull
+    {
         Error(result).Should().BeOfType<ValidationError>().Which.Failures.Select(failure => $"{failure.Property} {failure.Code}").Should()
             .ContainSingle().Which.Should().BeEquivalentTo(field);
+    }
 
     private sealed record Context(
         ContentSourceModel ContentSourceA,

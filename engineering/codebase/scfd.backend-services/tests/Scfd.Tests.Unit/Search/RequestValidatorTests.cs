@@ -43,12 +43,17 @@ public sealed class RequestValidatorTests
     [InlineData("a\0", "SearchText StorableTextValidator")]
     [InlineData("a\ufffe", "SearchText search.text_unreadable")]
     [InlineData("a\uffff", null)]
-    public void SearchText_ShouldBeATextTheSearchReads(string text, string? expected) => Check(Query with { SearchText = text }, expected);
+    public void SearchText_ShouldBeATextTheSearchReads(string text, string? expected)
+    {
+        Check(Query with { SearchText = text }, expected);
+    }
 
     // An attribute cannot hold half of a surrogate pair, so this text is built here.
     [Fact]
-    public void SearchText_ShouldRefuseHalfOfASurrogatePair() =>
+    public void SearchText_ShouldRefuseHalfOfASurrogatePair()
+    {
         Check(Query with { SearchText = "a" + '\ud800' }, "SearchText StorableTextValidator");
+    }
 
     [Fact]
     public void SearchText_ShouldHoldFourHundredCharacters_AndBeLeftOutOnlyByAListingBrowse()
@@ -89,7 +94,10 @@ public sealed class RequestValidatorTests
             "ExcludeContentPublisherIds search.filter_contradicts");
         Check(Filtered(null!), " NotNullValidator");
 
-        static PostSearchStartQuery Filtered(PostSearchSourceFilter filter) => Query with { ContentSourceFilter = filter };
+        static PostSearchStartQuery Filtered(PostSearchSourceFilter filter)
+        {
+            return Query with { ContentSourceFilter = filter };
+        }
     }
 
     [Fact]
@@ -121,14 +129,20 @@ public sealed class RequestValidatorTests
         Check(Query with { HasRepeatedDateFields = true, DateFilter = new(null), RealEstate = new(RealEstateListingType.Apartment) },
             "dateFilter search.date_filter_repeated");
 
-        static PostSearchStartQuery Dated(PostSearchDateFilter filter) => Query with { DateFilter = filter };
+        static PostSearchStartQuery Dated(PostSearchDateFilter filter)
+        {
+            return Query with { DateFilter = filter };
+        }
     }
 
     [Fact]
-    public void Search_ShouldNameEveryBrokenField_AtOnce() => Check(
-        Query with { SearchText = "", Pagination = Page(1, 0), DateFilter = new(null) },
-        "PageSize InclusiveBetweenValidator|PageToken search.page_token_not_first|SearchText NotEmptyValidator|"
-        + "DateFilter.Type search.date_type_unknown|DateFilter.Start search.date_range_empty");
+    public void Search_ShouldNameEveryBrokenField_AtOnce()
+    {
+        Check(
+            Query with { SearchText = "", Pagination = Page(1, 0), DateFilter = new(null) },
+            "PageSize InclusiveBetweenValidator|PageToken search.page_token_not_first|SearchText NotEmptyValidator|"
+            + "DateFilter.Type search.date_type_unknown|DateFilter.Start search.date_range_empty");
+    }
 
     [Fact]
     public void SavedPage_ShouldNameItsSearchAndItsPage_AndNothingOfANewSearch()
@@ -145,14 +159,21 @@ public sealed class RequestValidatorTests
         CheckPage(page with { HasInitialSearchInputs = true }, "SearchId search.saved_page_takes_no_filters");
         CheckPage(page with { HasRepeatedDateFields = true }, "dateFilter search.date_filter_repeated");
 
-        static void CheckPage(PostSearchSavedPage page, string? expected) =>
+        static void CheckPage(PostSearchSavedPage page, string? expected)
+        {
             Codes(Saved.Check(page)).Should().Equal(Expect(expected), page.ToString());
+        }
     }
 
-    private static IndexedPaginationModel Page(int index, int size) => new() { PageIndex = index, PageSize = size };
+    private static IndexedPaginationModel Page(int index, int size)
+    {
+        return new() { PageIndex = index, PageSize = size };
+    }
 
-    private static void Check(PostSearchStartQuery query, string? expected) =>
+    private static void Check(PostSearchStartQuery query, string? expected)
+    {
         Codes(Start.Check(query)).Should().Equal(Expect(expected), query.ToString());
+    }
 
     private static IEnumerable<string> Codes(ValidationError? error)
     {
@@ -161,7 +182,13 @@ public sealed class RequestValidatorTests
         return error is null ? [] : error.Failures.Select(failure => $"{failure.Property} {failure.Code}");
     }
 
-    private static string[] Expect(string? expected) => expected is null ? [] : expected.Split('|');
+    private static string[] Expect(string? expected)
+    {
+        return expected is null ? [] : expected.Split('|');
+    }
 
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 }

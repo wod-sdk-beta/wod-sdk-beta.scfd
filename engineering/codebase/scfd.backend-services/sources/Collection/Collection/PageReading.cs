@@ -9,7 +9,10 @@ internal static class PageReading
 {
     internal const string RenderRequiredWarning = "render_required";
 
-    internal static bool IsWebUrl(Uri url) => url.IsAbsoluteUri && url.Scheme is "http" or "https" && url.UserInfo.Length == 0;
+    internal static bool IsWebUrl(Uri url)
+    {
+        return url.IsAbsoluteUri && url.Scheme is "http" or "https" && url.UserInfo.Length == 0;
+    }
 
     /// <summary>Checks the target and its route before anything is sent.</summary>
     internal static CollectedPage? Refuse(PageCollectionRequest request, out IFetchDestinationPolicy? destinations)

@@ -66,7 +66,10 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
     }
 
     /// <inheritdoc />
-    public Task StartAsync(CancellationToken cancellationToken) => _listener.StartAsync(cancellationToken);
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        return _listener.StartAsync(cancellationToken);
+    }
 
     /// <inheritdoc />
     public async Task StopAsync(CancellationToken cancellationToken)
@@ -77,7 +80,10 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
     }
 
     /// <inheritdoc />
-    public void Dispose() => _listener.Dispose();
+    public void Dispose()
+    {
+        _listener.Dispose();
+    }
 
     /// <inheritdoc />
     public ValueTask OnSubscribedAsync(CancellationToken cancellationToken)
@@ -149,7 +155,8 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
         private readonly Channel<RunChange> _channel;
         private bool _isOverflowed;
 
-        internal Subscriber(int capacity) =>
+        internal Subscriber(int capacity)
+        {
             _channel = Channel.CreateBounded<RunChange>(new BoundedChannelOptions(capacity)
             {
                 FullMode = BoundedChannelFullMode.DropOldest,
@@ -159,6 +166,7 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
                 lock (_gate)
                     _isOverflowed = true;
             });
+        }
 
         internal void Write(RunChange change)
         {
@@ -166,10 +174,15 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
                 _channel.Writer.TryWrite(change);
         }
 
-        internal void Complete() => _channel.Writer.TryComplete();
+        internal void Complete()
+        {
+            _channel.Writer.TryComplete();
+        }
 
-        internal IAsyncEnumerable<RunChange> ReadAllAsync(CancellationToken cancellationToken) =>
-            _channel.Reader.ReadAllAsync(cancellationToken);
+        internal IAsyncEnumerable<RunChange> ReadAllAsync(CancellationToken cancellationToken)
+        {
+            return _channel.Reader.ReadAllAsync(cancellationToken);
+        }
 
         /// <summary>Returns whether a change was dropped since the last call, and clears that.</summary>
         internal bool TakeOverflow()

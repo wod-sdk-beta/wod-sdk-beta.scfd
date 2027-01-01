@@ -180,10 +180,16 @@ internal static partial class PostExtractionValidation
         Unsure(terms.Commission.Claims.Any(claim => claim.Value?.CurrencyType == ListingCurrencyType.Unsure), "rentalTerms.commission", flags);
     }
 
-    private static decimal? Area(decimal? value) => value is > 0 and <= 1_000_000 ? value : null;
+    private static decimal? Area(decimal? value)
+    {
+        return value is > 0 and <= 1_000_000 ? value : null;
+    }
 
     private static int? Range(
         int? value,
         int min,
-        int max) => value is { } number && number >= min && number <= max ? number : null;
+        int max)
+    {
+        return value is { } number && number >= min && number <= max ? number : null;
+    }
 }

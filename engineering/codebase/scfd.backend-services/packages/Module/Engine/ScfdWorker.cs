@@ -138,23 +138,26 @@ internal sealed partial class ScfdWorker(
     }
 
     /// <summary>Runs one claim as a task in its own scope; a failure is logged and the lease recovers it.</summary>
-    private Task RunAsync(ScfdEngine.WorkClaim claim, CancellationToken stoppingToken) => Task.Run(async () =>
+    private Task RunAsync(ScfdEngine.WorkClaim claim, CancellationToken stoppingToken)
     {
-        try
+        return Task.Run(async () =>
         {
-            await using AsyncServiceScope scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ExecuteAsync(claim, stoppingToken);
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // The host is stopping.
-        }
-        catch (Exception error)
-        {
-            string stackTrace = EngineExceptions.TraceOf(error);
-            LogClaimRunFailed(ExceptionNames.NameOf(error), stackTrace);
-        }
-    }, CancellationToken.None);
+            try
+            {
+                await using AsyncServiceScope scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ExecuteAsync(claim, stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                // The host is stopping.
+            }
+            catch (Exception error)
+            {
+                string stackTrace = EngineExceptions.TraceOf(error);
+                LogClaimRunFailed(ExceptionNames.NameOf(error), stackTrace);
+            }
+        }, CancellationToken.None);
+    }
 
     [LoggerMessage(EventId = 1003, Level = LogLevel.Error,
         Message = "SCFD scheduler tick failed ({ExceptionType}), {FailureCount} so far; queued work still runs\n{StackTrace}")]

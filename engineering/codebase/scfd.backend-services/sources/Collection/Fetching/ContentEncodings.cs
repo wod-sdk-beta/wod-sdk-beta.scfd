@@ -72,7 +72,10 @@ internal sealed class ContentDecoder : IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => Stream.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        return Stream.DisposeAsync();
+    }
 }
 
 /// <summary>Reads a Brotli stream through the decoder's own status, so a cut-short stream fails.</summary>
@@ -138,26 +141,40 @@ internal sealed class BrotliDecodingStream(Stream wire) : Stream
         byte[] buffer,
         int offset,
         int count,
-        CancellationToken cancellationToken) =>
-        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+        CancellationToken cancellationToken)
+    {
+        return ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+    }
 
     public override int Read(
         byte[] buffer,
         int offset,
-        int count) => throw new NotSupportedException();
+        int count)
+    {
+        throw new NotSupportedException();
+    }
 
     public override void Flush()
     {
     }
 
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override long Seek(long offset, SeekOrigin origin)
+    {
+        throw new NotSupportedException();
+    }
 
-    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void SetLength(long value)
+    {
+        throw new NotSupportedException();
+    }
 
     public override void Write(
         byte[] buffer,
         int offset,
-        int count) => throw new NotSupportedException();
+        int count)
+    {
+        throw new NotSupportedException();
+    }
 
     protected override void Dispose(bool disposing)
     {

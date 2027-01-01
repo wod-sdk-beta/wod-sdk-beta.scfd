@@ -49,10 +49,12 @@ public static class ScfdClientServiceCollectionExtensions
             .WithCredentials(probe.Identity is not null, RealEstateOptionsName);
     }
 
-    private static void ConfigureClientOptions(OptionsBuilder<ScfdClientOptions> options, Action<ScfdClientOptions> configure) =>
+    private static void ConfigureClientOptions(OptionsBuilder<ScfdClientOptions> options, Action<ScfdClientOptions> configure)
+    {
         options
             .Configure(configure)
             .ValidateServiceRoot(options => options.BaseAddress)
             .ValidateOneCredential(options => options.ApiKey, options => options.Identity)
             .ValidateOAuth2Client(options => options.Identity);
+    }
 }

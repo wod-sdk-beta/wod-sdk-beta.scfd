@@ -73,8 +73,10 @@ public sealed class PostContractPagesTests
             string site,
             string key,
             PostEnvelope envelope,
-            string? origin = null) =>
-            (await posts.SaveCaptureAsync(contentSource, null, Page(site, key, envelope, Tick(), origin), envelope)).ValueOrThrow().Post;
+            string? origin = null)
+        {
+            return (await posts.SaveCaptureAsync(contentSource, null, Page(site, key, envelope, Tick(), origin), envelope)).ValueOrThrow().Post;
+        }
 
         async Task AddPageAsync(string name, params string[] types)
         {
@@ -226,10 +228,13 @@ public sealed class PostContractPagesTests
     private static PostEnvelope Envelope(
         PostType type,
         string title,
-        string text) => new()
+        string text)
     {
-        Type = type, Title = title, Text = text, Extraction = new ExtractionStamp { NormVersion = "norm@1", RulesVersion = "rules@1" },
-    };
+        return new()
+        {
+            Type = type, Title = title, Text = text, Extraction = new ExtractionStamp { NormVersion = "norm@1", RulesVersion = "rules@1" },
+        };
+    }
 
     private static Capture Page(
         string site,
@@ -247,21 +252,24 @@ public sealed class PostContractPagesTests
         };
     }
 
-    private static ListingProjection Listing() => new()
+    private static ListingProjection Listing()
     {
-        Property = new ListingProperty(ListingPropertyType.Apartment, Enum.GetValues<ListingMarketSegmentType>()[0], Enum.GetValues<ListingConstructionType>()[0],
-            new ListingBuildYear(2015, 2016, Enum.GetValues<ListingBuildYearRoleType>()[0]), Enum.GetValues<ListingFinishingType>()[0], Enum.GetValues<ListingRenovationType>()[0]),
-        Unit = new ListingUnit(2, 3, 9, 54.5m, 38, 9, 1, 2.8m, Enum.GetValues<ListingBathroomArrangementType>()[0], 1, Enum.GetValues<ListingFurnishingType>()[0],
-            Enum.GetValues<ListingLayoutType>()[0], Enum.GetValues<ListingRoomConnectivityType>()[0]),
-        Offers = [new ListingOffer(ListingTransactionType.Rent, ListingPeriodType.Month, new ListingMoney(500, "USD", "500 USD a month", 450, 550), new ListingMoney(520, "USD", "520 USD a month", 470, 570), IsNegotiable: true, HasCommission: false)],
-        Place = new ListingPlace("Tashkent", "Example district", "Example street, 1", 41.31m, 69.28m),
-        Features = [new ListingFeature("air-conditioner", Enum.GetValues<ListingFeatureScopeType>()[0], IsPresent: true)],
-        Publisher = new ListingPublisher(Enum.GetValues<ListingAccountClassType>()[0], IsVerified: true),
-        Mapping = new ListingMapping("example.ad.v1", "example@1", "housing-listing@1"),
-        Evidence = [new ListingEvidence("unit.rooms", "fields.rooms", "2", "field")],
-        UnknownValues = [new ListingUnknownValue("property.type", "fields.kind", "loft", "not-listed")],
-        QualityFlags = ["price-range"],
-    };
+        return new()
+        {
+            Property = new ListingProperty(ListingPropertyType.Apartment, Enum.GetValues<ListingMarketSegmentType>()[0], Enum.GetValues<ListingConstructionType>()[0],
+                new ListingBuildYear(2015, 2016, Enum.GetValues<ListingBuildYearRoleType>()[0]), Enum.GetValues<ListingFinishingType>()[0], Enum.GetValues<ListingRenovationType>()[0]),
+            Unit = new ListingUnit(2, 3, 9, 54.5m, 38, 9, 1, 2.8m, Enum.GetValues<ListingBathroomArrangementType>()[0], 1, Enum.GetValues<ListingFurnishingType>()[0],
+                Enum.GetValues<ListingLayoutType>()[0], Enum.GetValues<ListingRoomConnectivityType>()[0]),
+            Offers = [new ListingOffer(ListingTransactionType.Rent, ListingPeriodType.Month, new ListingMoney(500, "USD", "500 USD a month", 450, 550), new ListingMoney(520, "USD", "520 USD a month", 470, 570), IsNegotiable: true, HasCommission: false)],
+            Place = new ListingPlace("Tashkent", "Example district", "Example street, 1", 41.31m, 69.28m),
+            Features = [new ListingFeature("air-conditioner", Enum.GetValues<ListingFeatureScopeType>()[0], IsPresent: true)],
+            Publisher = new ListingPublisher(Enum.GetValues<ListingAccountClassType>()[0], IsVerified: true),
+            Mapping = new ListingMapping("example.ad.v1", "example@1", "housing-listing@1"),
+            Evidence = [new ListingEvidence("unit.rooms", "fields.rooms", "2", "field")],
+            UnknownValues = [new ListingUnknownValue("property.type", "fields.kind", "loft", "not-listed")],
+            QualityFlags = ["price-range"],
+        };
+    }
 
     /// <summary>Stores a finished check run of the pipeline, as a worker leaves it.</summary>
     private static async Task<Guid> AddCheckRunAsync(

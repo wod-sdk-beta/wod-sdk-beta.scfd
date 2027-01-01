@@ -9,9 +9,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 internal static class EventAnswerMapper
 {
     /// <summary>Returns the keys of the names an answer gives the event.</summary>
-    internal static string[] Keys(ExtractEventAnswer answer) =>
-        [.. new[] { SubjectNames.Key(SubjectJson.Clean(answer.Name?.En)), SubjectNames.Key(SubjectJson.Clean(answer.Name?.Original)) }
+    internal static string[] Keys(ExtractEventAnswer answer)
+    {
+        return [.. new[] { SubjectNames.Key(SubjectJson.Clean(answer.Name?.En)), SubjectNames.Key(SubjectJson.Clean(answer.Name?.Original)) }
             .Where(key => key.Length > 0).Distinct()];
+    }
 
     /// <summary>Returns the event's facts without occurrences, relation, flags, status or evidence quotes.</summary>
     internal static JsonObject Facts(ExtractEventAnswer answer)
@@ -26,7 +28,10 @@ internal static class EventAnswerMapper
     }
 
     /// <summary>Returns an edition's label as a run keeps it, or null when the answer names none.</summary>
-    internal static string? Label(string? editionLabel) => SubjectJson.Clip(SubjectJson.Clean(editionLabel), 40);
+    internal static string? Label(string? editionLabel)
+    {
+        return SubjectJson.Clip(SubjectJson.Clean(editionLabel), 40);
+    }
 
     /// <summary>Returns an answer's place as an occurrence keeps it, or null when it names nothing.</summary>
     internal static JsonObject? Place(EventPlace? place)
@@ -41,14 +46,17 @@ internal static class EventAnswerMapper
     }
 
     /// <summary>Returns the occurrence status an answer's status names.</summary>
-    internal static OccurrenceStatus Status(EventStatus status) => status switch
+    internal static OccurrenceStatus Status(EventStatus status)
     {
-        EventStatus.Scheduled => OccurrenceStatus.Scheduled,
-        EventStatus.Cancelled => OccurrenceStatus.Cancelled,
-        EventStatus.Postponed => OccurrenceStatus.Postponed,
-        EventStatus.Held => OccurrenceStatus.Held,
-        _ => OccurrenceStatus.Unknown,
-    };
+        return status switch
+        {
+            EventStatus.Scheduled => OccurrenceStatus.Scheduled,
+            EventStatus.Cancelled => OccurrenceStatus.Cancelled,
+            EventStatus.Postponed => OccurrenceStatus.Postponed,
+            EventStatus.Held => OccurrenceStatus.Held,
+            _ => OccurrenceStatus.Unknown,
+        };
+    }
 
     private static void StripEvidence(JsonNode? node)
     {

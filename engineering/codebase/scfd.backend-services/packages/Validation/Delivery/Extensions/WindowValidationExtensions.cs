@@ -18,13 +18,16 @@ internal static class WindowValidationExtensions
         this IRuleBuilder<T, DateTimeOffset?> rule,
         IUtcClock clock,
         ErrorText inFuture,
-        ErrorText tooOld) => rule
-        .Must(since => since is null || since <= clock.UtcNow)
-        .WithText(inFuture)
-        .Must((_, since, context) =>
-        {
-            context.MessageFormatter.AppendArgument("MaxDays", SelectorRules.MaxWindowDays);
-            return since is null || since >= clock.UtcNow.AddDays(-SelectorRules.MaxWindowDays);
-        })
-        .WithText(tooOld);
+        ErrorText tooOld)
+    {
+        return rule
+            .Must(since => since is null || since <= clock.UtcNow)
+            .WithText(inFuture)
+            .Must((_, since, context) =>
+            {
+                context.MessageFormatter.AppendArgument("MaxDays", SelectorRules.MaxWindowDays);
+                return since is null || since >= clock.UtcNow.AddDays(-SelectorRules.MaxWindowDays);
+            })
+            .WithText(tooOld);
+    }
 }

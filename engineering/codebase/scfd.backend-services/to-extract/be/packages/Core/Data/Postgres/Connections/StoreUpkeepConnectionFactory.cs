@@ -13,7 +13,10 @@ public sealed class StoreUpkeepConnectionFactory(string connectionString) : IDbC
     private readonly string _connectionString = new NpgsqlConnectionStringBuilder(connectionString) { CommandTimeout = 0, Pooling = false }.ConnectionString;
 
     /// <inheritdoc />
-    public DbConnection Create() => new NpgsqlConnection(_connectionString);
+    public DbConnection Create()
+    {
+        return new NpgsqlConnection(_connectionString);
+    }
 
     /// <inheritdoc />
     public async ValueTask<DbConnection> CreateOpenAsync(CancellationToken cancellationToken = default)

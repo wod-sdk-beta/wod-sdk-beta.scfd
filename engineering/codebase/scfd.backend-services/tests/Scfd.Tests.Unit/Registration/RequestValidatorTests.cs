@@ -58,15 +58,19 @@ public sealed class RequestValidatorTests
         Check(valid with { ExpiresAtUtc = Now }, "ExpiresAtUtc api_keys.expiry_passed");
         Check(valid with { ExpiresAtUtc = Now.AddTicks(10) }, null);
 
-        static void Check(ApiKeyIssue issue, string? expected) =>
+        static void Check(ApiKeyIssue issue, string? expected)
+        {
             Codes(RequestValidators.ApiKeyIssue(Now).Check(issue)).Should().Equal(Expect(expected), issue.ToString());
+        }
     }
 
     [Fact]
     public void PipelineScope_ShouldNameTheFieldAndTheCode_AtEachEdge()
     {
-        static PipelineScope With(params (string Name, string? Value)[] parameters) =>
-            new() { Parameters = parameters.ToDictionary(pair => pair.Name, pair => pair.Value!) };
+        static PipelineScope With(params (string Name, string? Value)[] parameters)
+        {
+            return new() { Parameters = parameters.ToDictionary(pair => pair.Name, pair => pair.Value!) };
+        }
 
         (PipelineScope? Scope, string? Expected)[] cases =
         [
@@ -228,7 +232,10 @@ public sealed class RequestValidatorTests
         error.Failures[1].Params.Should().Contain("From", 1).And.Contain("To", 100);
     }
 
-    private static ValidationError? Declare(PipelineDeclaration declaration) => RequestValidators.Declaration(Now, "known@1").Check(declaration);
+    private static ValidationError? Declare(PipelineDeclaration declaration)
+    {
+        return RequestValidators.Declaration(Now, "known@1").Check(declaration);
+    }
 
     private static IEnumerable<string> Codes(ValidationError? error)
     {
@@ -237,5 +244,8 @@ public sealed class RequestValidatorTests
         return error is null ? [] : error.Failures.Select(failure => $"{failure.Property} {failure.Code}");
     }
 
-    private static string[] Expect(string? expected) => expected is null ? [] : expected.Split('|');
+    private static string[] Expect(string? expected)
+    {
+        return expected is null ? [] : expected.Split('|');
+    }
 }

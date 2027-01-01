@@ -59,6 +59,8 @@ internal static class ContentPackageSyncErrors
         };
     }
 
-    private static string MessageOf(ContentPackageSyncStageType stageType) =>
-        $"The content package sync failed at the {stageType} stage.";
+    private static string MessageOf(ContentPackageSyncStageType stageType)
+    {
+        return $"The content package sync failed at the {stageType} stage.";
+    }
 }

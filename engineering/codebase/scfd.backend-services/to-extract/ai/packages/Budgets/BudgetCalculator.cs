@@ -62,21 +62,28 @@ internal static class BudgetCalculator
 
     /// <summary>Converts a USD amount to micro-USD.</summary>
     /// <param name="usd">The amount.</param>
-    internal static long Micro(decimal usd) => (long)Math.Round(usd * MicroPerUsd, MidpointRounding.AwayFromZero);
+    internal static long Micro(decimal usd)
+    {
+        return (long)Math.Round(usd * MicroPerUsd, MidpointRounding.AwayFromZero);
+    }
 
     /// <summary>Turns the log's per use case and model sums into rows.</summary>
     /// <param name="totals">The sums the inference log answered.</param>
-    internal static IReadOnlyList<BudgetUsageModel> Rows(IEnumerable<InferenceTotals> totals) =>
-        [.. totals.Select(total => new BudgetUsageModel
+    internal static IReadOnlyList<BudgetUsageModel> Rows(IEnumerable<InferenceTotals> totals)
+    {
+        return [.. totals.Select(total => new BudgetUsageModel
         {
             UseCase = total.UseCase, Model = $"{total.Provider}/{total.Model}", Attempts = total.Attempts, CostMicroUsd = total.CostMicroUsd,
         })];
+    }
 
     /// <summary>Returns when each model's first price takes effect; a model without a price is left out.</summary>
     /// <param name="prices">Every price row of the AI module.</param>
-    internal static IReadOnlyDictionary<string, DateTimeOffset> FirstPrices(IEnumerable<ModelPriceModel> prices) =>
-        prices.GroupBy(price => $"{price.Provider}/{price.Model}", StringComparer.Ordinal)
+    internal static IReadOnlyDictionary<string, DateTimeOffset> FirstPrices(IEnumerable<ModelPriceModel> prices)
+    {
+        return prices.GroupBy(price => $"{price.Provider}/{price.Model}", StringComparer.Ordinal)
             .ToDictionary(model => model.Key, model => model.Min(price => price.EffectiveFromUtc), StringComparer.Ordinal);
+    }
 
     /// <summary>Returns each model of the rows that has no price in effect, with its attempts.</summary>
     /// <param name="rows">The window's attempts and cost per use case and model.</param>
@@ -85,9 +92,13 @@ internal static class BudgetCalculator
     internal static IReadOnlyList<(string Model, long Calls)> Unpriced(
         IEnumerable<BudgetUsageModel> rows,
         IReadOnlyDictionary<string, DateTimeOffset> firstPrices,
-        DateTimeOffset now) =>
-        [.. rows.Where(row => !firstPrices.TryGetValue(row.Model, out var from) || from > now).GroupBy(row => row.Model)
+        DateTimeOffset now)
+    {
+        return [.. rows
+            .Where(row => !firstPrices.TryGetValue(row.Model, out var from) || from > now)
+            .GroupBy(row => row.Model)
             .Select(model => (model.Key, model.Sum(row => row.Attempts)))];
+    }
 
     /// <summary>Adds the cost of calls settled since a reading's sum, with the state at that spend.</summary>
     /// <param name="reading">The reading; itself returned when nothing was settled.</param>

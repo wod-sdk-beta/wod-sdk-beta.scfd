@@ -269,7 +269,10 @@ public sealed class MarketplaceHostTests
 
         saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
 
-        static string Address(string start) => start + new string('a', 2048 - start.Length);
+        static string Address(string start)
+        {
+            return start + new string('a', 2048 - start.Length);
+        }
     }
 
     [Fact]

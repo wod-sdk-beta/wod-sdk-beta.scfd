@@ -24,6 +24,8 @@ public sealed class DiscoveryBackoffTests
     }
 
     [Fact]
-    public void ToDetailRetryDelay_ShouldRefuseAnAttemptBelowOne() =>
+    public void ToDetailRetryDelay_ShouldRefuseAnAttemptBelowOne()
+    {
         FluentActions.Invoking(() => PostgresDiscoveryRepository.ToDetailRetryDelay(0)).Should().Throw<ArgumentOutOfRangeException>();
+    }
 }

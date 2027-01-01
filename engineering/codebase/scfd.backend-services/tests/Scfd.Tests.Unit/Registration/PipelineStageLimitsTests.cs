@@ -54,8 +54,13 @@ public sealed class PipelineStageLimitsTests
         limits.MaxModelLength.Should().Be(PipelineConstants.MaxStageKeyLength);
     }
 
-    private static ScheduleDeclaration Row(WorkType type, PipelineStageOptions stage) =>
-        new() { Type = type, ModeType = ScheduleModeType.Manual, Stage = stage };
+    private static ScheduleDeclaration Row(WorkType type, PipelineStageOptions stage)
+    {
+        return new() { Type = type, ModeType = ScheduleModeType.Manual, Stage = stage };
+    }
 
-    private static string? Refusal(ScheduleDeclaration row) => RegistrationRules.ValidateSchedules([row], Now)?.Message;
+    private static string? Refusal(ScheduleDeclaration row)
+    {
+        return RegistrationRules.ValidateSchedules([row], Now)?.Message;
+    }
 }

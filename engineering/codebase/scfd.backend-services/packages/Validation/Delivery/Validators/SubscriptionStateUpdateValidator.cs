@@ -7,8 +7,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Delivery.Validators;
 internal sealed class SubscriptionStateUpdateValidator : AbstractValidator<SubscriptionStateUpdate>
 {
     /// <summary>Creates the validator.</summary>
-    public SubscriptionStateUpdateValidator() =>
+    public SubscriptionStateUpdateValidator()
+    {
         RuleFor(update => update.Status)
             .IsInEnum()
             .WithText(SubscriptionErrorTexts.StateUnknown);
+    }
 }

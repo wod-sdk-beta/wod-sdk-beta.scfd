@@ -68,13 +68,19 @@ internal static class PostExtractionOverlay
     }
 
     /// <summary>Returns the event kind a stored <c>formatType</c> names, or null when it names none.</summary>
-    internal static string? FormatTypeOf(string? format) => format is { Length: > 0 } and not "unsure" ? format : null;
+    internal static string? FormatTypeOf(string? format)
+    {
+        return format is { Length: > 0 } and not "unsure" ? format : null;
+    }
 
     private static PostDate Estimate(
         DateRoleType role,
         string value,
-        EventOccurrence occurrence) => new()
+        EventOccurrence occurrence)
     {
-        RoleType = role, Value = value, PrecisionLevel = occurrence.PrecisionLevel, Raw = occurrence.Evidence, CertaintyType = DateCertaintyType.Estimated,
-    };
+        return new()
+        {
+            RoleType = role, Value = value, PrecisionLevel = occurrence.PrecisionLevel, Raw = occurrence.Evidence, CertaintyType = DateCertaintyType.Estimated,
+        };
+    }
 }

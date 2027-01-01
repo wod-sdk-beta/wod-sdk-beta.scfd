@@ -60,8 +60,10 @@ public sealed class RequestValidatorTests
         Check(valid with { Warnings = null! }, "Capture.Warnings NotNullValidator");
         Check(valid with { Warnings = ["one", null!] }, "Capture.Warnings[1] NotNullValidator");
 
-        static void Check(Capture capture, string? expected) =>
+        static void Check(Capture capture, string? expected)
+        {
             Codes(Saved(capture, Envelope())).Should().Equal(Expect(expected));
+        }
     }
 
     [Fact]
@@ -81,8 +83,10 @@ public sealed class RequestValidatorTests
         Check(valid with { Extras = Listing("""{"property":{"type":"apartment,house"}}""") }, "Envelope.Extras[listing] posts.listing_value_combined");
         Check(valid with { Extraction = null! }, "Envelope.Extraction NotNullValidator");
 
-        static void Check(PostEnvelope envelope, string? expected) =>
+        static void Check(PostEnvelope envelope, string? expected)
+        {
             Codes(Saved(Capture(), envelope)).Should().Equal(Expect(expected));
+        }
     }
 
     [Fact]
@@ -120,8 +124,10 @@ public sealed class RequestValidatorTests
         Check(valid with { ObservedAtUtc = Now.AddMinutes(5) }, null);
         Check(valid with { ObservedAtUtc = Now.AddMinutes(5).AddTicks(1) }, "ObservedAtUtc posts.observed_at_ahead");
 
-        static void Check(LinkObservation observation, string? expected) =>
+        static void Check(LinkObservation observation, string? expected)
+        {
             Codes(Adapt(new LinkObservationValidator(Clock)).Check(observation)).Should().Equal(Expect(expected));
+        }
     }
 
     [Fact]
@@ -190,8 +196,10 @@ public sealed class RequestValidatorTests
         Check(valid with { RequestedBy = new string('r', PostReprocessingConstants.MaxRequestedByLength + 1) }, "RequestedBy MaximumLengthValidator");
         Check(valid with { RequestedBy = "r\0" }, "RequestedBy StorableTextValidator");
 
-        static void Check(PostRerunRequest request, string? expected) =>
+        static void Check(PostRerunRequest request, string? expected)
+        {
             Codes(Adapt(new PostRerunRequestValidator()).Check(request)).Should().Equal(Expect(expected));
+        }
     }
 
     [Fact]
@@ -217,8 +225,10 @@ public sealed class RequestValidatorTests
         Check(valid with { Note = new string('n', PostReprocessingConstants.MaxNoteLength) }, null);
         Check(valid with { Note = new string('n', PostReprocessingConstants.MaxNoteLength + 1) }, "Note MaximumLengthValidator");
 
-        static void Check(PostEvalSetRequest request, string? expected) =>
+        static void Check(PostEvalSetRequest request, string? expected)
+        {
             Codes(Adapt(new PostEvalSetRequestValidator()).Check(request)).Should().Equal(Expect(expected));
+        }
     }
 
     [Fact]
@@ -237,25 +247,43 @@ public sealed class RequestValidatorTests
             .Should().Equal("MinDelayMs content_sources.reading_pace_out_of_range");
     }
 
-    private static ValidationError? Saved(Capture capture, PostEnvelope envelope) => Adapt(new SaveCaptureRequestValidator())
-        .Check(new SaveCaptureRequest { ContentSourceId = Guid.NewGuid(), Capture = capture, Envelope = envelope });
-
-    private static Capture Capture() => new()
+    private static ValidationError? Saved(Capture capture, PostEnvelope envelope)
     {
-        ExternalKey = "k", Url = "https://host/a", RequestUrl = "https://host/a", FinalUrl = "https://host/a",
-        CapturedAtUtc = Now, Body = new byte[] { 1 }, ContentProjection = "a",
-    };
+        return Adapt(new SaveCaptureRequestValidator())
+            .Check(new SaveCaptureRequest { ContentSourceId = Guid.NewGuid(), Capture = capture, Envelope = envelope });
+    }
 
-    private static PostEnvelope Envelope() => new()
+    private static Capture Capture()
     {
-        Title = "t", Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            ExternalKey = "k", Url = "https://host/a", RequestUrl = "https://host/a", FinalUrl = "https://host/a",
+            CapturedAtUtc = Now, Body = new byte[] { 1 }, ContentProjection = "a",
+        };
+    }
 
-    private static Dictionary<string, JsonElement> Listing(string json) => new() { ["listing"] = JsonDocument.Parse(json).RootElement.Clone() };
+    private static PostEnvelope Envelope()
+    {
+        return new()
+        {
+            Title = "t", Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 
-    private static Guid[] Ids(int count) => [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())];
+    private static Dictionary<string, JsonElement> Listing(string json)
+    {
+        return new() { ["listing"] = JsonDocument.Parse(json).RootElement.Clone() };
+    }
 
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static Guid[] Ids(int count)
+    {
+        return [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())];
+    }
+
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 
     private static IEnumerable<string> Codes(ValidationError? error)
     {
@@ -264,5 +292,8 @@ public sealed class RequestValidatorTests
         return error is null ? [] : error.Failures.Select(failure => $"{failure.Property} {failure.Code}");
     }
 
-    private static string[] Expect(string? expected) => expected is null ? [] : expected.Split('|');
+    private static string[] Expect(string? expected)
+    {
+        return expected is null ? [] : expected.Split('|');
+    }
 }

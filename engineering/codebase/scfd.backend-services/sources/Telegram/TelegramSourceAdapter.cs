@@ -27,50 +27,59 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IContentSourceConfig
     public string Key => AdapterKey;
 
     /// <inheritdoc />
-    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Telegram && TelegramChannels.TryReadSource(source.Url, out _);
+    public bool CanServe(ContentSourceModel source)
+    {
+        return source.PlatformInstanceType == PlatformInstanceType.Telegram && TelegramChannels.TryReadSource(source.Url, out _);
+    }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(ContentSourceModel source) => new()
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
-        SourceUrl = TelegramChannels.TryReadSource(source.Url, out string username) ? TelegramChannels.PreviewUrl(username) : null,
-        HostKey = TelegramConstants.Host,
-        Steps = [new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = RequestGap } }],
-        Plans = new Dictionary<WorkType, IReadOnlyList<string>>
+        return new()
         {
-            [WorkType.Capture] = ["enumerate"],
-            [WorkType.Sweep] = ["enumerate"],
-        },
-    };
+            SourceUrl = TelegramChannels.TryReadSource(source.Url, out string username) ? TelegramChannels.PreviewUrl(username) : null,
+            HostKey = TelegramConstants.Host,
+            Steps = [new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = RequestGap } }],
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>>
+            {
+                [WorkType.Capture] = ["enumerate"],
+                [WorkType.Sweep] = ["enumerate"],
+            },
+        };
+    }
 
     /// <inheritdoc />
-    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
-        DisplayName = "Telegram channel preview",
-        Message = $"Reads the channel's public web preview with no account, bot or proxy. Each post links to its {TelegramConstants.Host} permalink; access is checked on each run.",
-        ScopeSchema = JsonSerializer.SerializeToElement(new
+        return new()
         {
-            schema = ContentSourceScopeSchemas.SchemaId, type = "object",
-            properties = new
+            DisplayName = "Telegram channel preview",
+            Message = $"Reads the channel's public web preview with no account, bot or proxy. Each post links to its {TelegramConstants.Host} permalink; access is checked on each run.",
+            ScopeSchema = JsonSerializer.SerializeToElement(new
             {
-                url = new
+                schema = ContentSourceScopeSchemas.SchemaId, type = "object",
+                properties = new
                 {
-                    type = "string", format = "uri", title = "Channel preview URL",
-                    @const = TelegramChannels.TryReadSource(source.Url, out string username) ? TelegramChannels.PreviewUrl(username) : null,
-                    description = $"Save the public preview page of the channel, https://{TelegramConstants.Host}/s/{{username}}.",
+                    url = new
+                    {
+                        type = "string", format = "uri", title = "Channel preview URL",
+                        @const = TelegramChannels.TryReadSource(source.Url, out string username) ? TelegramChannels.PreviewUrl(username) : null,
+                        description = $"Save the public preview page of the channel, https://{TelegramConstants.Host}/s/{{username}}.",
+                    },
                 },
-            },
-            required = new[] { "url" }, additionalProperties = false,
-            limits = new
-            {
-                maxPages = new
+                required = new[] { "url" }, additionalProperties = false,
+                limits = new
                 {
-                    minimum = 1, maximum = MaxPagesPerRun, @default = MaxPagesPerRun, title = "Pages per run",
-                    description = "Reads the newest page, then earlier pages, up to this many.",
+                    maxPages = new
+                    {
+                        minimum = 1, maximum = MaxPagesPerRun, @default = MaxPagesPerRun, title = "Pages per run",
+                        description = "Reads the newest page, then earlier pages, up to this many.",
+                    },
                 },
-            },
-        }),
-        PostView = new() { ShouldShowSourceText = true },
-    };
+            }),
+            PostView = new() { ShouldShowSourceText = true },
+        };
+    }
 
     /// <inheritdoc />
     public Result ValidatePipeline(
@@ -96,8 +105,10 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IContentSourceConfig
     public PipelineLimits ResolveRunLimits(
         ContentSourceModel source,
         PipelineLimits limits,
-        WorkType kind) =>
-        kind is WorkType.Capture or WorkType.Sweep
+        WorkType kind)
+    {
+        return kind is WorkType.Capture or WorkType.Sweep
             ? limits with { MaxPages = Math.Min(limits.MaxPages ?? MaxPagesPerRun, MaxPagesPerRun) }
             : limits;
+    }
 }

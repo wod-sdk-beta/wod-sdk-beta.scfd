@@ -13,9 +13,15 @@ public sealed class BudgetReservation(long expectedMicroUsd, Action<long>? ended
 
     /// <summary>Ends the hold and counts what the call cost; a second end does nothing.</summary>
     /// <param name="costMicroUsd">The cost of every attempt in micro-USD; 0 for a stored answer.</param>
-    public void Settle(long costMicroUsd) => Interlocked.Exchange(ref _ended, null)?.Invoke(costMicroUsd);
+    public void Settle(long costMicroUsd)
+    {
+        Interlocked.Exchange(ref _ended, null)?.Invoke(costMicroUsd);
+    }
 
     /// <inheritdoc />
     /// <remarks>Ends the hold without a cost, unless it was settled.</remarks>
-    public void Dispose() => Settle(0);
+    public void Dispose()
+    {
+        Settle(0);
+    }
 }

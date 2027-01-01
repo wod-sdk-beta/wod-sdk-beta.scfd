@@ -62,16 +62,25 @@ internal sealed class PrecompressedFileProvider(IFileProvider files) : IFileProv
     }
 
     /// <inheritdoc />
-    public IDirectoryContents GetDirectoryContents(string subpath) => files.GetDirectoryContents(subpath);
+    public IDirectoryContents GetDirectoryContents(string subpath)
+    {
+        return files.GetDirectoryContents(subpath);
+    }
 
     /// <inheritdoc />
-    public IChangeToken Watch(string filter) => files.Watch(filter);
+    public IChangeToken Watch(string filter)
+    {
+        return files.Watch(filter);
+    }
 
     /// <summary>Returns the quality the caller gives a coding it names, or null when it does not name it.</summary>
-    private static double? QualityOf(IList<StringWithQualityHeaderValue> accepted, string coding) =>
-        accepted.FirstOrDefault(entry => entry.Value.Equals(coding, StringComparison.OrdinalIgnoreCase)) is { } named
+    private static double? QualityOf(IList<StringWithQualityHeaderValue> accepted, string coding)
+    {
+        return accepted.FirstOrDefault(
+            entry => entry.Value.Equals(coding, StringComparison.OrdinalIgnoreCase)) is { } named
             ? named.Quality ?? 1
             : null;
+    }
 
     /// <summary>A copy's bytes under its file's name; length and time, so the entity tag, are the copy's.</summary>
     private sealed class EncodedFile(IFileInfo copy, string name) : IFileInfo
@@ -95,6 +104,9 @@ internal sealed class PrecompressedFileProvider(IFileProvider files) : IFileProv
         public bool IsDirectory => false;
 
         /// <inheritdoc />
-        public Stream CreateReadStream() => copy.CreateReadStream();
+        public Stream CreateReadStream()
+        {
+            return copy.CreateReadStream();
+        }
     }
 }

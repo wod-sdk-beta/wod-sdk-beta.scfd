@@ -38,10 +38,13 @@ internal static class CatalogSql
     internal static Task SetAsync(
         string connectionString,
         string key,
-        bool isTurnedOn) => ExecuteAsync(connectionString, """
-        INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES(@key,@on,'test')
-        ON CONFLICT(key) DO UPDATE SET is_turned_on=@on
-        """, ("key", key), ("on", isTurnedOn));
+        bool isTurnedOn)
+    {
+        return ExecuteAsync(connectionString, """
+            INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES(@key,@on,'test')
+            ON CONFLICT(key) DO UPDATE SET is_turned_on=@on
+            """, ("key", key), ("on", isTurnedOn));
+    }
 }
 
 /// <summary>A catalog a test controls: its entries, the sources it finds and what its set-up does.</summary>
@@ -55,7 +58,10 @@ internal sealed class TestCatalog(string key, params CatalogEntry[] entries) : I
 
     public string Key { get; } = key;
 
-    public IReadOnlyList<CatalogEntry> Entries() => entries;
+    public IReadOnlyList<CatalogEntry> Entries()
+    {
+        return entries;
+    }
 
     public Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default)
     {
@@ -63,11 +69,17 @@ internal sealed class TestCatalog(string key, params CatalogEntry[] entries) : I
         return Task.FromResult(SetUp(entryKey));
     }
 
-    public Task<IReadOnlyList<CatalogContentSourceLink>> FindContentSourcesAsync(CancellationToken cancellationToken = default) => Task.FromResult(Links);
-
-    internal static CatalogEntry Entry(string key, string name = "Entry") => new()
+    public Task<IReadOnlyList<CatalogContentSourceLink>> FindContentSourcesAsync(CancellationToken cancellationToken = default)
     {
-        Key = key, Catalog = key.Split('.')[0], Name = name, Type = CatalogType.Events, Channels = 1,
-        Hosts = [new CatalogHost(PlatformInstanceType.Other, new Uri("https://mstar.uz/"))],
-    };
+        return Task.FromResult(Links);
+    }
+
+    internal static CatalogEntry Entry(string key, string name = "Entry")
+    {
+        return new()
+        {
+            Key = key, Catalog = key.Split('.')[0], Name = name, Type = CatalogType.Events, Channels = 1,
+            Hosts = [new CatalogHost(PlatformInstanceType.Other, new Uri("https://mstar.uz/"))],
+        };
+    }
 }

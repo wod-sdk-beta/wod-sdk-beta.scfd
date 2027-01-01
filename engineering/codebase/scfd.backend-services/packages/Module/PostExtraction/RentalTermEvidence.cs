@@ -91,8 +91,10 @@ internal static partial class RentalTermEvidence
     }
 
     /// <summary>Whether <paramref name="quote"/> states <paramref name="amount"/>, scale words included.</summary>
-    internal static bool HasStatedAmount(string quote, decimal amount) =>
-        TextAmountReader.Read(quote).Any(stated => stated.Value == amount || stated.Max == amount);
+    internal static bool HasStatedAmount(string quote, decimal amount)
+    {
+        return TextAmountReader.Read(quote).Any(stated => stated.Value == amount || stated.Max == amount);
+    }
 
     private static RentalTerm<T> Keep<T>(
         RentalTerm<T>? term,
@@ -111,27 +113,35 @@ internal static partial class RentalTermEvidence
         RentalTerm<RentalDeposit>? term,
         string description,
         int visibleLength,
-        bool conventionalUnits) =>
-        Verify(term, description, visibleLength, DepositCue(), (value, quote, cue) => IsDeposit(value, quote, cue, conventionalUnits));
+        bool conventionalUnits)
+    {
+        return Verify(term, description, visibleLength, DepositCue(), (value, quote, cue) => IsDeposit(value, quote, cue, conventionalUnits));
+    }
 
     private static bool VerifyMinimumStay(
         RentalTerm<RentalDuration>? term,
         string description,
-        int visibleLength) =>
-        Verify(term, description, visibleLength, MinimumCue(), IsDuration);
+        int visibleLength)
+    {
+        return Verify(term, description, visibleLength, MinimumCue(), IsDuration);
+    }
 
     private static bool VerifyAdvanceRent(
         RentalTerm<RentalAdvance>? term,
         string description,
         int visibleLength,
-        bool conventionalUnits) =>
-        Verify(term, description, visibleLength, AdvanceCue(), (value, quote, cue) => IsAdvance(value, quote, cue, conventionalUnits));
+        bool conventionalUnits)
+    {
+        return Verify(term, description, visibleLength, AdvanceCue(), (value, quote, cue) => IsAdvance(value, quote, cue, conventionalUnits));
+    }
 
     private static bool VerifyUtilities(
         RentalTerm<RentalUtilities>? term,
         string description,
-        int visibleLength) =>
-        Verify(term, description, visibleLength, UtilitiesCue(), IsUtilities, ambiguousExclusion: true);
+        int visibleLength)
+    {
+        return Verify(term, description, visibleLength, UtilitiesCue(), IsUtilities, ambiguousExclusion: true);
+    }
 
     private static bool Verify<T>(
         RentalTerm<T>? term,
@@ -186,16 +196,21 @@ internal static partial class RentalTermEvidence
         RentalDeposit value,
         string quote,
         Regex cue,
-        bool conventionalUnits) =>
-        IsPayment(value.Amount, value.Currency, value.RentMultiple, quote, cue, conventionalUnits);
+        bool conventionalUnits)
+    {
+        return IsPayment(value.Amount, value.Currency, value.RentMultiple, quote, cue, conventionalUnits);
+    }
 
     private static bool IsAdvance(
         RentalAdvance value,
         string quote,
         Regex cue,
-        bool conventionalUnits) => value.Duration is { } duration
-        ? value.Amount is null && value.Currency is null && value.RentMultiple is null && IsDuration(duration, quote, cue)
-        : IsPayment(value.Amount, value.Currency, value.RentMultiple, quote, cue, conventionalUnits);
+        bool conventionalUnits)
+    {
+        return value.Duration is { } duration
+            ? value.Amount is null && value.Currency is null && value.RentMultiple is null && IsDuration(duration, quote, cue)
+            : IsPayment(value.Amount, value.Currency, value.RentMultiple, quote, cue, conventionalUnits);
+    }
 
     private static bool IsPayment(
         decimal? amount,
@@ -294,8 +309,10 @@ internal static partial class RentalTermEvidence
     private static bool IsConnected(
         string quote,
         MatchCollection labels,
-        Match value) =>
-        IsConnected(quote, labels, value.Index, value.Index + value.Length);
+        Match value)
+    {
+        return IsConnected(quote, labels, value.Index, value.Index + value.Length);
+    }
 
     /// <summary>Whether only connecting words stand between a value and a label of its term.</summary>
     private static bool IsConnected(
@@ -322,8 +339,11 @@ internal static partial class RentalTermEvidence
     private static bool IsConnector(
         string quote,
         int start,
-        int end) =>
-        end - start <= MaxConnection && Connector().IsMatch(CurrencyName().Replace(quote[start..end], string.Empty));
+        int end)
+    {
+        return end - start <= MaxConnection
+            && Connector().IsMatch(CurrencyName().Replace(quote[start..end], string.Empty));
+    }
 
     private static string Between(
         string text,
@@ -347,13 +367,19 @@ internal static partial class RentalTermEvidence
             && (end == text.Length || !IsSplittingToken(text, end));
     }
 
-    private static bool IsSplittingToken(string text, int boundary) =>
-        IsTokenCharacter(text[boundary - 1]) && IsTokenCharacter(text[boundary])
-        || (text[boundary] is '.' or ',' && IsNumericPunctuation(text, boundary))
-        || (text[boundary - 1] is '.' or ',' && IsNumericPunctuation(text, boundary - 1));
+    private static bool IsSplittingToken(string text, int boundary)
+    {
+        return IsTokenCharacter(text[boundary - 1]) && IsTokenCharacter(text[boundary])
+            || (text[boundary] is '.' or ',' && IsNumericPunctuation(text, boundary))
+            || (text[boundary - 1] is '.' or ',' && IsNumericPunctuation(text, boundary - 1));
+    }
 
-    private static bool IsTokenCharacter(char character) => char.IsLetterOrDigit(character)
-        || char.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
+    private static bool IsTokenCharacter(char character)
+    {
+        return char.IsLetterOrDigit(character)
+            || char.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark
+                or UnicodeCategory.SpacingCombiningMark;
+    }
 
     private static string Clause(
         string text,
@@ -374,16 +400,21 @@ internal static partial class RentalTermEvidence
     private static bool IsClauseBreak(
         string text,
         int index,
-        bool stopAtComma) => text[index] switch
+        bool stopAtComma)
     {
-        '.' => !IsNumericPunctuation(text, index),
-        ',' => stopAtComma && !IsNumericPunctuation(text, index),
-        ';' or '!' or '?' or '\n' or '\r' => true,
-        _ => false,
-    };
+        return text[index] switch
+        {
+            '.' => !IsNumericPunctuation(text, index),
+            ',' => stopAtComma && !IsNumericPunctuation(text, index),
+            ';' or '!' or '?' or '\n' or '\r' => true,
+            _ => false,
+        };
+    }
 
-    private static bool IsNumericPunctuation(string text, int index) =>
-        index > 0 && index + 1 < text.Length && char.IsAsciiDigit(text[index - 1]) && char.IsAsciiDigit(text[index + 1]);
+    private static bool IsNumericPunctuation(string text, int index)
+    {
+        return index > 0 && index + 1 < text.Length && char.IsAsciiDigit(text[index - 1]) && char.IsAsciiDigit(text[index + 1]);
+    }
 
     private static bool IsNegated(
         Regex cue,
@@ -402,11 +433,16 @@ internal static partial class RentalTermEvidence
         return false;
     }
 
-    private static string Normalize(string raw) =>
-        ShortGaps(raw.ToLowerInvariant().Replace('ё', 'е').Replace('’', '\'').Replace('‘', '\'').Replace('ʻ', '\'').Replace('ʼ', '\'').Replace('`', '\''));
+    private static string Normalize(string raw)
+    {
+        return ShortGaps(raw.ToLowerInvariant().Replace('ё', 'е').Replace('’', '\'').Replace('‘', '\'').Replace('ʻ', '\'').Replace('ʼ', '\'').Replace('`', '\''));
+    }
 
     /// <summary>Cuts each run of blanks to two, so the patterns cost no more on a long gap.</summary>
-    private static string ShortGaps(string text) => LongGap().Replace(text, static gap => gap.ValueSpan.ContainsAny('\r', '\n') ? "\n\n" : "  ");
+    private static string ShortGaps(string text)
+    {
+        return LongGap().Replace(text, static gap => gap.ValueSpan.ContainsAny('\r', '\n') ? "\n\n" : "  ");
+    }
 
     private static decimal? CountOf(string raw)
     {
@@ -429,26 +465,32 @@ internal static partial class RentalTermEvidence
         };
     }
 
-    private static RentalDurationUnitType? UnitOf(string label) => (label.EndsWith("ga", StringComparison.Ordinal)
-        || label.EndsWith("га", StringComparison.Ordinal) ? label[..^2] : label) switch
+    private static RentalDurationUnitType? UnitOf(string label)
     {
-        "ночь" or "ночи" or "ночей" or "tun" or "тун" or "night" or "nights" => RentalDurationUnitType.Night,
-        "сутки" or "суток" or "день" or "дня" or "дней" or "kun" or "кун" or "day" or "days" => RentalDurationUnitType.Day,
-        "неделя" or "неделю" or "недели" or "недель" or "hafta" or "ҳафта" or "week" or "weeks" => RentalDurationUnitType.Week,
-        "месяц" or "месяца" or "месяцев" or "oy" or "ой" or "month" or "months" => RentalDurationUnitType.Month,
-        "год" or "года" or "годов" or "лет" or "yil" or "йил" or "year" or "years" => RentalDurationUnitType.Year,
-        _ => null,
-    };
+        return (label.EndsWith("ga", StringComparison.Ordinal)
+            || label.EndsWith("га", StringComparison.Ordinal) ? label[..^2] : label) switch
+        {
+            "ночь" or "ночи" or "ночей" or "tun" or "тун" or "night" or "nights" => RentalDurationUnitType.Night,
+            "сутки" or "суток" or "день" or "дня" or "дней" or "kun" or "кун" or "day" or "days" => RentalDurationUnitType.Day,
+            "неделя" or "неделю" or "недели" or "недель" or "hafta" or "ҳафта" or "week" or "weeks" => RentalDurationUnitType.Week,
+            "месяц" or "месяца" or "месяцев" or "oy" or "ой" or "month" or "months" => RentalDurationUnitType.Month,
+            "год" or "года" or "годов" or "лет" or "yil" or "йил" or "year" or "years" => RentalDurationUnitType.Year,
+            _ => null,
+        };
+    }
 
-    private static string CurrencyOf(string token) => token switch
+    private static string CurrencyOf(string token)
     {
-        "$" or "usd" or "доллар" or "долларов" or "доллара" => "USD",
-        "€" or "eur" or "евро" => "EUR",
-        "₽" or "rub" => "RUB",
-        "₸" or "kzt" => "KZT",
-        _ when ConventionalUnitOnly().IsMatch(token) => "USD",
-        _ => "UZS",
-    };
+        return token switch
+        {
+            "$" or "usd" or "доллар" or "долларов" or "доллара" => "USD",
+            "€" or "eur" or "евро" => "EUR",
+            "₽" or "rub" => "RUB",
+            "₸" or "kzt" => "KZT",
+            _ when ConventionalUnitOnly().IsMatch(token) => "USD",
+            _ => "UZS",
+        };
+    }
 
     [GeneratedRegex(@"\s+", PatternOptions)]
     private static partial Regex Space();

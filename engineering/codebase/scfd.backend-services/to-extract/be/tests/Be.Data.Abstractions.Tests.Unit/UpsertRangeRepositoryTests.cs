@@ -99,12 +99,18 @@ public sealed class UpsertRangeRepositoryTests
         failures[1].Error.Should().BeSameAs(duplicate);
     }
 
-    private static ValidationError InvalidFields() => ValidationError.From(
-    [
-        new FieldError { Property = "Key", Code = "Invalid", Message = "Invalid key." },
-        new FieldError { Property = "Name", Code = "Required", Message = "Name is required." },
-    ]);
+    private static ValidationError InvalidFields()
+    {
+        return ValidationError.From(
+        [
+            new FieldError { Property = "Key", Code = "Invalid", Message = "Invalid key." },
+            new FieldError { Property = "Name", Code = "Required", Message = "Name is required." },
+        ]);
+    }
 
-    private static ValidationError DuplicateName() => ValidationError.From(
-        [new FieldError { Property = "Name", Code = "Duplicate", Message = "In use." }]);
+    private static ValidationError DuplicateName()
+    {
+        return ValidationError.From(
+            [new FieldError { Property = "Name", Code = "Duplicate", Message = "In use." }]);
+    }
 }

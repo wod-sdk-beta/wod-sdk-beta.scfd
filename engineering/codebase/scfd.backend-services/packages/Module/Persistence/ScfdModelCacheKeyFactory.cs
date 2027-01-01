@@ -7,6 +7,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 internal sealed class ScfdModelCacheKeyFactory : IModelCacheKeyFactory
 {
     /// <inheritdoc />
-    public object Create(DbContext context, bool designTime) =>
-        (context.GetType(), (context as ScfdDbContext)?.ContributionSet, designTime);
+    public object Create(DbContext context, bool designTime)
+    {
+        return (context.GetType(), (context as ScfdDbContext)?.ContributionSet, designTime);
+    }
 }

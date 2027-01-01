@@ -83,8 +83,10 @@ public sealed class ExceptionOutputTests
         builder.Invoking(host => host.KeepExceptionMessagesOut(start)).Should().Throw<ArgumentException>("a blank start keeps every message");
     }
 
-    private static void Fail(ILogger logger, Exception error) =>
+    private static void Fail(ILogger logger, Exception error)
+    {
         logger.Log(LogLevel.Error, default, "stopped", error, static (written, thrown) => $"{written}: {thrown}");
+    }
 
     /// <summary>Holds what a structured sink would write: each event's and each scope's text and values.</summary>
     private sealed class RecordingLogger : ILoggerFactory, ILogger
@@ -93,9 +95,15 @@ public sealed class ExceptionOutputTests
 
         public string Text => string.Join('\n', _written);
 
-        public ILogger CreateLogger(string categoryName) => this;
+        public ILogger CreateLogger(string categoryName)
+        {
+            return this;
+        }
 
-        public void AddProvider(ILoggerProvider provider) => throw new NotSupportedException();
+        public void AddProvider(ILoggerProvider provider)
+        {
+            throw new NotSupportedException();
+        }
 
         public void Dispose()
         {
@@ -109,7 +117,10 @@ public sealed class ExceptionOutputTests
             return null;
         }
 
-        public bool IsEnabled(LogLevel logLevel) => true;
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            return true;
+        }
 
         public void Log<TState>(
             LogLevel logLevel,

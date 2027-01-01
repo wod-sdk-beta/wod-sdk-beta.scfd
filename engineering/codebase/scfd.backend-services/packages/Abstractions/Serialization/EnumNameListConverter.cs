@@ -51,5 +51,8 @@ internal sealed class EnumNameListConverter<TEnum> : JsonConverter<IReadOnlyList
         writer.WriteEndArray();
     }
 
-    private static string Name(TEnum value) => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
+    private static string Name(TEnum value)
+    {
+        return JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
+    }
 }

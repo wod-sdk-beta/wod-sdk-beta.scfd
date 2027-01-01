@@ -58,13 +58,16 @@ internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRep
         ContentSourceEntity source,
         string categorySetKey,
         DateTimeOffset now)
-        where TExternal : struct, Enum =>
-    [
-        // A member that lost its route is written without one, so the route is free for another member. A retired member
-        // without a route is not written at all: its stored route stays.
-        .. Enum.GetValues<TExternal>().Distinct()
-            .Where(member => EnumRoutes<TExternal>.RouteOf(member) is not null || !EnumRetirements<TExternal>.IsRetired(member))
-            .Select(member => ContentSourceCategoryEntity<TExternal>.AsDeclared(Guid.CreateVersion7(now), source, member)
-                with { CategorySetKey = categorySetKey }),
-    ];
+        where TExternal : struct, Enum
+    {
+        return
+        [
+            // A member that lost its route is written without one, so the route is free for another member. A retired member
+            // without a route is not written at all: its stored route stays.
+            .. Enum.GetValues<TExternal>().Distinct()
+                .Where(member => EnumRoutes<TExternal>.RouteOf(member) is not null || !EnumRetirements<TExternal>.IsRetired(member))
+                .Select(member => ContentSourceCategoryEntity<TExternal>.AsDeclared(Guid.CreateVersion7(now), source, member)
+                    with { CategorySetKey = categorySetKey }),
+        ];
+    }
 }

@@ -433,15 +433,21 @@ public sealed class PostStoreTests
         PostHost host,
         string key,
         string text,
-        string domain = "mstar.uz") => new()
+        string domain = "mstar.uz")
     {
-        ExternalKey = key, Url = $"https://{domain}/{key}", RequestUrl = $"https://{domain}/{key}", FinalUrl = $"https://{domain}/{key}",
-        CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(text), ContentProjection = text, HttpStatus = 200, ContentType = "text/html",
-    };
+        return new()
+        {
+            ExternalKey = key, Url = $"https://{domain}/{key}", RequestUrl = $"https://{domain}/{key}", FinalUrl = $"https://{domain}/{key}",
+            CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(text), ContentProjection = text, HttpStatus = 200, ContentType = "text/html",
+        };
+    }
 
-    internal static PostEnvelope Envelope(string title, string text) => new()
+    internal static PostEnvelope Envelope(string title, string text)
     {
-        Type = PostType.Event, Title = title, Text = text, Language = new PostLanguage { Code = "en" },
-        Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            Type = PostType.Event, Title = title, Text = text, Language = new PostLanguage { Code = "en" },
+            Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 }

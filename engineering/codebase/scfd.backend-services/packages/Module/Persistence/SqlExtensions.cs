@@ -15,8 +15,10 @@ internal static class SqlExtensions
     internal static Task LockPostsAsync(
         this NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        CancellationToken ct) =>
-        connection.AcquireTransactionLockAsync(transaction, AdvisoryLocks.Posts, ct);
+        CancellationToken ct)
+    {
+        return connection.AcquireTransactionLockAsync(transaction, AdvisoryLocks.Posts, ct);
+    }
 
     /// <summary>Waits for a fetch host's lock; only <paramref name="ct"/> ends the wait, no command timeout.</summary>
     /// <remarks>A fetch may hold the lock for its whole deadline, longer than a command's default timeout.</remarks>
@@ -29,6 +31,8 @@ internal static class SqlExtensions
         this NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         string host,
-        CancellationToken ct) =>
-        connection.AcquireTransactionLockAsync(transaction, AdvisoryLocks.FetchHost(host), ct);
+        CancellationToken ct)
+    {
+        return connection.AcquireTransactionLockAsync(transaction, AdvisoryLocks.FetchHost(host), ct);
+    }
 }

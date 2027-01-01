@@ -54,7 +54,10 @@ public static class PipelineConstants
     /// <summary>Gets the shortest interval a schedule of a kind may run at.</summary>
     /// <param name="kind">The schedule's work kind.</param>
     /// <returns>The shortest interval for the kind.</returns>
-    public static TimeSpan MinIntervalFor(WorkType kind) => kind == WorkType.PostFollowUpCapture ? MinPostFollowUpCaptureInterval : MinInterval;
+    public static TimeSpan MinIntervalFor(WorkType kind)
+    {
+        return kind == WorkType.PostFollowUpCapture ? MinPostFollowUpCaptureInterval : MinInterval;
+    }
 
     /// <summary>Gets the work kinds a schedule row may run.</summary>
     public static IReadOnlyList<WorkType> SchedulableTypes { get; } =

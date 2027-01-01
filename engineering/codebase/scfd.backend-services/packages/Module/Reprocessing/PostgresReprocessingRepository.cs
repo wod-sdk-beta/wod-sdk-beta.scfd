@@ -81,12 +81,14 @@ internal static class PostgresReprocessingRepository
         RerunScope scope,
         string? requestedBy,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.processing_runs(id,use_cases,scope,content_source_ids,post_ids,since,prompt_before,requested_by,created_at)
             VALUES(@run,@useCases,@scope,@sources,@posts,@since,@before,@by,@now)
             """, ct, ("run", runId), ("useCases", useCases.ToArray()), ("scope", scope.Name), ("sources", (scope.ContentSourceIds ?? []).ToArray()),
             ("posts", (scope.PostIds ?? []).ToArray()), ("since", scope.SinceUtc), ("before", scope.PromptBefore), ("by", requestedBy), ("now", now));
+    }
 
     /// <summary>Stores the counts a run queued with.</summary>
     internal static Task SaveCountsAsync(
@@ -94,9 +96,11 @@ internal static class PostgresReprocessingRepository
         NpgsqlTransaction transaction,
         Guid runId,
         IReadOnlyDictionary<string, PostRerunCounts> counts,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, "UPDATE scfd.processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, "UPDATE scfd.processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
             ("run", runId), ("counts", PostgresPostTagsRepository.ToJson(counts)));
+    }
 
     /// <summary>Finds the posts a run's scope holds for one use case, their sources on or off; no lock.</summary>
     internal static async Task<IReadOnlyList<ScopedPost>> ReadScopedPostsAsync(

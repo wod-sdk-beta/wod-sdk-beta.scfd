@@ -152,16 +152,28 @@ public sealed class FetchWireTests
 
     private sealed class CatalogPrefixPolicy : IFetchHtmlPrefixPolicy
     {
-        public bool IsPrefixAllowed(Uri destination) => destination.AbsolutePath == "/catalog";
+        public bool IsPrefixAllowed(Uri destination)
+        {
+            return destination.AbsolutePath == "/catalog";
+        }
+
         public bool ShouldStopReading(
             Uri destination,
             ReadOnlySpan<byte> prefix,
-            int previousLength) =>
-            prefix.IndexOf("</catalog-prefix>"u8) >= 0;
+            int previousLength)
+        {
+            return prefix.IndexOf("</catalog-prefix>"u8) >= 0;
+        }
     }
 
-    private static FetchRequest Request(WireServer server, string path) =>
-        new() { Uri = new Uri($"http://127.0.0.1:{server.Port}{path}"), RobotsPolicyType = RobotsPolicyType.Ignore };
+    private static FetchRequest Request(WireServer server, string path)
+    {
+        return new()
+        {
+            Uri = new Uri($"http://127.0.0.1:{server.Port}{path}"),
+            RobotsPolicyType = RobotsPolicyType.Ignore
+        };
+    }
 
     private static byte[] Encode(byte[] body, string encoding)
     {
@@ -211,8 +223,10 @@ public sealed class FetchWireTests
         public ValueTask<IFetchTransportLease> AcquireAsync(
             Uri destination,
             CookieContainer? runCookies = null,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Route(client, destination, canStopBodyEarly));
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IFetchTransportLease>(new Route(client, destination, canStopBodyEarly));
+        }
     }
 
     private sealed class Route(
@@ -225,8 +239,16 @@ public sealed class FetchWireTests
         public bool IsPrivate => true;
         public string RouteKey => "wire";
         public bool CanStopBodyEarly => canStopBodyEarly;
-        public bool IsAllowed(Uri destination) => destination.Authority == origin.Authority;
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public bool IsAllowed(Uri destination)
+        {
+            return destination.Authority == origin.Authority;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            return ValueTask.CompletedTask;
+        }
     }
 
     /// <summary>Answers each request of a keep-alive connection with the bytes the script gives for its path.</summary>

@@ -9,10 +9,12 @@ namespace Scfd.Tests.Unit.Tagging;
 public sealed class AiFailureReasonsTests
 {
     [Fact]
-    public void Text_ShouldWriteCamelCaseWithoutHyphens_ForEveryReason() =>
+    public void Text_ShouldWriteCamelCaseWithoutHyphens_ForEveryReason()
+    {
         Enum.GetValues<AiFailureReasonType>().Select(AiFailureReasons.Text).Should()
             .OnlyContain(text => text.Length > 0 && char.IsLower(text[0]) && text.All(char.IsLetter))
             .And.OnlyHaveUniqueItems();
+    }
 
     [Theory]
     [InlineData(nameof(AiFailureReasonType.SchemaInvalid), "schemaInvalid")]
@@ -20,10 +22,14 @@ public sealed class AiFailureReasonsTests
     [InlineData(nameof(AiFailureReasonType.ProviderUnavailable), "providerUnavailable")]
     [InlineData(nameof(AiFailureReasonType.UseCaseIncompatible), "useCaseIncompatible")]
     [InlineData(nameof(AiFailureReasonType.AnswerInvalid), "answerInvalid")]
-    public void Text_ShouldSpellTheReasonAsCamelCase(string reason, string expected) =>
+    public void Text_ShouldSpellTheReasonAsCamelCase(string reason, string expected)
+    {
         AiFailureReasons.Text(Enum.Parse<AiFailureReasonType>(reason)).Should().Be(expected);
+    }
 
     [Fact]
-    public void Text_ShouldMatchTheBudgetGuardsReason_ForAnExhaustedBudget() =>
+    public void Text_ShouldMatchTheBudgetGuardsReason_ForAnExhaustedBudget()
+    {
         AiFailureReasons.Text(AiFailureReasonType.BudgetExhausted).Should().Be(ProcessingBudgetConstants.ExhaustedReason);
+    }
 }

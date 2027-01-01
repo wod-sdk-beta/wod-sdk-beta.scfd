@@ -238,7 +238,10 @@ public sealed class ContentSourceCatalogSetupTests
 
         internal AsyncServiceScope Scope { get; } = scope;
 
-        internal T Scoped<T>() where T : notnull => Scope.ServiceProvider.GetRequiredService<T>();
+        internal T Scoped<T>() where T : notnull
+        {
+            return Scope.ServiceProvider.GetRequiredService<T>();
+        }
 
         internal async Task<T> ScalarAsync<T>(string sql)
         {

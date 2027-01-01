@@ -415,8 +415,11 @@ internal sealed class WorkCompletion(
     }
 
     /// <summary>Says why the store refused a result, without any text of the post.</summary>
-    internal static string RefusalMessage(Exception refusal) => refusal is StoreRefusalException { Error: var error }
-        ? error.Message : RunStepTexts.DataRejected.ToText([("exception", ExceptionNames.NameOf(refusal))]);
+    internal static string RefusalMessage(Exception refusal)
+    {
+        return refusal is StoreRefusalException { Error: var error }
+            ? error.Message : RunStepTexts.DataRejected.ToText([("exception", ExceptionNames.NameOf(refusal))]);
+    }
 
     /// <summary>Reads the limit the run has reached, null while it may work on, and how many captures it saved.</summary>
     /// <remarks>Time counts while a claim works, at most a lease each, never while the host is waited for.</remarks>
@@ -492,11 +495,16 @@ internal sealed class WorkCompletion(
     }
 
     /// <summary>Tells whether the claim read one item's own page, not a results page or a check.</summary>
-    private static bool IsDetail(WorkClaim claim) =>
-        claim.Frozen.Adapter.Steps.FirstOrDefault(step => step.Key == claim.Item.StepKey)?.RoleType == StepRoleType.Detail;
+    private static bool IsDetail(WorkClaim claim)
+    {
+        return claim.Frozen.Adapter.Steps.FirstOrDefault(step => step.Key == claim.Item.StepKey)?.RoleType == StepRoleType.Detail;
+    }
 
     /// <summary>Tells whether the page was read, or found gone.</summary>
-    private static bool IsRead(FetchOutcomeType outcome) => outcome is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
+    private static bool IsRead(FetchOutcomeType outcome)
+    {
+        return outcome is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
+    }
 
     internal static bool IsRefusal(FetchOutcomeType outcome)
     {
@@ -505,8 +513,10 @@ internal sealed class WorkCompletion(
     }
 
     /// <summary>Tells whether the host refused the request itself, which says nothing about the page.</summary>
-    internal static bool IsHostRefusal(FetchOutcomeType outcome) =>
-        outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited;
+    internal static bool IsHostRefusal(FetchOutcomeType outcome)
+    {
+        return outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited;
+    }
 
     /// <summary>Represents what saving a result's readings left in the store.</summary>
     /// <param name="Captured">How many captures updated their link.</param>

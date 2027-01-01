@@ -16,31 +16,48 @@ internal sealed class ApiPostBroker(HttpClient http) : IPostBroker
         Guid? runId,
         Capture capture,
         PostEnvelope envelope,
-        CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<CaptureSaveResult>(http, HttpMethod.Post, $"{PostRouteConstants.Posts}/{PostRouteConstants.Captures}",
+        CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<CaptureSaveResult>(http, HttpMethod.Post, $"{PostRouteConstants.Posts}/{PostRouteConstants.Captures}",
             new SaveCaptureRequest { ContentSourceId = contentSourceId, RunId = runId, Capture = capture, Envelope = envelope }, cancellationToken);
+    }
+
     /// <inheritdoc />
     public Task<Result<PostModel>> ObserveLinkAsync(
         Guid contentSourceId,
         LinkObservation observation,
         Guid? runId = null,
-        CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<PostModel>(http, HttpMethod.Post, $"{PostRouteConstants.Posts}/{PostRouteConstants.Observations}",
+        CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<PostModel>(http, HttpMethod.Post, $"{PostRouteConstants.Posts}/{PostRouteConstants.Observations}",
             new LinkObservationRequest { ContentSourceId = contentSourceId, RunId = runId, Observation = observation }, cancellationToken);
+    }
+
     /// <inheritdoc />
-    public Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<PostModel>(http, HttpMethod.Get, PostRouteConstants.ById(postId), null, cancellationToken);
+    public Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<PostModel>(http, HttpMethod.Get, PostRouteConstants.ById(postId), null, cancellationToken);
+    }
+
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostModel>>> GetAllPostsAsync(int limit = 100, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<IReadOnlyList<PostModel>>(http, HttpMethod.Get, $"{PostRouteConstants.Posts}?{PostRouteConstants.LimitParameter}={limit}", null, cancellationToken);
+    public Task<Result<IReadOnlyList<PostModel>>> GetAllPostsAsync(int limit = 100, CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<IReadOnlyList<PostModel>>(http, HttpMethod.Get, $"{PostRouteConstants.Posts}?{PostRouteConstants.LimitParameter}={limit}", null, cancellationToken);
+    }
+
     /// <inheritdoc />
     public Task<Result<PostMergeModel>> MergeAsync(
         Guid survivorId,
         Guid loserId,
-        CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<PostMergeModel>(http, HttpMethod.Post, PostRouteConstants.Merges,
+        CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<PostMergeModel>(http, HttpMethod.Post, PostRouteConstants.Merges,
             new MergePostsRequest { SurvivorId = survivorId, LoserId = loserId }, cancellationToken);
+    }
+
     /// <inheritdoc />
-    public Task<Result<PostMergeModel>> UnmergeAsync(Guid mergeId, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<PostMergeModel>(http, HttpMethod.Delete, $"{PostRouteConstants.Merges}/{mergeId}", null, cancellationToken);
+    public Task<Result<PostMergeModel>> UnmergeAsync(Guid mergeId, CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<PostMergeModel>(http, HttpMethod.Delete, $"{PostRouteConstants.Merges}/{mergeId}", null, cancellationToken);
+    }
 }

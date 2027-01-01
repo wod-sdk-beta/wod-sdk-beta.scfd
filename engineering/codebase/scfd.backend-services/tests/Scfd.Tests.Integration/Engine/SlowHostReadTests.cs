@@ -273,12 +273,15 @@ public sealed class SlowHostReadTests
         EngineHost host,
         string url,
         TimeSpan wait,
-        Action? before) => host.Fetcher.Set(url, (_, _) =>
+        Action? before)
     {
-        before?.Invoke();
+        host.Fetcher.Set(url, (_, _) =>
+        {
+            before?.Invoke();
 
-        return Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, IsDeferred = true });
-    });
+            return Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, IsDeferred = true });
+        });
+    }
 
     private static void Publish(EngineHost host, int events)
     {
@@ -287,18 +290,27 @@ public sealed class SlowHostReadTests
             host.Fetcher.Set($"https://{Host}/events/{index}", Event(index));
     }
 
-    private static ScheduleDeclaration FollowUp(int? parallel, int? gapMs) => new()
+    private static ScheduleDeclaration FollowUp(int? parallel, int? gapMs)
     {
-        Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 10, Parallel = parallel, GapMs = gapMs },
-    };
+        return new()
+        {
+            Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 10, Parallel = parallel, GapMs = gapMs },
+        };
+    }
 
-    private static string Listing(int events) =>
-        "<urlset>" + string.Concat(Enumerable.Range(1, events).Select(index => $"<url><loc>https://{Host}/events/{index}</loc></url>")) + "</urlset>";
+    private static string Listing(int events)
+    {
+        return "<urlset>" + string.Concat(Enumerable.Range(1, events).Select(index => $"<url><loc>https://{Host}/events/{index}</loc></url>")) + "</urlset>";
+    }
 
-    private static string Event(int index) => $$"""
-        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
-        "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
-        """;
+    private static string Event(int index)
+    {
+        return
+            $$"""
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+            "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
+            """;
+    }
 
     private static async Task<Guid> StartAsync(
         EngineHost host,
@@ -333,8 +345,10 @@ public sealed class SlowHostReadTests
         public ValueTask<IFetchTransportLease> AcquireAsync(
             Uri destination,
             CookieContainer? runCookies = null,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false)));
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false)));
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -350,8 +364,10 @@ public sealed class SlowHostReadTests
         public ValueTask<IFetchTransportLease> AcquireAsync(
             Uri destination,
             CookieContainer? runCookies = null,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false)));
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false)));
+        }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -368,7 +384,11 @@ public sealed class SlowHostReadTests
         public CookieContainer? Cookies => null;
         public bool IsPrivate => false;
         public string RouteKey => "test-route";
-        public bool IsAllowed(Uri destination) => destination.IdnHost == Host;
+
+        public bool IsAllowed(Uri destination)
+        {
+            return destination.IdnHost == Host;
+        }
 
         public ValueTask DisposeAsync()
         {

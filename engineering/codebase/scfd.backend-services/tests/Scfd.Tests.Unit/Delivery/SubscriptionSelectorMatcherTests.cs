@@ -223,11 +223,20 @@ public sealed class SubscriptionSelectorMatcherTests
         {
             [PipelineId] = new(PipelineId, new HashSet<Guid> { LinkId }), [other] = new(other, new HashSet<Guid> { LinkId }),
         };
-        SubscriptionSelector Selector(Guid first, Guid second) => Fashion() with
+
+        SubscriptionSelector Selector(Guid first, Guid second)
         {
-            ContentSources = new SelectorContentSources { Include = [Section(first), Section(second)] },
-        };
-        static SelectorContentSourceRef Section(Guid id) => new() { PipelineId = id, Context = Context(("found", id.ToString())) };
+            return Fashion() with
+            {
+                ContentSources = new SelectorContentSources { Include = [Section(first), Section(second)] },
+            };
+        }
+
+        static SelectorContentSourceRef Section(Guid id)
+        {
+            return new() { PipelineId = id, Context = Context(("found", id.ToString())) };
+        }
+
         var post = Post("type:event", "domain:style-fashion");
 
         Judge(Selector(PipelineId, other), post, sections: sections).Context["found"].Should().Be(other.ToString());
@@ -414,35 +423,51 @@ public sealed class SubscriptionSelectorMatcherTests
         SelectorPostFacts post,
         string? schema = null,
         IReadOnlyDictionary<Guid, SelectorSection>? sections = null,
-        IReadOnlyDictionary<string, string>? subscriptionContext = null) =>
-        SubscriptionSelectorMatcher.Evaluate(selector, post, sections ?? NoSections, schema, subscriptionContext ?? NoContext);
+        IReadOnlyDictionary<string, string>? subscriptionContext = null)
+    {
+        return SubscriptionSelectorMatcher.Evaluate(selector, post, sections ?? NoSections, schema, subscriptionContext ?? NoContext);
+    }
 
     /// <summary>Ocharo's shape: events under fashion without beauty, apparel industry, and clothing topics.</summary>
-    private static SubscriptionSelector Fashion() => new()
+    private static SubscriptionSelector Fashion()
     {
-        SubjectTypes = [SubjectType.Event],
-        Domains =
-        [
-            new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },
-            new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
-        ],
-        Topics = ["textile", "clothing", "fashion-show", "fashion-week", "runway"],
-    };
-
-    private static SelectorPostFacts Post(params string[] tags) => Post(PostType.Event, tags.Select(Small).ToArray());
-
-    private static SelectorPostFacts Post(PostType? kind, IReadOnlyList<PostTag> tags) => new()
-    {
-        Envelope = new PostEnvelope
+        return new()
         {
-            Type = kind, Title = "A post", Tags = tags, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-        },
-        Links = [new SelectorLink(LinkId, ContentSourceId, ContentPublisherId, "https://example.test/events/1")],
-        PrimaryLinkId = LinkId,
-    };
+            SubjectTypes = [SubjectType.Event],
+            Domains =
+            [
+                new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },
+                new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
+            ],
+            Topics = ["textile", "clothing", "fashion-show", "fashion-week", "runway"],
+        };
+    }
 
-    private static PostTag Small(string tag) => new() { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel };
+    private static SelectorPostFacts Post(params string[] tags)
+    {
+        return Post(PostType.Event, tags.Select(Small).ToArray());
+    }
 
-    private static Dictionary<string, string> Context(params (string Key, string Value)[] pairs) =>
-        pairs.ToDictionary(pair => pair.Key, pair => pair.Value);
+    private static SelectorPostFacts Post(PostType? kind, IReadOnlyList<PostTag> tags)
+    {
+        return new()
+        {
+            Envelope = new PostEnvelope
+            {
+                Type = kind, Title = "A post", Tags = tags, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+            },
+            Links = [new SelectorLink(LinkId, ContentSourceId, ContentPublisherId, "https://example.test/events/1")],
+            PrimaryLinkId = LinkId,
+        };
+    }
+
+    private static PostTag Small(string tag)
+    {
+        return new() { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel };
+    }
+
+    private static Dictionary<string, string> Context(params (string Key, string Value)[] pairs)
+    {
+        return pairs.ToDictionary(pair => pair.Key, pair => pair.Value);
+    }
 }

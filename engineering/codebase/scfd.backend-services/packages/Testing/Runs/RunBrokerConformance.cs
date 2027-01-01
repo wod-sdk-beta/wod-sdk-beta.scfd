@@ -102,10 +102,16 @@ public abstract class RunBrokerConformance
         await SeedRunsAsync(seeds);
         await SeedRunsAsync([Seed(other, other.Pipelines[0], SeedStart, RunStatus.Failed, RunReasonType.ExecutionFailed)]);
 
-        async Task<ContentSourceRunPage> ReadAsync(Guid? pipeline = null, bool? attention = null) => (await Runs.GetAllByContentSourceAsync(
-            context.ContentSource, new ContentSourceRunQuery { PipelineId = pipeline, IsAttentionNeeded = attention, PageSize = ContentSourceRunQuery.MaxPageSize })).ValueOrThrow();
-        Guid[] Newest(Func<RunModel, bool> keep) =>
-            [.. seeds.Where(keep).OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id)];
+        async Task<ContentSourceRunPage> ReadAsync(Guid? pipeline = null, bool? attention = null)
+        {
+            return (await Runs.GetAllByContentSourceAsync(
+                context.ContentSource, new ContentSourceRunQuery { PipelineId = pipeline, IsAttentionNeeded = attention, PageSize = ContentSourceRunQuery.MaxPageSize })).ValueOrThrow();
+        }
+
+        Guid[] Newest(Func<RunModel, bool> keep)
+        {
+            return [.. seeds.Where(keep).OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id)];
+        }
 
         var all = await ReadAsync();
         var expectedCounts = new[]
@@ -194,8 +200,10 @@ public abstract class RunBrokerConformance
         await SeedRunsAsync([.. Enumerable.Range(0, 101).Select(index =>
             Seed(context, context.Pipelines[0], SeedStart.AddMinutes(index), RunStatus.Completed, RunReasonType.Exhausted))]);
 
-        async Task<ContentSourceRunPage> ReadAsync(int? size, string? token = null) =>
-            (await Runs.GetAllByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageSize = size, PageToken = token })).ValueOrThrow();
+        async Task<ContentSourceRunPage> ReadAsync(int? size, string? token = null)
+        {
+            return (await Runs.GetAllByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageSize = size, PageToken = token })).ValueOrThrow();
+        }
 
         var first = await ReadAsync(null);
         first.PageSize.Should().Be(ContentSourceRunQuery.DefaultPageSize);
@@ -252,13 +260,21 @@ public abstract class RunBrokerConformance
             bool? attention = null,
             Guid? pipeline = null,
             string? pageToken = null,
-            int? size = null) => (await Runs.GetAllByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery
-            {
-                From = start, To = end, IsAttentionNeeded = attention, PipelineId = pipeline, PageToken = pageToken,
-                PageSize = size ?? ContentSourceRunQuery.MaxPageSize,
-            })).ValueOrThrow();
-        static Guid[] Newest(params RunModel[] runs) =>
-            [.. runs.OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id)];
+            int? size = null)
+        {
+            return (await Runs.GetAllByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery
+                {
+                    From = start, To = end, IsAttentionNeeded = attention, PipelineId = pipeline, PageToken = pageToken,
+                    PageSize = size ?? ContentSourceRunQuery.MaxPageSize,
+                })).ValueOrThrow();
+        }
+
+        static Guid[] Newest(params RunModel[] runs)
+        {
+            return [.. runs.OrderByDescending(run => run.QueuedAtUtc)
+                .ThenByDescending(run => run.Id)
+                .Select(run => run.Id)];
+        }
 
         var dayPage = await ReadAsync(day, day.AddDays(1));
         dayPage.Items.Select(run => run.Id).Should().Equal(Newest(overnight, morning, failed, other));
@@ -565,7 +581,11 @@ public abstract class RunBrokerConformance
     public async Task List_ShouldRefuseMorePipelinesOrRunsThanItsBounds()
     {
         var context = await ContextAsync();
-        static Guid[] Unknown(int count) => [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())];
+
+        static Guid[] Unknown(int count)
+        {
+            return [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())];
+        }
 
         Error(await Runs.GetAllAsync(Unknown(RunListConstants.MaxNamedPipelines + 1), 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Runs.GetAllAsync(Unknown(RunListConstants.MaxNamedPipelines), 1)).Type.Should().Be(AppErrorType.NotFound, "100 are read");
@@ -608,8 +628,10 @@ public abstract class RunBrokerConformance
         Error(await Runs.SetReadingPaceAsync(Guid.NewGuid(), 5000)).Type.Should().Be(AppErrorType.NotFound);
     }
 
-    private Task<Result<IReadOnlyList<RunModel>>> GetAllAsync(Guid pipeline, int limit = RunListConstants.DefaultLimit) =>
-        Runs.GetAllAsync([pipeline], limit);
+    private Task<Result<IReadOnlyList<RunModel>>> GetAllAsync(Guid pipeline, int limit = RunListConstants.DefaultLimit)
+    {
+        return Runs.GetAllAsync([pipeline], limit);
+    }
 
     /// <summary>Seeds a busy, a tied, a quiet and an idle pipeline of one source, and one of another source.</summary>
     private async Task<History> HistoryAsync()
@@ -617,8 +639,12 @@ public abstract class RunBrokerConformance
         var context = await ContentSourceContextAsync(4);
         var other = await ContextAsync();
         Guid busy = context.Pipelines[0], tied = context.Pipelines[1], quiet = context.Pipelines[2];
-        RunModel Run(Guid pipeline, int minute) =>
-            Seed(context, pipeline, SeedStart.AddMinutes(minute), RunStatus.Completed, RunReasonType.Exhausted);
+
+        RunModel Run(Guid pipeline, int minute)
+        {
+            return Seed(context, pipeline, SeedStart.AddMinutes(minute), RunStatus.Completed, RunReasonType.Exhausted);
+        }
+
         RunModel[] runs =
         [
             .. Enumerable.Range(10, 5).Select(minute => Run(busy, minute)),
@@ -677,9 +703,15 @@ public abstract class RunBrokerConformance
         };
     }
 
-    private static DateTimeOffset Second(int second) => SeedStart.AddSeconds(second);
+    private static DateTimeOffset Second(int second)
+    {
+        return SeedStart.AddSeconds(second);
+    }
 
-    private static RunOperationModel Open(string key, int from) => new(key, Second(from));
+    private static RunOperationModel Open(string key, int from)
+    {
+        return new(key, Second(from));
+    }
 
     private static RunOperationModel Ended(
         string key,
@@ -687,19 +719,27 @@ public abstract class RunBrokerConformance
         int to,
         StepOperationStatus status,
         int? input,
-        int? output) =>
-        new(key, Second(from), Second(to), new(status, input, output));
+        int? output)
+    {
+        return new(key, Second(from), Second(to), new(status, input, output));
+    }
 
     private static RunAttemptModel Attempt(
         Guid item,
         int attempt,
         int? endedSecond,
-        params RunOperationModel[] operations) =>
-        new(item, "enumerate", item.ToString("N"), attempt, operations[0].StartedAtUtc, endedSecond is { } second ? Second(second) : null,
+        params RunOperationModel[] operations)
+    {
+        return new(item, "enumerate", item.ToString("N"), attempt, operations[0].StartedAtUtc, endedSecond is { } second ? Second(second) : null,
             endedSecond is null ? null : RunAttemptOutcomeType.Ok, null, null, null, 0) { Operations = operations };
+    }
 
-    private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error
-        : throw new Xunit.Sdk.XunitException("Expected a failed result.");
+    private static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure failure ? failure.Error
+            : throw new Xunit.Sdk.XunitException("Expected a failed result.");
+    }
+
     private sealed record Context(
         Guid Pipeline,
         string Host,
@@ -712,11 +752,14 @@ public abstract class RunBrokerConformance
         IReadOnlyList<RunModel> Runs)
     {
         /// <summary>The ids of each pipeline's newest runs up to the limit, newest first over all.</summary>
-        public Guid[] Newest(int limit, params Guid[] pipelines) =>
-        [
-            .. Runs.Where(run => pipelines.Contains(run.PipelineId)).GroupBy(run => run.PipelineId)
-                .SelectMany(group => group.OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Take(limit))
-                .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id),
-        ];
+        public Guid[] Newest(int limit, params Guid[] pipelines)
+        {
+            return
+            [
+                .. Runs.Where(run => pipelines.Contains(run.PipelineId)).GroupBy(run => run.PipelineId)
+                    .SelectMany(group => group.OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Take(limit))
+                    .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id),
+            ];
+        }
     }
 }

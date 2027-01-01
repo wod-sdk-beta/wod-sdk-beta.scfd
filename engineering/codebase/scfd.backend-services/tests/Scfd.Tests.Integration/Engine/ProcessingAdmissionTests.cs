@@ -33,11 +33,14 @@ public sealed class ProcessingAdmissionTests
         var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
         var stages = services.GetRequiredService<PipelineStages>();
 
-        ScheduleDeclaration Settings(bool? disabled, int batch) => new()
+        ScheduleDeclaration Settings(bool? disabled, int batch)
         {
-            Type = WorkType.PostContentProcessing, IsEnabled = true, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
-            Stage = new() { BatchSize = batch, Processor = processor.Key, Model = "fixture/model", PromptVersion = 9, IsDisabled = disabled },
-        };
+            return new()
+            {
+                Type = WorkType.PostContentProcessing, IsEnabled = true, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
+                Stage = new() { BatchSize = batch, Processor = processor.Key, Model = "fixture/model", PromptVersion = 9, IsDisabled = disabled },
+            };
+        }
 
         (await stages.SaveAsync(pipeline, source, Settings(true, 1), false, CancellationToken.None)).ValueOrThrow().Should().BeTrue();
         (await stages.SaveAsync(pipeline, source, Settings(null, 2), false, CancellationToken.None)).ValueOrThrow().Should().BeTrue();
@@ -168,8 +171,10 @@ public sealed class ProcessingAdmissionTests
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
 
-        async Task TurnAsync(bool isOn) =>
+        async Task TurnAsync(bool isOn)
+        {
             (await ContentSourceRunControls.SetAsync(services, source.Id, isTurnedOn: isOn)).ValueOrThrow().IsTurnedOn.Should().Be(isOn);
+        }
 
         await TurnAsync(false);
         var refused = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
@@ -473,9 +478,12 @@ public sealed class ProcessingAdmissionTests
         public bool IsAiRequired => true;
         public List<(Guid CaptureId, int? PromptVersion)> Calls { get; } = [];
 
-        public Task<AppError?> ValidateConfigurationAsync(PipelineStageOptions options, CancellationToken cancellationToken = default) =>
-            Task.FromResult(options.PromptVersion == unavailablePromptVersion && unavailablePromptVersion is not null
-                ? AppErrorFactory.Validation("The pinned prompt is unavailable.") : null);
+        public Task<AppError?> ValidateConfigurationAsync(PipelineStageOptions options, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(
+                options.PromptVersion == unavailablePromptVersion && unavailablePromptVersion is not null
+                    ? AppErrorFactory.Validation("The pinned prompt is unavailable.") : null);
+        }
 
         public async Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
         {

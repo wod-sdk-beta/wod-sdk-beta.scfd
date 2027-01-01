@@ -10,6 +10,8 @@ internal sealed class SearchSubjectsQueryValidator : AbstractValidator<SearchSub
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="page">The rules of what was sent.</param>
-    public SearchSubjectsQueryValidator(FluentValidation.IValidator<SubjectSearchPage> page) =>
+    public SearchSubjectsQueryValidator(FluentValidation.IValidator<SubjectSearchPage> page)
+    {
         this.RuleForPayload(query => query.Page, page);
+    }
 }

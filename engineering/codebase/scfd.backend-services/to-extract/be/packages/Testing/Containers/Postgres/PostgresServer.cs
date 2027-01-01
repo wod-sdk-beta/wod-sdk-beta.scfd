@@ -18,14 +18,20 @@ public sealed class PostgresServer
 
     private readonly PostgreSqlContainer _container;
 
-    private PostgresServer(PostgreSqlContainer container) => _container = container;
+    private PostgresServer(PostgreSqlContainer container)
+    {
+        _container = container;
+    }
 
     /// <summary>Gets the connection string of the server's own database.</summary>
     public string ConnectionString => _container.GetConnectionString();
 
     /// <summary>Returns the assembly's server, starting it on first use.</summary>
     /// <returns>The server.</returns>
-    public static Task<PostgresServer> SharedAsync() => SharedServer.Value;
+    public static Task<PostgresServer> SharedAsync()
+    {
+        return SharedServer.Value;
+    }
 
     /// <summary>Drops a database and ends its sessions; a drop that fails is printed, never thrown.</summary>
     /// <param name="connectionString">The database's connection string.</param>

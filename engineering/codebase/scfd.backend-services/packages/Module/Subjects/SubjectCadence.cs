@@ -57,28 +57,36 @@ internal static class SubjectCadence
     }
 
     /// <summary>Whether a cadence predicts: regular, and at least as sure as the configured confidence.</summary>
-    internal static bool CanPredict(CadenceEstimate estimate, SubjectCadenceOptions options) =>
-        estimate.PeriodDays is not null && (double)estimate.Confidence >= options.PredictMinConfidence;
+    internal static bool CanPredict(CadenceEstimate estimate, SubjectCadenceOptions options)
+    {
+        return estimate.PeriodDays is not null && (double)estimate.Confidence >= options.PredictMinConfidence;
+    }
 
     private static DateOnly? Step(
         DateOnly last,
         string cadence,
-        int periods) => cadence switch
+        int periods)
     {
-        "annual" => last.AddYears(periods),
-        "semiannual" => last.AddMonths(6 * periods),
-        "quarterly" => last.AddMonths(3 * periods),
-        "monthly" => last.AddMonths(periods),
-        _ => null,
-    };
+        return cadence switch
+        {
+            "annual" => last.AddYears(periods),
+            "semiannual" => last.AddMonths(6 * periods),
+            "quarterly" => last.AddMonths(3 * periods),
+            "monthly" => last.AddMonths(periods),
+            _ => null,
+        };
+    }
 
-    private static int Tolerance(string cadence, SubjectCadenceOptions options) => cadence switch
+    private static int Tolerance(string cadence, SubjectCadenceOptions options)
     {
-        "annual" => options.AnnualDays,
-        "semiannual" => options.SemiannualDays,
-        "quarterly" => options.QuarterlyDays,
-        _ => options.MonthlyDays,
-    };
+        return cadence switch
+        {
+            "annual" => options.AnnualDays,
+            "semiannual" => options.SemiannualDays,
+            "quarterly" => options.QuarterlyDays,
+            _ => options.MonthlyDays,
+        };
+    }
 
     private static double Median(int[] values)
     {
@@ -87,5 +95,8 @@ internal static class SubjectCadence
         return sorted.Length % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2.0;
     }
 
-    private static decimal Round(double value) => Math.Round((decimal)Math.Clamp(value, 0, 1), 3, MidpointRounding.AwayFromZero);
+    private static decimal Round(double value)
+    {
+        return Math.Round((decimal)Math.Clamp(value, 0, 1), 3, MidpointRounding.AwayFromZero);
+    }
 }

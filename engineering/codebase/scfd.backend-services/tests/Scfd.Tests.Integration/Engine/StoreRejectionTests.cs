@@ -277,20 +277,26 @@ public sealed class StoreRejectionTests
     }
 
     /// <summary>Makes the store reject the first event's capture, with a message that quotes the post.</summary>
-    private static Task RefuseCapturesAsync(EngineHost host, string state) => host.ExecuteAsync($"""
-        CREATE FUNCTION scfd.fixture_refuse_capture() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN
-          IF NEW.request_url='{First}' THEN RAISE EXCEPTION '{PostText}' USING ERRCODE='{state}'; END IF;
-          RETURN NEW;
-        END $$;
-        CREATE TRIGGER fixture_refuse_capture BEFORE INSERT ON scfd.captures FOR EACH ROW EXECUTE FUNCTION scfd.fixture_refuse_capture();
-        """);
+    private static Task RefuseCapturesAsync(EngineHost host, string state)
+    {
+        return host.ExecuteAsync($"""
+            CREATE FUNCTION scfd.fixture_refuse_capture() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+              IF NEW.request_url='{First}' THEN RAISE EXCEPTION '{PostText}' USING ERRCODE='{state}'; END IF;
+              RETURN NEW;
+            END $$;
+            CREATE TRIGGER fixture_refuse_capture BEFORE INSERT ON scfd.captures FOR EACH ROW EXECUTE FUNCTION scfd.fixture_refuse_capture();
+            """);
+    }
 
     /// <summary>Reads how the save of a page's captures ended in its run's trace, and what it says.</summary>
-    private static Task<string> SaveOperationAsync(EngineHost host, string url) => host.ScalarAsync<string>("""
-        SELECT (o->'result'->>'status')||' '||(o->'result'->>'message') FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id=a.work_item_id,
-          jsonb_array_elements(a.operations) o WHERE w.target=@url AND o->>'key'='save-capture'
-        """, ("url", url));
+    private static Task<string> SaveOperationAsync(EngineHost host, string url)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT (o->'result'->>'status')||' '||(o->'result'->>'message') FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id=a.work_item_id,
+              jsonb_array_elements(a.operations) o WHERE w.target=@url AND o->>'key'='save-capture'
+            """, ("url", url));
+    }
 
     private static async Task DiscoverAsync(
         EngineHost host,
@@ -305,12 +311,19 @@ public sealed class StoreRejectionTests
         await host.ExecuteAsync("UPDATE scfd.discoveries SET next_detail_at=next_detail_at-interval '1 second' WHERE url=@url", ("url", First));
     }
 
-    private static string Listing(params string[] urls) => "<urlset>" + string.Concat(urls.Select(url => $"<url><loc>{url}</loc></url>")) + "</urlset>";
+    private static string Listing(params string[] urls)
+    {
+        return "<urlset>" + string.Concat(urls.Select(url => $"<url><loc>{url}</loc></url>")) + "</urlset>";
+    }
 
-    private static string Event(int index) => $$"""
-        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
-        "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
-        """;
+    private static string Event(int index)
+    {
+        return
+            $$"""
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+            "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
+            """;
+    }
 
     private static async Task<RunModel> RunAsync(
         EngineHost host,
@@ -325,8 +338,10 @@ public sealed class StoreRejectionTests
         return EngineHost.Data(await runs.GetAsync(queued.Id));
     }
 
-    private static ScheduleDeclaration FixtureProcessing() =>
-        new() { Type = WorkType.PostContentProcessing, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 1, Processor = "fixture@1" } };
+    private static ScheduleDeclaration FixtureProcessing()
+    {
+        return new() { Type = WorkType.PostContentProcessing, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 1, Processor = "fixture@1" } };
+    }
 
     /// <summary>Answers every processing call with one script.</summary>
     private sealed class ScriptedProcessor(Func<CaptureProcessResult> answer) : ICaptureProcessor
@@ -335,7 +350,10 @@ public sealed class StoreRejectionTests
 
         public bool IsAiRequired => false;
 
-        public Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default) => Task.FromResult(answer());
+        public Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(answer());
+        }
     }
 
     /// <summary>Reads three events off the entry page, which names a further page that holds nothing.</summary>
@@ -383,8 +401,9 @@ public sealed class StoreRejectionTests
         public Task<StepResult> ExecuteAsync(
             StepItem item,
             IStepContext context,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(item.Payload is not null
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(item.Payload is not null
                 ? new StepResult { OutcomeType = FetchOutcomeType.Ok, Message = "The last\u0000 page." }
                 : new StepResult
                 {
@@ -403,6 +422,7 @@ public sealed class StoreRejectionTests
                         new() { StepKey = "enumerate", Target = Entry + "?page=2", Payload = JsonSerializer.SerializeToElement(new { cursor = "page\u0000-2" }) },
                     ],
                 });
+        }
     }
 
     /// <summary>Keeps every line the engine logs, with the whole exception a sink would print.</summary>
@@ -412,7 +432,10 @@ public sealed class StoreRejectionTests
 
         internal string Text => string.Join('\n', _lines);
 
-        public ILogger CreateLogger(string categoryName) => new Sink(_lines);
+        public ILogger CreateLogger(string categoryName)
+        {
+            return new Sink(_lines);
+        }
 
         public void Dispose()
         {
@@ -420,9 +443,15 @@ public sealed class StoreRejectionTests
 
         private sealed class Sink(ConcurrentQueue<string> lines) : ILogger
         {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+            {
+                return null;
+            }
 
-            public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+            public bool IsEnabled(LogLevel logLevel)
+            {
+                return logLevel >= LogLevel.Warning;
+            }
 
             public void Log<TState>(
                 LogLevel logLevel,

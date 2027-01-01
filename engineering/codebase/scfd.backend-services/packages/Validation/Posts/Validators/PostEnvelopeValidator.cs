@@ -128,17 +128,20 @@ internal sealed class PostEnvelopeValidator : AbstractValidator<PostEnvelope>
                     .OverridePropertyName(nameof(FieldSource.Rule))));
     }
 
-    private void RuleForStamp() => RuleFor(envelope => envelope.Extraction)
-        .NotNull()
-        .ChildRules(stamp =>
-        {
-            stamp.RuleFor(value => value.NormVersion).MaximumLength(PostCaptureConstants.MaxTextLength);
-            stamp.RuleFor(value => value.RulesVersion).MaximumLength(PostCaptureConstants.MaxTextLength);
-            stamp.RuleFor(value => value.TiersRun).MustHaveAtMost(PostCaptureConstants.MaxItems);
-            stamp.RuleFor(value => value.Ai!).ChildRules(ai =>
+    private void RuleForStamp()
+    {
+        RuleFor(envelope => envelope.Extraction)
+            .NotNull()
+            .ChildRules(stamp =>
             {
-                ai.RuleFor(value => value.Model).MaximumLength(PostCaptureConstants.MaxTextLength);
-                ai.RuleFor(value => value.PromptVersion).MaximumLength(PostCaptureConstants.MaxTextLength);
+                stamp.RuleFor(value => value.NormVersion).MaximumLength(PostCaptureConstants.MaxTextLength);
+                stamp.RuleFor(value => value.RulesVersion).MaximumLength(PostCaptureConstants.MaxTextLength);
+                stamp.RuleFor(value => value.TiersRun).MustHaveAtMost(PostCaptureConstants.MaxItems);
+                stamp.RuleFor(value => value.Ai!).ChildRules(ai =>
+                {
+                    ai.RuleFor(value => value.Model).MaximumLength(PostCaptureConstants.MaxTextLength);
+                    ai.RuleFor(value => value.PromptVersion).MaximumLength(PostCaptureConstants.MaxTextLength);
+                });
             });
-        });
+    }
 }

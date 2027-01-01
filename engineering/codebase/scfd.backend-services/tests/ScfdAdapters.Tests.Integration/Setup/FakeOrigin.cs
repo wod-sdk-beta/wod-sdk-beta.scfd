@@ -16,16 +16,25 @@ internal sealed class FakeOrigin(FakeTimeProvider clock) : IPageFetcher
     /// <summary>Serves a page under its absolute URL, in place of what that URL served before.</summary>
     /// <param name="url">The page's absolute URL.</param>
     /// <param name="html">The page.</param>
-    internal void Serve(string url, string html) => _pages[url] = (FetchOutcomeType.Ok, 200, html);
+    internal void Serve(string url, string html)
+    {
+        _pages[url] = (FetchOutcomeType.Ok, 200, html);
+    }
 
     /// <summary>Answers a URL with a 500 until a page is served under it again.</summary>
     /// <param name="url">The page's absolute URL.</param>
-    internal void Fail(string url) => _pages[url] = (FetchOutcomeType.HttpError, 500, "<h1>Internal server error</h1>");
+    internal void Fail(string url)
+    {
+        _pages[url] = (FetchOutcomeType.HttpError, 500, "<h1>Internal server error</h1>");
+    }
 
     /// <summary>Answers a URL as a host that refuses it, or a rule that forbids it, does.</summary>
     /// <param name="url">The page's absolute URL.</param>
     /// <param name="outcome">The refusal.</param>
-    internal void Refuse(string url, FetchOutcomeType outcome) => _pages[url] = (outcome, 403, "<h1>Access denied</h1>");
+    internal void Refuse(string url, FetchOutcomeType outcome)
+    {
+        _pages[url] = (outcome, 403, "<h1>Access denied</h1>");
+    }
 
     /// <inheritdoc />
     public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)

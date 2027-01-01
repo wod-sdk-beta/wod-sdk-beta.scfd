@@ -171,15 +171,21 @@ public sealed class ContentSourceEligibilityTests
     }
 
     /// <summary>Reads every column of the rows of the pipelines' schedules, runs, items and attempts as one text.</summary>
-    private static async Task<string> SnapshotAsync(EngineHost host, Guid[] pipelines) => string.Join('|',
-        await Rows(host, "pipelines", "id", pipelines), await Rows(host, "schedules", "pipeline_id", pipelines),
-        await Rows(host, "runs", "pipeline_id", pipelines), await Rows(host, "work_item", "pipeline_id", pipelines),
-        await Rows(host, "step_attempts", "run_id", await host.ScalarAsync<Guid[]>("SELECT coalesce(array_agg(id),'{}') FROM scfd.runs WHERE pipeline_id=ANY(@ids)", ("ids", pipelines))));
+    private static async Task<string> SnapshotAsync(EngineHost host, Guid[] pipelines)
+    {
+        return string.Join('|',
+            await Rows(host, "pipelines", "id", pipelines), await Rows(host, "schedules", "pipeline_id", pipelines),
+            await Rows(host, "runs", "pipeline_id", pipelines), await Rows(host, "work_item", "pipeline_id", pipelines),
+            await Rows(host, "step_attempts", "run_id", await host.ScalarAsync<Guid[]>("SELECT coalesce(array_agg(id),'{}') FROM scfd.runs WHERE pipeline_id=ANY(@ids)", ("ids", pipelines))));
+    }
 
     private static Task<string> Rows(
         EngineHost host,
         string table,
         string column,
-        Guid[] ids) => host.ScalarAsync<string>(
-        $"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t::text)::text,'[]') FROM scfd.{table} t WHERE t.{column}=ANY(@ids)", ("ids", ids));
+        Guid[] ids)
+    {
+        return host.ScalarAsync<string>(
+            $"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t::text)::text,'[]') FROM scfd.{table} t WHERE t.{column}=ANY(@ids)", ("ids", ids));
+    }
 }

@@ -26,12 +26,17 @@ public sealed class SourceReaders
     /// <summary>Finds the reader that serves a source, for every operation of it.</summary>
     /// <param name="source">The registered source.</param>
     /// <returns>The reader, or none when no reader is bound to the source or more than one is.</returns>
-    public ISourceAdapter? Of(ContentSourceModel source) =>
-        BoundTo(source) is [var reader] && reader.CanServe(source) ? reader : null;
+    public ISourceAdapter? Of(ContentSourceModel source)
+    {
+        return BoundTo(source) is [var reader] && reader.CanServe(source) ? reader : null;
+    }
 
     /// <summary>Lists the readers bound to a source: those that name it, else the shared ones that can read it.</summary>
     /// <param name="source">The source.</param>
-    internal IReadOnlyList<ISourceAdapter> BoundTo(ContentSourceModel source) => _named.Contains(source.Key)
-        ? [.. _named[source.Key]]
-        : [.. _shared.Where(binding => binding.ReadMethod == source.ReadMethod && binding.Adapter.CanServe(source)).Select(binding => binding.Adapter)];
+    internal IReadOnlyList<ISourceAdapter> BoundTo(ContentSourceModel source)
+    {
+        return _named.Contains(source.Key)
+            ? [.. _named[source.Key]]
+            : [.. _shared.Where(binding => binding.ReadMethod == source.ReadMethod && binding.Adapter.CanServe(source)).Select(binding => binding.Adapter)];
+    }
 }

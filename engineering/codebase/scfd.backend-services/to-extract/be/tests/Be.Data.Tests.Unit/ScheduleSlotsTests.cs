@@ -35,8 +35,10 @@ public sealed class ScheduleSlotsTests
         string start,
         string end,
         string after,
-        string expected) =>
+        string expected)
+    {
         ScheduleSlots.Next(TwentyMinutes, NewYork, Window(start, end), At(after), inclusive: false).Should().Be(At(expected));
+    }
 
     [Theory]
     [InlineData("02:30", "04:00", "2026-03-08T05:00:00Z", "2026-03-08T07:00:00Z")] // the start is skipped: the gap's end
@@ -48,8 +50,10 @@ public sealed class ScheduleSlotsTests
         string start,
         string end,
         string after,
-        string expected) =>
+        string expected)
+    {
         ScheduleSlots.Next(TwentyMinutes, NewYork, Window(start, end), At(after), inclusive: true).Should().Be(At(expected));
+    }
 
     [Fact]
     public void Interval_ShouldCountElapsedTime_ThroughARepeatedHour()
@@ -89,14 +93,18 @@ public sealed class ScheduleSlotsTests
         string start,
         string end,
         string after,
-        string expected) =>
+        string expected)
+    {
         ScheduleSlots.Next(Cron(cron), NewYork, Window(start, end), At(after), inclusive: false).Should().Be(At(expected));
+    }
 
     [Theory]
     [InlineData("0 3 * * *")]
     [InlineData("0 12 31 2 *")]
-    public void Cron_ShouldGiveNone_WhenNoTimeFallsInTheWindow(string cron) =>
+    public void Cron_ShouldGiveNone_WhenNoTimeFallsInTheWindow(string cron)
+    {
         ScheduleSlots.Next(Cron(cron), NewYork, Window("09:00", "18:00"), At("2026-10-27T05:00:00Z"), inclusive: true).Should().BeNull();
+    }
 
     [Theory]
     [InlineData("0 9 * * *", true)]
@@ -118,10 +126,20 @@ public sealed class ScheduleSlotsTests
             new Action(() => new CronExpressionParser().Parse(text!)).Should().Throw<Exception>();
     }
 
-    private static CronExpression Cron(string text) => new CronExpressionParser().Parse(text);
+    private static CronExpression Cron(string text)
+    {
+        return new CronExpressionParser().Parse(text);
+    }
 
-    private static DailyWindow Window(string start, string end) =>
-        new(TimeOnly.Parse(start, CultureInfo.InvariantCulture), TimeOnly.Parse(end, CultureInfo.InvariantCulture));
+    private static DailyWindow Window(string start, string end)
+    {
+        return new(
+            TimeOnly.Parse(start, CultureInfo.InvariantCulture),
+            TimeOnly.Parse(end, CultureInfo.InvariantCulture));
+    }
 
-    private static DateTimeOffset At(string instant) => DateTimeOffset.Parse(instant, CultureInfo.InvariantCulture);
+    private static DateTimeOffset At(string instant)
+    {
+        return DateTimeOffset.Parse(instant, CultureInfo.InvariantCulture);
+    }
 }

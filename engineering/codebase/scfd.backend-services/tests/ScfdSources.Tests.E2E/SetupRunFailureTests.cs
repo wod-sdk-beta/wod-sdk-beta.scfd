@@ -73,24 +73,37 @@ public sealed class SetupRunFailureTests
         error.ToString().Should().Contain(isFailedAtCreation ? "No registered adapter offers this work kind." : "The pipeline is not active.");
     }
 
-    private static Task<WebApplication> HostAsync(IRunBroker runs) =>
-        SyncGateHost.BuildAsync(new FakeContentPackageSync { RunsHostSync = true }, null, "internal", null,
+    private static Task<WebApplication> HostAsync(IRunBroker runs)
+    {
+        return SyncGateHost.BuildAsync(new FakeContentPackageSync { RunsHostSync = true }, null, "internal", null,
             services => services.AddScoped(_ => runs));
+    }
 
     /// <summary>Runs the marketplace verb behind the guard, as the process does.</summary>
-    private static Task<(int Exit, string Output, string Error)> MarketplaceAsync(WebApplication host, params string[] arguments) =>
-        VerbOutput.CaptureAsync((output, error) => ServiceVerbGuard.GuardAsync(MarketplaceSetupVerb.Name, ct => MarketplaceSetupVerb.RunAsync(host.Services, arguments, output, error, ct), error, CancellationToken.None));
-
-    private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();
-
-    private static Result<RunModel> Run(RunStatus status) => Result<RunModel>.Ok(new()
+    private static Task<(int Exit, string Output, string Error)> MarketplaceAsync(WebApplication host, params string[] arguments)
     {
-        Id = Guid.CreateVersion7(), PipelineId = Guid.CreateVersion7(), Type = WorkType.Capture, Status = status,
-        QueuedAtUtc = DateTimeOffset.UtcNow,
-        Message = status == RunStatus.Failed ? "No registered adapter offers this work kind." : null,
-    });
+        return VerbOutput.CaptureAsync((output, error) => ServiceVerbGuard.GuardAsync(MarketplaceSetupVerb.Name, ct => MarketplaceSetupVerb.RunAsync(host.Services, arguments, output, error, ct), error, CancellationToken.None));
+    }
 
-    private static Result<RunModel> Refusal() => Result<RunModel>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
+    private static JsonElement Last(string output)
+    {
+        return JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();
+    }
+
+    private static Result<RunModel> Run(RunStatus status)
+    {
+        return Result<RunModel>.Ok(new()
+        {
+            Id = Guid.CreateVersion7(), PipelineId = Guid.CreateVersion7(), Type = WorkType.Capture, Status = status,
+            QueuedAtUtc = DateTimeOffset.UtcNow,
+            Message = status == RunStatus.Failed ? "No registered adapter offers this work kind." : null,
+        });
+    }
+
+    private static Result<RunModel> Refusal()
+    {
+        return Result<RunModel>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
+    }
 
     /// <summary>Answers each start by its call number, from 1; a setup verb starts runs and nothing else.</summary>
     private sealed class ScriptedRunBroker(Func<int, Result<RunModel>> start) : IRunBroker
@@ -101,46 +114,69 @@ public sealed class SetupRunFailureTests
         Task<Result<RunModel>> IRunBroker.StartAsync(
             Guid pipelineId,
             WorkType kind,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(start(++_calls));
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(start(++_calls));
+        }
 
         /// <inheritdoc />
-        Task<Result<RunModel>> IRunBroker.GetAsync(Guid runId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        Task<Result<RunModel>> IRunBroker.GetAsync(Guid runId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
 
         /// <inheritdoc />
         Task<Result<IReadOnlyList<RunModel>>> IRunBroker.GetAllAsync(
             IReadOnlyCollection<Guid> pipelineIds,
             int limit,
-            CancellationToken cancellationToken) => throw new NotSupportedException();
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
 
         /// <inheritdoc />
         Task<Result<ContentSourceRunPage>> IRunBroker.GetAllByContentSourceAsync(
             Guid contentSourceId,
             ContentSourceRunQuery query,
-            CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        /// <inheritdoc />
-        Task<Result<IReadOnlyList<RunStepModel>>> IRunBroker.GetAllStepsAsync(Guid runId, CancellationToken cancellationToken) =>
+            CancellationToken cancellationToken)
+        {
             throw new NotSupportedException();
+        }
 
         /// <inheritdoc />
-        Task<Result<RunModel>> IRunBroker.CancelAsync(Guid runId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        Task<Result<IReadOnlyList<RunStepModel>>> IRunBroker.GetAllStepsAsync(Guid runId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
+        /// <inheritdoc />
+        Task<Result<RunModel>> IRunBroker.CancelAsync(Guid runId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
 
         /// <inheritdoc />
         Task<Result<PipelineModel>> IRunBroker.SetPausedAsync(
             Guid pipelineId,
             bool isPaused,
-            CancellationToken cancellationToken) =>
+            CancellationToken cancellationToken)
+        {
             throw new NotSupportedException();
+        }
 
         /// <inheritdoc />
-        Task<Result<IReadOnlyList<HostHealthModel>>> IRunBroker.HostsAsync(CancellationToken cancellationToken) =>
+        Task<Result<IReadOnlyList<HostHealthModel>>> IRunBroker.HostsAsync(CancellationToken cancellationToken)
+        {
             throw new NotSupportedException();
+        }
 
         /// <inheritdoc />
         Task<Result<ContentSourceHealthModel>> IRunBroker.SetReadingPaceAsync(
             Guid contentSourceId,
             int minDelayMs,
-            CancellationToken cancellationToken) => throw new NotSupportedException();
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

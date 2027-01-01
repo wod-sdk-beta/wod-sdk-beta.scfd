@@ -480,10 +480,17 @@ public sealed class RentalTermsV2Tests
         model.Requests.Should().BeEmpty();
     }
 
-    private static JsonElement Field(JsonElement output, string key) =>
-        output.GetProperty("fields").EnumerateArray().Single(field => field.GetProperty("key").GetString() == key);
+    private static JsonElement Field(JsonElement output, string key)
+    {
+        return output.GetProperty("fields")
+            .EnumerateArray()
+            .Single(field => field.GetProperty("key").GetString() == key);
+    }
 
-    private static JsonElement Value(JsonElement output, string key) => Field(output, key).GetProperty("claims")[0].GetProperty("value");
+    private static JsonElement Value(JsonElement output, string key)
+    {
+        return Field(output, key).GetProperty("claims")[0].GetProperty("value");
+    }
 
     private static async Task<CaptureProcessResult> Process(
         ScriptedRunner model,
@@ -532,26 +539,41 @@ public sealed class RentalTermsV2Tests
         object? deposit = null,
         object? minimumStay = null,
         object? advanceRent = null,
-        object? utilities = null) =>
-        JsonSerializer.Serialize(new
+        object? utilities = null)
+    {
+        return JsonSerializer.Serialize(new
         {
             deposit = deposit ?? Term("unknown"),
             minimumStay = minimumStay ?? Term("unknown"),
             advanceRent = advanceRent ?? Term("unknown"),
             utilities = utilities ?? Term("unknown"),
         });
+    }
 
-    private static object Term(string status, params object[] claims) => new { status, claims };
-    private static object Claim(string evidence, object? value) => new { evidence, value };
-    private static object Money(decimal amount, string? currency) => new { amount, currency, rentMultiple = (decimal?)null };
+    private static object Term(string status, params object[] claims)
+    {
+        return new { status, claims };
+    }
+
+    private static object Claim(string evidence, object? value)
+    {
+        return new { evidence, value };
+    }
+
+    private static object Money(decimal amount, string? currency)
+    {
+        return new { amount, currency, rentMultiple = (decimal?)null };
+    }
 
     private sealed class DirectTrace : ICaptureProcessTrace
     {
         public Task<T> RunOperationAsync<T>(
             string key,
             Func<Task<T>> execute,
-            Func<T, StepOperationResult>? describe = null) =>
-            execute();
+            Func<T, StepOperationResult>? describe = null)
+        {
+            return execute();
+        }
     }
 
     private sealed class RecordingTrace : ICaptureProcessTrace
@@ -570,17 +592,23 @@ public sealed class RentalTermsV2Tests
 
     private sealed class FixedBudget(BudgetStatus state) : IProcessingBudget
     {
-        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(new BudgetReading
+        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default)
         {
-            Status = state, WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 10_000_000, LimitMicroUsd = 10_000_000,
-            SoftMicroUsd = 8_000_000, ReadAtUtc = DateTimeOffset.UnixEpoch,
-        });
+            return Task.FromResult(new BudgetReading
+            {
+                Status = state, WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 10_000_000, LimitMicroUsd = 10_000_000,
+                SoftMicroUsd = 8_000_000, ReadAtUtc = DateTimeOffset.UnixEpoch,
+            });
+        }
     }
 
     /// <summary>A guard whose limit the calls in flight fill for good, so a reservation only ends with its token.</summary>
     private sealed class FullBudget : IProcessingBudget
     {
-        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) => new FixedBudget(BudgetStatus.Open).ReadAsync(cancellationToken);
+        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default)
+        {
+            return new FixedBudget(BudgetStatus.Open).ReadAsync(cancellationToken);
+        }
 
         public async Task<BudgetReservation?> ReserveAsync(string useCase, CancellationToken cancellationToken = default)
         {
@@ -594,10 +622,15 @@ public sealed class RentalTermsV2Tests
     {
         internal List<(string UseCase, long CostMicroUsd)> Settled { get; } = [];
 
-        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) => new FixedBudget(BudgetStatus.Open).ReadAsync(cancellationToken);
+        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default)
+        {
+            return new FixedBudget(BudgetStatus.Open).ReadAsync(cancellationToken);
+        }
 
-        public Task<BudgetReservation?> ReserveAsync(string useCase, CancellationToken cancellationToken = default) =>
-            Task.FromResult<BudgetReservation?>(new BudgetReservation(1, cost => Settled.Add((useCase, cost))));
+        public Task<BudgetReservation?> ReserveAsync(string useCase, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<BudgetReservation?>(new BudgetReservation(1, cost => Settled.Add((useCase, cost))));
+        }
     }
 
     private sealed class ScriptedRunner(string output, int promptVersion = PromptVersion) : IAiRunner
@@ -627,11 +660,13 @@ public sealed class RentalTermsV2Tests
     {
         internal List<(string Model, int Version)> Resolutions { get; } = [];
 
-        public Task<Result<UseCaseModel>> GetUseCaseAsync(string key, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<UseCaseModel>.Ok(new()
+        public Task<Result<UseCaseModel>> GetUseCaseAsync(string key, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Result<UseCaseModel>.Ok(new()
             {
                 Key = key, PromptMode = PromptMode.Versioned, OutputSchema = RentalTermsDefinition.OutputSchema, KeepOutputs = keepOutputs,
             }));
+        }
 
         public Task<Result<PromptModel>> ResolveAsync(
             string useCase,
@@ -648,21 +683,39 @@ public sealed class RentalTermsV2Tests
             }));
         }
 
-        public Task<Result<UseCaseModel>> PutUseCaseAsync(UseCaseModel useCase, CancellationToken cancellationToken = default) =>
+        public Task<Result<UseCaseModel>> PutUseCaseAsync(UseCaseModel useCase, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
-        public Task<Result<IReadOnlyList<UseCaseModel>>> ListUseCasesAsync(CancellationToken cancellationToken = default) =>
+        }
+
+        public Task<Result<IReadOnlyList<UseCaseModel>>> ListUseCasesAsync(CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
-        public Task<Result<PromptModel>> SavePromptAsync(PromptDraft draft, CancellationToken cancellationToken = default) =>
+        }
+
+        public Task<Result<PromptModel>> SavePromptAsync(PromptDraft draft, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
-        public Task<Result<IReadOnlyList<PromptModel>>> ListPromptsAsync(string useCase, CancellationToken cancellationToken = default) =>
+        }
+
+        public Task<Result<IReadOnlyList<PromptModel>>> ListPromptsAsync(string useCase, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
+
         public Task<Result<PromptLabelModel>> MoveLabelAsync(
             string useCase,
             string label,
             int version,
             string? by = null,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<Result<IReadOnlyList<PromptLabelModel>>> ListLabelsAsync(string useCase, CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
+
+        public Task<Result<IReadOnlyList<PromptLabelModel>>> ListLabelsAsync(string useCase, CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

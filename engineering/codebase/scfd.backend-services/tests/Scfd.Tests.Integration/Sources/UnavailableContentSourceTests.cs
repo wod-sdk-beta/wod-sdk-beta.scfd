@@ -119,10 +119,13 @@ public sealed class UnavailableContentSourceTests
         return (pipeline, EngineHost.Data(await registry.GetContentSourceAsync(pipeline.ContentSourceId)));
     }
 
-    private static Capture Concert(EngineHost host) => new()
+    private static Capture Concert(EngineHost host)
     {
-        ExternalKey = "concert", Url = $"https://{Handle}/concert", RequestUrl = $"https://{Handle}/concert", FinalUrl = $"https://{Handle}/concert",
-        CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes("A concert"), ContentProjection = "A concert", HttpStatus = 200,
-        ContentType = "text/html",
-    };
+        return new()
+        {
+            ExternalKey = "concert", Url = $"https://{Handle}/concert", RequestUrl = $"https://{Handle}/concert", FinalUrl = $"https://{Handle}/concert",
+            CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes("A concert"), ContentProjection = "A concert", HttpStatus = 200,
+            ContentType = "text/html",
+        };
+    }
 }

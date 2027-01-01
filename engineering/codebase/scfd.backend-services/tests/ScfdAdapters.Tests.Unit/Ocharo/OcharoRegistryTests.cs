@@ -192,8 +192,10 @@ public sealed class OcharoRegistryTests
         ISourceAdapter Serving(
             ContentSourceReadMethod readMethod,
             string host,
-            string key) =>
-            readers.Of(ContentSource(readMethod, host) with { Key = key })!;
+            string key)
+        {
+            return readers.Of(ContentSource(readMethod, host) with { Key = key })!;
+        }
 
         var registry = Registry(
             Channel("feed", "generic-feed", "https://news.example.test/feed.xml"),
@@ -361,9 +363,12 @@ public sealed class OcharoRegistryTests
     private const int LastEarlierRank = 100;
 
     /// <summary>The generic routes of Wave 1's publishers, ranked 1 to 100; Wave 5's are read apart below.</summary>
-    private static IEnumerable<OcharoContentSourceRegistry.CollectionRoute> GenericRoutes() => OcharoContentSourceRegistry.Current
-        .Routes(includeInstagram: false).Where(route => route.ContentPublisher.Rank <= LastEarlierRank
-            && route.Profile.Key.StartsWith("generic-", StringComparison.Ordinal));
+    private static IEnumerable<OcharoContentSourceRegistry.CollectionRoute> GenericRoutes()
+    {
+        return OcharoContentSourceRegistry.Current
+            .Routes(includeInstagram: false).Where(route => route.ContentPublisher.Rank <= LastEarlierRank
+                && route.Profile.Key.StartsWith("generic-", StringComparison.Ordinal));
+    }
 
     [Fact]
     public void Routes_ShouldGiveEachWave1ChannelItsGenericProfileOnTheCronCaptureCadence()
@@ -487,9 +492,12 @@ public sealed class OcharoRegistryTests
     ];
 
     /// <summary>Telegram routes of Wave 2's publishers, ranked 1 to 100; Wave 5's two are read apart below.</summary>
-    private static IEnumerable<OcharoContentSourceRegistry.CollectionRoute> TelegramRoutes() => OcharoContentSourceRegistry.Current
-        .Routes(includeInstagram: false).Where(route => route.ContentPublisher.Rank <= LastEarlierRank
-            && route.Profile.Key == TelegramSourceAdapter.AdapterKey);
+    private static IEnumerable<OcharoContentSourceRegistry.CollectionRoute> TelegramRoutes()
+    {
+        return OcharoContentSourceRegistry.Current
+            .Routes(includeInstagram: false).Where(route => route.ContentPublisher.Rank <= LastEarlierRank
+                && route.Profile.Key == TelegramSourceAdapter.AdapterKey);
+    }
 
     [Fact]
     public void Routes_ShouldSendEachOwnedWave2TelegramChannelToThePreviewReader()
@@ -698,44 +706,56 @@ public sealed class OcharoRegistryTests
         string adapterKey,
         string url,
         string relationship = "owned",
-        string setup = "default") => new()
+        string setup = "default")
     {
-        Id = id, Url = url, Role = "a synthetic channel", Relationship = relationship, Mode = "reader", Method = "feed",
-        Plan = "Read the synthetic channel.", AdapterKey = adapterKey, Setup = setup,
-    };
+        return new()
+        {
+            Id = id, Url = url, Role = "a synthetic channel", Relationship = relationship, Mode = "reader",
+            Method = "feed",
+            Plan = "Read the synthetic channel.", AdapterKey = adapterKey, Setup = setup,
+        };
+    }
 
     /// <summary>A registry of one synthetic publisher: its reference home page and the given reader channels.</summary>
-    private static OcharoContentSourceRegistry Registry(params OcharoContentSourceChannel[] channels) => new()
+    private static OcharoContentSourceRegistry Registry(params OcharoContentSourceChannel[] channels)
     {
-        Format = "ocharo.event-sources.v1", ReviewedOn = new DateOnly(2026, 11, 21),
-        ContentPublishers =
-        [
-            new()
-            {
-                Id = "synthetic", Name = "Synthetic publisher", Description = "A synthetic publisher for the test.", Rank = 1, Tier = "P1", SourceType = "Media", Coverage = "Nowhere",
-                Rationale = "A synthetic publisher.", EventFamilies = [], Aggregates = [],
-                Channels =
-                [
-                    new()
-                    {
-                        Id = "home", Url = "https://home.example.test/", Role = "home page", Relationship = "owned", Primary = true,
-                        Mode = "reference", Method = "reference", Plan = "None.",
-                    },
-                    .. channels,
-                ],
-            },
-        ],
-    };
+        return new()
+        {
+            Format = "ocharo.event-sources.v1", ReviewedOn = new DateOnly(2026, 11, 21),
+            ContentPublishers =
+            [
+                new()
+                {
+                    Id = "synthetic", Name = "Synthetic publisher", Description = "A synthetic publisher for the test.", Rank = 1, Tier = "P1", SourceType = "Media", Coverage = "Nowhere",
+                    Rationale = "A synthetic publisher.", EventFamilies = [], Aggregates = [],
+                    Channels =
+                    [
+                        new()
+                        {
+                            Id = "home", Url = "https://home.example.test/", Role = "home page", Relationship = "owned", Primary = true,
+                            Mode = "reference", Method = "reference", Plan = "None.",
+                        },
+                        .. channels,
+                    ],
+                },
+            ],
+        };
+    }
 
-    private static ContentSourceModel ContentSource(ContentSourceReadMethod readMethod, string host) => new()
+    private static ContentSourceModel ContentSource(ContentSourceReadMethod readMethod, string host)
     {
-        ContentPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri($"https://{host}/"), ReadMethod = readMethod,
-        RobotsPolicyType = RobotsPolicyType.Obey,
-        RetentionClass = "standard", CapabilityPolicy = new(),
-        Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
-    };
+        return new()
+        {
+            ContentPublisherId = Guid.CreateVersion7(),
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri($"https://{host}/"), ReadMethod = readMethod,
+            RobotsPolicyType = RobotsPolicyType.Obey,
+            RetentionClass = "standard", CapabilityPolicy = new(),
+            Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+    }
 
-    private static FakeDeliveryBroker Delivery(FakeRegistrationBroker registry) =>
-        new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
+    private static FakeDeliveryBroker Delivery(FakeRegistrationBroker registry)
+    {
+        return new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
+    }
 }

@@ -56,7 +56,10 @@ public sealed class FeedCaptureReader : ICaptureReader
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                string? Value(params string[] names) => item.Elements().FirstOrDefault(element => names.Contains(element.Name.LocalName))?.Value;
+                string? Value(params string[] names)
+                {
+                    return item.Elements().FirstOrDefault(element => names.Contains(element.Name.LocalName))?.Value;
+                }
 
                 var link = item.Elements().FirstOrDefault(element => element.Name.LocalName == "link"
                     && (element.Attribute("rel") is null || element.Attribute("rel")?.Value == "alternate"));
@@ -96,15 +99,22 @@ public sealed class FeedCaptureReader : ICaptureReader
         catch (XmlException) { return Task.FromResult(ReaderSupport.NotValid("RSS or Atom")); }
     }
 
-    private static bool IsAdvertisingJsonFeed(FetchedDocument document) =>
-        string.Equals(document.ContentType, JsonFeedMediaType, StringComparison.OrdinalIgnoreCase);
+    private static bool IsAdvertisingJsonFeed(FetchedDocument document)
+    {
+        return string.Equals(document.ContentType, JsonFeedMediaType, StringComparison.OrdinalIgnoreCase);
+    }
 
-    private static bool IsGenericJsonObject(FetchedDocument document, string body) =>
-        string.Equals(document.ContentType, "application/json", StringComparison.OrdinalIgnoreCase)
-        && body.AsSpan().TrimStart().StartsWith("{", StringComparison.Ordinal);
+    private static bool IsGenericJsonObject(FetchedDocument document, string body)
+    {
+        return string.Equals(document.ContentType, "application/json", StringComparison.OrdinalIgnoreCase)
+            && body.AsSpan().TrimStart().StartsWith("{", StringComparison.Ordinal);
+    }
 
-    private static bool HasJsonFeedVersion(JsonElement root) =>
-        ReaderSupport.String(root, "version") is "https://jsonfeed.org/version/1" or "https://jsonfeed.org/version/1.1";
+    private static bool HasJsonFeedVersion(JsonElement root)
+    {
+        return ReaderSupport.String(root, "version") is "https://jsonfeed.org/version/1"
+            or "https://jsonfeed.org/version/1.1";
+    }
 
     private static Result<CaptureReadResult> ReadJsonFeed(
         FetchedDocument document,

@@ -97,6 +97,12 @@ public sealed class PostMediaRefreshTests
         refreshed.Post.Revision.Should().Be(other.Post.Revision);
     }
 
-    private static PostMedia[] Media(string signature) =>
-        [new() { Type = MediaType.Image, Url = "https://images.cdninstagram.com/image.jpg?signature=" + signature }];
+    private static PostMedia[] Media(string signature)
+    {
+        return [new()
+        {
+            Type = MediaType.Image,
+            Url = "https://images.cdninstagram.com/image.jpg?signature=" + signature
+        }];
+    }
 }

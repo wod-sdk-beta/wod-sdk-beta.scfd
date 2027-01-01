@@ -64,11 +64,13 @@ public abstract class ContentSourceDirectoryBrokerConformance
         post.Links.Should().ContainSingle().Which.ContentSourceId.Should().Be(selected.Id);
     }
 
-    private async Task<ContentSourceModel> RegisterContentSourceAsync(string name) =>
-        (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+    private async Task<ContentSourceModel> RegisterContentSourceAsync(string name)
+    {
+        return (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web($"{name}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.example") },
         })).ValueOrThrow();
+    }
 
     private async Task<Guid> SaveAsync(
         ContentSourceModel source,

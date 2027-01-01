@@ -23,13 +23,19 @@ public sealed class MarketplaceContentSourceCatalog(IRegistrationBroker registry
 
     /// <summary>Returns the catalog key of a site.</summary>
     /// <param name="siteKey">The site's key.</param>
-    public static string EntryKey(string siteKey) => Prefix + siteKey;
+    public static string EntryKey(string siteKey)
+    {
+        return Prefix + siteKey;
+    }
 
     /// <inheritdoc />
     public string Key => CatalogKey;
 
     /// <inheritdoc />
-    public IReadOnlyList<CatalogEntry> Entries() => All;
+    public IReadOnlyList<CatalogEntry> Entries()
+    {
+        return All;
+    }
 
     /// <inheritdoc />
     public async Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default)

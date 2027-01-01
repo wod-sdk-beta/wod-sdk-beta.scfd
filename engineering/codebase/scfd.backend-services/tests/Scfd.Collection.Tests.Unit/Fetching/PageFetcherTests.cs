@@ -93,12 +93,18 @@ public sealed class PageFetcherTests
 
     private sealed class MarkerPrefixPolicy : IFetchHtmlPrefixPolicy
     {
-        public bool IsPrefixAllowed(Uri destination) => destination.AbsolutePath == "/catalog";
+        public bool IsPrefixAllowed(Uri destination)
+        {
+            return destination.AbsolutePath == "/catalog";
+        }
+
         public bool ShouldStopReading(
             Uri destination,
             ReadOnlySpan<byte> prefix,
-            int previousLength) =>
-            prefix.IndexOf("catalog-end"u8) >= 0;
+            int previousLength)
+        {
+            return prefix.IndexOf("catalog-end"u8) >= 0;
+        }
     }
 
     [Fact]
@@ -178,7 +184,10 @@ public sealed class PageFetcherTests
 
     private sealed class CatalogPolicy : IFetchDestinationPolicy
     {
-        public bool IsAllowed(Uri destination) => destination.AbsolutePath.StartsWith("/catalog/", StringComparison.Ordinal);
+        public bool IsAllowed(Uri destination)
+        {
+            return destination.AbsolutePath.StartsWith("/catalog/", StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -353,7 +362,11 @@ public sealed class PageFetcherTests
         bool paced,
         params string[] sent)
     {
-        static HttpResponseMessage Redirect(string location) => new(HttpStatusCode.Redirect) { Headers = { Location = new Uri(location, UriKind.Relative) } };
+        static HttpResponseMessage Redirect(string location)
+        {
+            return new(HttpStatusCode.Redirect) { Headers = { Location = new Uri(location, UriKind.Relative) } };
+        }
+
         var host = new FetchTestHost();
         host.Transport.SendOverride = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
         {

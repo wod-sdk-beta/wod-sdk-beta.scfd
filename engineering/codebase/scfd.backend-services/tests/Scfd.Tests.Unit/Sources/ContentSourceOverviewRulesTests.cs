@@ -212,26 +212,38 @@ public sealed class ContentSourceOverviewRulesTests
             RegistrationRules.ValidateLimits(refused).Should().NotBeNull();
     }
 
-    private static ContentSourcePostFollowUpCaptureModel PostFollowUpCapture(RunStatus status) => new()
+    private static ContentSourcePostFollowUpCaptureModel PostFollowUpCapture(RunStatus status)
     {
-        RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), At = Now, Status = status, NewPosts = 4, Found = 23,
-    };
+        return new()
+        {
+            RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), At = Now, Status = status, NewPosts = 4, Found = 23,
+        };
+    }
 
-    private static ContentSourceStageSummaryModel Stage(RunStatus? last, bool overdue = false) => new()
+    private static ContentSourceStageSummaryModel Stage(RunStatus? last, bool overdue = false)
     {
-        Type = WorkType.PostFollowUpCapture, ModeType = ContentSourceStageModeType.Scheduled, Every = TimeSpan.FromHours(1), NextDueAt = Now.AddHours(overdue ? -2 : 1),
-        LastRun = last is { } status ? PostFollowUpCapture(status) : null, IsOverdue = overdue,
-    };
+        return new()
+        {
+            Type = WorkType.PostFollowUpCapture, ModeType = ContentSourceStageModeType.Scheduled, Every = TimeSpan.FromHours(1), NextDueAt = Now.AddHours(overdue ? -2 : 1),
+            LastRun = last is { } status ? PostFollowUpCapture(status) : null, IsOverdue = overdue,
+        };
+    }
 
-    private static ContentSourceSectionModel Section(bool collecting) => new()
+    private static ContentSourceSectionModel Section(bool collecting)
     {
-        PipelineId = Guid.NewGuid(), IsCollecting = collecting, IsPaused = !collecting, Posts = 0, Subscribers = 0,
-    };
+        return new()
+        {
+            PipelineId = Guid.NewGuid(), IsCollecting = collecting, IsPaused = !collecting, Posts = 0, Subscribers = 0,
+        };
+    }
 
-    private static PipelineModel Pipeline(PipelineStatus state, params ScheduleModel[] schedules) => new()
+    private static PipelineModel Pipeline(PipelineStatus state, params ScheduleModel[] schedules)
     {
-        Id = Guid.NewGuid(), ContentSourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
-        Scope = new PipelineScope(), Status = state, IsPinned = false, Limits = new PipelineLimits(),
-        Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = Now,
-    };
+        return new()
+        {
+            Id = Guid.NewGuid(), ContentSourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
+            Scope = new PipelineScope(), Status = state, IsPinned = false, Limits = new PipelineLimits(),
+            Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = Now,
+        };
+    }
 }

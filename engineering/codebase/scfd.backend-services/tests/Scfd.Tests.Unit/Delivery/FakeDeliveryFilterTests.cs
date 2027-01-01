@@ -180,26 +180,40 @@ public sealed class FakeDeliveryFilterTests
     private static Task<Result<CaptureSaveResult>> SaveAsync(
         Context host,
         string key,
-        string title) =>
-        host.Posts.SaveCaptureAsync(host.ContentSource, null, Capture(host, key, title), Envelope(title));
+        string title)
+    {
+        return host.Posts.SaveCaptureAsync(host.ContentSource, null, Capture(host, key, title), Envelope(title));
+    }
 
     private static Capture Capture(
         Context host,
         string key,
-        string text) => new()
+        string text)
     {
-        ExternalKey = key, Url = $"https://fixture.example/{key}", RequestUrl = $"https://fixture.example/{key}", FinalUrl = $"https://fixture.example/{key}",
-        CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(text), ContentProjection = text, HttpStatus = 200, ContentType = "text/html",
-    };
-    private static PostEnvelope Envelope(string title) => new()
+        return new()
+        {
+            ExternalKey = key, Url = $"https://fixture.example/{key}", RequestUrl = $"https://fixture.example/{key}", FinalUrl = $"https://fixture.example/{key}",
+            CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(text), ContentProjection = text, HttpStatus = 200, ContentType = "text/html",
+        };
+    }
+
+    private static PostEnvelope Envelope(string title)
     {
-        Type = PostType.Event, Title = title, Text = title, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
-    private static SubscriptionDeclaration Declaration(Context host) => new()
+        return new()
+        {
+            Type = PostType.Event, Title = title, Text = title, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
+
+    private static SubscriptionDeclaration Declaration(Context host)
     {
-        TenantId = host.Tenant, PipelineId = host.Pipeline, FilterKey = FilterKey,
-        Context = new Dictionary<string, string> { ["catalog"] = "opaque-routing-data" },
-    };
+        return new()
+        {
+            TenantId = host.Tenant, PipelineId = host.Pipeline, FilterKey = FilterKey,
+            Context = new Dictionary<string, string> { ["catalog"] = "opaque-routing-data" },
+        };
+    }
+
     private sealed record Context(
         Guid Tenant,
         Guid ContentSource,
@@ -210,18 +224,34 @@ public sealed class FakeDeliveryFilterTests
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset _now = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);
-        public override DateTimeOffset GetUtcNow() => _now;
-        internal void Advance(TimeSpan amount) => _now += amount;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            return _now;
+        }
+
+        internal void Advance(TimeSpan amount)
+        {
+            _now += amount;
+        }
     }
     private sealed class TitleFilter : IDeliveryPostFilter
     {
         public string Key => FilterKey;
         public bool ShouldIgnoreTagOnlyUpdate { get; init; }
-        public bool IsMatch(PostEnvelope envelope) => envelope.Title?.Contains("fashion", StringComparison.OrdinalIgnoreCase) is true;
+
+        public bool IsMatch(PostEnvelope envelope)
+        {
+            return envelope.Title?.Contains("fashion", StringComparison.OrdinalIgnoreCase) is true;
+        }
     }
     private sealed class ThrowingFilter : IDeliveryPostFilter
     {
         public string Key => FilterKey;
-        public bool IsMatch(PostEnvelope envelope) => throw new InvalidOperationException("Filter failed.");
+
+        public bool IsMatch(PostEnvelope envelope)
+        {
+            throw new InvalidOperationException("Filter failed.");
+        }
     }
 }

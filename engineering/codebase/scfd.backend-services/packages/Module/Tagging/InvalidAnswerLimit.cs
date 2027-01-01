@@ -78,14 +78,20 @@ internal static class InvalidAnswerLimit
     }
 
     /// <summary>Returns a route as the log names it: <c>{provider}/{model}</c>, without spaces around the parts.</summary>
-    private static string KeyOf(string route) => string.Join('/', route.Split('/', 2, StringSplitOptions.TrimEntries));
+    private static string KeyOf(string route)
+    {
+        return string.Join('/', route.Split('/', 2, StringSplitOptions.TrimEntries));
+    }
 
     /// <summary>Whether the model answered and the answer is of no use: refused, off the schema, empty or unreadable.</summary>
-    private static bool IsInvalid(InferenceModel answer, Func<string, bool> isValid) => answer switch
+    private static bool IsInvalid(InferenceModel answer, Func<string, bool> isValid)
     {
-        { Outcome: AiOutcome.SchemaInvalid or AiOutcome.Refused } => true,
-        { Outcome: AiOutcome.Failed, ErrorKind: AiErrorKind.InvalidResponse } => true,
-        { Outcome: AiOutcome.Succeeded, Output: { } output } => !isValid(output),
-        _ => false,
-    };
+        return answer switch
+        {
+            { Outcome: AiOutcome.SchemaInvalid or AiOutcome.Refused } => true,
+            { Outcome: AiOutcome.Failed, ErrorKind: AiErrorKind.InvalidResponse } => true,
+            { Outcome: AiOutcome.Succeeded, Output: { } output } => !isValid(output),
+            _ => false,
+        };
+    }
 }

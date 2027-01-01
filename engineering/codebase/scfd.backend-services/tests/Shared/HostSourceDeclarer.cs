@@ -15,15 +15,20 @@ public sealed class HostSourceDeclarer(IServiceProvider services) : IContentSour
     /// <summary>Declares a source the way a provisioner does, under a publisher named after its handle.</summary>
     /// <param name="spec">The source's specification.</param>
     /// <param name="handle">The name the source's publisher is known by.</param>
-    public async Task<ContentSourceModel> DeclareAsync(ContentSourceSpec spec, string handle) =>
-        (await DeclareContentSourceAsync(new ContentSourceRegistration
+    public async Task<ContentSourceModel> DeclareAsync(ContentSourceSpec spec, string handle)
+    {
+        return (await DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = spec with { ContentPublisherKey = await this.PublisherKeyAsync(handle) },
         })).ValueOrThrow();
+    }
 
     /// <summary>Declares an own-fetch site source the way a provisioner does, filed under its handle.</summary>
     /// <param name="handle">The source's host name.</param>
-    public Task<ContentSourceModel> DeclareSiteAsync(string handle) => DeclareAsync(ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap), handle);
+    public Task<ContentSourceModel> DeclareSiteAsync(string handle)
+    {
+        return DeclareAsync(ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap), handle);
+    }
 
     /// <inheritdoc />
     public async Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)

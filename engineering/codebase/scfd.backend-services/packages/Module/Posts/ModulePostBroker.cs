@@ -101,11 +101,17 @@ internal sealed partial class ModulePostBroker(
         return key is null ? null : PostErrorTexts.KeyTooLong.ToFieldError($"{nameof(SaveCaptureRequest.Capture)}.{key}", ("MaxBytes", PostCaptureConstants.IndexedBytes));
     }
 
-    private static int Bytes(string? key) => Encoding.UTF8.GetByteCount(key ?? string.Empty);
+    private static int Bytes(string? key)
+    {
+        return Encoding.UTF8.GetByteCount(key ?? string.Empty);
+    }
 
     /// <summary>Reads the settings a capture's save needs, on a connection of its own.</summary>
-    internal Task<ContentSourceSettingsEntity?> ReadSettingsAsync(Guid contentSourceId, CancellationToken ct) =>
-        db.ContentSourceSettings.AsNoTracking().SingleOrDefaultAsync(row => row.ContentSourceId == contentSourceId, ct);
+    internal Task<ContentSourceSettingsEntity?> ReadSettingsAsync(Guid contentSourceId, CancellationToken ct)
+    {
+        return db.ContentSourceSettings.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.ContentSourceId == contentSourceId, ct);
+    }
 
     /// <summary>Saves a capture on a transaction that holds the posts lock; the caller commits it.</summary>
     /// <remarks>A failure wrote nothing. The source's settings are read before, by <see cref="ReadSettingsAsync"/>.</remarks>
@@ -221,11 +227,24 @@ internal sealed partial class ModulePostBroker(
         return captureValidator.Check(new SaveCaptureRequest { ContentSourceId = contentSourceId, RunId = runId, Capture = capture!, Envelope = envelope! });
     }
 
-    private static string NormalizeUrl(string value) => new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
-    private static byte[] UrlKey(Capture capture) => UrlKey(capture.Url);
+    private static string NormalizeUrl(string value)
+    {
+        return new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
+    }
+
+    private static byte[] UrlKey(Capture capture)
+    {
+        return UrlKey(capture.Url);
+    }
 
     /// <summary>Returns the hash a link stores of its address: normalized, without its fragment.</summary>
-    internal static byte[] UrlKey(string url) => MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(url)));
+    internal static byte[] UrlKey(string url)
+    {
+        return MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(url)));
+    }
 
-    private static string Kind(PostEnvelope value) => value.Type?.ToString().ToLowerInvariant() ?? "unknown";
+    private static string Kind(PostEnvelope value)
+    {
+        return value.Type?.ToString().ToLowerInvariant() ?? "unknown";
+    }
 }

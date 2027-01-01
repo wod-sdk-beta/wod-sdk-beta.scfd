@@ -91,9 +91,11 @@ internal sealed partial class InstagramQuotaHandler(InstagramQuotaState state, I
             Usage.Record(reading, new KeyValuePair<string, object?>("instagram.quota.limit", limit));
     }
 
-    private static int? Percentage(JsonElement usage, string key) =>
-        usage.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number
+    private static int? Percentage(JsonElement usage, string key)
+    {
+        return usage.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number
             && value.TryGetInt32(out int percent) && percent >= 0 ? percent : null;
+    }
 
     private sealed class QuotaSample
     {

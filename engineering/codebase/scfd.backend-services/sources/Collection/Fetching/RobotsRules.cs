@@ -36,8 +36,11 @@ internal sealed class RobotsRules
         });
     }
 
-    private static bool IsAllowedBy(Rule[] matched, Func<Rule, int> length) =>
-        matched.OrderByDescending(length).ThenByDescending(rule => rule.IsAllow).FirstOrDefault()?.IsAllow ?? true;
+    private static bool IsAllowedBy(Rule[] matched, Func<Rule, int> length)
+    {
+        return matched.OrderByDescending(length).ThenByDescending(rule => rule.IsAllow).FirstOrDefault()?.IsAllow
+            ?? true;
+    }
 
     internal static RobotsRules Parse(string text, string userAgent)
     {
@@ -113,8 +116,11 @@ internal sealed class RobotsRules
         return matches.Where(item => item.Specificity == best).Select(item => item.Group).ToArray();
     }
 
-    private static string EncodeReserved(string path) => string.Concat(path.Select(character => "[]:@!'(),;".Contains(character)
-        ? "%" + ((int)character).ToString("X2", CultureInfo.InvariantCulture) : character.ToString()));
+    private static string EncodeReserved(string path)
+    {
+        return string.Concat(path.Select(character => "[]:@!'(),;".Contains(character)
+            ? "%" + ((int)character).ToString("X2", CultureInfo.InvariantCulture) : character.ToString()));
+    }
 
     private static string NormalizePath(string value)
     {
@@ -159,6 +165,10 @@ internal sealed class RobotsRules
         internal int Length { get; } = pattern.Length;
         internal int LiteralLength { get; } = pattern.Count(character => character is not '*' and not '$');
         internal int EncodedLength { get; } = EncodeReserved(pattern).Length;
-        internal bool IsMatch(string path) => _pattern.IsMatch(path);
+
+        internal bool IsMatch(string path)
+        {
+            return _pattern.IsMatch(path);
+        }
     }
 }

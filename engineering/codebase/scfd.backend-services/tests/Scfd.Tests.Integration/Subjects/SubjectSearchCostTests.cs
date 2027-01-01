@@ -94,6 +94,8 @@ public sealed class SubjectSearchCostTests
         NpgsqlConnection connection,
         string? text,
         int? year,
-        int limit = 100) =>
-        PostgresSubjectRepository.SearchAsync(connection, text is null ? [] : [SubjectNames.Key(text)], text, year, null, null, limit, null, default, CancellationToken.None);
+        int limit = 100)
+    {
+        return PostgresSubjectRepository.SearchAsync(connection, text is null ? [] : [SubjectNames.Key(text)], text, year, null, null, limit, null, default, CancellationToken.None);
+    }
 }

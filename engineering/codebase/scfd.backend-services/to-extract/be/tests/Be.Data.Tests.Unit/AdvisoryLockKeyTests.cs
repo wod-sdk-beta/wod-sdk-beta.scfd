@@ -24,17 +24,23 @@ public sealed class AdvisoryLockKeyTests
     }
 
     [Fact]
-    public void TransactionLockSql_ShouldQuoteAQuoteInTheName() =>
+    public void TransactionLockSql_ShouldQuoteAQuoteInTheName()
+    {
         AdvisoryLockKey.Named("a'); DROP TABLE t; --").TransactionLockSql
             .Should().Be("SELECT pg_advisory_xact_lock(hashtextextended('a''); DROP TABLE t; --',0))");
+    }
 
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
-    public void Named_ShouldRefuseABlankName(string name) =>
+    public void Named_ShouldRefuseABlankName(string name)
+    {
         FluentActions.Invoking(() => AdvisoryLockKey.Named(name)).Should().Throw<ArgumentException>();
+    }
 
     [Fact]
-    public void Named_ShouldBeEqual_ForTheSameName() =>
+    public void Named_ShouldBeEqual_ForTheSameName()
+    {
         AdvisoryLockKey.Named("posts").Should().Be(AdvisoryLockKey.Named("posts")).And.NotBe(AdvisoryLockKey.InClass(1, "posts"));
+    }
 }

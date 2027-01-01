@@ -45,17 +45,24 @@ internal sealed class EngineStepContext(
     internal FetchResourceUsage Observed => new() { Requests = Signals.Sum(signal => signal.Requests), Bytes = Signals.Sum(signal => signal.Bytes) };
 
     /// <inheritdoc />
-    public bool IsDestinationAllowed(Uri destination) =>
-        !Scope.IsRestrictedToPath || RunPlanner.IsInScope(destination.AbsoluteUri, ContentSource, Scope, Adapter);
+    public bool IsDestinationAllowed(Uri destination)
+    {
+        return !Scope.IsRestrictedToPath
+            || RunPlanner.IsInScope(destination.AbsoluteUri, ContentSource, Scope, Adapter);
+    }
 
     /// <inheritdoc />
-    public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
-        AcquireAsync(Plan.Requirements.MinDelay, Plan.Requirements.ShouldQueueAtHostPace, cancellationToken);
+    public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
+    {
+        return AcquireAsync(Plan.Requirements.MinDelay, Plan.Requirements.ShouldQueueAtHostPace, cancellationToken);
+    }
 
     /// <inheritdoc />
-    public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
-        AcquireAsync(Plan.Requirements.MinDelay > minimumDelay ? Plan.Requirements.MinDelay : minimumDelay, queueAtHostPace: true,
+    public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken)
+    {
+        return AcquireAsync(Plan.Requirements.MinDelay > minimumDelay ? Plan.Requirements.MinDelay : minimumDelay, queueAtHostPace: true,
             cancellationToken);
+    }
 
     private async Task<IContentSourceRequestLease> AcquireAsync(
         TimeSpan? minimumDelay,
@@ -77,7 +84,9 @@ internal sealed class EngineStepContext(
         string key,
         Func<Task<T>> execute,
         Func<T, StepOperationResult>? describe = null)
-        => trace.RunAsync(key, execute, describe);
+    {
+        return trace.RunAsync(key, execute, describe);
+    }
 
     /// <inheritdoc />
     public void Observe(StepSignal signal)

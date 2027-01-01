@@ -97,18 +97,27 @@ internal static class ProcessedAnswerSeedWriter
         await work.ExecuteNonQueryAsync();
     }
 
-    private static string Flags(IEnumerable<WoD.Sdk.Beta.Be.Scfd.Sources.ProcessedFlagModel> flags) =>
-        JsonSerializer.Serialize(flags.Select(flag => new { field = flag.Field, reason = flag.Reason, proposed = flag.Proposed }));
+    private static string Flags(IEnumerable<WoD.Sdk.Beta.Be.Scfd.Sources.ProcessedFlagModel> flags)
+    {
+        return JsonSerializer.Serialize(flags.Select(flag => new { field = flag.Field, reason = flag.Reason, proposed = flag.Proposed }));
+    }
 
     /// <summary>Writes the summary back in the answer's own shape: its summarized fields and quotes.</summary>
     private static string Answer(ProcessedExtractionSeed extraction)
     {
         var relation = new { roleType = extraction.RoleType?.ToString().ToLowerInvariant(), changes = Array.Empty<string>(), status = (string?)null };
 
-        string Quote(string field) => extraction.Evidence.FirstOrDefault(item => item.Field == field)?.Quotes.FirstOrDefault() ?? "";
-        object? Dated(string field) => extraction.Evidence.FirstOrDefault(item => item.Field == field) is { } item
-            ? new { value = item.Value, precisionLevel = "day", evidence = item.Quotes[0] }
-            : null;
+        string Quote(string field)
+        {
+            return extraction.Evidence.FirstOrDefault(item => item.Field == field)?.Quotes.FirstOrDefault() ?? "";
+        }
+
+        object? Dated(string field)
+        {
+            return extraction.Evidence.FirstOrDefault(item => item.Field == field) is { } item
+                ? new { value = item.Value, precisionLevel = "day", evidence = item.Quotes[0] }
+                : null;
+        }
 
         if (extraction.Event is { } item)
             return JsonSerializer.Serialize(new

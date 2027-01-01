@@ -25,12 +25,16 @@ using RangeResult = Result<
 public sealed class ContentSourceRepositoryTests
 {
     [Fact]
-    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope() =>
-        WithRowsAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope()
+    {
+        return WithRowsAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    }
 
     [Fact]
-    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion() =>
-        WithRowsAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion()
+    {
+        return WithRowsAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    }
 
     private static async Task WithRowsAsync(
         Func<IContentSourceRepository, ContentSourceEntity, ContentSourceEntity, Task> check)
@@ -195,8 +199,11 @@ public sealed class ContentSourceRepositoryTests
         stored.Url.Should().Be(longest.Url);
     }
 
-    private static Task<ContentSourceEntity?> ReadAsync(RepositoryHost host, ContentSourceEntity source) =>
-        host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(sources => sources.GetByIdAsync(source.Id));
+    private static Task<ContentSourceEntity?> ReadAsync(RepositoryHost host, ContentSourceEntity source)
+    {
+        return host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(
+            sources => sources.GetByIdAsync(source.Id));
+    }
 
     private static async Task<ContentPublisherEntity> CreatePublisherAsync(RepositoryHost host)
     {

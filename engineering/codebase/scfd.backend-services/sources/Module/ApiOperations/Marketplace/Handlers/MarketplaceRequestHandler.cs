@@ -64,6 +64,8 @@ internal sealed class MarketplaceRequestHandler(
             : (await importer.ImportAsync(found, search, item, cancellationToken)).ToAppResult();
     }
 
-    private static AppError ProfileNotFound(string profile) =>
-        MarketplaceErrorTexts.ProfileNotFound.ToError(AppErrorType.NotFound, [("profile", profile)]);
+    private static AppError ProfileNotFound(string profile)
+    {
+        return MarketplaceErrorTexts.ProfileNotFound.ToError(AppErrorType.NotFound, [("profile", profile)]);
+    }
 }

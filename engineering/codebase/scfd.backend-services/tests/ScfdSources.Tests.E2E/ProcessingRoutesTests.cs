@@ -234,6 +234,8 @@ public sealed class ProcessingRoutesTests
         return saved.Post.Id;
     }
 
-    private static Task<(int Exit, string Output, string Error)> VerbAsync(IServiceProvider services, params string[] args) =>
-        VerbOutput.CaptureAsync((output, error) => ProcessingVerb.RunAsync(services, args, output, error, CancellationToken.None));
+    private static Task<(int Exit, string Output, string Error)> VerbAsync(IServiceProvider services, params string[] args)
+    {
+        return VerbOutput.CaptureAsync((output, error) => ProcessingVerb.RunAsync(services, args, output, error, CancellationToken.None));
+    }
 }

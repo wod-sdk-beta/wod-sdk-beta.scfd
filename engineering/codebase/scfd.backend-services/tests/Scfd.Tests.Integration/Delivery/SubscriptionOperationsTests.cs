@@ -41,17 +41,20 @@ public sealed class SubscriptionOperationsTests
     private static readonly SubscriptionSelector Sports = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "sports" }] };
 
     /// <summary>Ocharo's selector in miniature: style-fashion, the apparel industry and clothing topics.</summary>
-    private static SubscriptionSelector OcharoLike(Guid contentSourceId) => new()
+    private static SubscriptionSelector OcharoLike(Guid contentSourceId)
     {
-        SubjectTypes = [SubjectType.Event],
-        Domains =
-        [
-            new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },
-            new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
-        ],
-        Topics = ["fashion-show", "textile"],
-        ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = contentSourceId }] },
-    };
+        return new()
+        {
+            SubjectTypes = [SubjectType.Event],
+            Domains =
+            [
+                new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] },
+                new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
+            ],
+            Topics = ["fashion-show", "textile"],
+            ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = contentSourceId }] },
+        };
+    }
 
     [Fact]
     public async Task GetAllSubscriptions_ShouldReturnTheStoredRules_OfATagSubscription()
@@ -477,25 +480,36 @@ public sealed class SubscriptionOperationsTests
     private static Task<Result<SelectorAdoptModel>> Adopt(
         OperationsScope scope,
         Guid into,
-        params Guid[] from) =>
-        scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = into, FromSubscriptionIds = from });
-
-    private static Task<long> EventCountAsync(PostHost host, Guid subscriptionId) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscriptionId));
-
-    private static SubscriptionDeclaration Declaration(PostHost host, SubscriptionSelector selector) => new()
+        params Guid[] from)
     {
-        TenantId = host.TenantId, Name = "ocharo-events", Selector = selector,
-        Context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" },
-    };
+        return scope.Operations.AdoptAsync(
+            new SelectorAdoptRequest { IntoSubscriptionId = into, FromSubscriptionIds = from });
+    }
+
+    private static Task<long> EventCountAsync(PostHost host, Guid subscriptionId)
+    {
+        return host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscriptionId));
+    }
+
+    private static SubscriptionDeclaration Declaration(PostHost host, SubscriptionSelector selector)
+    {
+        return new()
+        {
+            TenantId = host.TenantId, Name = "ocharo-events", Selector = selector,
+            Context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" },
+        };
+    }
 
     private static PostEnvelope Tagged(
         string title,
         string text,
-        string[] tags) => PostStoreTests.Envelope(title, text) with
+        string[] tags)
     {
-        Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
-    };
+        return PostStoreTests.Envelope(title, text) with
+        {
+            Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
+        };
+    }
 
     /// <summary>Saves a capture carrying <paramref name="tags"/> as its Layer 1 answer; none means untagged.</summary>
     private static async Task<CaptureSaveResult> SaveAsync(
@@ -506,9 +520,11 @@ public sealed class SubscriptionOperationsTests
         string text,
         string[]? tags = null,
         Guid? contentSourceId = null,
-        string domain = "mstar.uz") =>
-        (await scope.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, PostStoreTests.Capture(host, key, text, domain),
+        string domain = "mstar.uz")
+    {
+        return (await scope.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, PostStoreTests.Capture(host, key, text, domain),
             Tagged(title, text, tags ?? []))).ValueOrThrow();
+    }
 
     private static async Task<CaptureSaveResult> ReviseAsync(
         PostHost host,
@@ -523,18 +539,24 @@ public sealed class SubscriptionOperationsTests
         return await SaveAsync(host, scope, key, title, text, tags);
     }
 
-    private static Guid[] InPostOrder(CaptureSaveResult first, CaptureSaveResult second) =>
-        [.. new[] { first.Post.Id, second.Post.Id }.OrderBy(id => id.ToString("N"), StringComparer.Ordinal)];
+    private static Guid[] InPostOrder(CaptureSaveResult first, CaptureSaveResult second)
+    {
+        return [.. new[] { first.Post.Id, second.Post.Id }.OrderBy(id => id.ToString("N"), StringComparer.Ordinal)];
+    }
 
     private static string Item(
         Guid postId,
         int revision,
         DeliveryEventType type,
-        string suffix = "") =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
+        string suffix = "")
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
+    }
 
-    private static void ExpectFailure<T>(Result<T> result, AppErrorType type) where T : notnull =>
+    private static void ExpectFailure<T>(Result<T> result, AppErrorType type) where T : notnull
+    {
         result.Should().BeOfType<Result<T>.Failure>().Which.Error.Type.Should().Be(type);
+    }
 
     /// <summary>Opens the module again over the host's database with the operations broker and test filter.</summary>
     private static OperationsScope Open(PostHost host)

@@ -10,6 +10,8 @@ internal sealed class SubscribeToPostsCommandValidator : AbstractValidator<Subsc
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="declaration">The validator of the command's body.</param>
-    public SubscribeToPostsCommandValidator(FluentValidation.IValidator<SubscriptionDeclaration> declaration) =>
+    public SubscribeToPostsCommandValidator(FluentValidation.IValidator<SubscriptionDeclaration> declaration)
+    {
         this.RuleForPayload(command => command.Declaration, declaration);
+    }
 }

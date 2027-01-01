@@ -16,39 +16,48 @@ internal static class SyncSamples
 {
     public static readonly DateTimeOffset Now = new(2026, 12, 14, 9, 0, 0, TimeSpan.Zero);
 
-    public static ContentPublisherSpec Publisher(string key, string name = "Market") => new()
+    public static ContentPublisherSpec Publisher(string key, string name = "Market")
     {
-        Key = new OrganizationKey(key),
-        Name = name,
-        Description = $"The {key} market.",
-        Logo = new FileContentSpec { ContentType = "image/svg+xml", Content = Encoding.UTF8.GetBytes($"<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"{key}\"/>") },
-    };
+        return new()
+        {
+            Key = new OrganizationKey(key),
+            Name = name,
+            Description = $"The {key} market.",
+            Logo = new FileContentSpec { ContentType = "image/svg+xml", Content = Encoding.UTF8.GetBytes($"<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"{key}\"/>") },
+        };
+    }
 
     public static ContentSourceSpec Source(
         string key,
         string publisher,
         string url = "https://market.example/",
-        string name = "Market website") => new()
+        string name = "Market website")
     {
-        Key = new ContentSourceKey(key),
-        ContentPublisherKey = new OrganizationKey(publisher),
-        Name = name,
-        PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri(url),
-        ReadMethod = ContentSourceReadMethod.Page,
-    };
+        return new()
+        {
+            Key = new ContentSourceKey(key),
+            ContentPublisherKey = new OrganizationKey(publisher),
+            Name = name,
+            PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri(url),
+            ReadMethod = ContentSourceReadMethod.Page,
+        };
+    }
 
     public static ContentPackageDeclaration Package(
         IReadOnlyList<ContentPublisherSpec> publishers,
         IReadOnlyList<ContentSourceSpec> sources,
-        IReadOnlyList<ContentSourceCategoryBinding>? bindings = null) => new()
+        IReadOnlyList<ContentSourceCategoryBinding>? bindings = null)
     {
-        Organizations = [],
-        Brands = [],
-        ContentPublishers = publishers,
-        ContentSources = sources,
-        CategoryBindings = bindings ?? [],
-    };
+        return new()
+        {
+            Organizations = [],
+            Brands = [],
+            ContentPublishers = publishers,
+            ContentSources = sources,
+            CategoryBindings = bindings ?? [],
+        };
+    }
 }
 
 [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]

@@ -15,7 +15,10 @@ public sealed class ContentSourcePostQuerySelection
 {
     private readonly Dictionary<Guid, ContentSourcePostModel> _added = [];
 
-    private ContentSourcePostQuerySelection(ContentSourceQuerySelection core) => Core = core;
+    private ContentSourcePostQuerySelection(ContentSourceQuerySelection core)
+    {
+        Core = core;
+    }
 
     /// <summary>Gets the filter engine, which a store feeds with facts and asks for the posts to show.</summary>
     internal ContentSourceQuerySelection Core { get; }
@@ -53,14 +56,20 @@ public sealed class ContentSourcePostQuerySelection
 
     /// <summary>Returns the page of the posts added.</summary>
     /// <returns>The page in the selected order, with its counts.</returns>
-    public ContentSourcePostPage Complete() => PageOf(Core.Complete(), _added);
+    public ContentSourcePostPage Complete()
+    {
+        return PageOf(Core.Complete(), _added);
+    }
 
     /// <summary>Builds the page, each post with its counted language, its category label and its event timing.</summary>
     /// <param name="result">The posts to show and the counts.</param>
     /// <param name="posts">The posts by id, at least those to show.</param>
-    internal ContentSourcePostPage PageOf(ContentSourceQueryResult result, IReadOnlyDictionary<Guid, ContentSourcePostModel> posts) =>
-        new([.. result.Shown.Select(shown => Core.Labelled(posts[shown.PostId] with { Language = shown.Language }))],
+    internal ContentSourcePostPage PageOf(ContentSourceQueryResult result, IReadOnlyDictionary<Guid, ContentSourcePostModel> posts)
+    {
+        return new(
+            [.. result.Shown.Select(shown => Core.Labelled(posts[shown.PostId] with { Language = shown.Language }))],
             result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
+    }
 }
 
 /// <summary>Applies the general filter set to a source's Processed posts and retains one ordered page.</summary>
@@ -68,7 +77,10 @@ public sealed class ContentSourceProcessedQuerySelection
 {
     private readonly Dictionary<Guid, ContentSourceProcessedPostModel> _added = [];
 
-    private ContentSourceProcessedQuerySelection(ContentSourceQuerySelection core) => Core = core;
+    private ContentSourceProcessedQuerySelection(ContentSourceQuerySelection core)
+    {
+        Core = core;
+    }
 
     /// <summary>Gets the filter engine, which a store feeds with facts and asks for the posts to show.</summary>
     internal ContentSourceQuerySelection Core { get; }
@@ -111,14 +123,19 @@ public sealed class ContentSourceProcessedQuerySelection
 
     /// <summary>Returns the page of the posts added.</summary>
     /// <returns>The page in the selected order, with its counts.</returns>
-    public ContentSourceProcessedPage Complete() => PageOf(Core.Complete(), _added);
+    public ContentSourceProcessedPage Complete()
+    {
+        return PageOf(Core.Complete(), _added);
+    }
 
     /// <summary>Builds the page, each post with the language its filter counted.</summary>
     /// <param name="result">The posts to show and the counts.</param>
     /// <param name="posts">The posts by id, at least those to show.</param>
-    internal ContentSourceProcessedPage PageOf(ContentSourceQueryResult result, IReadOnlyDictionary<Guid, ContentSourceProcessedPostModel> posts) =>
-        new([.. result.Shown.Select(shown => posts[shown.PostId] with { Language = shown.Language })],
+    internal ContentSourceProcessedPage PageOf(ContentSourceQueryResult result, IReadOnlyDictionary<Guid, ContentSourceProcessedPostModel> posts)
+    {
+        return new([.. result.Shown.Select(shown => posts[shown.PostId] with { Language = shown.Language })],
             result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
+    }
 }
 
 /// <summary>Represents what the filter set reads of one post.</summary>
@@ -171,23 +188,31 @@ internal sealed class ContentSourceQuerySections
         _categories = provider?.DescribeConfiguration(source).PostFilters.FirstOrDefault(definition => definition.Key == PublisherCategory);
     }
 
-    internal ContentSourcePostFilterDefinition[] Definitions(IEnumerable<string> types) =>
-    [
-        new(ContentSourcePostFilterKeys.Type, ContentSourceFilterTexts.Type, [.. types.Select(type => new ContentSourcePostFilterOption(type, ContentSourceFilterTexts.Of(ContentSourcePostFilterKeys.Type, type)))]),
-        new(Section, _categories?.Label ?? ContentSourceFilterTexts.Section, _categories?.Options
-            ?? [.. _catalog.Concat(_pipelines.Values).Select(section => new ContentSourcePostFilterOption(SectionValue(section), section.Label)).DistinctBy(option => option.Value)]),
-        new(Language, ContentSourceFilterTexts.Language, [.. _catalog.Select(section => section.Locale).Where(locale => !string.IsNullOrWhiteSpace(locale)).Distinct()
-            .Select(locale => new ContentSourcePostFilterOption(locale, ContentSourceFilterTexts.Of(Language, locale)))]),
-        new(Availability, ContentSourceFilterTexts.Availability, [.. new[] { "live", "gone" }.Select(value => new ContentSourcePostFilterOption(value, ContentSourceFilterTexts.Of(Availability, value)))]),
-    ];
+    internal ContentSourcePostFilterDefinition[] Definitions(IEnumerable<string> types)
+    {
+        return
+        [
+            new(ContentSourcePostFilterKeys.Type, ContentSourceFilterTexts.Type, [.. types.Select(type => new ContentSourcePostFilterOption(type, ContentSourceFilterTexts.Of(ContentSourcePostFilterKeys.Type, type)))]),
+            new(Section, _categories?.Label ?? ContentSourceFilterTexts.Section, _categories?.Options
+                ?? [.. _catalog.Concat(_pipelines.Values).Select(section => new ContentSourcePostFilterOption(SectionValue(section), section.Label)).DistinctBy(option => option.Value)]),
+            new(Language, ContentSourceFilterTexts.Language, [.. _catalog.Select(section => section.Locale).Where(locale => !string.IsNullOrWhiteSpace(locale)).Distinct()
+                .Select(locale => new ContentSourcePostFilterOption(locale, ContentSourceFilterTexts.Of(Language, locale)))]),
+            new(Availability, ContentSourceFilterTexts.Availability, [.. new[] { "live", "gone" }.Select(value => new ContentSourcePostFilterOption(value, ContentSourceFilterTexts.Of(Availability, value)))]),
+        ];
+    }
 
     /// <summary>A post's own language, else the locale its section declares.</summary>
-    internal string? LanguageOf(string? language, Guid? pipelineId) => language
-        ?? (_pipelines.TryGetValue(pipelineId ?? Guid.Empty, out var section) && !string.IsNullOrWhiteSpace(section.Locale) ? section.Locale : null);
+    internal string? LanguageOf(string? language, Guid? pipelineId)
+    {
+        return language
+            ?? (_pipelines.TryGetValue(pipelineId ?? Guid.Empty, out var section) && !string.IsNullOrWhiteSpace(section.Locale) ? section.Locale : null);
+    }
 
-    internal string? Value(in ContentSourceQueryFacts post) =>
-        _categories is not null ? _provider!.ReadPostFilter(PublisherCategory, post.Url)
-        : _pipelines.TryGetValue(post.PipelineId ?? Guid.Empty, out var section) ? SectionValue(section) : null;
+    internal string? Value(in ContentSourceQueryFacts post)
+    {
+        return _categories is not null ? _provider!.ReadPostFilter(PublisherCategory, post.Url)
+            : _pipelines.TryGetValue(post.PipelineId ?? Guid.Empty, out var section) ? SectionValue(section) : null;
+    }
 
     internal ContentSourcePostFilterOption? Category(ContentSourcePostModel post)
     {
@@ -195,18 +220,26 @@ internal sealed class ContentSourceQuerySections
         return value is null ? null : _categories!.Options.FirstOrDefault(option => option.Value == value) ?? new(value, value);
     }
 
-    private static string SectionValue(ContentSourceSectionDefinition section) => section.Key ?? section.Label;
+    private static string SectionValue(ContentSourceSectionDefinition section)
+    {
+        return section.Key ?? section.Label;
+    }
 
     /// <summary>Whether two addresses name one section; <c>www.</c> and a trailing slash do not count.</summary>
     /// <param name="expected">The section's address.</param>
     /// <param name="actual">The address to compare, or null.</param>
-    internal static bool IsSameSection(string expected, string? actual) =>
-        Uri.TryCreate(expected, UriKind.Absolute, out var left)
-        && Uri.TryCreate(actual, UriKind.Absolute, out var right)
-        && Host(left) == Host(right)
-        && left.PathAndQuery.TrimEnd('/') == right.PathAndQuery.TrimEnd('/');
+    internal static bool IsSameSection(string expected, string? actual)
+    {
+        return Uri.TryCreate(expected, UriKind.Absolute, out var left)
+            && Uri.TryCreate(actual, UriKind.Absolute, out var right)
+            && Host(left) == Host(right)
+            && left.PathAndQuery.TrimEnd('/') == right.PathAndQuery.TrimEnd('/');
+    }
 
-    private static string Host(Uri uri) => uri.IdnHost.StartsWith("www.", StringComparison.Ordinal) ? uri.IdnHost[4..] : uri.IdnHost;
+    private static string Host(Uri uri)
+    {
+        return uri.IdnHost.StartsWith("www.", StringComparison.Ordinal) ? uri.IdnHost[4..] : uri.IdnHost;
+    }
 }
 
 /// <summary>Represents the posts of a page, each with the language its filter counted, and the counts.</summary>
@@ -306,7 +339,10 @@ internal sealed class ContentSourceQuerySelection
     }
 
     /// <summary>Whether the search matches a title; a store judges the text too.</summary>
-    internal bool IsSearchHit(string title) => title.Contains(_search, StringComparison.OrdinalIgnoreCase);
+    internal bool IsSearchHit(string title)
+    {
+        return title.Contains(_search, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Counts a post across facets and retains it when it belongs to the current page.</summary>
     internal void Add(in ContentSourceQueryFacts facts)
@@ -384,8 +420,10 @@ internal sealed class ContentSourceQuerySelection
         return new(group, date, facts.FirstSeenAt, facts.PostId);
     }
 
-    private string EncodeNext(SortKey key) =>
-        Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Cursor(_signature, AsOf, key.At, key.PostId, key.Group, key.Date)));
+    private string EncodeNext(SortKey key)
+    {
+        return Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Cursor(_signature, AsOf, key.At, key.PostId, key.Group, key.Date)));
+    }
 
     private sealed record Cursor(
         string Signature,
@@ -423,9 +461,15 @@ internal sealed class ContentSourceQuerySelection
 
         internal string Key => definition.Key;
 
-        internal bool IsPassing(string? value) => selected.Length == 0 || (value is not null && selected.Contains(value, StringComparer.Ordinal));
+        internal bool IsPassing(string? value)
+        {
+            return selected.Length == 0 || (value is not null && selected.Contains(value, StringComparer.Ordinal));
+        }
 
-        internal void Count(string value) => _counts[value] = _counts.GetValueOrDefault(value) + 1;
+        internal void Count(string value)
+        {
+            _counts[value] = _counts.GetValueOrDefault(value) + 1;
+        }
 
         internal ContentSourcePostFacet Build()
         {

@@ -548,28 +548,44 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
         }
     }
 
-    private DateTimeOffset? TurnedOffAt(ScheduleModel? previous, bool isEnabled) =>
-        isEnabled ? null : previous is { IsEnabled: true } ? clock.UtcNow : previous?.TurnedOffAtUtc;
+    private DateTimeOffset? TurnedOffAt(ScheduleModel? previous, bool isEnabled)
+    {
+        return isEnabled ? null : previous is { IsEnabled: true } ? clock.UtcNow : previous?.TurnedOffAtUtc;
+    }
 
-    private static Task<Result<T>> Ok<T>(T value) where T : notnull => Task.FromResult(Result<T>.Ok(value));
+    private static Task<Result<T>> Ok<T>(T value) where T : notnull
+    {
+        return Task.FromResult(Result<T>.Ok(value));
+    }
 
-    private static Task<Result<T>> Fail<T>(AppError error) where T : notnull => Task.FromResult(Result<T>.Fail(error));
+    private static Task<Result<T>> Fail<T>(AppError error) where T : notnull
+    {
+        return Task.FromResult(Result<T>.Fail(error));
+    }
 
     /// <summary>Gets what the validators ask of a host: the processors a test names; every cadence falls due.</summary>
     private FakePipelineCapabilities Capabilities => new(CaptureProcessorKeys);
 
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 
-    private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static string? Optional(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
 
     /// <summary>Tells whether the scheduler recomputes a row's next due time, as the module's update does.</summary>
     private static bool IsCadenceChanged(
         ScheduleModel previous,
         ScheduleDeclaration spec,
-        PipelineStageOptions? stage) =>
-        previous.ModeType != spec.ModeType || previous.Every != spec.Every || previous.MaxEvery != spec.MaxEvery
-        || previous.Cron != spec.Cron?.Trim() || previous.TimeZone != spec.TimeZone
-        || previous.Window != spec.Window || previous.IsEnabled != spec.IsEnabled
-        || (stage is not null && (previous.Stage?.StartsOn != stage.StartsOn
-            || (previous.Stage?.IsDisabled is true) != (stage.IsDisabled is true)));
+        PipelineStageOptions? stage)
+    {
+        return previous.ModeType != spec.ModeType || previous.Every != spec.Every || previous.MaxEvery != spec.MaxEvery
+            || previous.Cron != spec.Cron?.Trim() || previous.TimeZone != spec.TimeZone
+            || previous.Window != spec.Window || previous.IsEnabled != spec.IsEnabled
+            || (stage is not null && (previous.Stage?.StartsOn != stage.StartsOn
+                || (previous.Stage?.IsDisabled is true) != (stage.IsDisabled is true)));
+    }
 }

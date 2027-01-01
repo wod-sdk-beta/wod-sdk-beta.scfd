@@ -30,6 +30,9 @@ public static class InstagramCollectionLimits
     /// <summary>Reads the saved post budget or preserves an older pipeline's effective page-based bound.</summary>
     /// <param name="limits">The stored or frozen pipeline limits.</param>
     /// <returns>The explicit post budget, or the legacy page-size product capped by the item maximum.</returns>
-    public static int PostsPerRun(PipelineLimits limits) => limits.MaxItems
-        ?? (int)Math.Min(PipelineConstants.MaxItemsCap, (long)(limits.PageSize ?? 25) * (limits.MaxPages ?? 4));
+    public static int PostsPerRun(PipelineLimits limits)
+    {
+        return limits.MaxItems
+            ?? (int)Math.Min(PipelineConstants.MaxItemsCap, (long)(limits.PageSize ?? 25) * (limits.MaxPages ?? 4));
+    }
 }

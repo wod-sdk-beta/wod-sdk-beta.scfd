@@ -98,8 +98,10 @@ internal sealed partial class ModuleDeliveryBroker(
         Guid subscriptionId,
         string? cursor = null,
         int limit = 100,
-        CancellationToken cancellationToken = default) =>
-        ReadPageAsync(subscriptionId, cursor, limit, null, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return ReadPageAsync(subscriptionId, cursor, limit, null, cancellationToken);
+    }
 
     /// <summary>Reads a page for a caller; another tenant's subscription is not found, and an operator marks nothing.</summary>
     internal Task<Result<CursorPage<DeliveryEvent>>> PullAsync(
@@ -107,8 +109,10 @@ internal sealed partial class ModuleDeliveryBroker(
         string? cursor,
         int limit,
         Caller caller,
-        CancellationToken cancellationToken) =>
-        ReadPageAsync(subscriptionId, cursor, limit, caller, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        return ReadPageAsync(subscriptionId, cursor, limit, caller, cancellationToken);
+    }
 
     /// <summary>Reads a page of a log, for its subscriber when no caller is named.</summary>
     private async Task<Result<CursorPage<DeliveryEvent>>> ReadPageAsync(
@@ -387,18 +391,24 @@ internal sealed partial class ModuleDeliveryBroker(
             : Result<SelectorSubscriptionModel>.Ok(stored);
     }
 
-    private static Result<SelectorUpdateModel> Refused(Result<SelectorSubscriptionModel> result) =>
-        Result<SelectorUpdateModel>.Fail(((Result<SelectorSubscriptionModel>.Failure)result).Error);
+    private static Result<SelectorUpdateModel> Refused(Result<SelectorSubscriptionModel> result)
+    {
+        return Result<SelectorUpdateModel>.Fail(((Result<SelectorSubscriptionModel>.Failure)result).Error);
+    }
 
     /// <summary>Tells whether a window holds more than a change judges; posts the log holds do not count.</summary>
-    private static bool IsWindowTooLarge(IReadOnlyList<SelectorCandidate> candidates) =>
-        candidates.Count(candidate => !candidate.WasSeen) > SelectorRules.MaxWindowPosts;
+    private static bool IsWindowTooLarge(IReadOnlyList<SelectorCandidate> candidates)
+    {
+        return candidates.Count(candidate => !candidate.WasSeen) > SelectorRules.MaxWindowPosts;
+    }
 
     private static string EncodeCursor(
         Guid subscriptionId,
         ulong transactionId,
-        long rowId) =>
-        Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subscriptionId:N}:{transactionId}:{rowId}"));
+        long rowId)
+    {
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subscriptionId:N}:{transactionId}:{rowId}"));
+    }
 
     private static bool TryCursor(
         Guid subscriptionId,

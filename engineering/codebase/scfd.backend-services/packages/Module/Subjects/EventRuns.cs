@@ -21,7 +21,10 @@ internal sealed class EventRuns(
     internal OccurrenceChanges Changes { get; } = changes;
 
     /// <summary>Returns the same rules as of another day, with changes of their own.</summary>
-    internal EventRuns On(DateOnly day, OccurrenceChanges ownChanges) => new(options, now, day, ownChanges);
+    internal EventRuns On(DateOnly day, OccurrenceChanges ownChanges)
+    {
+        return new(options, now, day, ownChanges);
+    }
 
     /// <summary>Matches an overlapping occurrence first; disjoint stated spans stay separate occurrences.</summary>
     internal OccurrenceEntity? Match(
@@ -65,14 +68,18 @@ internal sealed class EventRuns(
     private static bool IsTaken(
         OccurrenceEntity row,
         EventSpan span,
-        EventStatement by) =>
-        (row.Certainty != "stated" || !span.IsStated) && !EventSpans.IsOverlapping(row, span) && by.Spans.Any(other => EventSpans.IsSame(row, other));
+        EventStatement by)
+    {
+        return (row.Certainty != "stated" || !span.IsStated) && !EventSpans.IsOverlapping(row, span) && by.Spans.Any(other => EventSpans.IsSame(row, other));
+    }
 
     /// <summary>Returns the run nearest a span, a real one first.</summary>
-    internal static OccurrenceEntity? Closest(IEnumerable<OccurrenceEntity> rows, EventSpan span) =>
-        rows.OrderBy(row => row.IsPredicted)
+    internal static OccurrenceEntity? Closest(IEnumerable<OccurrenceEntity> rows, EventSpan span)
+    {
+        return rows.OrderBy(row => row.IsPredicted)
             .ThenBy(row => Math.Abs(row.Starts.DayNumber - span.Starts.DayNumber))
             .ThenBy(row => Math.Abs(SubjectEntityRules.Last(row).DayNumber - span.Last.DayNumber)).FirstOrDefault();
+    }
 
     /// <summary>Returns the one run of a stated edition year; none when several or no runs are of it.</summary>
     internal OccurrenceEntity? ByYear(IEnumerable<OccurrenceEntity> rows, int? year)
@@ -94,55 +101,92 @@ internal sealed class EventRuns(
 
     /// <summary>Whether an occurrence is the edition of a stated year; no stated year rules none out.</summary>
     /// <remarks>A run that keeps its default label, its start year, is the edition of every year it touches.</remarks>
-    internal static bool IsOfEdition(OccurrenceEntity row, int? year) => year is null || Year(row) == year
-        || Year(row) == row.Starts.Year && year > row.Starts.Year && year <= SubjectEntityRules.Last(row).Year;
+    internal static bool IsOfEdition(OccurrenceEntity row, int? year)
+    {
+        return year is null || Year(row) == year
+            || Year(row) == row.Starts.Year && year > row.Starts.Year && year <= SubjectEntityRules.Last(row).Year;
+    }
 
-    private static int Year(OccurrenceEntity row) => SubjectNames.Year(row.Label) ?? row.Starts.Year;
+    private static int Year(OccurrenceEntity row)
+    {
+        return SubjectNames.Year(row.Label) ?? row.Starts.Year;
+    }
 
     /// <summary>Returns the ids of the runs a statement is about, by its post's binding and by its dates.</summary>
     internal HashSet<Guid> RunsOf(
         EventStatement by,
         IReadOnlyCollection<OccurrenceEntity> rows,
-        EventStatements said) =>
-        [.. by.Spans.Select(span => Find(rows, span, by, said)?.Id).Append(by.OccurrenceId).OfType<Guid>()];
+        EventStatements said)
+    {
+        return [.. by.Spans.Select(span => Find(rows, span, by, said)?.Id).Append(by.OccurrenceId).OfType<Guid>()];
+    }
 
     /// <summary>Whether a run ends today or later; one before that is history.</summary>
-    internal bool IsAhead(OccurrenceEntity row) => IsAhead(SubjectEntityRules.Last(row));
+    internal bool IsAhead(OccurrenceEntity row)
+    {
+        return IsAhead(SubjectEntityRules.Last(row));
+    }
 
     /// <summary>Whether a last day is today or later.</summary>
-    internal bool IsAhead(DateOnly last) => last >= today;
+    internal bool IsAhead(DateOnly last)
+    {
+        return last >= today;
+    }
 
     /// <summary>Whether a run is on the days of a span; an estimate counts within the window.</summary>
-    internal bool IsOn(OccurrenceEntity row, EventSpan span) =>
-        EventSpans.IsOverlapping(row, span) || (row.Certainty != "stated" || !span.IsStated) && HasOverlap(row, span);
+    internal bool IsOn(OccurrenceEntity row, EventSpan span)
+    {
+        return EventSpans.IsOverlapping(row, span)
+            || (row.Certainty != "stated" || !span.IsStated) && HasOverlap(row, span);
+    }
 
     /// <summary>Whether a run was moved off the days of a span; an estimate counts within the window.</summary>
-    internal bool WasOn(OccurrenceEntity row, EventSpan span) => EventSpans.EarlierDates(row).Any(was => SubjectDates.HasOverlap(was.Starts, was.Last,
-        span.Starts, span.Last, was.IsStated && span.IsStated ? 0 : options.EventDateWindowDays));
+    internal bool WasOn(OccurrenceEntity row, EventSpan span)
+    {
+        return EventSpans.EarlierDates(row).Any(was => SubjectDates.HasOverlap(was.Starts, was.Last,
+            span.Starts, span.Last, was.IsStated && span.IsStated ? 0 : options.EventDateWindowDays));
+    }
 
     /// <summary>Whether a run is on the days of a span or within the window around them.</summary>
-    internal bool HasOverlap(OccurrenceEntity row, EventSpan span) =>
-        SubjectDates.HasOverlap(row.Starts, SubjectEntityRules.Last(row), span.Starts, span.Last, options.EventDateWindowDays);
+    internal bool HasOverlap(OccurrenceEntity row, EventSpan span)
+    {
+        return SubjectDates.HasOverlap(row.Starts, SubjectEntityRules.Last(row), span.Starts, span.Last, options.EventDateWindowDays);
+    }
 
     /// <summary>Whether a run is near enough to a date for an update to move it there.</summary>
-    internal bool IsWithinUpdateWindow(OccurrenceEntity row, DateOnly date) => Math.Abs(row.Starts.DayNumber - date.DayNumber) <= options.UpdateWindowDays;
+    internal bool IsWithinUpdateWindow(OccurrenceEntity row, DateOnly date)
+    {
+        return Math.Abs(row.Starts.DayNumber - date.DayNumber) <= options.UpdateWindowDays;
+    }
 
     /// <summary>Whether a post may change a run: one still ahead, or one that passed whose dates it states.</summary>
-    internal bool CanChange(OccurrenceEntity row, EventStatement by) => row.IsPredicted || IsAhead(row) || by.Spans.Any(span => IsOn(row, span));
+    internal bool CanChange(OccurrenceEntity row, EventStatement by)
+    {
+        return row.IsPredicted || IsAhead(row) || by.Spans.Any(span => IsOn(row, span));
+    }
 
     /// <summary>Returns the days an update that names several is about when no run is on any: the first ones ahead.</summary>
-    internal EventSpan Main(EventStatement by) => by.Spans.FirstOrDefault(span => IsAhead(span.Last)) ?? by.Spans[0];
+    internal EventSpan Main(EventStatement by)
+    {
+        return by.Spans.FirstOrDefault(span => IsAhead(span.Last)) ?? by.Spans[0];
+    }
 
     /// <summary>Whether a post is an update that states new dates, those of this run among them.</summary>
-    internal static bool IsMover(EventStatement by, OccurrenceEntity row) => by.IsMoving && by.Spans.Any(span => EventSpans.IsSame(row, span));
+    internal static bool IsMover(EventStatement by, OccurrenceEntity row)
+    {
+        return by.IsMoving && by.Spans.Any(span => EventSpans.IsSame(row, span));
+    }
 
     /// <summary>Whether a statement keeps a run: it states its days, or changed the run it is bound to.</summary>
     internal static bool IsUpholding(
         EventStatement by,
         OccurrenceEntity row,
-        Func<EventSpan, bool> isFree) =>
-        by.Spans.Any(span => EventSpans.IsStating(span, row) && isFree(span))
-        || by.OccurrenceId == row.Id && (by.Answer is null || by.Role is "update" or "report" && by.Status is not null);
+        Func<EventSpan, bool> isFree)
+    {
+        return by.Spans.Any(span => EventSpans.IsStating(span, row) && isFree(span))
+            || by.OccurrenceId == row.Id
+                && (by.Answer is null || by.Role is "update" or "report" && by.Status is not null);
+    }
 
     /// <summary>Whether an announcement's days are those of the run on other days: they share a day and end later.</summary>
     /// <remarks>Days a moving update states hold, and so does another run that lasts as long.</remarks>
@@ -150,10 +194,12 @@ internal sealed class EventRuns(
         EventSpan span,
         EventSpan days,
         IEnumerable<OccurrenceEntity> others,
-        EventStatements said) =>
-        EventSpans.HasDays(span) && EventSpans.HasDays(days) && EventSpans.HasOverlap(span, days) && span.Last > days.Last
-        && !said.All.Any(by => by.IsMoving && by.Spans.Contains(days))
-        && !others.Any(other => !other.IsPredicted && EventSpans.IsOverlapping(other, span) && SubjectEntityRules.Last(other) >= span.Last);
+        EventStatements said)
+    {
+        return EventSpans.HasDays(span) && EventSpans.HasDays(days) && EventSpans.HasOverlap(span, days) && span.Last > days.Last
+            && !said.All.Any(by => by.IsMoving && by.Spans.Contains(days))
+            && !others.Any(other => !other.IsPredicted && EventSpans.IsOverlapping(other, span) && SubjectEntityRules.Last(other) >= span.Last);
+    }
 
     /// <summary>Returns the days of the run these days belong to: those of the announcement that ends last.</summary>
     internal static EventSpan Lengthened(
@@ -227,8 +273,10 @@ internal sealed class EventRuns(
         string field,
         JsonNode? from,
         JsonNode? to,
-        Guid? postId) =>
+        Guid? postId)
+    {
         SubjectEntityRules.Record(row, Changes, field, from, to, postId, now);
+    }
 
     /// <summary>Infers the event's cadence and keeps one predicted occurrence, on or after today.</summary>
     internal void Recompute(SubjectEntity subject, List<OccurrenceEntity> rows)

@@ -24,11 +24,17 @@ public static class PipelinePlanSnapshot
 
     /// <summary>Reads every pipeline as one line: source, target, plan, values and cadence; no id, no time.</summary>
     /// <param name="connectionString">The test database.</param>
-    public static Task<string> PlansAsync(string connectionString) => ReadAsync(connectionString, Plans);
+    public static Task<string> PlansAsync(string connectionString)
+    {
+        return ReadAsync(connectionString, Plans);
+    }
 
     /// <summary>Reads every pipeline and schedule row with its <c>xmin</c>, so a rewrite shows.</summary>
     /// <param name="connectionString">The test database.</param>
-    public static Task<string> RowsAsync(string connectionString) => ReadAsync(connectionString, Rows);
+    public static Task<string> RowsAsync(string connectionString)
+    {
+        return ReadAsync(connectionString, Rows);
+    }
 
     private static async Task<string> ReadAsync(string connectionString, string sql)
     {

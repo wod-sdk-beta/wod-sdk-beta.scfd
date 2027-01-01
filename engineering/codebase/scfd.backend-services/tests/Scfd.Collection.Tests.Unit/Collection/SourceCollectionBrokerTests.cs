@@ -257,7 +257,10 @@ public sealed class SourceCollectionBrokerTests
 
     private sealed class AnsweringFetcher(FetchResponse response) : IPageFetcher
     {
-        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) => Task.FromResult(response);
+        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(response);
+        }
     }
 
     private static AppError Error<T>(Result<T> result) where T : notnull

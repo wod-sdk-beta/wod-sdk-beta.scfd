@@ -14,8 +14,10 @@ internal sealed class LostCommitInterceptor : DbTransactionInterceptor
     public override Task TransactionCommittedAsync(
         DbTransaction transaction,
         TransactionEndEventData eventData,
-        CancellationToken cancellationToken = default) =>
-        IsArmed
+        CancellationToken cancellationToken = default)
+    {
+        return IsArmed
             ? throw new NpgsqlException("The commit's acknowledgement was lost.", new IOException("The connection closed."))
             : Task.CompletedTask;
+    }
 }

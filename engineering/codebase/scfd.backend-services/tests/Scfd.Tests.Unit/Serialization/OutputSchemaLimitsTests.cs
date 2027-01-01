@@ -33,16 +33,19 @@ public sealed class OutputSchemaLimitsTests(ITestOutputHelper output)
         count.Misplaced.Should().BeEmpty("an optional member before a required one can get lost");
     }
 
-    private static string SchemaOf(string useCase) => useCase switch
+    private static string SchemaOf(string useCase)
     {
-        "extract-event" => PostExtractionDefinitions.EventSchema,
-        "extract-listing" => PostExtractionDefinitions.ListingSchema,
-        "post-tags" => PostTagsDefinition.OutputSchema,
-        "harvest-search-answer" => PostSearchPrompt.Schema,
-        "harvest-search-rank" => PostSearchPrompt.RankSchema,
-        "olx-rental-terms" => RentalTermsDefinition.OutputSchema,
-        _ => throw new ArgumentOutOfRangeException(nameof(useCase)),
-    };
+        return useCase switch
+        {
+            "extract-event" => PostExtractionDefinitions.EventSchema,
+            "extract-listing" => PostExtractionDefinitions.ListingSchema,
+            "post-tags" => PostTagsDefinition.OutputSchema,
+            "harvest-search-answer" => PostSearchPrompt.Schema,
+            "harvest-search-rank" => PostSearchPrompt.RankSchema,
+            "olx-rental-terms" => RentalTermsDefinition.OutputSchema,
+            _ => throw new ArgumentOutOfRangeException(nameof(useCase)),
+        };
+    }
 
     private static void Walk(
         JsonNode? node,

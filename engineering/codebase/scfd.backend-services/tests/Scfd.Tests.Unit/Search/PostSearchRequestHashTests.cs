@@ -11,8 +11,10 @@ public sealed class PostSearchRequestHashTests
     private static readonly Guid Tenant = new("0199a1b2-0000-7000-8000-000000000001");
 
     [Fact]
-    public void Create_ShouldGiveEqualRequestsTheSameHash() =>
+    public void Create_ShouldGiveEqualRequestsTheSameHash()
+    {
         Hash(Criteria(), Tenant, 5, Configuration(1)).Should().Equal(Hash(Criteria(), Tenant, 5, Configuration(1)));
+    }
 
     [Fact]
     public void Create_ShouldChangeTheHash_WhenAnyPartOfTheRequestChanges()
@@ -47,11 +49,18 @@ public sealed class PostSearchRequestHashTests
         PostSearchCriteria criteria,
         Guid? tenantId,
         int pageSize,
-        AiRankingConfiguration? configuration) =>
-        PostSearchRequestHash.Create(criteria, tenantId, pageSize, configuration);
+        AiRankingConfiguration? configuration)
+    {
+        return PostSearchRequestHash.Create(criteria, tenantId, pageSize, configuration);
+    }
 
-    private static PostSearchCriteria Criteria() => new() { SearchText = "ceramics", ModeType = PostSearchModeType.Ai };
+    private static PostSearchCriteria Criteria()
+    {
+        return new() { SearchText = "ceramics", ModeType = PostSearchModeType.Ai };
+    }
 
-    private static AiRankingConfiguration Configuration(int promptVersion) =>
-        new("{}", [new(new("rerank", "fixture", "model", promptVersion), "prompt-hash")]);
+    private static AiRankingConfiguration Configuration(int promptVersion)
+    {
+        return new("{}", [new(new("rerank", "fixture", "model", promptVersion), "prompt-hash")]);
+    }
 }

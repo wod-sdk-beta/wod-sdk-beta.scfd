@@ -122,8 +122,10 @@ public sealed class FieldProblemTests
         return Errors(result.Value.Should().BeOfType<ProblemDetails>().Subject);
     }
 
-    private static List<(string, string, string)> Errors(ProblemDetails problem) =>
-        ((FieldError[])problem.Extensions["errors"]!).Select(error => (error.Property, error.Code, error.Message)).ToList();
+    private static List<(string, string, string)> Errors(ProblemDetails problem)
+    {
+        return ((FieldError[])problem.Extensions["errors"]!).Select(error => (error.Property, error.Code, error.Message)).ToList();
+    }
 
     private static ServiceProvider Services()
     {

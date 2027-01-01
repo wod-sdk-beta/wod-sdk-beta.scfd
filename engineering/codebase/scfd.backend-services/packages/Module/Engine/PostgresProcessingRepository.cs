@@ -59,13 +59,16 @@ internal static class PostgresProcessingRepository
         PipelineModel pipeline,
         ContentSourceModel source,
         PipelineStageOptions stage,
-        DateTimeOffset now) =>
-    [
-        ("processor", CaptureProcessors.ResultKey(stage)), ("source", source.Id),
-        ("whole", pipeline.ScopeKey == "*"), ("pipeline", pipeline.Id), ("url", pipeline.Scope.Url),
-        ("title", string.IsNullOrWhiteSpace(stage.TitleContains) ? null : stage.TitleContains.Trim()),
-        ("since", stage.PublishedSinceUtc?.ToUniversalTime()), ("now", now),
-    ];
+        DateTimeOffset now)
+    {
+        return
+        [
+            ("processor", CaptureProcessors.ResultKey(stage)), ("source", source.Id),
+            ("whole", pipeline.ScopeKey == "*"), ("pipeline", pipeline.Id), ("url", pipeline.Scope.Url),
+            ("title", string.IsNullOrWhiteSpace(stage.TitleContains) ? null : stage.TitleContains.Trim()),
+            ("since", stage.PublishedSinceUtc?.ToUniversalTime()), ("now", now),
+        ];
+    }
 
     internal static async Task SeedAsync(
         NpgsqlConnection connection,

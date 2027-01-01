@@ -13,5 +13,7 @@ public sealed class SkippingTestFramework(IMessageSink diagnosticMessageSink) : 
 {
     /// <inheritdoc />
     protected override ITestFrameworkExecutor CreateExecutor(AssemblyName assemblyName)
-        => new SkippingTestFrameworkExecutor(assemblyName, SourceInformationProvider, DiagnosticMessageSink);
+    {
+        return new SkippingTestFrameworkExecutor(assemblyName, SourceInformationProvider, DiagnosticMessageSink);
+    }
 }

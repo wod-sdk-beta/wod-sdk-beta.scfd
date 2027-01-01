@@ -98,14 +98,17 @@ public sealed class InstagramRegistrationTests
         return services;
     }
 
-    private static ContentSourceModel ContentSource() => new()
+    private static ContentSourceModel ContentSource()
     {
-        ContentPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Instagram, Url = new Uri("https://www.instagram.com/"), ReadMethod = ContentSourceReadMethod.Api,
-        RobotsPolicyType = RobotsPolicyType.Obey,
-        RetentionClass = "standard", CapabilityPolicy = new(),
-        Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
-    };
+        return new()
+        {
+            ContentPublisherId = Guid.CreateVersion7(),
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Instagram, Url = new Uri("https://www.instagram.com/"), ReadMethod = ContentSourceReadMethod.Api,
+            RobotsPolicyType = RobotsPolicyType.Obey,
+            RetentionClass = "standard", CapabilityPolicy = new(),
+            Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+    }
 
     private sealed class UnrelatedTokenSource : IAccessTokenService
     {

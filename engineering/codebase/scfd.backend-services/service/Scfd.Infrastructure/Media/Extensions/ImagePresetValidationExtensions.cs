@@ -13,7 +13,10 @@ internal static class ImagePresetValidationExtensions
     /// <summary>Refuses a preset the Files service does not offer; a null passes.</summary>
     /// <typeparam name="T">The type being validated.</typeparam>
     /// <param name="rule">The rule over the preset.</param>
-    internal static IRuleBuilderOptions<T, string?> MustBeImagePreset<T>(this IRuleBuilder<T, string?> rule) => rule
-        .Must(preset => preset is null || ImageVariantPresets.TryGetWidth(preset, out _))
-        .WithText(ImagePresetErrorTexts.PresetUnknown);
+    internal static IRuleBuilderOptions<T, string?> MustBeImagePreset<T>(this IRuleBuilder<T, string?> rule)
+    {
+        return rule
+            .Must(preset => preset is null || ImageVariantPresets.TryGetWidth(preset, out _))
+            .WithText(ImagePresetErrorTexts.PresetUnknown);
+    }
 }

@@ -22,16 +22,26 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
     public string Key => "craftfair-uz";
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
-        && destination.IsDefaultPort && destination.UserInfo.Length == 0
-        && destination.IdnHost is "craftfair.uz" or "www.craftfair.uz" && EventPath().IsMatch(destination.AbsolutePath);
+    public bool IsAllowed(Uri destination)
+    {
+        return destination.IsAbsoluteUri && destination.Scheme is "http" or "https"
+            && destination.IsDefaultPort && destination.UserInfo.Length == 0
+            && destination.IdnHost is "craftfair.uz" or "www.craftfair.uz"
+            && EventPath().IsMatch(destination.AbsolutePath);
+    }
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl)
-        && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
+    public bool CanRead(FetchedDocument document)
+    {
+        return IsAllowed(document.FinalUrl)
+            && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
+    }
 
     /// <inheritdoc />
-    public bool CanCheck(FetchedDocument document) => IsAllowed(document.RequestUrl) && !IsListing(document.RequestUrl);
+    public bool CanCheck(FetchedDocument document)
+    {
+        return IsAllowed(document.RequestUrl) && !IsListing(document.RequestUrl);
+    }
 
     /// <inheritdoc />
     public async Task<LinkObservation?> ReadAvailabilityAsync(
@@ -57,9 +67,11 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
     }
 
     /// <summary>Names a call's page apart from its query, scheme and <c>www.</c> host alias.</summary>
-    private static string Page(Uri url) =>
-        (url.IdnHost.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? url.IdnHost[4..] : url.IdnHost).ToLowerInvariant()
-        + url.AbsolutePath.TrimEnd('/');
+    private static string Page(Uri url)
+    {
+        return (url.IdnHost.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? url.IdnHost[4..] : url.IdnHost).ToLowerInvariant()
+            + url.AbsolutePath.TrimEnd('/');
+    }
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
@@ -177,24 +189,47 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
         return (day, day);
     }
 
-    private static string? Day(string? raw) => Date(raw) is { } day ? Format(day) : null;
+    private static string? Day(string? raw)
+    {
+        return Date(raw) is { } day ? Format(day) : null;
+    }
 
-    private static DateOnly? Date(string? raw) =>
-        DateOnly.TryParseExact(raw, ["d MMMM, yyyy", "dd MMMM, yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day)
+    private static DateOnly? Date(string? raw)
+    {
+        return DateOnly.TryParseExact(raw, ["d MMMM, yyyy", "dd MMMM, yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day)
             ? day : null;
+    }
 
-    private static string Format(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static string Format(DateOnly day)
+    {
+        return day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
 
-    private static bool IsListing(Uri url) => url.AbsolutePath.TrimEnd('/') == "/events";
+    private static bool IsListing(Uri url)
+    {
+        return url.AbsolutePath.TrimEnd('/') == "/events";
+    }
 
-    private static string Canonical(Uri url) => new UriBuilder(url) { Query = string.Empty, Fragment = string.Empty }.Uri.AbsoluteUri;
+    private static string Canonical(Uri url)
+    {
+        return new UriBuilder(url) { Query = string.Empty, Fragment = string.Empty }.Uri.AbsoluteUri;
+    }
 
-    private static Uri? Resolve(Uri basis, string? raw) =>
-        !string.IsNullOrWhiteSpace(raw) && Uri.TryCreate(basis, raw, out Uri? uri) && uri.Scheme is "https" or "http" && uri.UserInfo.Length == 0
+    private static Uri? Resolve(Uri basis, string? raw)
+    {
+        return !string.IsNullOrWhiteSpace(raw) && Uri.TryCreate(basis, raw, out Uri? uri) && uri.Scheme is "https" or "http" && uri.UserInfo.Length == 0
             ? new UriBuilder(uri) { Fragment = string.Empty }.Uri : null;
+    }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.SerializationFailed));
-    private static string Clean(string? text) => Space().Replace(text ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.SerializationFailed));
+    }
+
+    private static string Clean(string? text)
+    {
+        return Space().Replace(text ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
+    }
 
     [GeneratedRegex(@"^\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})\s+([A-Za-z]+),?\s+(20\d{2})\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex SameMonthRange();

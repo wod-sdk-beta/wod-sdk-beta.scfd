@@ -310,10 +310,18 @@ public sealed class AfishaScheduledStagesTests
     }
 
     /// <summary>Reads each listed article's state and failed reads, by URL.</summary>
-    private static Task<string> DiscoveriesAsync(SetupHost host) =>
-        host.ScalarAsync<string>("SELECT string_agg(detail_state || ' ' || detail_attempts, ',' ORDER BY url) FROM scfd.discoveries");
+    private static Task<string> DiscoveriesAsync(SetupHost host)
+    {
+        return host.ScalarAsync<string>("SELECT string_agg(detail_state || ' ' || detail_attempts, ',' ORDER BY url) FROM scfd.discoveries");
+    }
 
-    private static string StartsOn(PostModel post) => post.Base.Dates.Single(date => date.RoleType == DateRoleType.Start).Value[..10];
+    private static string StartsOn(PostModel post)
+    {
+        return post.Base.Dates.Single(date => date.RoleType == DateRoleType.Start).Value[..10];
+    }
 
-    private static string Image(string article) => $"https://www.afisha.uz/uploads/{article.Split('/')[^1]}.jpg";
+    private static string Image(string article)
+    {
+        return $"https://www.afisha.uz/uploads/{article.Split('/')[^1]}.jpg";
+    }
 }

@@ -21,32 +21,45 @@ internal sealed class ConsoleFixtureCatalog : IContentSourceCatalog
     public string Key => "fixtures";
 
     /// <summary>Names the stored sources of the two entries.</summary>
-    public void Link(Guid events, Guid listings) => _links.AddRange([new(Events, events), new(Listings, listings)]);
+    public void Link(Guid events, Guid listings)
+    {
+        _links.AddRange([new(Events, events), new(Listings, listings)]);
+    }
 
     /// <inheritdoc />
-    public IReadOnlyList<CatalogEntry> Entries() =>
-    [
-        Entry(Events, "Fixture events", CatalogType.Events, "https://events.example.test/"),
-        Entry(Listings, "Fixture listings", CatalogType.Listings, "https://listings.example.test/"),
-    ];
+    public IReadOnlyList<CatalogEntry> Entries()
+    {
+        return
+        [
+            Entry(Events, "Fixture events", CatalogType.Events, "https://events.example.test/"),
+            Entry(Listings, "Fixture listings", CatalogType.Listings, "https://listings.example.test/"),
+        ];
+    }
 
     /// <inheritdoc />
-    public Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<CatalogSetUp>.Ok(new CatalogSetUp([.. _links.Where(link => link.EntryKey == entryKey).Select(link => link.ContentSourceId)])));
+    public Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Result<CatalogSetUp>.Ok(new CatalogSetUp([.. _links.Where(link => link.EntryKey == entryKey).Select(link => link.ContentSourceId)])));
+    }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<CatalogContentSourceLink>> FindContentSourcesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<CatalogContentSourceLink>>(_links);
+    public Task<IReadOnlyList<CatalogContentSourceLink>> FindContentSourcesAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<IReadOnlyList<CatalogContentSourceLink>>(_links);
+    }
 
     private CatalogEntry Entry(
         string key,
         string name,
         CatalogType type,
-        string url) => new()
+        string url)
     {
-        Key = key, Catalog = Key, Name = name, Description = $"{name} of the console pages.", Type = type,
-        Hosts = [new CatalogHost(PlatformInstanceType.Other, new Uri(url))], Channels = 1,
-    };
+        return new()
+        {
+            Key = key, Catalog = Key, Name = name, Description = $"{name} of the console pages.", Type = type,
+            Hosts = [new CatalogHost(PlatformInstanceType.Other, new Uri(url))], Channels = 1,
+        };
+    }
 }
 
 /// <summary>Serves the made-up listings host with each thing a source declares to the console; it reads nothing.</summary>
@@ -59,33 +72,47 @@ internal sealed class ConsoleFixtureAdapter : ISourceAdapter, IContentSourceSect
     public string Key => "console-fixture";
 
     /// <inheritdoc />
-    public bool CanServe(ContentSourceModel source) => source.Url.Host == Host;
-
-    /// <inheritdoc />
-    public AdapterDescriptor Describe(ContentSourceModel source) => new()
+    public bool CanServe(ContentSourceModel source)
     {
-        SourceUrl = $"https://{Host}/", HostKey = Host,
-        Steps = [new() { Key = "catalog", RoleType = StepRoleType.Enumerate }, new() { Key = "detail", RoleType = StepRoleType.Detail }],
-        Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = ["catalog", "detail"] },
-    };
+        return source.Url.Host == Host;
+    }
 
     /// <inheritdoc />
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [new("Rent", Section, "en") { Key = "rent" }];
-
-    /// <inheritdoc />
-    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
-        DisplayName = "Fixture listings",
-        Message = "Remote access is checked during execution.",
-        ScopeSchema = ContentSourceScopeSchemas.WebUrl("Use a URL on the listings host.", false),
-        SourceFieldsSchema = ContentSourceScopeSchemas.WebUrl("Fields the source states about an offer.", false),
-        PostFilters = [new("publisherCategory", "Publisher category", [new("agency", "Agency")])],
-        PostView = new() { ShouldShowSourceText = true },
-    };
+        return new()
+        {
+            SourceUrl = $"https://{Host}/", HostKey = Host,
+            Steps = [new() { Key = "catalog", RoleType = StepRoleType.Enumerate }, new() { Key = "detail", RoleType = StepRoleType.Detail }],
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = ["catalog", "detail"] },
+        };
+    }
 
     /// <inheritdoc />
-    public string? ReadPostFilter(string key, string? url) => key == "publisherCategory" ? "agency" : null;
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return [new("Rent", Section, "en") { Key = "rent" }];
+    }
+
+    /// <inheritdoc />
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
+    {
+        return new()
+        {
+            DisplayName = "Fixture listings",
+            Message = "Remote access is checked during execution.",
+            ScopeSchema = ContentSourceScopeSchemas.WebUrl("Use a URL on the listings host.", false),
+            SourceFieldsSchema = ContentSourceScopeSchemas.WebUrl("Fields the source states about an offer.", false),
+            PostFilters = [new("publisherCategory", "Publisher category", [new("agency", "Agency")])],
+            PostView = new() { ShouldShowSourceText = true },
+        };
+    }
+
+    /// <inheritdoc />
+    public string? ReadPostFilter(string key, string? url)
+    {
+        return key == "publisherCategory" ? "agency" : null;
+    }
 }
 
 /// <summary>Accepts every post under a made-up key, so a recorded subscription carries a filter.</summary>
@@ -97,7 +124,10 @@ internal sealed class ConsoleFixtureFilter : IDeliveryPostFilter
     public string Key => FilterKey;
 
     /// <inheritdoc />
-    public bool IsMatch(PostEnvelope envelope) => true;
+    public bool IsMatch(PostEnvelope envelope)
+    {
+        return true;
+    }
 }
 
 /// <summary>Offers a made-up model processor that is never ready, so a recorded stage says why.</summary>
@@ -115,10 +145,14 @@ internal sealed class ConsoleFixtureProcessor : ICaptureProcessor
     public bool IsAiRequired => false;
 
     /// <inheritdoc />
-    public Task<AppError?> ValidateConfigurationAsync(PipelineStageOptions options, CancellationToken cancellationToken = default) =>
-        Task.FromResult<AppError?>(AppErrorFactory.Validation("The fixture model is not configured."));
+    public Task<AppError?> ValidateConfigurationAsync(PipelineStageOptions options, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<AppError?>(AppErrorFactory.Validation("The fixture model is not configured."));
+    }
 
     /// <inheritdoc />
-    public Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default) =>
+    public Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
+    {
         throw new NotSupportedException("The fixture processor reads nothing.");
+    }
 }

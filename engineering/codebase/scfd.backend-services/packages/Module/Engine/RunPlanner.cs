@@ -231,25 +231,30 @@ internal static class RunPlanner
         return links;
     }
 
-    internal static PipelineStageOptions? StageOptions(PipelineModel pipeline, WorkType kind) =>
-        pipeline.Schedules.FirstOrDefault(row => row.Type == kind)?.Stage ?? kind switch
+    internal static PipelineStageOptions? StageOptions(PipelineModel pipeline, WorkType kind)
+    {
+        return pipeline.Schedules.FirstOrDefault(row => row.Type == kind)?.Stage ?? kind switch
         {
             WorkType.PostPreviewCapture => new PipelineStageOptions { BatchSize = pipeline.Limits.MaxPages ?? 10 },
             WorkType.PostFollowUpCapture => new PipelineStageOptions { BatchSize = Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxPostFollowUpCaptureBatch) },
             WorkType.PostContentProcessing => new PipelineStageOptions { BatchSize = 50 },
             _ => null,
         };
+    }
 
-    internal static IReadOnlyList<string> StageSteps(AdapterDescriptor descriptor, WorkType kind) => kind switch
+    internal static IReadOnlyList<string> StageSteps(AdapterDescriptor descriptor, WorkType kind)
     {
-        WorkType.PostPreviewCapture => (descriptor.Plans.GetValueOrDefault(WorkType.PostPreviewCapture)
-            ?? descriptor.Plans.GetValueOrDefault(WorkType.Capture) ?? [])
-            .Where(key => descriptor.Steps.Any(step => step.Key == key && step.RoleType == StepRoleType.Enumerate)).ToArray(),
-        WorkType.PostFollowUpCapture => descriptor.Steps.Where(step => step.RoleType == StepRoleType.Detail && !step.IsOptional)
-            .Select(step => step.Key).Take(1).ToArray(),
-        WorkType.PostContentProcessing => [PostgresProcessingRepository.Step],
-        _ => descriptor.Plans.GetValueOrDefault(kind) ?? [],
-    };
+        return kind switch
+        {
+            WorkType.PostPreviewCapture => (descriptor.Plans.GetValueOrDefault(WorkType.PostPreviewCapture)
+                ?? descriptor.Plans.GetValueOrDefault(WorkType.Capture) ?? [])
+                .Where(key => descriptor.Steps.Any(step => step.Key == key && step.RoleType == StepRoleType.Enumerate)).ToArray(),
+            WorkType.PostFollowUpCapture => descriptor.Steps.Where(step => step.RoleType == StepRoleType.Detail && !step.IsOptional)
+                .Select(step => step.Key).Take(1).ToArray(),
+            WorkType.PostContentProcessing => [PostgresProcessingRepository.Step],
+            _ => descriptor.Plans.GetValueOrDefault(kind) ?? [],
+        };
+    }
 
     internal static ContentSourceSectionDefinition? DiscoverySection(
         ISourceAdapter? adapter,
@@ -271,8 +276,10 @@ internal static class RunPlanner
     }
 
     /// <summary>Returns where a run starts when nothing names a page: the source's address or its sitemap.</summary>
-    private static string DefaultTarget(ContentSourceModel source, bool isSitemap) =>
-        source.Url is not { } url ? string.Empty : isSitemap ? new Uri(url, "/sitemap.xml").AbsoluteUri : url.AbsoluteUri;
+    private static string DefaultTarget(ContentSourceModel source, bool isSitemap)
+    {
+        return source.Url is not { } url ? string.Empty : isSitemap ? new Uri(url, "/sitemap.xml").AbsoluteUri : url.AbsoluteUri;
+    }
 
     internal static bool IsInScope(
         string target,
@@ -433,11 +440,18 @@ internal static class RunPlanner
             [.. addresses.OfType<string>().Distinct(StringComparer.Ordinal)], ct);
         DateTimeOffset staleBefore = now - RecentReadWindow(frozen, now);
 
-        int Group(int index) => !detailSteps.Contains(targets[index].StepKey) ? 1
-            : addresses[index] is not { } address || !known.TryGetValue(address, out DateTimeOffset? lastRead) ? 0
-            : lastRead is { } read && read >= staleBefore ? 3 : 2;
-        DateTimeOffset LastRead(int index) => Group(index) == 2 && addresses[index] is { } address
-            ? known[address] ?? DateTimeOffset.MinValue : DateTimeOffset.MinValue;
+        int Group(int index)
+        {
+            return !detailSteps.Contains(targets[index].StepKey) ? 1
+                : addresses[index] is not { } address || !known.TryGetValue(address, out DateTimeOffset? lastRead) ? 0
+                : lastRead is { } read && read >= staleBefore ? 3 : 2;
+        }
+
+        DateTimeOffset LastRead(int index)
+        {
+            return Group(index) == 2 && addresses[index] is { } address
+                ? known[address] ?? DateTimeOffset.MinValue : DateTimeOffset.MinValue;
+        }
 
         return [.. Enumerable.Range(0, targets.Count).OrderBy(Group).ThenBy(LastRead).Select(index => targets[index])];
     }
@@ -472,8 +486,10 @@ internal static class RunPlanner
         return schedule.Every is { } every && every > TimeSpan.Zero ? every : DefaultRecentRead;
     }
 
-    private static string? TryAddress(string target) =>
-        Uri.TryCreate(target, UriKind.Absolute, out _) ? PostgresDiscoveryRepository.ToAddress(target) : null;
+    private static string? TryAddress(string target)
+    {
+        return Uri.TryCreate(target, UriKind.Absolute, out _) ? PostgresDiscoveryRepository.ToAddress(target) : null;
+    }
 
     internal enum EnqueueResultType { Skipped, Enqueued, PageLimit }
 

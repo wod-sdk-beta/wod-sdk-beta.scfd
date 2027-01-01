@@ -224,8 +224,10 @@ public sealed class ContentSourceCategoryModelTests
         return db.GetService<IDesignTimeModel>().Model;
     }
 
-    private static ScfdDbContext ContextOf(params IScfdModelContribution[] contributions) =>
-        new(new DbContextOptionsBuilder<ScfdDbContext>().UseNpgsql("Host=127.0.0.1;Port=1;Database=unused;Timeout=1").Options, contributions);
+    private static ScfdDbContext ContextOf(params IScfdModelContribution[] contributions)
+    {
+        return new(new DbContextOptionsBuilder<ScfdDbContext>().UseNpgsql("Host=127.0.0.1;Port=1;Database=unused;Timeout=1").Options, contributions);
+    }
 
     [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
     public enum StageExternalType

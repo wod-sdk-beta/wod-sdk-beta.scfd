@@ -74,7 +74,10 @@ public sealed class ListingCandidateTests
     /// <summary>Makes a listing's facts of few values, so pairs often agree, and leaves some out.</summary>
     private static JsonObject Item(Random random)
     {
-        int? Known(int from, int to) => random.Next(3) == 0 ? null : random.Next(from, to);
+        int? Known(int from, int to)
+        {
+            return random.Next(3) == 0 ? null : random.Next(from, to);
+        }
 
         // Parsed as a stored row is: a number set in code reads back only as the type it was set with.
         return JsonNode.Parse(JsonSerializer.Serialize(new
@@ -89,6 +92,8 @@ public sealed class ListingCandidateTests
     private static Task InsertAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
-        IEnumerable<JsonObject> facts) =>
-        connection.ExecuteAsync(transaction, InsertSql, CancellationToken.None, ("facts", facts.Select(item => item.ToJsonString()).ToArray()));
+        IEnumerable<JsonObject> facts)
+    {
+        return connection.ExecuteAsync(transaction, InsertSql, CancellationToken.None, ("facts", facts.Select(item => item.ToJsonString()).ToArray()));
+    }
 }

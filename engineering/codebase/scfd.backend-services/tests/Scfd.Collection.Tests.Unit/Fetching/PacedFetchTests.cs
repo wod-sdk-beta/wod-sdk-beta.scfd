@@ -468,9 +468,12 @@ public sealed class PacedFetchTests
         host.Hosts.State.Robots["https://example.com"] = new RobotsAnswer(200, body, host.Clock.Now, null, 0);
     }
 
-    private static FetchRequest Request(TimeSpan? gap = null, RequestPace? pace = null) => new()
+    private static FetchRequest Request(TimeSpan? gap = null, RequestPace? pace = null)
     {
-        Uri = new Uri("https://example.com/event"), RobotsPolicyType = RobotsPolicyType.Ignore,
-        Pace = pace ?? (gap is { } own ? new RequestPace { Gap = own } : null),
-    };
+        return new()
+        {
+            Uri = new Uri("https://example.com/event"), RobotsPolicyType = RobotsPolicyType.Ignore,
+            Pace = pace ?? (gap is { } own ? new RequestPace { Gap = own } : null),
+        };
+    }
 }

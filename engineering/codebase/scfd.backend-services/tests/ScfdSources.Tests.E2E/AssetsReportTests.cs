@@ -203,8 +203,11 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     /// <summary>Reads a job's record as <c>outcome|bytes|copied|finished</c>, a dash for an unrecorded value.</summary>
-    private static Task<string> RecordAsync(Fixture fixture, string where) => fixture.ScalarAsync<string>(
-        $"SELECT concat_ws('|', COALESCE(outcome,'-'), COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, (finished_at IS NOT NULL)::text) FROM scfd.source_assets WHERE {where}");
+    private static Task<string> RecordAsync(Fixture fixture, string where)
+    {
+        return fixture.ScalarAsync<string>(
+            $"SELECT concat_ws('|', COALESCE(outcome,'-'), COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, (finished_at IS NOT NULL)::text) FROM scfd.source_assets WHERE {where}");
+    }
 
     /// <summary>Queues one image job by hand, for an attempt the claim query would not hand out.</summary>
     private static async Task<ContentSourceAsset> JobAsync(
@@ -296,11 +299,15 @@ public sealed partial class ContentSourceAssetsTests
         return Guid.Parse(await fixture.ScalarAsync<string>($"SELECT post_id::text FROM scfd.post_links WHERE content_source_id='{lane.ContentSource}' AND external_key='{url}'"));
     }
 
-    private static Task<(int Exit, string Output, string Error)> ReportAsync(Fixture fixture, params string[] arguments) =>
-        VerbOutput.CaptureAsync((output, error) => AssetsVerb.RunAsync(fixture.Host.Services, arguments, output, error, CancellationToken.None));
+    private static Task<(int Exit, string Output, string Error)> ReportAsync(Fixture fixture, params string[] arguments)
+    {
+        return VerbOutput.CaptureAsync((output, error) => AssetsVerb.RunAsync(fixture.Host.Services, arguments, output, error, CancellationToken.None));
+    }
 
-    private static JsonElement ContentSourceOf(JsonElement root, string contentSourceId) =>
-        root.GetProperty("contentSources").EnumerateArray().Single(source => source.GetProperty("contentSourceId").GetString() == contentSourceId);
+    private static JsonElement ContentSourceOf(JsonElement root, string contentSourceId)
+    {
+        return root.GetProperty("contentSources").EnumerateArray().Single(source => source.GetProperty("contentSourceId").GetString() == contentSourceId);
+    }
 
     private static void Same(JsonElement actual, string expected)
     {

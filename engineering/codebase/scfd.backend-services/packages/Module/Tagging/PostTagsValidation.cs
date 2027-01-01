@@ -110,10 +110,15 @@ internal static partial class PostTagsValidation
     }
 
     /// <summary>A text the model wrote: trimmed and scrubbed of contacts before it is cut, so no part of one stays.</summary>
-    private static string? Text(string? value, int max) => Clip(ContactScrub.Apply(value?.Trim()), max);
+    private static string? Text(string? value, int max)
+    {
+        return Clip(ContactScrub.Apply(value?.Trim()), max);
+    }
 
-    private static string? Clip(string? value, int max) =>
-        value is null ? null : TextExtensions.Cut(value, max);
+    private static string? Clip(string? value, int max)
+    {
+        return value is null ? null : TextExtensions.Cut(value, max);
+    }
 
     [GeneratedRegex("[^a-z0-9]+", RegexOptions.CultureInvariant)]
     private static partial Regex NonSlug();

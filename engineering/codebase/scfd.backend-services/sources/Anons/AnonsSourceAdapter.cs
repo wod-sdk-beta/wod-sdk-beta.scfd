@@ -9,24 +9,31 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Anons;
 public sealed class AnonsSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <inheritdoc />
-    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
-        DisplayName = "ANONS Uzbekistan",
-        Message = ContentSourceTexts.CheckedDuringRuns,
-        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
-    };
+        return new()
+        {
+            DisplayName = "ANONS Uzbekistan",
+            Message = ContentSourceTexts.CheckedDuringRuns,
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
+        };
+    }
 
     /// <inheritdoc />
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [.. new[] { "ru", "uz" }.Select(locale => new ContentSourceSectionDefinition(ContentSourceTexts.Events, $"https://{source.Url?.IdnHost}/{locale}/events", locale)
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return [.. new[] { "ru", "uz" }.Select(locale => new ContentSourceSectionDefinition(ContentSourceTexts.Events, $"https://{source.Url?.IdnHost}/{locale}/events", locale)
             { Key = "events", IsRestrictedToPath = false })];
+    }
 
     /// <inheritdoc />
     public string Key => "anons-uz";
 
     /// <inheritdoc />
-    public bool CanServe(ContentSourceModel source) =>
-        source.PlatformInstanceType == PlatformInstanceType.Other && source.Url is { } url && AnonsUrls.IsHost(url.IdnHost);
+    public bool CanServe(ContentSourceModel source)
+    {
+        return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url is { } url && AnonsUrls.IsHost(url.IdnHost);
+    }
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(ContentSourceModel source)

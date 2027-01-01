@@ -88,5 +88,8 @@ internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects, IValidato
     }
 
     // Route scopes are the only limit: any known caller reads the whole pool.
-    private static AppError? AccessError(Caller? resolvedCaller) => resolvedCaller is null ? AppErrorFactory.Unauthorized() : null;
+    private static AppError? AccessError(Caller? resolvedCaller)
+    {
+        return resolvedCaller is null ? AppErrorFactory.Unauthorized() : null;
+    }
 }

@@ -99,13 +99,22 @@ public sealed class ErrorText
     /// <summary>Builds the sentence with the text's named arguments, for a place that keeps no error.</summary>
     /// <param name="arguments">One value per argument of the text, in any order.</param>
     /// <exception cref="ArgumentException">The names are not exactly those the text takes.</exception>
-    public string ToText(ReadOnlySpan<(string Name, object? Value)> arguments) => Fill(arguments, out _);
+    public string ToText(ReadOnlySpan<(string Name, object? Value)> arguments)
+    {
+        return Fill(arguments, out _);
+    }
 
     /// <summary>Returns the default text, as declared.</summary>
-    public override string ToString() => Text;
+    public override string ToString()
+    {
+        return Text;
+    }
 
     /// <summary>Returns whether an entry of an error's metadata is not one of its text's arguments.</summary>
-    internal static bool IsReserved(string name) => ReservedNames.Contains(name, StringComparer.Ordinal);
+    internal static bool IsReserved(string name)
+    {
+        return ReservedNames.Contains(name, StringComparer.Ordinal);
+    }
 
     /// <summary>Fills the default text and returns the values in the order of its arguments.</summary>
     private string Fill(ReadOnlySpan<(string Name, object? Value)> arguments, out object?[] values)
@@ -133,8 +142,11 @@ public sealed class ErrorText
     }
 
     [DoesNotReturn]
-    private void ThrowArgumentMismatch() => throw new ArgumentException(
-        _arguments.Length == 0 ? $"The error text '{Key}' takes no argument." : $"The error text '{Key}' takes exactly: {string.Join(", ", _arguments)}.");
+    private void ThrowArgumentMismatch()
+    {
+        throw new ArgumentException(
+            _arguments.Length == 0 ? $"The error text '{Key}' takes no argument." : $"The error text '{Key}' takes exactly: {string.Join(", ", _arguments)}.");
+    }
 
     /// <summary>Turns the named arguments of a text into the positions of a composite format, once per text.</summary>
     private static (CompositeFormat Format, string[] Arguments) Parse(string key, string text)
@@ -174,5 +186,8 @@ public sealed class ErrorText
         return (CompositeFormat.Parse(format.ToString()), [.. names]);
     }
 
-    private static bool IsName(string name) => name.Length > 0 && char.IsAsciiLetter(name[0]) && name.All(char.IsAsciiLetterOrDigit);
+    private static bool IsName(string name)
+    {
+        return name.Length > 0 && char.IsAsciiLetter(name[0]) && name.All(char.IsAsciiLetterOrDigit);
+    }
 }

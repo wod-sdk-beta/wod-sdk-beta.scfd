@@ -61,11 +61,20 @@ public sealed class RandomWriteDeliveryTests
         {
             ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/second" },
         })).ValueOrThrow().Id;
-        async Task<Guid> SubscribeAsync(IDeliveryBroker delivery, SubscriptionDeclaration declaration) => (await delivery.SubscribeAsync(declaration)).ValueOrThrow().Id;
-        SubscriptionDeclaration Channel(Guid pipeline, string? filter) => new()
+
+        async Task<Guid> SubscribeAsync(IDeliveryBroker delivery, SubscriptionDeclaration declaration)
         {
-            TenantId = host.TenantId, PipelineId = pipeline, FilterKey = filter, Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
-        };
+            return (await delivery.SubscribeAsync(declaration)).ValueOrThrow().Id;
+        }
+
+        SubscriptionDeclaration Channel(Guid pipeline, string? filter)
+        {
+            return new()
+            {
+                TenantId = host.TenantId, PipelineId = pipeline, FilterKey = filter, Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
+            };
+        }
+
         var all = new SubscriptionSelector();
         var none = new SubscriptionSelector { ContentSources = new SelectorContentSources { Include = [new() { ContentSourceId = other }] } };
         var flipping = await SubscribeAsync(host.Delivery, new() { TenantId = host.TenantId, Name = "flipping", Selector = all });

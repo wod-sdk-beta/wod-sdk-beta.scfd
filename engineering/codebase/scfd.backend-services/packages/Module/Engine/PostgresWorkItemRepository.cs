@@ -125,7 +125,8 @@ internal static partial class PostgresWorkItemRepository
         StepResult result,
         ResultWrite write,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.work_item SET state=@state,outcome=@outcome,last_error=@message,
@@ -155,6 +156,7 @@ internal static partial class PostgresWorkItemRepository
             ("failed", write.Failed), ("requests", PostgresRunRepository.ToRequestCount(result.ResourceUsage)),
             ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("ok", write.IsOk),
             ("notyet", write.IsNotYet), ("observed", StoredText.Clean(write.CategoryPath)));
+    }
 
     /// <summary>Reads whether less than the limit has passed since the item first found no broker.</summary>
     internal static async Task<bool> IsBrokerAwaitedAsync(
@@ -163,28 +165,32 @@ internal static partial class PostgresWorkItemRepository
         Guid itemId,
         TimeSpan limit,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             """
             SELECT COALESCE(min(started_at),@now)+@limit>@now FROM scfd.step_attempts
             WHERE work_item_id=@item AND outcome='capability_unavailable' AND attempt>COALESCE((SELECT max(attempt) FROM scfd.step_attempts
               WHERE work_item_id=@item AND outcome NOT IN ('capability_unavailable','interrupted')),0)
             """, ct, ("item", itemId), ("now", now),
             ("limit", limit)) is true;
+    }
 
     /// <summary>Reads whether the pipeline's previous run of the kind also ended with the item's page unread.</summary>
     internal static async Task<bool> WasLeftByLastRunAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         StepItem item,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction,
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction,
             """
             SELECT EXISTS(SELECT 1 FROM scfd.work_item WHERE step=@step AND target=@target AND state IN ('blocked','failed') AND outcome='fetch_timeout'
               AND run_id=(SELECT last.id FROM scfd.runs r JOIN scfd.runs last ON last.pipeline_id=r.pipeline_id AND last.type=r.type
                   AND (last.queued_at,last.id)<(r.queued_at,r.id)
                 WHERE r.id=@run ORDER BY last.queued_at DESC,last.id DESC LIMIT 1))
             """, ct, ("step", item.StepKey), ("target", item.Target), ("run", item.RunId)) is true;
+    }
 
     /// <summary>Saves an open attempt's operations while the owner's lease on its item holds.</summary>
     internal static async Task PublishOperationsAsync(
@@ -193,7 +199,8 @@ internal static partial class PostgresWorkItemRepository
         string owner,
         string operations,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(null, """
             UPDATE scfd.step_attempts a SET operations=@operations::jsonb
             FROM scfd.work_item w
@@ -201,6 +208,7 @@ internal static partial class PostgresWorkItemRepository
               AND w.id=a.work_item_id AND w.lease_owner=@owner AND w.lease_until>@now
             """, ct, ("operations", operations), ("item", item.WorkItemId), ("attempt", item.Attempt + 1),
             ("owner", owner), ("now", now));
+    }
 
     /// <summary>Reads one page of a run's attempts; an operation a finished attempt left open reads interrupted.</summary>
     internal static async Task<List<RunAttemptModel>> ReadAttemptsAsync(
@@ -287,17 +295,28 @@ internal static partial class PostgresWorkItemRepository
     internal static Task<List<RunStepModel>> ReadStepsAsync(
         NpgsqlConnection connection,
         Guid runId,
-        CancellationToken ct) =>
-        connection.ReadAllAsync(null, StepsSql, reader => new RunStepModel(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2),
+        CancellationToken ct)
+    {
+        return connection.ReadAllAsync(null, StepsSql, reader => new RunStepModel(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2),
             reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5),
             ReadOptionalLong(reader, 6), ReadOptionalLong(reader, 7), reader.GetFieldValue<TimeSpan>(8), reader.GetFieldValue<DateTimeOffset>(9), ReadOptionalTime(reader, 10)), ct, ("run", runId));
+    }
 
-    private static long? ReadOptionalLong(NpgsqlDataReader reader, int index) => reader.IsDBNull(index) ? null : reader.GetInt64(index);
+    private static long? ReadOptionalLong(NpgsqlDataReader reader, int index)
+    {
+        return reader.IsDBNull(index) ? null : reader.GetInt64(index);
+    }
 
-    private static DateTimeOffset? ReadOptionalTime(NpgsqlDataReader reader, int index) => reader.IsDBNull(index)
-        ? null : reader.GetFieldValue<DateTimeOffset>(index);
+    private static DateTimeOffset? ReadOptionalTime(NpgsqlDataReader reader, int index)
+    {
+        return reader.IsDBNull(index)
+            ? null : reader.GetFieldValue<DateTimeOffset>(index);
+    }
 
-    private static string? ReadOptionalString(NpgsqlDataReader reader, int index) => reader.IsDBNull(index) ? null : reader.GetString(index);
+    private static string? ReadOptionalString(NpgsqlDataReader reader, int index)
+    {
+        return reader.IsDBNull(index) ? null : reader.GetString(index);
+    }
 
     /// <summary>Represents one work item a queueing is about to write.</summary>
     /// <param name="Id">The item's new id.</param>

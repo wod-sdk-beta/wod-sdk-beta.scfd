@@ -40,8 +40,10 @@ public static class ContentSourceFilterTexts
     /// <summary>Returns the name of a filter's value; a value without one shows itself.</summary>
     /// <param name="filter">The filter's key (<see cref="ContentSourcePostFilterKeys"/>).</param>
     /// <param name="value">The value.</param>
-    internal static string Of(string filter, string value) =>
-        Values.TryGetValue((filter, value), out var text) ? text
-        : filter == ContentSourcePostFilterKeys.Language ? value.ToUpperInvariant()
-        : value.Length == 0 ? value : char.ToUpperInvariant(value[0]) + value[1..];
+    internal static string Of(string filter, string value)
+    {
+        return Values.TryGetValue((filter, value), out var text) ? text
+            : filter == ContentSourcePostFilterKeys.Language ? value.ToUpperInvariant()
+            : value.Length == 0 ? value : char.ToUpperInvariant(value[0]) + value[1..];
+    }
 }

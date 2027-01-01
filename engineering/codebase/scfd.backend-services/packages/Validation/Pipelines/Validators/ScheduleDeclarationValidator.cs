@@ -161,15 +161,22 @@ internal sealed class ScheduleDeclarationValidator : AbstractValidator<ScheduleD
     /// <summary>Starts the rule of a setting that only some work kinds take.</summary>
     private IRuleBuilderOptions<ScheduleDeclaration, TSetting> RuleForSetting<TSetting>(
         Expression<Func<ScheduleDeclaration, TSetting>> setting,
-        params WorkType[] types) =>
-        RuleFor(setting)
+        params WorkType[] types)
+    {
+        return RuleFor(setting)
             .Must((row, value) => value is null || types.Contains(row.Type))
             .WithText(ScheduleErrorTexts.StageSettingForeign);
+    }
 
-    private static bool IsDefaultProcessor(ScheduleDeclaration row) =>
-        (row.Stage!.Processor ?? ICaptureProcessor.DefaultKey) == ICaptureProcessor.DefaultKey;
+    private static bool IsDefaultProcessor(ScheduleDeclaration row)
+    {
+        return (row.Stage!.Processor ?? ICaptureProcessor.DefaultKey) == ICaptureProcessor.DefaultKey;
+    }
 
-    private static bool IsZone(string? zone) => zone is not null && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _);
+    private static bool IsZone(string? zone)
+    {
+        return zone is not null && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _);
+    }
 
     /// <summary>Whether an interval keeps its kind's floor, which the rule's text names.</summary>
     private static bool IsAtOrAboveFloor(
@@ -192,6 +199,8 @@ internal sealed class ScheduleDeclarationValidator : AbstractValidator<ScheduleD
         return !IsZone(row.TimeZone) || row.Window is { } window && window.Start == window.End || capabilities.HasSlot(row);
     }
 
-    private static void NameRow(ScheduleDeclaration row, ValidationContext<ScheduleDeclaration> context) =>
+    private static void NameRow(ScheduleDeclaration row, ValidationContext<ScheduleDeclaration> context)
+    {
         context.MessageFormatter.AppendArgument("Kind", WorkTypeTexts.Of(row.Type)).AppendArgument("Cron", row.Cron);
+    }
 }

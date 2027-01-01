@@ -11,12 +11,16 @@ public sealed class DeployDescriptorTests
     [InlineData(RentalTermsOptions.SectionName + ":" + nameof(RentalTermsOptions.Models) + ":0")]
     [InlineData(RentalTermsOptions.SectionName + ":" + nameof(RentalTermsOptions.Models) + ":1")]
     [InlineData(SubjectConstants.SectionName + ":MatchModel")]
-    public void Settings_ShouldDeclareTheModelRoute(string key) =>
+    public void Settings_ShouldDeclareTheModelRoute(string key)
+    {
         Lines().Should().Contain(line => line.StartsWith(key + ":", StringComparison.Ordinal));
+    }
 
     [Fact]
-    public void Paths_ShouldRebuildTheImage_WhenTheDockerignoreChanges() =>
+    public void Paths_ShouldRebuildTheImage_WhenTheDockerignoreChanges()
+    {
         Lines().Should().Contain("- codebase/.dockerignore");
+    }
 
     private static string[] Lines()
     {

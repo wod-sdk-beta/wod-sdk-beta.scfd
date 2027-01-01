@@ -206,13 +206,20 @@ public sealed class RequestValidatorTests
             .Equal("FromSubscriptionIds subscriptions.adoption_of_itself");
     }
 
-    private static Dictionary<string, string> Pairs(int count) =>
-        Enumerable.Range(0, count).ToDictionary(index => "key" + index, index => "value" + index);
+    private static Dictionary<string, string> Pairs(int count)
+    {
+        return Enumerable.Range(0, count).ToDictionary(index => "key" + index, index => "value" + index);
+    }
 
-    private static Dictionary<string, string> With(string key, string value) => new() { [key] = value };
+    private static Dictionary<string, string> With(string key, string value)
+    {
+        return new() { [key] = value };
+    }
 
-    private static WoD.Sdk.Beta.Be.Foundation.Validation.IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) =>
-        new FluentValidationAdapter<T>([validator]);
+    private static WoD.Sdk.Beta.Be.Foundation.Validation.IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 
     private static IEnumerable<string> Codes(ValidationError? error)
     {
@@ -221,5 +228,8 @@ public sealed class RequestValidatorTests
         return error is null ? [] : error.Failures.Select(failure => $"{failure.Property} {failure.Code}");
     }
 
-    private static string[] Expect(string? expected) => expected is null ? [] : expected.Split('|');
+    private static string[] Expect(string? expected)
+    {
+        return expected is null ? [] : expected.Split('|');
+    }
 }

@@ -123,11 +123,14 @@ public sealed class OperatorSwitchTests
         }
     }
 
-    private static ScheduleDeclaration Hourly(WorkType type) => new()
+    private static ScheduleDeclaration Hourly(WorkType type)
     {
-        Type = type, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
-        Stage = type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? new() { BatchSize = 5 } : null,
-    };
+        return new()
+        {
+            Type = type, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
+            Stage = type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? new() { BatchSize = 5 } : null,
+        };
+    }
 
     /// <summary>Saves one row as its operator does: a stage through the stage save, any other kind as the verb.</summary>
     private static async Task SaveAsync(
@@ -178,9 +181,12 @@ public sealed class OperatorSwitchTests
             .Schedules.SingleOrDefault(row => row.Type == type);
     }
 
-    private static Task<string> OtherRowsAsync(EngineHost host) => host.ScalarAsync<string>("""
-        SELECT string_agg(line, E'\n' ORDER BY line) FROM (
-            SELECT p.xmin::text || row_to_json(p)::text AS line FROM scfd.pipelines p
-            UNION ALL SELECT s.xmin::text || row_to_json(s)::text FROM scfd.schedules s WHERE s.type <> 'capture') AS stored
-        """);
+    private static Task<string> OtherRowsAsync(EngineHost host)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT string_agg(line, E'\n' ORDER BY line) FROM (
+                SELECT p.xmin::text || row_to_json(p)::text AS line FROM scfd.pipelines p
+                UNION ALL SELECT s.xmin::text || row_to_json(s)::text FROM scfd.schedules s WHERE s.type <> 'capture') AS stored
+            """);
+    }
 }

@@ -164,8 +164,10 @@ public sealed class PullDeliveryTests
         Identity(all.Data[0]).Should().Be(Identity(first.Data[0]), "an event keeps the id, link and content it was written with");
     }
 
-    private static (Guid, string, DeliveryEventType, int?, Guid?, string) Identity(DeliveryEvent item) =>
-        (item.EventId, item.ItemId, item.Type, item.Revision, item.LinkId, item.Data!.Value.GetRawText());
+    private static (Guid, string, DeliveryEventType, int?, Guid?, string) Identity(DeliveryEvent item)
+    {
+        return (item.EventId, item.ItemId, item.Type, item.Revision, item.LinkId, item.Data!.Value.GetRawText());
+    }
 
     [Fact]
     public async Task Pull_ShouldProjectManuallyEnteredEvent_WhenNoStoredProjectionExists()
@@ -270,11 +272,14 @@ public sealed class PullDeliveryTests
         await command.ExecuteNonQueryAsync();
     }
 
-    private static SubscriptionDeclaration Declaration(PostHost host) => new()
+    private static SubscriptionDeclaration Declaration(PostHost host)
     {
-        TenantId = host.TenantId, PipelineId = host.PipelineId,
-        Context = new Dictionary<string, string> { ["catalog"] = "events" },
-    };
+        return new()
+        {
+            TenantId = host.TenantId, PipelineId = host.PipelineId,
+            Context = new Dictionary<string, string> { ["catalog"] = "events" },
+        };
+    }
 
     private static async Task InsertEventAsync(
         NpgsqlConnection connection,

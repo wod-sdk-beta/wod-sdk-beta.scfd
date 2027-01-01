@@ -38,9 +38,15 @@ internal sealed record SectionReadings
 
     /// <summary>Gets the status and the operations of a target's one attempt.</summary>
     /// <param name="target">The target.</param>
-    internal string TraceOf(string target) => Traces.Select(trace => trace.Split(' ', 3)).Single(trace => trace[1] == target)[2];
+    internal string TraceOf(string target)
+    {
+        return Traces.Select(trace => trace.Split(' ', 3)).Single(trace => trace[1] == target)[2];
+    }
 
     /// <summary>Writes a capture as text, bytes included and its time aside.</summary>
     /// <param name="capture">The capture.</param>
-    internal static string Text(Capture capture) => JsonSerializer.Serialize(capture with { CapturedAtUtc = default });
+    internal static string Text(Capture capture)
+    {
+        return JsonSerializer.Serialize(capture with { CapturedAtUtc = default });
+    }
 }

@@ -22,7 +22,10 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
         await command.ExecuteNonQueryAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public Task DisposeAsync()
+    {
+        return Task.CompletedTask;
+    }
 
     [Fact]
     public async Task WriteRange_ShouldUndoEarlierGroups_WhenALaterGroupFails()
@@ -210,19 +213,31 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
         Assert.Throws<ArgumentOutOfRangeException>(() => new PostgresRangeWriter(source, 0));
     }
 
-    private static AppError? MapViolation(PostgresException exception) => exception switch
+    private static AppError? MapViolation(PostgresException exception)
     {
-        { SchemaName: "public", TableName: "items", ConstraintName: "positive_id", SqlState: "23514" } or
-        { SchemaName: "public", TableName: "items", ConstraintName: "items_pkey", SqlState: "23505" }
-            => AppError.Of(AppErrorType.Conflict, exception.ConstraintName),
-        _ => null
-    };
+        return exception switch
+        {
+            { SchemaName: "public", TableName: "items", ConstraintName: "positive_id", SqlState: "23514" } or
+            { SchemaName: "public", TableName: "items", ConstraintName: "items_pkey", SqlState: "23505" }
+                => AppError.Of(AppErrorType.Conflict, exception.ConstraintName),
+            _ => null
+        };
+    }
 
-    private static void Bind(NpgsqlParameterCollection parameters, int value) =>
+    private static void Bind(NpgsqlParameterCollection parameters, int value)
+    {
         parameters.Add(new NpgsqlParameter { Value = value });
+    }
 
-    private static int Count(Result<int> result) => Assert.IsType<Result<int>.Success>(result).Value;
-    private static string Failure(Result<int> result) => Assert.IsType<Result<int>.Failure>(result).Error.Message;
+    private static int Count(Result<int> result)
+    {
+        return Assert.IsType<Result<int>.Success>(result).Value;
+    }
+
+    private static string Failure(Result<int> result)
+    {
+        return Assert.IsType<Result<int>.Failure>(result).Error.Message;
+    }
 
     private async Task<int[]> ReadIdsAsync()
     {

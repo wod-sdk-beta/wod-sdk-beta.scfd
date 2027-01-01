@@ -15,9 +15,11 @@ internal static class StoredLinkChecks
     /// <remarks>A host without the source's reader trusts the schedule, which a worker that has it runs.</remarks>
     /// <param name="readers">Which reader serves each source.</param>
     /// <param name="source">The source.</param>
-    internal static bool CanCheck(SourceReaders readers, ContentSourceModel source) =>
-        !ContentSourceImportConstants.IsImport(source) && (readers.Of(source) is not { } adapter
+    internal static bool CanCheck(SourceReaders readers, ContentSourceModel source)
+    {
+        return !ContentSourceImportConstants.IsImport(source) && (readers.Of(source) is not { } adapter
             || RunPlanner.StageSteps(adapter.Describe(source), WorkType.Check).Count > 0);
+    }
 
     /// <summary>Gives the source's unchecked links the full capability, unless nothing can check them.</summary>
     /// <remarks>The caller holds the posts lock, taken before any pipeline row lock.</remarks>
@@ -29,8 +31,10 @@ internal static class StoredLinkChecks
         ScfdDbContext db,
         SourceReaders readers,
         ContentSourceModel source,
-        CancellationToken cancellationToken = default) =>
-        CanCheck(readers, source)
+        CancellationToken cancellationToken = default)
+    {
+        return CanCheck(readers, source)
             ? PostgresLinkRepository.EnableChecksRangeAsync(db, source.Id, cancellationToken)
             : Task.FromResult(0);
+    }
 }

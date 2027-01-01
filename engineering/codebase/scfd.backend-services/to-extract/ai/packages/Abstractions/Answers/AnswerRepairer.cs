@@ -221,10 +221,15 @@ public sealed class AnswerRepairer
     }
 
     /// <summary>Returns the text of a JSON string node, or null for any other node.</summary>
-    private static string? TextOf(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+    private static string? TextOf(JsonNode? node)
+    {
+        return node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+    }
 
-    private AnswerChoices? ChoicesOf(Type type, JsonConverter? converter) =>
-        _choices.GetOrAdd((type, converter), key => BuildChoices(key.Type, key.Converter));
+    private AnswerChoices? ChoicesOf(Type type, JsonConverter? converter)
+    {
+        return _choices.GetOrAdd((type, converter), key => BuildChoices(key.Type, key.Converter));
+    }
 
     /// <summary>Lists an enum's values as the answer writes them; null when an answer is no single one of them.</summary>
     private AnswerChoices? BuildChoices(Type type, JsonConverter? converter)
@@ -252,8 +257,10 @@ public sealed class AnswerRepairer
         return new AnswerChoices([.. names.Select(member => member.Wire)], _options.Aliases.GetValueOrDefault(type, NoAliases), fallback);
     }
 
-    private static Type? ElementOf(Type list) =>
-        list.IsArray ? list.GetElementType() : list.IsGenericType && list.GetGenericArguments() is [var only] ? only : null;
+    private static Type? ElementOf(Type list)
+    {
+        return list.IsArray ? list.GetElementType() : list.IsGenericType && list.GetGenericArguments() is [var only] ? only : null;
+    }
 
     private sealed class Pass
     {

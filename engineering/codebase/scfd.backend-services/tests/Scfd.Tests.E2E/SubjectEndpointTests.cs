@@ -180,8 +180,10 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         return (subject, postId);
     }
 
-    private static async Task<string> TenantAsync(HttpClient client) =>
-        (await DataAsync(PostAsync(client, "/api/tenants", new { slug = "subjects-" + Unique(), name = "Subject reader" }))).GetProperty("id").GetString()!;
+    private static async Task<string> TenantAsync(HttpClient client)
+    {
+        return (await DataAsync(PostAsync(client, "/api/tenants", new { slug = "subjects-" + Unique(), name = "Subject reader" }))).GetProperty("id").GetString()!;
+    }
 
     private async Task<Lane> LaneAsync(HttpClient client, string tenantId)
     {
@@ -203,9 +205,11 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
     private static async Task<string> KeyAsync(
         HttpClient client,
         string tenant,
-        params string[] scopes) =>
-        (await DataAsync(PostAsync(client, $"/api/tenants/{tenant}/api-keys", new { name = "subjects-fixture", scopes })))
+        params string[] scopes)
+    {
+        return (await DataAsync(PostAsync(client, $"/api/tenants/{tenant}/api-keys", new { name = "subjects-fixture", scopes })))
             .GetProperty("secret").GetString()!;
+    }
 
     private static async Task<Guid> CaptureAsync(
         HttpClient client,
@@ -234,8 +238,12 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
     private static Task<HttpResponseMessage> PostAsync(
         HttpClient client,
         string path,
-        object body) =>
-        client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+        object body)
+    {
+        return client.PostAsync(
+            path,
+            new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+    }
 
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
     {
@@ -276,7 +284,10 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         }
     }
 
-    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    private static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
 
     private sealed record Lane(
         string TenantId,

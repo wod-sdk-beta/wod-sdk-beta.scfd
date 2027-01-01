@@ -352,14 +352,20 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads an occurrence from <see cref="ShownOccurrenceColumns"/>.</summary>
-    private static OccurrenceModel ReadOccurrence(NpgsqlDataReader reader) => new()
+    private static OccurrenceModel ReadOccurrence(NpgsqlDataReader reader)
     {
-        Id = reader.GetGuid(0), Label = reader.GetString(1), Starts = reader.GetFieldValue<DateOnly>(2),
-        Ends = reader.IsDBNull(3) ? null : reader.GetFieldValue<DateOnly>(3), PrecisionLevel = SubjectJson.Read<DatePrecisionLevel>(reader.GetString(4)), CertaintyType = SubjectJson.Read<DateCertaintyType>(reader.GetString(5)),
-        IsPredicted = reader.GetBoolean(6), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(7)), Place = reader.IsDBNull(8) ? null : SubjectEventLog.Place(SubjectJson.Object(reader, 8)),
-    };
+        return new()
+        {
+            Id = reader.GetGuid(0), Label = reader.GetString(1), Starts = reader.GetFieldValue<DateOnly>(2),
+            Ends = reader.IsDBNull(3) ? null : reader.GetFieldValue<DateOnly>(3), PrecisionLevel = SubjectJson.Read<DatePrecisionLevel>(reader.GetString(4)), CertaintyType = SubjectJson.Read<DateCertaintyType>(reader.GetString(5)),
+            IsPredicted = reader.GetBoolean(6), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(7)), Place = reader.IsDBNull(8) ? null : SubjectEventLog.Place(SubjectJson.Object(reader, 8)),
+        };
+    }
 
-    private static string? ReadOptionalString(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+    private static string? ReadOptionalString(NpgsqlDataReader reader, int ordinal)
+    {
+        return reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+    }
 
     /// <summary>Reads the labels of taxonomy nodes by key.</summary>
     internal static async Task<Dictionary<string, string>> ReadDomainLabelsAsync(

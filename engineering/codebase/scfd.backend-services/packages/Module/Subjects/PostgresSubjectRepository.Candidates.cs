@@ -42,11 +42,13 @@ internal static partial class PostgresSubjectRepository
         NpgsqlTransaction transaction,
         Guid subjectId,
         DateTimeOffset version,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.subjects WHERE id=@id AND subject_type='event'
                 AND merged_into IS NULL AND updated_at=@version
             """, ct, ("id", subjectId), ("version", version)) is not null;
+    }
 
     /// <summary>Reads open listings an ad's offer type, city and item numbers do not rule out, latest seen first.</summary>
     internal static async Task<List<SubjectEntity>> ReadListingCandidatesAsync(

@@ -27,11 +27,16 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
     public string Key => "birbir-uz";
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) =>
-        BirBirListingUrls.IsCatalog(destination) || BirBirListingUrls.ListingId(destination) is not null;
+    public bool IsAllowed(Uri destination)
+    {
+        return BirBirListingUrls.IsCatalog(destination) || BirBirListingUrls.ListingId(destination) is not null;
+    }
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl);
+    public bool CanRead(FetchedDocument document)
+    {
+        return IsAllowed(document.FinalUrl);
+    }
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
@@ -224,9 +229,11 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
     private static string? Feature(
         SortedDictionary<string, string> attributes,
         string russian,
-        string uzbek) =>
-        attributes.FirstOrDefault(pair => pair.Key.Equals(russian, StringComparison.OrdinalIgnoreCase)
+        string uzbek)
+    {
+        return attributes.FirstOrDefault(pair => pair.Key.Equals(russian, StringComparison.OrdinalIgnoreCase)
             || pair.Key.Equals(uzbek, StringComparison.OrdinalIgnoreCase)).Value;
+    }
 
     private static string[] ReadImages(JsonElement product)
     {
@@ -252,7 +259,13 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
     [GeneratedRegex(@"\s(?:район|tumani|тумани)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DistrictLabel();
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
-    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
+    private static Result<CaptureReadResult> Refused(AppError error)
+    {
+        return Result<CaptureReadResult>.Fail(error);
+    }
 }

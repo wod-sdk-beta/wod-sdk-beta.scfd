@@ -17,8 +17,10 @@ public sealed class FilesSyncTimeoutConfigurationTests
     [InlineData(null, 30)]
     [InlineData("00:00:05", 5)]
     [InlineData("00:01:40", 100)]
-    public void Configure_ShouldBoundAFilesCallOfTheSync_ByTheSettingOrThirtySeconds(string? value, int seconds) =>
+    public void Configure_ShouldBoundAFilesCallOfTheSync_ByTheSettingOrThirtySeconds(string? value, int seconds)
+    {
         Read(value).SyncFilesTimeout.Should().Be(TimeSpan.FromSeconds(seconds));
+    }
 
     [Theory]
     [InlineData("00:00:00")]

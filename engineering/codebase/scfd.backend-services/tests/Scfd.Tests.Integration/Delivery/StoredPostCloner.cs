@@ -39,7 +39,10 @@ internal static class StoredPostCloner
         await insert.ExecuteNonQueryAsync();
     }
 
-    private static string Of(string alias, string columns) => string.Join(",", columns.Split(',').Select(column => $"{alias}.{column}"));
+    private static string Of(string alias, string columns)
+    {
+        return string.Join(",", columns.Split(',').Select(column => $"{alias}.{column}"));
+    }
 
     private static async Task<string> ColumnsAsync(
         NpgsqlConnection connection,

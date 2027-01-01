@@ -20,13 +20,19 @@ public sealed class OcharoContentSourceCatalog(IRegistrationBroker registry, Och
 
     /// <summary>Returns the catalog key of a publisher.</summary>
     /// <param name="contentPublisherId">The registry's publisher ID.</param>
-    public static string EntryKey(string contentPublisherId) => Prefix + contentPublisherId;
+    public static string EntryKey(string contentPublisherId)
+    {
+        return Prefix + contentPublisherId;
+    }
 
     /// <inheritdoc />
     public string Key => CatalogKey;
 
     /// <inheritdoc />
-    public IReadOnlyList<CatalogEntry> Entries() => All;
+    public IReadOnlyList<CatalogEntry> Entries()
+    {
+        return All;
+    }
 
     /// <inheritdoc />
     public async Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default)

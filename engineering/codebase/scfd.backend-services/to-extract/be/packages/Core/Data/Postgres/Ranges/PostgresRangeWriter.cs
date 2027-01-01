@@ -34,8 +34,10 @@ public sealed class PostgresRangeWriter
         IEnumerable<T> items,
         string sql,
         Action<NpgsqlParameterCollection, T> bind,
-        CancellationToken cancellationToken = default) =>
-        ExecuteAsync(items, sql, bind, null, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return ExecuteAsync(items, sql, bind, null, cancellationToken);
+    }
 
     /// <summary>Commits independent items and returns recognized constraint failures at their input positions.</summary>
     /// <typeparam name="T">The input type.</typeparam>

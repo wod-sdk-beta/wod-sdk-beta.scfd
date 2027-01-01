@@ -47,7 +47,10 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     public void RegisterRun(
         Guid runId,
         Guid contentSourceId,
-        Guid pipelineId) => RegisterRun(runId, contentSourceId, pipelineId, WorkType.Capture);
+        Guid pipelineId)
+    {
+        RegisterRun(runId, contentSourceId, pipelineId, WorkType.Capture);
+    }
 
     /// <summary>Registers a fake run of a work type; a check or refresh run finds no known link for its pipeline.</summary>
     public void RegisterRun(
@@ -289,9 +292,12 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     }
 
     /// <summary>Returns the links of a post that a pipeline found, or owns because they were only imported.</summary>
-    internal IEnumerable<Guid> LinkIds(PostModel post, PipelineModel pipeline) => post.Links.Select(link => link.Id)
-        .Where(id => _links.TryGetValue(id, out var link)
-            && (link.FoundBy.Contains(pipeline.Id) || (link.IsImported && link.ContentSourceId == pipeline.ContentSourceId)));
+    internal IEnumerable<Guid> LinkIds(PostModel post, PipelineModel pipeline)
+    {
+        return post.Links.Select(link => link.Id)
+            .Where(id => _links.TryGetValue(id, out var link)
+                && (link.FoundBy.Contains(pipeline.Id) || (link.IsImported && link.ContentSourceId == pipeline.ContentSourceId)));
+    }
 
     /// <summary>Records the pipelines a capture of the link counts for and returns those that are new to it.</summary>
     /// <remarks>An import, a capture without a run, counts for the whole source until a run finds the link.</remarks>
@@ -317,9 +323,12 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     }
 
     /// <summary>Gets the links with when each was first seen and the run of its first capture.</summary>
-    internal IReadOnlyList<LinkView> Links() => [.. _links.Values
-        .Select(link => new LinkView(link.Id, link.PostId, link.ContentSourceId, link.Url, link.FirstSeen, link.FirstRun, link.FoundFirstBy,
-            link.Status == LinkStatus.Gone ? link.StateSince : null))];
+    internal IReadOnlyList<LinkView> Links()
+    {
+        return [.. _links.Values
+            .Select(link => new LinkView(link.Id, link.PostId, link.ContentSourceId, link.Url, link.FirstSeen, link.FirstRun, link.FoundFirstBy,
+                link.Status == LinkStatus.Gone ? link.StateSince : null))];
+    }
 
     /// <summary>Gets when a post was found gone; null while it is not gone.</summary>
     internal DateTimeOffset? GoneSince(Guid postId)
@@ -328,23 +337,39 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     }
 
     /// <summary>Gets a post as stored, or null when the fake holds none.</summary>
-    internal PostModel? Find(Guid postId) => _posts.TryGetValue(postId, out var post) ? post : null;
+    internal PostModel? Find(Guid postId)
+    {
+        return _posts.TryGetValue(postId, out var post) ? post : null;
+    }
 
     /// <summary>Gets a post's recorded revisions, oldest first.</summary>
-    internal IReadOnlyList<PostRevisionModel> Revisions(Guid postId) => _revisions.TryGetValue(postId, out var list) ? [.. list] : [];
-
-    internal IReadOnlyList<PostModel> Snapshot() => _posts.Values.Select(post => Read(post.Id)).ToArray();
-    internal Guid? PipelineFor(Guid? runId) => runId is { } id && _runs.TryGetValue(id, out var run) ? run.Pipeline : null;
-
-    private PostModel Read(Guid id) => _posts[id] with { Links = _links.Values.Where(link => link.PostId == id).Select(link => new PostLinkModel
+    internal IReadOnlyList<PostRevisionModel> Revisions(Guid postId)
     {
-        Id = link.Id, ContentSourceId = link.ContentSourceId, ExternalKey = link.Key, Url = link.Url, Status = link.Status, RoleType = link.RoleType, CaptureId = link.CaptureId, CapturedAtUtc = link.At,
-        LastCheckedAtUtc = link.CheckedAt, LastSeenAtUtc = link.LastSeen, NextCheckEligibleAtUtc = link.NextCheck,
-        LastCheckOutcomeType = link.OutcomeType, LastCheckHttpStatus = link.CheckHttpStatus,
-        LastCheckRunId = link.CheckRunId, CheckCount = link.CheckCount,
-        LastCheckRunType = link.CheckRunId is { } checkedBy && _runs.TryGetValue(checkedBy, out var run) ? run.Type : null,
-        SourceFields = link.Envelope.Extras.TryGetValue("source", out var native) ? native : null,
-    }).ToArray() };
+        return _revisions.TryGetValue(postId, out var list) ? [.. list] : [];
+    }
+
+    internal IReadOnlyList<PostModel> Snapshot()
+    {
+        return _posts.Values.Select(post => Read(post.Id)).ToArray();
+    }
+
+    internal Guid? PipelineFor(Guid? runId)
+    {
+        return runId is { } id && _runs.TryGetValue(id, out var run) ? run.Pipeline : null;
+    }
+
+    private PostModel Read(Guid id)
+    {
+        return _posts[id] with { Links = _links.Values.Where(link => link.PostId == id).Select(link => new PostLinkModel
+        {
+            Id = link.Id, ContentSourceId = link.ContentSourceId, ExternalKey = link.Key, Url = link.Url, Status = link.Status, RoleType = link.RoleType, CaptureId = link.CaptureId, CapturedAtUtc = link.At,
+            LastCheckedAtUtc = link.CheckedAt, LastSeenAtUtc = link.LastSeen, NextCheckEligibleAtUtc = link.NextCheck,
+            LastCheckOutcomeType = link.OutcomeType, LastCheckHttpStatus = link.CheckHttpStatus,
+            LastCheckRunId = link.CheckRunId, CheckCount = link.CheckCount,
+            LastCheckRunType = link.CheckRunId is { } checkedBy && _runs.TryGetValue(checkedBy, out var run) ? run.Type : null,
+            SourceFields = link.Envelope.Extras.TryGetValue("source", out var native) ? native : null,
+        }).ToArray() };
+    }
 
     /// <summary>Records the post's revision: <c>created</c> when new, else its changed top-level base fields.</summary>
     private void Record(Guid postId, PostEnvelope? before)
@@ -373,8 +398,10 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
             .Order(StringComparer.Ordinal)];
     }
 
-    private static JsonElement Field(JsonElement value, string name) =>
-        value.TryGetProperty(name, out var field) ? field : JsonSerializer.SerializeToElement<object?>(null);
+    private static JsonElement Field(JsonElement value, string name)
+    {
+        return value.TryGetProperty(name, out var field) ? field : JsonSerializer.SerializeToElement<object?>(null);
+    }
 
     private void Resolve(Guid postId, bool bump)
     {
@@ -467,15 +494,42 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     }
 
     /// <summary>Lists a post's links in the order their readings resolve it: live first, then newest.</summary>
-    private LinkEntry[] Ranked(Guid postId) => [.. _links.Values.Where(link => link.PostId == postId)
-        .OrderBy(link => link.Status is LinkStatus.Live or LinkStatus.Relisted ? 0 : 1).ThenByDescending(link => link.At).ThenBy(link => link.Id)];
+    private LinkEntry[] Ranked(Guid postId)
+    {
+        return [.. _links.Values.Where(link => link.PostId == postId)
+            .OrderBy(link => link.Status is LinkStatus.Live or LinkStatus.Relisted ? 0 : 1).ThenByDescending(link => link.At).ThenBy(link => link.Id)];
+    }
 
-    private static bool IsSourceWarning(string flag) => flag.StartsWith("source_warning:", StringComparison.Ordinal);
-    private static string NormalizeUrl(string value) => new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
-    private static string LanguageOf(PostEnvelope envelope) => envelope.Language?.Code ?? "und";
-    private static (Guid, Guid) Pair(Guid first, Guid second) => first.CompareTo(second) < 0 ? (first, second) : (second, first);
-    private bool IsValidRun(Guid? runId, Guid contentSourceId) => runId is null || _runs.TryGetValue(runId.Value, out var run) && run.ContentSource == contentSourceId;
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static bool IsSourceWarning(string flag)
+    {
+        return flag.StartsWith("source_warning:", StringComparison.Ordinal);
+    }
+
+    private static string NormalizeUrl(string value)
+    {
+        return new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
+    }
+
+    private static string LanguageOf(PostEnvelope envelope)
+    {
+        return envelope.Language?.Code ?? "und";
+    }
+
+    private static (Guid, Guid) Pair(Guid first, Guid second)
+    {
+        return first.CompareTo(second) < 0 ? (first, second) : (second, first);
+    }
+
+    private bool IsValidRun(Guid? runId, Guid contentSourceId)
+    {
+        return runId is null || _runs.TryGetValue(runId.Value, out var run) && run.ContentSource == contentSourceId;
+    }
+
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
+
     private sealed class LinkEntry
     {
         internal required Guid Id, ContentSourceId;

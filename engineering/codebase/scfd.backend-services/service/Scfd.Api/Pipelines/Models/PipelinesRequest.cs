@@ -150,11 +150,13 @@ internal sealed partial class PipelinesRequest
     }
 
     /// <summary>Reads whether the stage flags given belong to the kind.</summary>
-    private static bool HasFlagsFittingKind(WorkType kind, HashSet<string> seen) =>
-        (!seen.Contains("--walk") || kind == WorkType.PostPreviewCapture)
-        && (!seen.Contains("--batch") || kind == WorkType.PostFollowUpCapture)
-        && (!seen.Contains("--parallel") || kind == WorkType.PostFollowUpCapture)
-        && (!seen.Contains("--gap-ms") || kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture);
+    private static bool HasFlagsFittingKind(WorkType kind, HashSet<string> seen)
+    {
+        return (!seen.Contains("--walk") || kind == WorkType.PostPreviewCapture)
+            && (!seen.Contains("--batch") || kind == WorkType.PostFollowUpCapture)
+            && (!seen.Contains("--parallel") || kind == WorkType.PostFollowUpCapture)
+            && (!seen.Contains("--gap-ms") || kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture);
+    }
 
     /// <summary>Reads a duration as the verb spells it: <c>15m</c>, <c>2h30m</c> or <c>01:00:00</c>.</summary>
     /// <param name="value">The argument.</param>
@@ -171,7 +173,10 @@ internal sealed partial class PipelinesRequest
         if (DurationRegex().Match(value) is not { Success: true } match)
             return false;
 
-        long Part(string group) => match.Groups[group].Success ? long.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture) : 0;
+        long Part(string group)
+        {
+            return match.Groups[group].Success ? long.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture) : 0;
+        }
 
         duration = TimeSpan.FromSeconds(Part("d") * 86400 + Part("h") * 3600 + Part("m") * 60 + Part("s"));
         return duration > TimeSpan.Zero;
@@ -199,8 +204,10 @@ internal sealed partial class PipelinesRequest
         return fields is 5 or 6 && CronExpressions.TryParse(value, out _);
     }
 
-    private static bool TryParseKind(string value, out WorkType kind) =>
-        SnakeCaseEnum<WorkType>.TryParse(value, out kind) && SchedulableByVerb.Contains(kind);
+    private static bool TryParseKind(string value, out WorkType kind)
+    {
+        return SnakeCaseEnum<WorkType>.TryParse(value, out kind) && SchedulableByVerb.Contains(kind);
+    }
 
     private static readonly HashSet<WorkType> SchedulableByVerb =
         [WorkType.Capture, WorkType.Check, WorkType.Refresh, WorkType.PostPreviewCapture, WorkType.PostFollowUpCapture];

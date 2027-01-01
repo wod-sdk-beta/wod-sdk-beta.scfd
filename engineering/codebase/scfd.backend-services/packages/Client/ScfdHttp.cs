@@ -12,8 +12,10 @@ internal static class ScfdHttp
     /// <summary>Sets the client's root and, when the client has one, its API key header.</summary>
     /// <param name="provider">The service provider.</param>
     /// <param name="http">The client being created.</param>
-    internal static void Configure(IServiceProvider provider, HttpClient http) =>
+    internal static void Configure(IServiceProvider provider, HttpClient http)
+    {
         Configure(provider.GetRequiredService<IOptions<ScfdClientOptions>>().Value, http);
+    }
 
     internal static void Configure(ScfdClientOptions options, HttpClient http)
     {

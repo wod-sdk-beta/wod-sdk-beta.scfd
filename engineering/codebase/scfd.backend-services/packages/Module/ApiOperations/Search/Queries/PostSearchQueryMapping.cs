@@ -13,13 +13,15 @@ internal static class PostSearchQueryMapping
         string? tag,
         PostSearchDateFilter? dateFilter,
         bool includeAnswer,
-        PostSearchSourceFilter contentSourceFilter) =>
-        searchText is not null || mode.HasValue || kind.HasValue || tag is not null || dateFilter is not null || includeAnswer
-        || contentSourceFilter is not
-        {
-            IncludeContentSourceIds.Count: 0,
-            ExcludeContentSourceIds.Count: 0,
-            IncludeContentPublisherIds.Count: 0,
-            ExcludeContentPublisherIds.Count: 0,
-        };
+        PostSearchSourceFilter contentSourceFilter)
+    {
+        return searchText is not null || mode.HasValue || kind.HasValue || tag is not null || dateFilter is not null || includeAnswer
+            || contentSourceFilter is not
+            {
+                IncludeContentSourceIds.Count: 0,
+                ExcludeContentSourceIds.Count: 0,
+                IncludeContentPublisherIds.Count: 0,
+                ExcludeContentPublisherIds.Count: 0,
+            };
+    }
 }

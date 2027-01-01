@@ -33,9 +33,11 @@ public sealed record PostExtractionWant
 internal static partial class PostExtractionDemand
 {
     /// <summary>Whether a pair is well formed: a known subject type and a taxonomy key.</summary>
-    internal static bool IsValid(PostExtractionWant want) =>
-        PostExtractionConstants.UseCaseFor(want.SubjectType?.Trim().ToLowerInvariant()) is not null
-        && want.Domain is not null && TaxonomyKey().IsMatch(want.Domain.Trim().ToLowerInvariant());
+    internal static bool IsValid(PostExtractionWant want)
+    {
+        return PostExtractionConstants.UseCaseFor(want.SubjectType?.Trim().ToLowerInvariant()) is not null
+            && want.Domain is not null && TaxonomyKey().IsMatch(want.Domain.Trim().ToLowerInvariant());
+    }
 
     /// <summary>Normalizes the pairs: lowercase, trimmed, valid and distinct.</summary>
     internal static IReadOnlyList<PostExtractionWant> Normalize(IEnumerable<PostExtractionWant> wanted)
@@ -49,8 +51,10 @@ internal static partial class PostExtractionDemand
     }
 
     /// <summary>Whether <paramref name="node"/> is <paramref name="key"/> or sits under it.</summary>
-    internal static bool IsAtOrUnder(string node, string key) =>
-        node == key || node.Length > key.Length && node.StartsWith(key, StringComparison.Ordinal) && node[key.Length] == '/';
+    internal static bool IsAtOrUnder(string node, string key)
+    {
+        return node == key || node.Length > key.Length && node.StartsWith(key, StringComparison.Ordinal) && node[key.Length] == '/';
+    }
 
     /// <summary>Returns the use case a post's tags qualify for, or null.</summary>
     /// <param name="wanted">The normalized wanted pairs.</param>
@@ -59,8 +63,12 @@ internal static partial class PostExtractionDemand
     internal static string? Match(
         IReadOnlyList<PostExtractionWant> wanted,
         string? subjectType,
-        IEnumerable<PostTagsDomain> domains) =>
-        MatchPair(wanted, subjectType, domains) is not null ? PostExtractionConstants.UseCaseFor(subjectType) : null;
+        IEnumerable<PostTagsDomain> domains)
+    {
+        return MatchPair(wanted, subjectType, domains) is not null
+            ? PostExtractionConstants.UseCaseFor(subjectType)
+            : null;
+    }
 
     /// <summary>Returns the first wanted pair a post's tags match, or null.</summary>
     /// <param name="wanted">The normalized wanted pairs.</param>
@@ -87,8 +95,10 @@ internal static partial class PostExtractionDemand
 internal sealed class ConfiguredPostExtractionDemand(IOptionsMonitor<PostExtractionOptions> options) : IPostExtractionDemand
 {
     /// <inheritdoc />
-    public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default) =>
-        ValueTask.FromResult(PostExtractionDemand.Normalize(options.CurrentValue.Wanted));
+    public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default)
+    {
+        return ValueTask.FromResult(PostExtractionDemand.Normalize(options.CurrentValue.Wanted));
+    }
 }
 
 /// <summary>Answers whether this host extracts at all: it composes the shared AI runner and a demand source.</summary>
@@ -106,8 +116,10 @@ internal sealed class PostExtractionGate(IServiceProvider services, IServiceProv
     internal bool IsResolvingSubjects => services.GetService<SubjectGate>()?.IsEnabled == true;
 
     /// <summary>Lists the normalized wanted pairs; empty when the host does not extract.</summary>
-    internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken ct) =>
-        IsEnabled && services.GetService<IPostExtractionDemand>() is { } demand
+    internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken ct)
+    {
+        return IsEnabled && services.GetService<IPostExtractionDemand>() is { } demand
             ? PostExtractionDemand.Normalize(await demand.WantedAsync(ct))
             : [];
+    }
 }

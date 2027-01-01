@@ -26,7 +26,10 @@ public sealed class TenantRouteGuardTests
         var handler = Pipelines(world);
         var source = (await world.Registry.DeclareContentSourceAsync(await ContentSource(world, "ports.example"), CancellationToken.None)).ValueOrThrow();
 
-        PipelineDeclaration At(string url) => new() { ContentSourceId = source.Id, Scope = new() { Url = url } };
+        PipelineDeclaration At(string url)
+        {
+            return new() { ContentSourceId = source.Id, Scope = new() { Url = url } };
+        }
 
         Error(await handler.HandleAsync(new DeclarePipelineCommand(At("https://ports.example:8443/events"), world.Tenant), CancellationToken.None))
             .Should().Be(AppErrorType.Forbidden);
@@ -50,7 +53,10 @@ public sealed class TenantRouteGuardTests
             new() { ContentSourceId = source.Id, Scope = new() { Url = "https://kept.example:8443/archive" } },
             world.Operator), CancellationToken.None));
 
-        PipelineUpdate To(string url) => new() { Scope = new() { Url = url }, Schedules = [] };
+        PipelineUpdate To(string url)
+        {
+            return new() { Scope = new() { Url = url }, Schedules = [] };
+        }
 
         Data(await handler.HandleAsync(new UpdatePipelineCommand(operators.Id, To("https://kept.example:8443/archive/2026"), world.Tenant),
             CancellationToken.None)).Scope.Url.Should().Be("https://kept.example:8443/archive/2026");
@@ -67,10 +73,16 @@ public sealed class TenantRouteGuardTests
             CancellationToken.None)).Scope.Url.Should().Be("https://kept.example:8443/events");
     }
 
-    private static ContentSourcesRequestHandler ContentSources(World world) => new(world.Registry, new ContentSourceCapabilitiesResolver(new SourceReaders([])));
+    private static ContentSourcesRequestHandler ContentSources(World world)
+    {
+        return new(world.Registry, new ContentSourceCapabilitiesResolver(new SourceReaders([])));
+    }
 
     // The routes under test never reach the stage store or the discovery page.
-    private static PipelinesRequestHandler Pipelines(World world) => new(world.Registry, null!, null!);
+    private static PipelinesRequestHandler Pipelines(World world)
+    {
+        return new(world.Registry, null!, null!);
+    }
 
     private sealed record World(
         FakeRegistrationBroker Registry,
@@ -85,11 +97,21 @@ public sealed class TenantRouteGuardTests
         return new(registry, new Caller(IsOperator: false, tenant.Id), new Caller(IsOperator: true, TenantId: null));
     }
 
-    private static async Task<ContentSourceRegistration> ContentSource(World world, string handle) => new()
+    private static async Task<ContentSourceRegistration> ContentSource(World world, string handle)
     {
-        Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await world.Registry.PublisherKeyAsync(handle) },
-    };
+        return new()
+        {
+            Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await world.Registry.PublisherKeyAsync(handle) },
+        };
+    }
 
-    private static T Data<T>(AppResult<T> result) where T : notnull => Assert.IsType<AppResult<T>.Success>(result).Data;
-    private static AppErrorType Error<T>(AppResult<T> result) where T : notnull => Assert.IsType<AppResult<T>.Failure>(result).Error.Type;
+    private static T Data<T>(AppResult<T> result) where T : notnull
+    {
+        return Assert.IsType<AppResult<T>.Success>(result).Data;
+    }
+
+    private static AppErrorType Error<T>(AppResult<T> result) where T : notnull
+    {
+        return Assert.IsType<AppResult<T>.Failure>(result).Error.Type;
+    }
 }

@@ -57,20 +57,23 @@ public static class OlxPipelinePlan
         string key,
         string name,
         OlxExternalCategoryType category,
-        string url) => new()
+        string url)
     {
-        Key = key,
-        Name = name,
-        Selection = new() { ExternalCategoryKey = EnumSnakeCaseNames<OlxExternalCategoryType>.Names[category], Region = "tashkent" },
-        Url = url,
-        Limits = new()
+        return new()
         {
-            MaxPages = 50, MaxItems = 60, MaxRequests = 70, MaxBytes = 160_000_000, MaxDuration = TimeSpan.FromMinutes(20), MaxProbes = 100,
-        },
-        Operations =
-        [
-            new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(2) },
-            new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(24) },
-        ],
-    };
+            Key = key,
+            Name = name,
+            Selection = new() { ExternalCategoryKey = EnumSnakeCaseNames<OlxExternalCategoryType>.Names[category], Region = "tashkent" },
+            Url = url,
+            Limits = new()
+            {
+                MaxPages = 50, MaxItems = 60, MaxRequests = 70, MaxBytes = 160_000_000, MaxDuration = TimeSpan.FromMinutes(20), MaxProbes = 100,
+            },
+            Operations =
+            [
+                new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(2) },
+                new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(24) },
+            ],
+        };
+    }
 }

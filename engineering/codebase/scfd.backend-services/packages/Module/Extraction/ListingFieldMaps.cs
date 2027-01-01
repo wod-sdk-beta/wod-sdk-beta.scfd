@@ -34,10 +34,12 @@ public sealed class ListingFieldMaps
     }
 
     /// <summary>Finds the map a post's <c>source</c> extra names by its <c>schema</c>, or null.</summary>
-    internal (IListingFieldMap Map, JsonElement ContentSource, JsonElement Fields)? Find(PostEnvelope envelope) =>
-        envelope.Extras.TryGetValue("source", out var source) && source.ValueKind == JsonValueKind.Object
-        && source.TryGetProperty("schema", out var schema) && schema.ValueKind == JsonValueKind.String
-        && _maps.TryGetValue(schema.GetString()!, out var map)
-        && source.TryGetProperty("fields", out var fields) && fields.ValueKind == JsonValueKind.Object
-            ? (map, source, fields) : null;
+    internal (IListingFieldMap Map, JsonElement ContentSource, JsonElement Fields)? Find(PostEnvelope envelope)
+    {
+        return envelope.Extras.TryGetValue("source", out var source) && source.ValueKind == JsonValueKind.Object
+            && source.TryGetProperty("schema", out var schema) && schema.ValueKind == JsonValueKind.String
+            && _maps.TryGetValue(schema.GetString()!, out var map)
+            && source.TryGetProperty("fields", out var fields) && fields.ValueKind == JsonValueKind.Object
+                ? (map, source, fields) : null;
+    }
 }

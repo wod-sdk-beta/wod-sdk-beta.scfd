@@ -24,13 +24,19 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
     public string Key => CaexSourceAdapter.AdapterKey;
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => IsSameOrigin(destination)
-        && destination.AbsolutePath.TrimEnd('/') == CaexSourceAdapter.CalendarPath
-        && destination.Query.Length == 0 && destination.Fragment.Length == 0;
+    public bool IsAllowed(Uri destination)
+    {
+        return IsSameOrigin(destination)
+            && destination.AbsolutePath.TrimEnd('/') == CaexSourceAdapter.CalendarPath
+            && destination.Query.Length == 0 && destination.Fragment.Length == 0;
+    }
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl)
-        && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
+    public bool CanRead(FetchedDocument document)
+    {
+        return IsAllowed(document.FinalUrl)
+            && (document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) ?? true);
+    }
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
@@ -160,23 +166,39 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
         string month,
         string day,
         string year,
-        out DateOnly date) =>
-        DateOnly.TryParseExact($"{match.Groups[month].Value} {match.Groups[day].Value} {match.Groups[year].Value}",
-            ["MMMM d yyyy", "MMM d yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
-        && date.Year is >= 2000 and <= 2100;
+        out DateOnly date)
+    {
+        return DateOnly.TryParseExact(
+            $"{match.Groups[month].Value} {match.Groups[day].Value} {match.Groups[year].Value}",
+                ["MMMM d yyyy", "MMM d yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
+            && date.Year is >= 2000 and <= 2100;
+    }
 
-    private static Uri? ResolveLink(Uri page, string? link) =>
-        !string.IsNullOrWhiteSpace(link) && Uri.TryCreate(page, link, out Uri? url) && IsPublicWebLink(url) ? url : null;
+    private static Uri? ResolveLink(Uri page, string? link)
+    {
+        return !string.IsNullOrWhiteSpace(link) && Uri.TryCreate(page, link, out Uri? url) && IsPublicWebLink(url) ? url : null;
+    }
 
-    private static bool IsSameOrigin(Uri url) => url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps
-        && url.IdnHost == CaexSourceAdapter.Host && url.IsDefaultPort && url.UserInfo.Length == 0;
+    private static bool IsSameOrigin(Uri url)
+    {
+        return url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps
+            && url.IdnHost == CaexSourceAdapter.Host && url.IsDefaultPort && url.UserInfo.Length == 0;
+    }
 
-    private static bool IsPublicWebLink(Uri url) =>
-        url.IsAbsoluteUri && url.Scheme is "http" or "https" && url.UserInfo.Length == 0;
+    private static bool IsPublicWebLink(Uri url)
+    {
+        return url.IsAbsoluteUri && url.Scheme is "http" or "https" && url.UserInfo.Length == 0;
+    }
 
-    private static string Text(IElement? element) => Spaces().Replace(element?.TextContent.Trim() ?? "", " ");
+    private static string Text(IElement? element)
+    {
+        return Spaces().Replace(element?.TextContent.Trim() ?? "", " ");
+    }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
     [GeneratedRegex(@"^/[0-9]{4}/[0-9]{2}/[0-9]{2}/[^/]+/?$", RegexOptions.CultureInvariant)]
     private static partial Regex DetailPath();

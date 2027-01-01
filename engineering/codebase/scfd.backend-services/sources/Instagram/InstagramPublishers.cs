@@ -19,7 +19,10 @@ public static class InstagramPublishers
     }
 
     /// <summary>Identifies the domain handles used by legacy multi-publisher sources.</summary>
-    public static bool IsLegacyDomain(string handle) => handle is InstagramConstants.Host or InstagramConstants.ApexHost;
+    public static bool IsLegacyDomain(string handle)
+    {
+        return handle is InstagramConstants.Host or InstagramConstants.ApexHost;
+    }
 
     /// <summary>Resolves a source's username and public entry URL, independent of the provider transport.</summary>
     public static bool TryReadContentSourceProfile(
@@ -37,9 +40,12 @@ public static class InstagramPublishers
     }
 
     /// <summary>Checks a canonical profile against its publisher identity; legacy domain sources still pass.</summary>
-    public static bool IsContentSourceMatch(string handle, string profile) => IsLegacyDomain(handle)
-        ? new Uri(profile).IdnHost == handle
-        : TryReadContentSourceProfile(handle, out _, out string contentSourceProfile) && profile == contentSourceProfile;
+    public static bool IsContentSourceMatch(string handle, string profile)
+    {
+        return IsLegacyDomain(handle)
+            ? new Uri(profile).IdnHost == handle
+            : TryReadContentSourceProfile(handle, out _, out string contentSourceProfile) && profile == contentSourceProfile;
+    }
 
     /// <summary>Returns the trimmed, lowercase, unique usernames; an invalid or reserved one rejects the set.</summary>
     public static IReadOnlyList<string> Normalize(IEnumerable<string>? usernames)

@@ -163,10 +163,16 @@ public sealed class AfishaSectionCrawlTests
         calls.Skip(1).Should().BeEquivalentTo(articles.Select(Article));
     }
 
-    private static string Article(string path) => "https://www.afisha.uz/ru/fashion/2026/" + path;
+    private static string Article(string path)
+    {
+        return "https://www.afisha.uz/ru/fashion/2026/" + path;
+    }
 
-    private static async Task<string> ReadListingAsync() => await File.ReadAllTextAsync(
-        Path.Combine(AppContext.BaseDirectory, "Afisha", "Fixtures", "ru-fashion-listing.html"));
+    private static async Task<string> ReadListingAsync()
+    {
+        return await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "Afisha", "Fixtures", "ru-fashion-listing.html"));
+    }
 
     private static async Task<ServiceProvider> BuildAsync(ReplayFetcher fetcher, TimeProvider clock)
     {

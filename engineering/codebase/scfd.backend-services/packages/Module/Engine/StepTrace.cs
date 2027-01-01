@@ -47,7 +47,10 @@ internal sealed partial class StepTrace(
         _refused.Add($"{(name.Length > MaxRefusedAddress ? TextExtensions.Cut(name, MaxRefusedAddress) + "…" : name)} ({kind})");
     }
 
-    internal string Snapshot() => StoredText.CleanJson(StoreJson.Write(_operations));
+    internal string Snapshot()
+    {
+        return StoredText.CleanJson(StoreJson.Write(_operations));
+    }
 
     internal async Task<int> BeginAsync(string key)
     {
@@ -59,7 +62,9 @@ internal sealed partial class StepTrace(
     }
 
     internal void End(int index, StepOperationResult result)
-        => _operations[index] = _operations[index] with { FinishedAtUtc = clock.UtcNow, Result = result };
+    {
+        _operations[index] = _operations[index] with { FinishedAtUtc = clock.UtcNow, Result = result };
+    }
 
     /// <inheritdoc />
     async Task<T> ICaptureProcessTrace.RunOperationAsync<T>(
@@ -101,7 +106,10 @@ internal sealed partial class StepTrace(
     }
 
     /// <summary>Publishes the last operation's end now, before the step waits for something else.</summary>
-    internal Task PublishEndAsync() => _isEndUnpublished ? PublishAsync() : Task.CompletedTask;
+    internal Task PublishEndAsync()
+    {
+        return _isEndUnpublished ? PublishAsync() : Task.CompletedTask;
+    }
 
     internal async Task PublishAsync()
     {
@@ -121,14 +129,17 @@ internal sealed partial class StepTrace(
         }
     }
 
-    internal static StepOperationResult Failure(Exception error) => error switch
+    internal static StepOperationResult Failure(Exception error)
     {
-        OperationCanceledException => new(StepOperationStatus.Interrupted, Message: RunStepTexts.OperationInterrupted.ToText()),
-        JsonException { LineNumber: long line, BytePositionInLine: long offset } => new(StepOperationStatus.Failed,
-            Message: RunStepTexts.JsonInvalidAt.ToText([("line", line + 1), ("offset", offset)])),
-        JsonException => new(StepOperationStatus.Failed, Message: RunStepTexts.JsonShapeWrong.ToText()),
-        _ => new(StepOperationStatus.Failed, Message: ExceptionNames.NameOf(error)),
-    };
+        return error switch
+        {
+            OperationCanceledException => new(StepOperationStatus.Interrupted, Message: RunStepTexts.OperationInterrupted.ToText()),
+            JsonException { LineNumber: long line, BytePositionInLine: long offset } => new(StepOperationStatus.Failed,
+                Message: RunStepTexts.JsonInvalidAt.ToText([("line", line + 1), ("offset", offset)])),
+            JsonException => new(StepOperationStatus.Failed, Message: RunStepTexts.JsonShapeWrong.ToText()),
+            _ => new(StepOperationStatus.Failed, Message: ExceptionNames.NameOf(error)),
+        };
+    }
 
     [LoggerMessage(EventId = 1017, Level = LogLevel.Warning,
         Message = "Operation progress of work item {WorkItemId} not published ({ExceptionType})")]

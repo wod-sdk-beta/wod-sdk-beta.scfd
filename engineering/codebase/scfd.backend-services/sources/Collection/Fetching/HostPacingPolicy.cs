@@ -84,17 +84,22 @@ internal sealed class HostPacingPolicy(SourceFetchOptions options, IUtcClock clo
     }
 
     /// <summary>Names the outcome a failed request pauses its host with; null when the host is not at fault.</summary>
-    internal FetchOutcomeType? FailureOf(Exception error, FetchResourceUsageCounters fetch) => error switch
+    internal FetchOutcomeType? FailureOf(Exception error, FetchResourceUsageCounters fetch)
     {
-        ResponseTooLargeException => FetchOutcomeType.ResponseTooLarge,
-        HttpRequestException when DestinationRules.IsBlocked(error) => null,
-        HttpRequestException or IOException => FetchOutcomeType.NetworkError,
-        // A silent host pauses as a failed connection does; a caller that gave up says nothing about it.
-        OperationCanceledException when IsHostSilent(fetch) && !fetch.Caller.IsCancellationRequested => FetchOutcomeType.FetchTimeout,
-        _ => null,
-    };
+        return error switch
+        {
+            ResponseTooLargeException => FetchOutcomeType.ResponseTooLarge,
+            HttpRequestException when DestinationRules.IsBlocked(error) => null,
+            HttpRequestException or IOException => FetchOutcomeType.NetworkError,
+            // A silent host pauses as a failed connection does; a caller that gave up says nothing about it.
+            OperationCanceledException when IsHostSilent(fetch) && !fetch.Caller.IsCancellationRequested => FetchOutcomeType.FetchTimeout,
+            _ => null,
+        };
+    }
 
     /// <summary>Tells whether a request waited half the deadline for its reply; less is our own wait's doing.</summary>
-    internal bool IsHostSilent(FetchResourceUsageCounters fetch) =>
-        fetch.SentAt is { } sent && clock.GetElapsedTime(sent) >= options.Timeout / 2;
+    internal bool IsHostSilent(FetchResourceUsageCounters fetch)
+    {
+        return fetch.SentAt is { } sent && clock.GetElapsedTime(sent) >= options.Timeout / 2;
+    }
 }

@@ -12,12 +12,16 @@ public sealed class AdvisoryLockTests(PostgresDatabase database) : IClassFixture
     public static TheoryData<string> Kinds => new() { "named", "class", "space" };
 
     // The literal statement another host may hold the same lock with, written out rather than built from the key.
-    private static (AdvisoryLockKey Key, string Literal) Sample(string kind, string name) => kind switch
+    private static (AdvisoryLockKey Key, string Literal) Sample(string kind, string name)
     {
-        "class" => (AdvisoryLockKey.InClass(Class, name), $"SELECT pg_advisory_xact_lock({Class}, hashtext('{name}'))"),
-        "space" => (AdvisoryLockKey.InSpace("samples", name), $"SELECT pg_advisory_xact_lock(hashtext('samples'), hashtext('{name}'))"),
-        _ => (AdvisoryLockKey.Named(name), $"SELECT pg_advisory_xact_lock(hashtextextended('{name}',0))"),
-    };
+        return kind switch
+        {
+            "class" =>
+                (AdvisoryLockKey.InClass(Class, name), $"SELECT pg_advisory_xact_lock({Class}, hashtext('{name}'))"),
+            "space" => (AdvisoryLockKey.InSpace("samples", name), $"SELECT pg_advisory_xact_lock(hashtext('samples'), hashtext('{name}'))"),
+            _ => (AdvisoryLockKey.Named(name), $"SELECT pg_advisory_xact_lock(hashtextextended('{name}',0))"),
+        };
+    }
 
     [Theory]
     [MemberData(nameof(Kinds))]

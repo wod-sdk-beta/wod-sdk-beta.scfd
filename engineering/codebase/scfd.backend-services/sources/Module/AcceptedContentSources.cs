@@ -17,8 +17,10 @@ internal static class AcceptedContentSources
     internal static Result<ContentSourceModel> Find(
         IEnumerable<ContentSourceModel> stored,
         ContentSourceKey key,
-        EligibleContentSources eligible) =>
-        stored.FirstOrDefault(item => item.Key == key.Value) is { } source && eligible.Contains(source.Id)
+        EligibleContentSources eligible)
+    {
+        return stored.FirstOrDefault(item => item.Key == key.Value) is { } source && eligible.Contains(source.Id)
             ? Result<ContentSourceModel>.Ok(source)
             : Result<ContentSourceModel>.Fail(SetupErrorTexts.PackageNotLoaded.ToError(AppErrorType.Conflict, [("key", key.Value)]));
+    }
 }

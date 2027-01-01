@@ -285,14 +285,21 @@ internal sealed class PostgresContentSourceAssetRepository(
 
     /// <summary>Returns the SQL of a post's images, to name <c>(value,position)</c>, numbered without other media.</summary>
     /// <param name="alias">The alias of the <c>scfd.posts</c> row.</param>
-    private static string BuildImagesSql(string alias) => $$"""
-        jsonb_path_query(CASE WHEN jsonb_typeof({{alias}}.base->'media')='array' THEN {{alias}}.base->'media' ELSE '[]'::jsonb END,
-            'strict $[*] ? (@.type == "image")') WITH ORDINALITY
-        """;
+    private static string BuildImagesSql(string alias)
+    {
+        return
+            $$"""
+            jsonb_path_query(CASE WHEN jsonb_typeof({{alias}}.base->'media')='array' THEN {{alias}}.base->'media' ELSE '[]'::jsonb END,
+                'strict $[*] ? (@.type == "image")') WITH ORDINALITY
+            """;
+    }
 
     /// <summary>Returns the SQL reading a source's host from its URL, lower case, without userinfo or port.</summary>
     /// <param name="alias">The alias of the <c>scfd.content_sources</c> row.</param>
-    private static string BuildHostSql(string alias) => $"lower(substring({alias}.url from '^https?://(?:[^/?#@]*@)?([^/?#:]+)'))";
+    private static string BuildHostSql(string alias)
+    {
+        return $"lower(substring({alias}.url from '^https?://(?:[^/?#@]*@)?([^/?#:]+)'))";
+    }
 
     /// <summary>Passes the declared media rules as parallel arrays, so no SQL is built from them.</summary>
     private static void AddRules(NpgsqlCommand command, IReadOnlyCollection<ContentSourceMediaRule> rules)

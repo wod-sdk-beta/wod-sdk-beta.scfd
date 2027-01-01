@@ -56,14 +56,19 @@ internal static class SyntheticResponseFactory
     }
 
     /// <summary>Reads the outcome a stored pause records; an unreadable reason reads as rate limited.</summary>
-    private static FetchOutcomeType PauseOutcome(string? reason) =>
-        reason?.Contains(',') != true && Enum.TryParse<FetchOutcomeType>(reason, out var previous) ? previous : FetchOutcomeType.RateLimited;
+    private static FetchOutcomeType PauseOutcome(string? reason)
+    {
+        return reason?.Contains(',') != true && Enum.TryParse<FetchOutcomeType>(reason, out var previous) ? previous : FetchOutcomeType.RateLimited;
+    }
 
     /// <summary>Names the check behind a stored pause; two outcomes have one kind each, whatever the store kept.</summary>
-    private static ChallengeType? PauseChallenge(FetchOutcomeType outcome, ChallengeType? stored) => outcome switch
+    private static ChallengeType? PauseChallenge(FetchOutcomeType outcome, ChallengeType? stored)
     {
-        FetchOutcomeType.WaitingRoom => ChallengeType.WaitingRoom,
-        FetchOutcomeType.LoginRequired => ChallengeType.LoginWall,
-        _ => stored,
-    };
+        return outcome switch
+        {
+            FetchOutcomeType.WaitingRoom => ChallengeType.WaitingRoom,
+            FetchOutcomeType.LoginRequired => ChallengeType.LoginWall,
+            _ => stored,
+        };
+    }
 }

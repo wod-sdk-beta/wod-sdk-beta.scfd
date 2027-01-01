@@ -314,9 +314,12 @@ public sealed class SlowHostTests
         return starts;
     }
 
-    private static FetchRequest Request(bool paced, bool robots) => new()
+    private static FetchRequest Request(bool paced, bool robots)
     {
-        Uri = new Uri("https://example.com/event"), Pace = paced ? new RequestPace() : null,
-        RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore,
-    };
+        return new()
+        {
+            Uri = new Uri("https://example.com/event"), Pace = paced ? new RequestPace() : null,
+            RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore,
+        };
+    }
 }

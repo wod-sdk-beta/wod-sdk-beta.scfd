@@ -151,8 +151,11 @@ internal sealed class SourceCollectionPipelines(
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
-    private static FetchResourceUsage Add(FetchResourceUsage left, FetchResourceUsage right) => new()
+    private static FetchResourceUsage Add(FetchResourceUsage left, FetchResourceUsage right)
     {
-        Requests = left.Requests + right.Requests, Bytes = left.Bytes + right.Bytes, EstimatedUsd = left.EstimatedUsd + right.EstimatedUsd,
-    };
+        return new()
+        {
+            Requests = left.Requests + right.Requests, Bytes = left.Bytes + right.Bytes, EstimatedUsd = left.EstimatedUsd + right.EstimatedUsd,
+        };
+    }
 }

@@ -105,17 +105,21 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         Guid contentSourceId,
-        string search) =>
-        connection.Command(transaction, ProcessedScanSql, ("source", contentSourceId), ("search", search));
+        string search)
+    {
+        return connection.Command(transaction, ProcessedScanSql, ("source", contentSourceId), ("search", search));
+    }
 
     /// <summary>Opens the command that reads the named processed posts of a source in full.</summary>
     internal static NpgsqlCommand BuildProcessedRowsCommand(
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         Guid contentSourceId,
-        Guid[] ids) =>
-        connection.Command(transaction, ProcessedSql, ("source", contentSourceId), ("ids", ids), ("tagsCase", PostTagsConstants.UseCase),
+        Guid[] ids)
+    {
+        return connection.Command(transaction, ProcessedSql, ("source", contentSourceId), ("ids", ids), ("tagsCase", PostTagsConstants.UseCase),
             ("asset_prefix", $"/api/content-sources/{contentSourceId:D}/{ContentSourceRouteConstants.Assets}/"));
+    }
 
     /// <summary>Reads a processed page in two phases over one snapshot: a filter scan, then the page in full.</summary>
     /// <param name="dataSource">The store.</param>
@@ -171,9 +175,20 @@ internal static partial class PostgresContentSourceOverviewReadRepository
 
     private static ProcessedPostModel ReadProcessed(NpgsqlDataReader reader)
     {
-        string? Text(int index) => reader.IsDBNull(index) ? null : reader.GetString(index);
-        int? Number(int index) => reader.IsDBNull(index) ? null : reader.GetInt32(index);
-        Guid? Id(int index) => reader.IsDBNull(index) ? null : reader.GetGuid(index);
+        string? Text(int index)
+        {
+            return reader.IsDBNull(index) ? null : reader.GetString(index);
+        }
+
+        int? Number(int index)
+        {
+            return reader.IsDBNull(index) ? null : reader.GetInt32(index);
+        }
+
+        Guid? Id(int index)
+        {
+            return reader.IsDBNull(index) ? null : reader.GetGuid(index);
+        }
 
         var rule = Text(39) is { } hash && hash.StartsWith(PostTagsConstants.RuleHashPrefix, StringComparison.Ordinal)
             ? hash[PostTagsConstants.RuleHashPrefix.Length..] : null;
@@ -242,10 +257,12 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     private static AttemptKeyModel? ToAttemptKey(
         Guid postId,
         int? revision,
-        Guid? inferenceId) =>
-        revision is { } number && inferenceId is { } id
+        Guid? inferenceId)
+    {
+        return revision is { } number && inferenceId is { } id
             ? new AttemptKeyModel { Subject = $"{PostTagsConstants.SubjectPrefix}{postId:D}@{number}", InferenceId = id }
             : null;
+    }
 
     /// <summary>Splits the stored <c>{provider}/{model}</c> route into its provider and model.</summary>
     private static ProcessedAnswerModel ToProcessedAnswer(
@@ -324,7 +341,13 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Names a listing price's currency as the card shows it: capitals, none when unsure.</summary>
-    private static string? ToCurrency(string? currency) => currency is null or "unsure" ? null : currency.ToUpperInvariant();
+    private static string? ToCurrency(string? currency)
+    {
+        return currency is null or "unsure" ? null : currency.ToUpperInvariant();
+    }
 
-    private static string? ToPeriod(string? period) => period == "unsure" ? null : period;
+    private static string? ToPeriod(string? period)
+    {
+        return period == "unsure" ? null : period;
+    }
 }

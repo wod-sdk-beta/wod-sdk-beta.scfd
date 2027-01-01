@@ -22,8 +22,10 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
     private readonly EfRepository<ContentSourceSettingsEntity, Guid> _writer = new(context, validator);
 
     /// <inheritdoc />
-    public Task<ContentSourceSettingsEntity?> GetByContentSourceIdAsync(Guid contentSourceId, CancellationToken cancellationToken = default) =>
-        Rows.SingleOrDefaultAsync(settings => settings.ContentSourceId == contentSourceId, cancellationToken);
+    public Task<ContentSourceSettingsEntity?> GetByContentSourceIdAsync(Guid contentSourceId, CancellationToken cancellationToken = default)
+    {
+        return Rows.SingleOrDefaultAsync(settings => settings.ContentSourceId == contentSourceId, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetContentSourceIdsWithoutSettingsAsync(

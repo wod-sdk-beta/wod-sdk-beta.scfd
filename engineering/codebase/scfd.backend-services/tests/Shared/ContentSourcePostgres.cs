@@ -4,5 +4,8 @@ namespace Scfd.Tests.Shared;
 public static class ContentSourcePostgres
 {
     /// <summary>Returns a private copy of the SCFD schema for a source fixture.</summary>
-    public static Task<TestDatabase> NewDatabaseAsync() => ScfdTestDatabase.CreateMigratedAsync("sources");
+    public static Task<TestDatabase> NewDatabaseAsync()
+    {
+        return ScfdTestDatabase.CreateMigratedAsync("sources");
+    }
 }

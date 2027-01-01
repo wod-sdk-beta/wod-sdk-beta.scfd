@@ -235,15 +235,18 @@ public sealed class ContentSourceConsoleEndpointTests(ScfdApiFixture fixture)
         (await extraction.ExecuteNonQueryAsync()).Should().Be(1);
     }
 
-    private static object Edit(Lane lane, object? limits) => new
+    private static object Edit(Lane lane, object? limits)
     {
-        name = "Fashion", scope = new { url = $"https://{lane.Host}/ru/fashion" }, limits,
-        schedules = new object[]
+        return new
         {
-            new { type = "capture", modeType = "interval", every = "PT6H" },
-            new { type = "check", modeType = "interval", every = "P1D" },
-        },
-    };
+            name = "Fashion", scope = new { url = $"https://{lane.Host}/ru/fashion" }, limits,
+            schedules = new object[]
+            {
+                new { type = "capture", modeType = "interval", every = "PT6H" },
+                new { type = "check", modeType = "interval", every = "P1D" },
+            },
+        };
+    }
 
     private async Task<Lane> LaneAsync(HttpClient client)
     {
@@ -301,9 +304,15 @@ public sealed class ContentSourceConsoleEndpointTests(ScfdApiFixture fixture)
         return result.GetProperty("post").GetProperty("id").GetString()!;
     }
 
-    private static IEnumerable<string> Keys(JsonElement value) => value.EnumerateObject().Select(property => property.Name);
+    private static IEnumerable<string> Keys(JsonElement value)
+    {
+        return value.EnumerateObject().Select(property => property.Name);
+    }
 
-    private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+    private static StringContent Json(object body)
+    {
+        return new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+    }
 
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
     {
@@ -312,7 +321,10 @@ public sealed class ContentSourceConsoleEndpointTests(ScfdApiFixture fixture)
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
-    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    private static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
 
     private sealed record Lane(
         string TenantId,

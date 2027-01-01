@@ -576,7 +576,10 @@ public sealed class TextAmountReaderTests
         RentalTermEvidence.HasStatedAmount(quote, amount).Should().Be(expected);
     }
 
-    private static string Render(PostPrice price) => price.Amount is { } amount
-        ? string.Create(CultureInfo.InvariantCulture, $"{amount:0.##} {price.Currency}")
-        : string.Create(CultureInfo.InvariantCulture, $"{price.Min:0.##}-{price.Max:0.##} {price.Currency}");
+    private static string Render(PostPrice price)
+    {
+        return price.Amount is { } amount
+            ? string.Create(CultureInfo.InvariantCulture, $"{amount:0.##} {price.Currency}")
+            : string.Create(CultureInfo.InvariantCulture, $"{price.Min:0.##}-{price.Max:0.##} {price.Currency}");
+    }
 }

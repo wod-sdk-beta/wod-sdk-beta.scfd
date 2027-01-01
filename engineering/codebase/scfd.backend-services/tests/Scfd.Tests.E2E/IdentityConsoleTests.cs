@@ -273,8 +273,10 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     }
 
     // The test starts at the validated-principal boundary through the real BFF cookies, session store and CSRF.
-    private Task<HttpClient> SessionAsync(Guid organization, params string[] scopes) =>
-        SessionAsync(organization, scopes, Guid.NewGuid().ToString("D"));
+    private Task<HttpClient> SessionAsync(Guid organization, params string[] scopes)
+    {
+        return SessionAsync(organization, scopes, Guid.NewGuid().ToString("D"));
+    }
 
     private async Task<HttpClient> SessionAsync(
         Guid organization,
@@ -307,12 +309,16 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         return context.Response.Headers.SetCookie.Single()!;
     }
 
-    private static async Task<string> CsrfAsync(HttpClient client) =>
-        (await DataAsync(await client.GetAsync("/api/identity/session"))).GetProperty("csrfToken").GetString()!;
+    private static async Task<string> CsrfAsync(HttpClient client)
+    {
+        return (await DataAsync(await client.GetAsync("/api/identity/session"))).GetProperty("csrfToken").GetString()!;
+    }
 
     private static Task<HttpResponseMessage> PostAsync(
         HttpClient client,
         string path,
-        string body) =>
-        client.PostAsync(path, new StringContent(body, Encoding.UTF8, "application/json"));
+        string body)
+    {
+        return client.PostAsync(path, new StringContent(body, Encoding.UTF8, "application/json"));
+    }
 }

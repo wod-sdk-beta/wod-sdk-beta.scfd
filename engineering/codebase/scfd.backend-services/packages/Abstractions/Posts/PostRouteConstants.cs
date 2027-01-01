@@ -21,6 +21,8 @@ public static class PostRouteConstants
     public const string ContentSourceIdParameter = "contentSourceId";
 
     /// <summary>Builds the read route for a post.</summary>
-    public static string ById(Guid postId) =>
-        $"{Posts}/{postId:D}";
+    public static string ById(Guid postId)
+    {
+        return $"{Posts}/{postId:D}";
+    }
 }

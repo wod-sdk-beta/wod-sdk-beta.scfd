@@ -26,8 +26,10 @@ internal static class SubscriptionPreviewRules
     /// <param name="request">The request.</param>
     /// <param name="now">The present instant.</param>
     /// <returns>The selector in its stored form and the window's start.</returns>
-    internal static (SubscriptionSelector Selector, DateTimeOffset Since) Read(SubscriptionPreviewRequest request, DateTimeOffset now) =>
-        (SelectorRules.Normalize(request.Selector), request.SinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays));
+    internal static (SubscriptionSelector Selector, DateTimeOffset Since) Read(SubscriptionPreviewRequest request, DateTimeOffset now)
+    {
+        return (SelectorRules.Normalize(request.Selector), request.SinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays));
+    }
 
     /// <summary>Counts what the selector would deliver over the window's posts.</summary>
     /// <param name="selector">The selector, normalized.</param>
@@ -172,20 +174,25 @@ internal static class SubscriptionPreviewRules
     }
 
     /// <summary>Maps a clause the matcher gave a refused post to the clause row whose removal could admit it.</summary>
-    private static string? RelaxationName(string clause) =>
-        clause is "unsure-type" || clause.StartsWith("no-type:", StringComparison.Ordinal) ? TypeClause
-        : clause.StartsWith(ExceptPrefix, StringComparison.Ordinal) || clause.StartsWith(ExcludeDomainPrefix, StringComparison.Ordinal)
-            || clause.StartsWith(ExcludeTopicPrefix, StringComparison.Ordinal) || clause.StartsWith(ExcludeTimeframePrefix, StringComparison.Ordinal) ? clause
-        : null;
+    private static string? RelaxationName(string clause)
+    {
+        return clause is "unsure-type" || clause.StartsWith("no-type:", StringComparison.Ordinal) ? TypeClause
+            : clause.StartsWith(ExceptPrefix, StringComparison.Ordinal) || clause.StartsWith(ExcludeDomainPrefix, StringComparison.Ordinal)
+                || clause.StartsWith(ExcludeTopicPrefix, StringComparison.Ordinal) || clause.StartsWith(ExcludeTimeframePrefix, StringComparison.Ordinal) ? clause
+            : null;
+    }
 
     private static PreviewPost Named(
         PreviewCandidate post,
         SelectorVerdictType verdict,
-        IReadOnlyList<string> clauses) => new()
+        IReadOnlyList<string> clauses)
     {
-        PostId = post.PostId, Revision = post.Revision, Title = post.Title, TitleEn = post.TitleEn, VerdictType = verdict,
-        Clauses = [.. clauses], LastUpdatedAtUtc = post.LastUpdatedAtUtc,
-    };
+        return new()
+        {
+            PostId = post.PostId, Revision = post.Revision, Title = post.Title, TitleEn = post.TitleEn, VerdictType = verdict,
+            Clauses = [.. clauses], LastUpdatedAtUtc = post.LastUpdatedAtUtc,
+        };
+    }
 }
 
 /// <summary>Represents one post of a preview window: what the selector judges and what names the post.</summary>

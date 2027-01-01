@@ -42,19 +42,26 @@ public sealed class OlxPipelineAddressTests
     [InlineData("")]
     [InlineData("?q=search")]
     [InlineData("?q=desk&page=2")]
-    public void ValidatePipeline_ShouldAcceptAnAddressTheRulesPermit(string query) =>
+    public void ValidatePipeline_ShouldAcceptAnAddressTheRulesPermit(string query)
+    {
         Validate(RobotsPolicyType.Obey, new() { Url = Catalog + query }).IsSuccess.Should().BeTrue();
+    }
 
     [Fact]
-    public void ValidatePipeline_ShouldAcceptAFilteredAddress_WhenTheSourceIsReadWhateverRobotsSays() =>
-        Validate(RobotsPolicyType.Ignore, new() { Url = Catalog + "?search[order]=created_at:desc" }).IsSuccess.Should().BeTrue();
-
-    private static Result Validate(RobotsPolicyType policy, PipelineScope scope) => new OlxSourceAdapter().ValidatePipeline(new ContentSourceModel
+    public void ValidatePipeline_ShouldAcceptAFilteredAddress_WhenTheSourceIsReadWhateverRobotsSays()
     {
-        ContentPublisherId = Guid.CreateVersion7(),
-        Id = Guid.CreateVersion7(), Key = "olx_uz_website", Name = "OLX", PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri("https://www.olx.uz/"), ReadMethod = ContentSourceReadMethod.Page, RobotsPolicyType = policy,
-        RetentionClass = "standard", CapabilityPolicy = new(), Status = ContentSourceStatus.Active,
-        StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
-    }, scope, new PipelineLimits());
+        Validate(RobotsPolicyType.Ignore, new() { Url = Catalog + "?search[order]=created_at:desc" }).IsSuccess.Should().BeTrue();
+    }
+
+    private static Result Validate(RobotsPolicyType policy, PipelineScope scope)
+    {
+        return new OlxSourceAdapter().ValidatePipeline(new ContentSourceModel
+        {
+            ContentPublisherId = Guid.CreateVersion7(),
+            Id = Guid.CreateVersion7(), Key = "olx_uz_website", Name = "OLX", PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri("https://www.olx.uz/"), ReadMethod = ContentSourceReadMethod.Page, RobotsPolicyType = policy,
+            RetentionClass = "standard", CapabilityPolicy = new(), Status = ContentSourceStatus.Active,
+            StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        }, scope, new PipelineLimits());
+    }
 }

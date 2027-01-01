@@ -156,8 +156,11 @@ public sealed class ContentPackageSyncFilesTimeoutTests
         _errors.Events.Should().BeEmpty();
     }
 
-    private Task<SyncHost> StartAsync(string connectionString) => SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock,
-        configure: services => services.AddLogging(logging => logging.AddProvider(_errors)));
+    private Task<SyncHost> StartAsync(string connectionString)
+    {
+        return SyncHost.StartAsync(connectionString, olx: true, afisha: false, _clock,
+            configure: services => services.AddLogging(logging => logging.AddProvider(_errors)));
+    }
 
     /// <summary>Records each event at <c>Error</c> or above with what its scopes add to it.</summary>
     private sealed class ScopedErrors : ILoggerProvider, ISupportExternalScope
@@ -167,9 +170,15 @@ public sealed class ContentPackageSyncFilesTimeoutTests
 
         internal IReadOnlyList<LoggedError> Events => [.. _events];
 
-        public ILogger CreateLogger(string categoryName) => new Recorder(this);
+        public ILogger CreateLogger(string categoryName)
+        {
+            return new Recorder(this);
+        }
 
-        public void SetScopeProvider(IExternalScopeProvider scopeProvider) => _scopes = scopeProvider;
+        public void SetScopeProvider(IExternalScopeProvider scopeProvider)
+        {
+            _scopes = scopeProvider;
+        }
 
         public void Dispose()
         {
@@ -183,9 +192,15 @@ public sealed class ContentPackageSyncFilesTimeoutTests
 
         private sealed class Recorder(ScopedErrors owner) : ILogger
         {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => owner._scopes.Push(state);
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+            {
+                return owner._scopes.Push(state);
+            }
 
-            public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+            public bool IsEnabled(LogLevel logLevel)
+            {
+                return logLevel >= LogLevel.Error;
+            }
 
             public void Log<TState>(
                 LogLevel logLevel,

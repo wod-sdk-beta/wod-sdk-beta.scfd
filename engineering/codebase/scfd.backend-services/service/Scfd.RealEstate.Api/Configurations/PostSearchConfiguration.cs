@@ -36,11 +36,15 @@ internal static class PostSearchConfiguration
         await PostSearchPrompt.EnsureAsync(scope.ServiceProvider.GetRequiredService<IPromptsBroker>(), model.ToString(), ct);
     }
 
-    internal static bool IsSearchAiEnabled(IConfiguration configuration) =>
-        ScfdSourcesSettings.ReadAudience(configuration) is ContentSourceAudienceType.Internal
-        && configuration.GetValue<bool>(AiEnabledSetting);
+    internal static bool IsSearchAiEnabled(IConfiguration configuration)
+    {
+        return ScfdSourcesSettings.ReadAudience(configuration) is ContentSourceAudienceType.Internal
+            && configuration.GetValue<bool>(AiEnabledSetting);
+    }
 
-    private static AiModelRef? ParseRoute(string route) =>
-        AiModelRef.TryParse(route, out var model) && model is not null && !model.Provider.Any(char.IsWhiteSpace)
+    private static AiModelRef? ParseRoute(string route)
+    {
+        return AiModelRef.TryParse(route, out var model) && model is not null && !model.Provider.Any(char.IsWhiteSpace)
             && !model.Model.Any(char.IsWhiteSpace) ? model : null;
+    }
 }

@@ -63,26 +63,39 @@ internal sealed class OlxSection : CollectedSection
 
     /// <summary>Builds the link of an ad.</summary>
     /// <param name="id">The ad's OLX id.</param>
-    internal static string AdUrl(string id) => AdUrl(id, "flat");
+    internal static string AdUrl(string id)
+    {
+        return AdUrl(id, "flat");
+    }
 
     /// <summary>Builds the link of an ad under a title; the id alone is the ad's identity.</summary>
     /// <param name="id">The ad's OLX id.</param>
     /// <param name="slug">The title part of the link.</param>
-    internal static string AdUrl(string id, string slug) => $"https://www.olx.uz/d/obyavlenie/{slug}-ID{id}.html";
+    internal static string AdUrl(string id, string slug)
+    {
+        return $"https://www.olx.uz/d/obyavlenie/{slug}-ID{id}.html";
+    }
 
     /// <summary>Builds a search page that lists ads and is the last one.</summary>
     /// <param name="adUrls">The ads' links.</param>
-    internal static string Grid(params string[] adUrls) =>
-        "<div data-testid='listing-grid'>" + string.Concat(adUrls.Select(url => $"<a href='{url}'>Flat</a>")) + "</div>";
+    internal static string Grid(params string[] adUrls)
+    {
+        return "<div data-testid='listing-grid'>" + string.Concat(adUrls.Select(url => $"<a href='{url}'>Flat</a>")) + "</div>";
+    }
 
     /// <summary>Builds a search page that lists ads and links a second page.</summary>
     /// <param name="adUrls">The ads' links.</param>
-    internal static string GridWithNextPage(params string[] adUrls) =>
-        Grid(adUrls) + "<a data-testid='pagination-forward' href='?page=2'>Next</a>";
+    internal static string GridWithNextPage(params string[] adUrls)
+    {
+        return Grid(adUrls) + "<a data-testid='pagination-forward' href='?page=2'>Next</a>";
+    }
 
     /// <summary>Builds an ad page at the usual price and district.</summary>
     /// <param name="id">The ad's OLX id.</param>
-    internal static string Ad(string id) => Ad(id, "700 USD", "Chilanzar");
+    internal static string Ad(string id)
+    {
+        return Ad(id, "700 USD", "Chilanzar");
+    }
 
     /// <summary>Builds an ad page with a title, a price, a photo and the address OLX embeds.</summary>
     /// <param name="id">The ad's OLX id.</param>
@@ -102,5 +115,8 @@ internal sealed class OlxSection : CollectedSection
             + JsonSerializer.Serialize(new { ad = new { ad = new { url = AdUrl(id), location } } }) + ";</script>";
     }
 
-    private static MarketplaceSearchRegistration Search(MarketplaceSetup setup, string url) => setup.Searches.Single(search => search.Url == url);
+    private static MarketplaceSearchRegistration Search(MarketplaceSetup setup, string url)
+    {
+        return setup.Searches.Single(search => search.Url == url);
+    }
 }

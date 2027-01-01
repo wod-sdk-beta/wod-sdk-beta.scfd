@@ -213,11 +213,14 @@ public sealed class DeliveryFilterTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(1);
     }
 
-    private static SubscriptionDeclaration Declaration(PostHost host) => new()
+    private static SubscriptionDeclaration Declaration(PostHost host)
     {
-        TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = FilterKey,
-        Context = new Dictionary<string, string> { ["catalog"] = "opaque-routing-data" },
-    };
+        return new()
+        {
+            TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = FilterKey,
+            Context = new Dictionary<string, string> { ["catalog"] = "opaque-routing-data" },
+        };
+    }
 
     private static FilterScope Open(PostHost host, IDeliveryPostFilter filter)
     {
@@ -239,12 +242,20 @@ public sealed class DeliveryFilterTests
     private sealed class TitleFilter : IDeliveryPostFilter
     {
         public string Key => FilterKey;
-        public bool IsMatch(PostEnvelope envelope) => envelope.Title?.Contains("fashion", StringComparison.OrdinalIgnoreCase) is true;
+
+        public bool IsMatch(PostEnvelope envelope)
+        {
+            return envelope.Title?.Contains("fashion", StringComparison.OrdinalIgnoreCase) is true;
+        }
     }
 
     private sealed class ThrowingFilter : IDeliveryPostFilter
     {
         public string Key => FilterKey;
-        public bool IsMatch(PostEnvelope envelope) => throw new InvalidOperationException("Filter failed.");
+
+        public bool IsMatch(PostEnvelope envelope)
+        {
+            throw new InvalidOperationException("Filter failed.");
+        }
     }
 }

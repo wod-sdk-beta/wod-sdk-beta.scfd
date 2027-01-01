@@ -51,22 +51,26 @@ public sealed class PlanAdoptionRaceTests
         await using var held = await rival.BeginTransactionAsync();
         await rival.ExecuteAsync(held, isOperatorFirst && !isNew ? AdvisoryLocks.LockScheduler : AdvisoryLocks.LockPosts, CancellationToken.None);
 
-        async Task<AppError?> WriteAsync() => written switch
+        async Task<AppError?> WriteAsync()
         {
-            "a stage" => ErrorOf(await running.RunAsync<PipelineStages, Result<bool>>(stages => stages.SaveAsync(stored!, source, new()
+            return written switch
             {
-                Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = OperatorsCadence, IsEnabled = true, Stage = new() { BatchSize = 7 },
-            }, seedOnly: false, CancellationToken.None))),
-            "the section" => ErrorOf(await running.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.UpdatePipelineAsync(stored!.Id, new()
-            {
-                Name = "Mine", Scope = section.Scope, Limits = new() { MaxPages = 3 },
-                Schedules = [section.Schedules[0] with { Every = OperatorsCadence, IsEnabled = true }],
-            }))),
-            _ => ErrorOf(await running.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.DeclarePipelineAsync(section with
-            {
-                Schedules = [section.Schedules[0] with { Every = OperatorsCadence, IsEnabled = true }],
-            }))),
-        };
+                "a stage" => ErrorOf(await running.RunAsync<PipelineStages, Result<bool>>(stages => stages.SaveAsync(stored!, source, new()
+                {
+                    Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = OperatorsCadence, IsEnabled = true, Stage = new() { BatchSize = 7 },
+                }, seedOnly: false, CancellationToken.None))),
+                "the section" => ErrorOf(await running.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.UpdatePipelineAsync(stored!.Id, new()
+                {
+                    Name = "Mine", Scope = section.Scope, Limits = new() { MaxPages = 3 },
+                    Schedules = [section.Schedules[0] with { Every = OperatorsCadence, IsEnabled = true }],
+                }))),
+                _ => ErrorOf(await running.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.DeclarePipelineAsync(section with
+                {
+                    Schedules = [section.Schedules[0] with { Every = OperatorsCadence, IsEnabled = true }],
+                }))),
+            };
+        }
+
         Task<AppError?>? writing = isOperatorFirst ? WriteAsync() : null;
         if (writing is not null)
             await PostsLock.WaitForWaitersAsync(database, 1);
@@ -101,8 +105,13 @@ public sealed class PlanAdoptionRaceTests
         EngineHost.AddOfflineEngine(services, new EngineHost.FixtureFetcher(_clock));
     }
 
-    private static AppError? ErrorOf<T>(Result<T> result) where T : notnull => result is Result<T>.Failure { Error: var error } ? error : null;
+    private static AppError? ErrorOf<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure { Error: var error } ? error : null;
+    }
 
-    private static async Task<T> ReadAsync<T>(SyncHost host, Func<IRegistrationBroker, Task<Result<T>>> read) where T : notnull =>
-        EngineHost.Data(await host.RunAsync(read));
+    private static async Task<T> ReadAsync<T>(SyncHost host, Func<IRegistrationBroker, Task<Result<T>>> read) where T : notnull
+    {
+        return EngineHost.Data(await host.RunAsync(read));
+    }
 }

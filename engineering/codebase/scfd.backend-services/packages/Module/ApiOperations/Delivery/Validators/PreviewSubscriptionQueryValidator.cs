@@ -10,6 +10,8 @@ internal sealed class PreviewSubscriptionQueryValidator : AbstractValidator<Prev
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="request">The validator of the query's body.</param>
-    public PreviewSubscriptionQueryValidator(FluentValidation.IValidator<SubscriptionPreviewRequest> request) =>
+    public PreviewSubscriptionQueryValidator(FluentValidation.IValidator<SubscriptionPreviewRequest> request)
+    {
         this.RuleForPayload(query => query.Request, request);
+    }
 }

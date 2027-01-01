@@ -54,20 +54,30 @@ public sealed class ContentSourceSummaryRulesTests
         ContentSourceSummaryRules.Attention([Section(pipeline, completed)], Calm, null, 0, null, Now).Should().BeEmpty();
     }
 
-    private static ContentSourcePostFollowUpCaptureModel Run(RunStatus status) => new()
+    private static ContentSourcePostFollowUpCaptureModel Run(RunStatus status)
     {
-        RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), At = Now.AddHours(-1), Status = status, NewPosts = 0, Found = 0,
-    };
+        return new()
+        {
+            RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), At = Now.AddHours(-1), Status = status, NewPosts = 0, Found = 0,
+        };
+    }
 
-    private static ContentSourceSummarySectionModel Section(PipelineModel pipeline, ContentSourceStageSummaryModel stage) => new()
+    private static ContentSourceSummarySectionModel Section(PipelineModel pipeline, ContentSourceStageSummaryModel stage)
     {
-        PipelineId = pipeline.Id, Name = "Whole site", Subscribers = 0, Stages = [stage],
-    };
+        return new()
+        {
+            PipelineId = pipeline.Id, Name = "Whole site", Subscribers = 0, Stages = [stage],
+        };
+    }
 
-    private static PipelineModel Pipeline() => new()
+    private static PipelineModel Pipeline()
     {
-        Id = Guid.NewGuid(), ContentSourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
-        Scope = new PipelineScope(), Status = PipelineStatus.Active, IsPinned = false, Limits = new PipelineLimits(),
-        Steps = new Dictionary<string, StepOverride>(), Schedules = [], CreatedAtUtc = Now,
-    };
+        return new()
+        {
+            Id = Guid.NewGuid(), ContentSourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
+            Scope = new PipelineScope(), Status = PipelineStatus.Active, IsPinned = false,
+            Limits = new PipelineLimits(),
+            Steps = new Dictionary<string, StepOverride>(), Schedules = [], CreatedAtUtc = Now,
+        };
+    }
 }

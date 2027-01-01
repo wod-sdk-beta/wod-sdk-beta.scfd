@@ -50,7 +50,10 @@ public static class LogoChecks
     }
 
     // A url() value can load from another host, and a CSS escape can spell its name.
-    private static bool IsPlain(XAttribute attribute) => attribute.IsNamespaceDeclaration
-        || attribute.Name.NamespaceName.Length == 0 && Attributes.Contains(attribute.Name.LocalName)
-        && !attribute.Value.Contains("url(", StringComparison.OrdinalIgnoreCase) && !attribute.Value.Contains('\\');
+    private static bool IsPlain(XAttribute attribute)
+    {
+        return attribute.IsNamespaceDeclaration
+            || attribute.Name.NamespaceName.Length == 0 && Attributes.Contains(attribute.Name.LocalName)
+            && !attribute.Value.Contains("url(", StringComparison.OrdinalIgnoreCase) && !attribute.Value.Contains('\\');
+    }
 }

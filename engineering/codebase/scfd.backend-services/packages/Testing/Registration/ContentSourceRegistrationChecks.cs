@@ -51,8 +51,10 @@ public static class ContentSourceRegistrationChecks
     private static string Breaks(
         string? sourceKey,
         string rule,
-        string reason) =>
-        $"The content source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
+        string reason)
+    {
+        return $"The content source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
+    }
 
     private static IEnumerable<string> PolicyFailures(CapabilityPolicy policy)
     {
@@ -85,5 +87,8 @@ public static class ContentSourceRegistrationChecks
             yield return $"The step '{stepKey}' has a negative monthly cap.";
     }
 
-    private static bool IsKey(string value) => Regex.IsMatch(value, StepConstants.KeyPattern, RegexOptions.CultureInvariant);
+    private static bool IsKey(string value)
+    {
+        return Regex.IsMatch(value, StepConstants.KeyPattern, RegexOptions.CultureInvariant);
+    }
 }

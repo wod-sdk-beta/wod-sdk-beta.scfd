@@ -1429,9 +1429,12 @@ public sealed class SubjectCorrectionTests
         (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
     }
 
-    private static Task<List<Guid>> StaleAsync(TagsHost host) => PostgresSubjectRepository.ReadStaleEventsAsync(
-        host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime),
-        CancellationToken.None);
+    private static Task<List<Guid>> StaleAsync(TagsHost host)
+    {
+        return PostgresSubjectRepository.ReadStaleEventsAsync(
+            host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime),
+            CancellationToken.None);
+    }
 
     /// <summary>Merges a post into one about nothing and runs the daily pass, a minute later each.</summary>
     private static async Task<Guid> MergeAwayAsync(TagsHost host, Guid post)
@@ -1453,18 +1456,31 @@ public sealed class SubjectCorrectionTests
         while (await host.Subjects().ProcessDueAsync() > 0) { }
     }
 
-    private static string Cancelled(object[] runs) =>
-        Event(Fair, null, runs, role: "update", changes: ["status"], relationStatus: "cancelled", status: "cancelled");
+    private static string Cancelled(object[] runs)
+    {
+        return Event(
+            Fair,
+            null,
+            runs,
+            role: "update",
+            changes: ["status"],
+            relationStatus: "cancelled",
+            status: "cancelled");
+    }
 
-    private static string Postponed(string day) =>
-        Event(Fair, null, [Run(day)], role: "update", changes: ["dates", "status"], relationStatus: "postponed", venue: "Old Hall");
+    private static string Postponed(string day)
+    {
+        return Event(Fair, null, [Run(day)], role: "update", changes: ["dates", "status"], relationStatus: "postponed", venue: "Old Hall");
+    }
 
     private static Task<SubjectResolveOutcome> CorrectAsync(
         TagsHost host,
         Guid post,
         string key,
-        string answer) =>
-        host.ReviseAsync(post, key, "extract-event", answer);
+        string answer)
+    {
+        return host.ReviseAsync(post, key, "extract-event", answer);
+    }
 
     /// <summary>Replaces the answer of a post's unchanged text, as a re-run does, and resolves the post.</summary>
     private static async Task RerunAsync(
@@ -1493,26 +1509,38 @@ public sealed class SubjectCorrectionTests
     }
 
     /// <summary>Reads every real run as its dates, status, venue and the fields of its history.</summary>
-    private static Task<string> RunsAsync(TagsHost host) => host.ScalarAsync<string>("""
-        SELECT COALESCE(string_agg(concat(o.starts,'/' || o.ends,' ',o.status,' ',COALESCE(o.place->>'venue','-'),' [',
-            (SELECT string_agg(h->>'field',',' ORDER BY n) FROM jsonb_array_elements(o.history) WITH ORDINALITY AS t(h,n)),']'),', ' ORDER BY o.starts,o.ends NULLS FIRST),'')
-        FROM scfd.subject_occurrences o WHERE NOT o.is_predicted
-        """);
+    private static Task<string> RunsAsync(TagsHost host)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT COALESCE(string_agg(concat(o.starts,'/' || o.ends,' ',o.status,' ',COALESCE(o.place->>'venue','-'),' [',
+                (SELECT string_agg(h->>'field',',' ORDER BY n) FROM jsonb_array_elements(o.history) WITH ORDINALITY AS t(h,n)),']'),', ' ORDER BY o.starts,o.ends NULLS FIRST),'')
+            FROM scfd.subject_occurrences o WHERE NOT o.is_predicted
+            """);
+    }
 
     /// <summary>Reads every real run as its dates, status and venue.</summary>
-    private static Task<string> ToldAsync(TagsHost host) => host.ScalarAsync<string>("""
-        SELECT COALESCE(string_agg(concat(o.starts,'/' || o.ends,' ',o.status,' ',COALESCE(o.place->>'venue','-')),', ' ORDER BY o.starts,o.ends NULLS FIRST),'')
-        FROM scfd.subject_occurrences o WHERE NOT o.is_predicted
-        """);
+    private static Task<string> ToldAsync(TagsHost host)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT COALESCE(string_agg(concat(o.starts,'/' || o.ends,' ',o.status,' ',COALESCE(o.place->>'venue','-')),', ' ORDER BY o.starts,o.ends NULLS FIRST),'')
+            FROM scfd.subject_occurrences o WHERE NOT o.is_predicted
+            """);
+    }
 
     /// <summary>Reads the change feed's events about real runs, after the one that created the event.</summary>
-    private static Task<string> FeedAsync(TagsHost host) => host.ScalarAsync<string>("""
-        SELECT string_agg(concat_ws(' ',split_part(type,'.',2),payload->'occurrence'->>'starts',
-            (SELECT string_agg(u,'+' ORDER BY n) FROM jsonb_array_elements_text(payload->'updates') WITH ORDINALITY AS t(u,n))),', ' ORDER BY id)
-        FROM scfd.subject_events WHERE type NOT IN ('subject.updated','occurrence.predicted') AND NOT COALESCE(CAST(payload->'occurrence'->>'isPredicted' AS boolean),false)
-        """);
+    private static Task<string> FeedAsync(TagsHost host)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT string_agg(concat_ws(' ',split_part(type,'.',2),payload->'occurrence'->>'starts',
+                (SELECT string_agg(u,'+' ORDER BY n) FROM jsonb_array_elements_text(payload->'updates') WITH ORDINALITY AS t(u,n))),', ' ORDER BY id)
+            FROM scfd.subject_events WHERE type NOT IN ('subject.updated','occurrence.predicted') AND NOT COALESCE(CAST(payload->'occurrence'->>'isPredicted' AS boolean),false)
+            """);
+    }
 
-    private static Task<int> RollAsync(TagsHost host) => SubjectBroker.RollPredictionsAsync(
-        host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
-        host.Scoped.GetRequiredService<IOptionsMonitor<SubjectOptions>>().CurrentValue, host.Clock.GetUtcNow(), CancellationToken.None);
+    private static Task<int> RollAsync(TagsHost host)
+    {
+        return SubjectBroker.RollPredictionsAsync(
+            host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
+            host.Scoped.GetRequiredService<IOptionsMonitor<SubjectOptions>>().CurrentValue, host.Clock.GetUtcNow(), CancellationToken.None);
+    }
 }

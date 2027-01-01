@@ -83,39 +83,61 @@ public sealed class ScfdWebBrokerFallbackTests
         return await broker.ExecuteAsync(Item(), new Context());
     }
 
-    private static FetchedDocument Document(string html, string finalUrl) => new()
+    private static FetchedDocument Document(string html, string finalUrl)
     {
-        RequestUrl = new Uri(Event), FinalUrl = new Uri(finalUrl), StatusCode = 200, ContentType = "text/html",
-        Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 11, 30, 10, 0, 0, TimeSpan.Zero),
-    };
+        return new()
+        {
+            RequestUrl = new Uri(Event), FinalUrl = new Uri(finalUrl), StatusCode = 200, ContentType = "text/html",
+            Body = Encoding.UTF8.GetBytes(html),
+            FetchedAtUtc = new DateTimeOffset(2026, 11, 30, 10, 0, 0, TimeSpan.Zero),
+        };
+    }
 
-    private static ChallengeProbe Probe(string body) => new()
+    private static ChallengeProbe Probe(string body)
     {
-        RequestUri = new Uri(Event), FinalUri = new Uri(Event), StatusCode = 200, ContentType = "text/html", Body = body,
-    };
+        return new()
+        {
+            RequestUri = new Uri(Event), FinalUri = new Uri(Event), StatusCode = 200, ContentType = "text/html", Body = body,
+        };
+    }
 
-    private static StepItem Item() => new()
+    private static StepItem Item()
     {
-        WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), 
-        ContentSourceId = Guid.NewGuid(), StepKey = "detail", Lane = "default", HostKey = "named.example", Target = Event,
-        Payload = JsonSerializer.SerializeToElement(new { externalKey = "named-1" }),
-    };
+        return new()
+        {
+            WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(), 
+            ContentSourceId = Guid.NewGuid(), StepKey = "detail", Lane = "default", HostKey = "named.example", Target = Event,
+            Payload = JsonSerializer.SerializeToElement(new { externalKey = "named-1" }),
+        };
+    }
 
     private sealed class NamedAdapter : ISourceAdapter
     {
         public string Key => "named";
-            public bool CanServe(ContentSourceModel source) => false;
-        public AdapterDescriptor Describe(ContentSourceModel source) => throw new NotSupportedException("The test never describes the adapter.");
+
+            public bool CanServe(ContentSourceModel source)
+            {
+                return false;
+            }
+
+        public AdapterDescriptor Describe(ContentSourceModel source)
+        {
+            throw new NotSupportedException("The test never describes the adapter.");
+        }
     }
 
     private class NamedReader : ICaptureReader
     {
         public string Key => "named";
 
-        public bool CanRead(FetchedDocument document) => document.FinalUrl.AbsolutePath.StartsWith("/events/", StringComparison.Ordinal);
+        public bool CanRead(FetchedDocument document)
+        {
+            return document.FinalUrl.AbsolutePath.StartsWith("/events/", StringComparison.Ordinal);
+        }
 
-        public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<CaptureReadResult>.Ok(new CaptureReadResult
+        public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Result<CaptureReadResult>.Ok(new CaptureReadResult
             {
                 Captures =
                 [
@@ -127,20 +149,25 @@ public sealed class ScfdWebBrokerFallbackTests
                     },
                 ],
             }));
+        }
     }
 
     private sealed class DetectingReader : NamedReader, IChallengeDetector
     {
-        public ChallengeVerdict? Detect(ChallengeProbe probe) =>
-            probe.FinalUri.IdnHost == "named.example" && probe.Body.Contains("<title>Access denied</title>", StringComparison.Ordinal)
+        public ChallengeVerdict? Detect(ChallengeProbe probe)
+        {
+            return probe.FinalUri.IdnHost == "named.example" && probe.Body.Contains("<title>Access denied</title>", StringComparison.Ordinal)
                 ? new() { OutcomeType = FetchOutcomeType.Challenge, Type = ChallengeType.CaptchaOther, DetectorKey = Key, Evidence = "named_title" }
                 : null;
+        }
     }
 
     private sealed class Fetcher(FetchedDocument document) : IPageFetcher
     {
-        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.Ok, Document = document });
+        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.Ok, Document = document });
+        }
     }
 
     private sealed class Context : IStepContext
@@ -163,15 +190,30 @@ public sealed class ScfdWebBrokerFallbackTests
         public PipelineScope Scope { get; } = new();
         public PipelineLimits Limits { get; } = new();
         public int RequestsLeft => 1;
-        public bool IsDestinationAllowed(Uri destination) => true;
-        public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
+
+        public bool IsDestinationAllowed(Uri destination)
+        {
+            return true;
+        }
+
+        public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
+        {
             throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
-        public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
+        }
+
+        public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken)
+        {
             throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
+        }
+
         public Task<T> RunOperationAsync<T>(
             string key,
             Func<Task<T>> execute,
-            Func<T, StepOperationResult>? describe = null) => execute();
+            Func<T, StepOperationResult>? describe = null)
+        {
+            return execute();
+        }
+
         public void Observe(StepSignal signal) { }
     }
 }

@@ -12,5 +12,8 @@ internal sealed class RedactedException(Exception source) : Exception(ExceptionN
     public override string? StackTrace => source.StackTrace;
 
     /// <inheritdoc />
-    public override string ToString() => _text;
+    public override string ToString()
+    {
+        return _text;
+    }
 }

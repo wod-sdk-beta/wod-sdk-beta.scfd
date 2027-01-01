@@ -17,8 +17,10 @@ public sealed class EngineExceptionsTests
     }
 
     [Fact]
-    public void TraceOf_ShouldBeEmpty_WhenTheExceptionWasNeverThrown() =>
+    public void TraceOf_ShouldBeEmpty_WhenTheExceptionWasNeverThrown()
+    {
         EngineExceptions.TraceOf(new InvalidOperationException(Text)).Should().BeEmpty();
+    }
 
     private static void ThrowOuter()
     {
@@ -26,7 +28,10 @@ public sealed class EngineExceptionsTests
         catch (FormatException error) { throw new InvalidOperationException(Text, error); }
     }
 
-    private static void ThrowInner() => throw new FormatException(Text);
+    private static void ThrowInner()
+    {
+        throw new FormatException(Text);
+    }
 
     private static Exception Catch(Action action)
     {

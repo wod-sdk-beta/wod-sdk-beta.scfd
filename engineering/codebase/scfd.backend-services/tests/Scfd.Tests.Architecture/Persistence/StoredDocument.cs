@@ -70,22 +70,32 @@ internal sealed record StoredDocument(string Name)
     }
 
     /// <summary>Tells whether no JSON holds a member: it is ignored always, not only while it is null.</summary>
-    private static bool IsNeverWritten(JsonPropertyInfo member) => member.AttributeProvider?
-        .GetCustomAttributes(typeof(JsonIgnoreAttribute), true) is [JsonIgnoreAttribute { Condition: JsonIgnoreCondition.Always }];
+    private static bool IsNeverWritten(JsonPropertyInfo member)
+    {
+        return member.AttributeProvider?
+            .GetCustomAttributes(typeof(JsonIgnoreAttribute), true) is [JsonIgnoreAttribute { Condition: JsonIgnoreCondition.Always }];
+    }
 
     /// <summary>Lists the names a written document holds below a path; an empty part would hide the names under it.</summary>
-    private static IEnumerable<string> Walk(JsonElement value, string path) => value.ValueKind switch
+    private static IEnumerable<string> Walk(JsonElement value, string path)
     {
-        JsonValueKind.Object => value.EnumerateObject().SelectMany(member =>
-            Walk(member.Value, Join(path, member.Name)).Prepend(Join(path, member.Name))),
-        JsonValueKind.Array when value.GetArrayLength() > 0 => value.EnumerateArray().SelectMany(item => Walk(item, $"{path}[]")),
-        JsonValueKind.Array or JsonValueKind.Null => throw new InvalidOperationException($"The sample leaves {path} empty; fill it."),
-        _ => [],
-    };
+        return value.ValueKind switch
+        {
+            JsonValueKind.Object => value.EnumerateObject().SelectMany(member =>
+                Walk(member.Value, Join(path, member.Name)).Prepend(Join(path, member.Name))),
+            JsonValueKind.Array when value.GetArrayLength() > 0 => value.EnumerateArray().SelectMany(item => Walk(item, $"{path}[]")),
+            JsonValueKind.Array or JsonValueKind.Null => throw new InvalidOperationException($"The sample leaves {path} empty; fill it."),
+            _ => [],
+        };
+    }
 
-    private JsonTypeInfo TypeInfo(Type type) => Options.TypeInfoResolver is not null
-        ? Options.GetTypeInfo(type)
-        : new JsonSerializerOptions(Options) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() }.GetTypeInfo(type);
+    private JsonTypeInfo TypeInfo(Type type)
+    {
+        return Options.TypeInfoResolver is not null
+            ? Options.GetTypeInfo(type)
+            : new JsonSerializerOptions(Options) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() }
+                .GetTypeInfo(type);
+    }
 
     /// <summary>Lists the names a JSON Schema declares below a path.</summary>
     private static IEnumerable<string> Walk(
@@ -114,8 +124,13 @@ internal sealed record StoredDocument(string Name)
         }
     }
 
-    private static JsonElement Resolve(JsonElement root, string reference) =>
-        reference.Split('/').Skip(1).Aggregate(root, (node, step) => node.GetProperty(step));
+    private static JsonElement Resolve(JsonElement root, string reference)
+    {
+        return reference.Split('/').Skip(1).Aggregate(root, (node, step) => node.GetProperty(step));
+    }
 
-    private static string Join(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
+    private static string Join(string path, string name)
+    {
+        return path.Length == 0 ? name : $"{path}.{name}";
+    }
 }

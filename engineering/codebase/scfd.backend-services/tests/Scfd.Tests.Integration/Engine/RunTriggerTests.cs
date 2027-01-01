@@ -194,8 +194,12 @@ public sealed class RunTriggerTests
         for (var index = 1; index <= count; index++) host.Fetcher.Set($"https://mstar.uz/events/{index}", Event(index));
     }
 
-    private static string Event(int index) => $$"""
-        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
-        "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
-        """;
+    private static string Event(int index)
+    {
+        return
+            $$"""
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+            "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
+            """;
+    }
 }

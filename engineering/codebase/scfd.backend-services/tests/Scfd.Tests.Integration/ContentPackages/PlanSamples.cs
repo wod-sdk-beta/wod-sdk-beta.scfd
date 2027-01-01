@@ -32,21 +32,26 @@ internal static class PlanSamples
 
     /// <summary>Builds the source's plan over targets.</summary>
     /// <param name="targets">The targets, in the order they are declared.</param>
-    internal static PipelinePlanDeclaration Plan(params PipelineTargetSpec[] targets) =>
-        new() { ContentSourceKey = new ContentSourceKey(SourceKey), Targets = targets };
+    internal static PipelinePlanDeclaration Plan(params PipelineTargetSpec[] targets)
+    {
+        return new() { ContentSourceKey = new ContentSourceKey(SourceKey), Targets = targets };
+    }
 
     /// <summary>Builds a target: a capture every two hours and a nightly check.</summary>
     /// <param name="key">The target's key, which is also its section and its path.</param>
-    internal static PipelineTargetSpec Target(string key) => new()
+    internal static PipelineTargetSpec Target(string key)
     {
-        Key = key, Name = "Market · " + key, Url = Origin + key, Selection = new() { Section = key },
-        Limits = new() { MaxPages = 5, MaxItems = 60, MaxRequests = 70, MaxDuration = TimeSpan.FromMinutes(20) },
-        Operations =
-        [
-            new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(2) },
-            new() { Type = WorkType.Check, ModeType = ScheduleModeType.Cron, Cron = "0 3 * * *" },
-        ],
-    };
+        return new()
+        {
+            Key = key, Name = "Market · " + key, Url = Origin + key, Selection = new() { Section = key },
+            Limits = new() { MaxPages = 5, MaxItems = 60, MaxRequests = 70, MaxDuration = TimeSpan.FromMinutes(20) },
+            Operations =
+            [
+                new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(2) },
+                new() { Type = WorkType.Check, ModeType = ScheduleModeType.Cron, Cron = "0 3 * * *" },
+            ],
+        };
+    }
 
     /// <summary>Loads the package, its adapter and its plans, as a source's registration does.</summary>
     /// <param name="services">The host's services.</param>
@@ -72,8 +77,10 @@ internal static class PlanSamples
         public Task<StepResult> ExecuteAsync(
             StepItem item,
             IStepContext context,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new StepResult { OutcomeType = FetchOutcomeType.Ok });
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new StepResult { OutcomeType = FetchOutcomeType.Ok });
+        }
     }
 
     /// <summary>Serves every page source with a capture and a check, and refuses more than 100 pages a run.</summary>
@@ -86,20 +93,30 @@ internal static class PlanSamples
         public string Key => "plan-fixture";
 
         /// <inheritdoc />
-        public bool CanServe(ContentSourceModel source) => source.Url.Host.EndsWith(".example", StringComparison.Ordinal);
+        public bool CanServe(ContentSourceModel source)
+        {
+            return source.Url.Host.EndsWith(".example", StringComparison.Ordinal);
+        }
 
         /// <inheritdoc />
-        public AdapterDescriptor Describe(ContentSourceModel source) => new()
+        public AdapterDescriptor Describe(ContentSourceModel source)
         {
-            Steps = [new() { Key = "list", RoleType = StepRoleType.Enumerate }],
-            Plans = Types.ToDictionary(type => type, IReadOnlyList<string> (_) => ["list"]),
-        };
+            return new()
+            {
+                Steps = [new() { Key = "list", RoleType = StepRoleType.Enumerate }],
+                Plans = Types.ToDictionary(type => type, IReadOnlyList<string> (_) => ["list"]),
+            };
+        }
 
         /// <inheritdoc />
         public Result ValidatePipeline(
             ContentSourceModel source,
             PipelineScope scope,
-            PipelineLimits limits) =>
-            limits.MaxPages > 50 ? Result.Fail(RegistrationErrors.Invalid("The site lists 50 pages.")) : Result.Ok();
+            PipelineLimits limits)
+        {
+            return limits.MaxPages > 50
+                ? Result.Fail(RegistrationErrors.Invalid("The site lists 50 pages."))
+                : Result.Ok();
+        }
     }
 }

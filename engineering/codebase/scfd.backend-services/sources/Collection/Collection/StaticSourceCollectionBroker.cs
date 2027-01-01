@@ -10,6 +10,8 @@ public abstract class StaticSourceCollectionBroker(StaticPageCollector collector
     /// <inheritdoc />
     public sealed override SourceCollectionModeType ModeType => SourceCollectionModeType.Static;
 
-    private protected sealed override Task<CollectedPage> CollectAsync(PageCollectionRequest request, CancellationToken cancellationToken) =>
-        _collector.CollectAsync(request, cancellationToken);
+    private protected sealed override Task<CollectedPage> CollectAsync(PageCollectionRequest request, CancellationToken cancellationToken)
+    {
+        return _collector.CollectAsync(request, cancellationToken);
+    }
 }

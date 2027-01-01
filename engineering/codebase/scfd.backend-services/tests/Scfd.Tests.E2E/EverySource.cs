@@ -87,13 +87,16 @@ internal static class EverySource
 
     /// <summary>Builds a site's source spec as the marketplace provisioner does.</summary>
     /// <param name="site">The marketplace site.</param>
-    private static ContentSourceSpec SpecOf(MarketplaceSite site) => new()
+    private static ContentSourceSpec SpecOf(MarketplaceSite site)
     {
-        Key = new ContentSourceKey($"{site.Key}_{site.SourceKeySuffix}"),
-        ContentPublisherKey = new OrganizationKey(site.Key),
-        Name = site.Name,
-        PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri(site.IsImportOnly ? $"https://{site.Host}{ContentSourceImportConstants.Path}" : $"https://{site.Host}/"),
-        ReadMethod = site.ReadMethod,
-    };
+        return new()
+        {
+            Key = new ContentSourceKey($"{site.Key}_{site.SourceKeySuffix}"),
+            ContentPublisherKey = new OrganizationKey(site.Key),
+            Name = site.Name,
+            PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri(site.IsImportOnly ? $"https://{site.Host}{ContentSourceImportConstants.Path}" : $"https://{site.Host}/"),
+            ReadMethod = site.ReadMethod,
+        };
+    }
 }

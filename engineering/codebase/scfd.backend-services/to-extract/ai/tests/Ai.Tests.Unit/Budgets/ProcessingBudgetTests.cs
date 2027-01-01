@@ -507,29 +507,37 @@ public sealed class ProcessingBudgetTests
     [InlineData(0)]
     [InlineData(-5)]
     [InlineData(1_000_000_001)]
-    public void Options_ShouldRefuseALimitOutsideItsRange(decimal limit) =>
+    public void Options_ShouldRefuseALimitOutsideItsRange(decimal limit)
+    {
         Failures(options => options.LimitUsd = limit).Should().ContainSingle().Which.Should().Contain("LimitUsd");
+    }
 
     [Theory]
     [InlineData(0)]
     [InlineData(-0.1)]
     [InlineData(1.01)]
-    public void Options_ShouldRefuseASoftShareOutsideZeroToOne(double share) =>
+    public void Options_ShouldRefuseASoftShareOutsideZeroToOne(double share)
+    {
         Failures(options => options.SoftShare = (decimal)share).Should().ContainSingle().Which.Should().Contain("SoftShare");
+    }
 
     [Theory]
     [InlineData(0)]
     [InlineData(29)]
     [InlineData(-1)]
-    public void Options_ShouldRefuseACycleStartDayOutsideOneToTwentyEight(int day) =>
+    public void Options_ShouldRefuseACycleStartDayOutsideOneToTwentyEight(int day)
+    {
         Failures(options => options.CycleStartDay = day).Should().ContainSingle().Which.Should().Contain("CycleStartDay");
+    }
 
     [Theory]
     [InlineData("00:00:00")]
     [InlineData("-00:00:05")]
     [InlineData("01:00:01")]
-    public void Options_ShouldRefuseARefreshIntervalOfNoTimeOrOverAnHour(string interval) =>
+    public void Options_ShouldRefuseARefreshIntervalOfNoTimeOrOverAnHour(string interval)
+    {
         Failures(options => options.RefreshInterval = TimeSpan.Parse(interval)).Should().ContainSingle().Which.Should().Contain("RefreshInterval");
+    }
 
     [Fact]
     public void Options_ShouldAcceptTheBoundsAndTheDefaults()
@@ -589,15 +597,21 @@ public sealed class ProcessingBudgetTests
         string provider,
         string model,
         long attempts,
-        long cost) => new()
+        long cost)
     {
-        UseCase = useCase, Provider = provider, Model = model, Attempts = attempts, CostMicroUsd = cost,
-    };
+        return new()
+        {
+            UseCase = useCase, Provider = provider, Model = model, Attempts = attempts, CostMicroUsd = cost,
+        };
+    }
 
-    private static ModelPriceModel Price(string model, DateTimeOffset from) => new()
+    private static ModelPriceModel Price(string model, DateTimeOffset from)
     {
-        Provider = "anthropic", Model = model, EffectiveFromUtc = from, InputPerMTokMicroUsd = 100_000, OutputPerMTokMicroUsd = 500_000,
-    };
+        return new()
+        {
+            Provider = "anthropic", Model = model, EffectiveFromUtc = from, InputPerMTokMicroUsd = 100_000, OutputPerMTokMicroUsd = 500_000,
+        };
+    }
 
     /// <summary>Builds the guard; a log gets a runner (AI on) unless <paramref name="runner"/> is false.</summary>
     private static Host Build(
@@ -605,8 +619,10 @@ public sealed class ProcessingBudgetTests
         Action<ProcessingBudgetOptions>? configure = null,
         bool runner = true,
         IModelPricesBroker? prices = null,
-        Warnings? warnings = null) =>
-        BuildLogging(log, configure, runner, prices, warnings, logger: null);
+        Warnings? warnings = null)
+    {
+        return BuildLogging(log, configure, runner, prices, warnings, logger: null);
+    }
 
     /// <summary>Builds the guard as <c>Build</c> does, writing to the given logger.</summary>
     private static Host BuildLogging(
@@ -641,43 +657,66 @@ public sealed class ProcessingBudgetTests
         internal IProcessingBudget Budget { get; } = provider.GetRequiredService<IProcessingBudget>();
         internal TestClock Clock { get; } = clock;
 
-        public void Dispose() => provider.Dispose();
+        public void Dispose()
+        {
+            provider.Dispose();
+        }
     }
 
     private sealed class TestClock(DateTimeOffset now) : TimeProvider
     {
         private DateTimeOffset _now = now;
 
-        public override DateTimeOffset GetUtcNow() => _now;
+        public override DateTimeOffset GetUtcNow()
+        {
+            return _now;
+        }
 
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
-        public override long GetTimestamp() => _now.Ticks;
+        public override long GetTimestamp()
+        {
+            return _now.Ticks;
+        }
 
-        internal void Advance(TimeSpan by) => _now += by;
+        internal void Advance(TimeSpan by)
+        {
+            _now += by;
+        }
 
-        internal void SetUtcNow(DateTimeOffset value) => _now = value;
+        internal void SetUtcNow(DateTimeOffset value)
+        {
+            _now = value;
+        }
     }
 
     private sealed class ReadOnlyGuard(BudgetStatus status) : IProcessingBudget
     {
-        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(new BudgetReading { Status = status, WindowStartUtc = Start, SpentMicroUsd = 0, ReadAtUtc = Start });
+        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new BudgetReading { Status = status, WindowStartUtc = Start, SpentMicroUsd = 0, ReadAtUtc = Start });
+        }
     }
 
     private sealed class StubRunner : IAiRunner
     {
-        public Task<Result<AiRunModel>> RunAsync(AiRunRequest request, CancellationToken cancellationToken = default) =>
+        public Task<Result<AiRunModel>> RunAsync(AiRunRequest request, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
     }
 
     private sealed class FakePrices(params ModelPriceModel[] prices) : IModelPricesBroker
     {
-        public Task<Result<IReadOnlyList<ModelPriceModel>>> ListAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<IReadOnlyList<ModelPriceModel>>.Ok(prices));
+        public Task<Result<IReadOnlyList<ModelPriceModel>>> ListAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Result<IReadOnlyList<ModelPriceModel>>.Ok(prices));
+        }
 
-        public Task<Result<ModelPriceModel>> PutAsync(ModelPriceModel price, CancellationToken cancellationToken = default) =>
+        public Task<Result<ModelPriceModel>> PutAsync(ModelPriceModel price, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
     }
 
     /// <summary>Keeps the text of every warning logged.</summary>
@@ -685,11 +724,20 @@ public sealed class ProcessingBudgetTests
     {
         internal List<string> Messages { get; } = [];
 
-        public ILogger CreateLogger(string categoryName) => this;
+        public ILogger CreateLogger(string categoryName)
+        {
+            return this;
+        }
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+        {
+            return null;
+        }
 
-        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            return logLevel == LogLevel.Warning;
+        }
 
         public void Log<TState>(
             LogLevel logLevel,
@@ -731,7 +779,10 @@ public sealed class ProcessingBudgetTests
         }
 
         /// <summary>Makes every read throw a cancellation.</summary>
-        internal void Cancel() => _error = new OperationCanceledException();
+        internal void Cancel()
+        {
+            _error = new OperationCanceledException();
+        }
 
         /// <summary>Makes reads answer again.</summary>
         internal void Mend()
@@ -752,13 +803,17 @@ public sealed class ProcessingBudgetTests
                 : Result<IReadOnlyList<InferenceTotals>>.Ok(TotalsUntil.GetValueOrDefault(query.ToUtc, Totals)));
         }
 
-        public Task<Result<IReadOnlyList<InferenceModel>>> ListAsync(InferenceQuery query, CancellationToken cancellationToken = default) =>
+        public Task<Result<IReadOnlyList<InferenceModel>>> ListAsync(InferenceQuery query, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
 
         public Task<Result<int>> ForgetSubjectAsync(
             string subject,
             IReadOnlyList<string>? scopes,
-            CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
     }
 }

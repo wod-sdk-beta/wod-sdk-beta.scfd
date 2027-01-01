@@ -179,8 +179,10 @@ public sealed class SellerPhonesExtractionTests
         post.Author!.Name.Should().Be("+998 90 123 45 67");
     }
 
-    private static async Task<PostEnvelope> Extract(Capture capture) =>
-        (await new RulesPostExtractor().ExtractAsync(capture, new())).Data();
+    private static async Task<PostEnvelope> Extract(Capture capture)
+    {
+        return (await new RulesPostExtractor().ExtractAsync(capture, new())).Data();
+    }
 
     /// <summary>Builds an OLX ad's capture: a product with the seller, a metadata node with the attributes.</summary>
     private static Capture Olx(
@@ -188,30 +190,41 @@ public sealed class SellerPhonesExtractionTests
         object? attributes = null,
         string[]? contacts = null,
         string url = OlxAd,
-        string text = "Full description.") =>
-        CaptureOf(url, [Product(seller, text), Metadata(seller, attributes ?? new Dictionary<string, string> { ["Состояние"] = "Б/у" }, contacts ?? [], "olx.ad.v1", text)]);
-
-    private static JsonElement Product(string? seller, string description) => JsonSerializer.SerializeToElement(new Dictionary<string, object?>
+        string text = "Full description.")
     {
-        ["@type"] = "Product", ["name"] = "Oak desk", ["description"] = description, ["url"] = OlxAd,
-        ["offers"] = seller is null ? new { price = "700", priceCurrency = "USD" }
-            : (object)new { price = "700", priceCurrency = "USD", seller = new { name = seller } },
-    });
+        return CaptureOf(url, [Product(seller, text), Metadata(seller, attributes ?? new Dictionary<string, string> { ["Состояние"] = "Б/у" }, contacts ?? [], "olx.ad.v1", text)]);
+    }
+
+    private static JsonElement Product(string? seller, string description)
+    {
+        return JsonSerializer.SerializeToElement(new Dictionary<string, object?>
+        {
+            ["@type"] = "Product", ["name"] = "Oak desk", ["description"] = description, ["url"] = OlxAd,
+            ["offers"] = seller is null ? new { price = "700", priceCurrency = "USD" }
+                : (object)new { price = "700", priceCurrency = "USD", seller = new { name = seller } },
+        });
+    }
 
     private static JsonElement Metadata(
         string? author,
         object? attributes,
         string[]? contacts,
         string? schema,
-        string text) => JsonSerializer.SerializeToElement(new
+        string text)
     {
-        reader = "page", source = "olx_uz_website", title = "Oak desk", text, author, contacts = contacts ?? [],
-        sourceFields = new { schema = schema ?? "olx.ad.v1", parserVersion = "olx-html@2", fields = new { attributes } },
-    });
+        return JsonSerializer.SerializeToElement(new
+        {
+            reader = "page", source = "olx_uz_website", title = "Oak desk", text, author, contacts = contacts ?? [],
+            sourceFields = new { schema = schema ?? "olx.ad.v1", parserVersion = "olx-html@2", fields = new { attributes } },
+        });
+    }
 
-    private static Capture CaptureOf(string url, JsonElement[] structured) => new()
+    private static Capture CaptureOf(string url, JsonElement[] structured)
     {
-        ExternalKey = "IDAb12", Url = url, RequestUrl = url, FinalUrl = url, Body = "fixture"u8.ToArray(), ContentProjection = "olx",
-        CapturedAtUtc = DateTimeOffset.UtcNow, Structured = structured,
-    };
+        return new()
+        {
+            ExternalKey = "IDAb12", Url = url, RequestUrl = url, FinalUrl = url, Body = "fixture"u8.ToArray(), ContentProjection = "olx",
+            CapturedAtUtc = DateTimeOffset.UtcNow, Structured = structured,
+        };
+    }
 }

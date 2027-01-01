@@ -59,19 +59,23 @@ internal static class EverySource
     }
 
     /// <summary>Builds one package per Ocharo publisher from the specs setup builds for its channels.</summary>
-    private static IEnumerable<(string Key, string Name, IReadOnlyList<ContentSourceSpec> Specs)> OcharoPackages() =>
-        OcharoContentSourceRegistry.Current.Routes(includeInstagram: true, Ocharo.ContentPublisherIds)
+    private static IEnumerable<(string Key, string Name, IReadOnlyList<ContentSourceSpec> Specs)> OcharoPackages()
+    {
+        return OcharoContentSourceRegistry.Current.Routes(includeInstagram: true, Ocharo.ContentPublisherIds)
             .Select(route => (route.ContentPublisher, Spec: OcharoContentSourceProvisioner.SpecOf(route)))
             .Where(item => item.Spec is not null)
             .GroupBy(item => item.ContentPublisher.Id, StringComparer.Ordinal)
             .Select(publisher => (publisher.Key, publisher.First().ContentPublisher.Name,
                 (IReadOnlyList<ContentSourceSpec>)[.. publisher.Select(item => item.Spec!).DistinctBy(spec => spec.Key)]));
+    }
 
     /// <summary>Builds one package per marketplace publisher from the specs setup builds for its sites, bar OLX.</summary>
-    private static IEnumerable<(string Key, string Name, IReadOnlyList<ContentSourceSpec> Specs)> MarketplacePackages() =>
-        MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site).Distinct()
+    private static IEnumerable<(string Key, string Name, IReadOnlyList<ContentSourceSpec> Specs)> MarketplacePackages()
+    {
+        return MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site).Distinct()
             .Where(site => site.Key != MarketplaceSite.Olx.Key)
             .GroupBy(site => site.Key, StringComparer.Ordinal)
             .Select(publisher => (publisher.Key, publisher.First().ContentPublisher,
                 (IReadOnlyList<ContentSourceSpec>)[.. publisher.Select(MarketplaceProvisioner.SpecOf)]));
+    }
 }

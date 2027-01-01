@@ -10,6 +10,8 @@ internal sealed class ObservePostLinkCommandValidator : AbstractValidator<Observ
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="request">The validator of the command's body.</param>
-    public ObservePostLinkCommandValidator(FluentValidation.IValidator<LinkObservationRequest> request) =>
+    public ObservePostLinkCommandValidator(FluentValidation.IValidator<LinkObservationRequest> request)
+    {
         this.RuleForPayload(command => command.Request, request);
+    }
 }

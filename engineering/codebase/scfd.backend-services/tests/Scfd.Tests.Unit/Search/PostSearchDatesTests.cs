@@ -30,17 +30,25 @@ public sealed class PostSearchDatesTests
     [Theory]
     [InlineData(PostSearchSortType.PostDate)]
     [InlineData(PostSearchSortType.CollectedDate)]
-    public void Order_ShouldPutTheNewestFirstAndKeepTheRankingWithinADay(PostSearchSortType sort) =>
+    public void Order_ShouldPutTheNewestFirstAndKeepTheRankingWithinADay(PostSearchSortType sort)
+    {
         PostSearchDates.Order(Ranked, sort).Should().Equal(LateFirst, LateSecond, Middle, Early);
+    }
 
     [Fact]
-    public void Order_ShouldPutTheSoonestEventFirstAndKeepTheRankingWithinADay() =>
+    public void Order_ShouldPutTheSoonestEventFirstAndKeepTheRankingWithinADay()
+    {
         PostSearchDates.Order(Ranked, PostSearchSortType.EventDate).Should().Equal(Early, Middle, LateFirst, LateSecond);
+    }
 
     [Fact]
-    public void Order_ShouldLeaveTheRankingAsItIs_WhenSortedByRelevance() =>
+    public void Order_ShouldLeaveTheRankingAsItIs_WhenSortedByRelevance()
+    {
         PostSearchDates.Order(Ranked, PostSearchSortType.Relevance).Should().Equal(Ranked);
+    }
 
-    private static SearchMatch Match(int day) =>
-        new(Guid.NewGuid(), Guid.NewGuid(), 1, Guid.NewGuid(), 0.5, new DateTimeOffset(2026, 10, day, 0, 0, 0, TimeSpan.Zero));
+    private static SearchMatch Match(int day)
+    {
+        return new(Guid.NewGuid(), Guid.NewGuid(), 1, Guid.NewGuid(), 0.5, new DateTimeOffset(2026, 10, day, 0, 0, 0, TimeSpan.Zero));
+    }
 }

@@ -21,7 +21,10 @@ internal sealed partial class DeliveryPostFilters(
 
     private readonly Dictionary<string, IDeliveryPostFilter> _byKey = filters.ToDictionary(filter => filter.Key, StringComparer.Ordinal);
 
-    internal bool IsMatch(string? key, PostEnvelope envelope) => IsPassing(key, envelope) == true;
+    internal bool IsMatch(string? key, PostEnvelope envelope)
+    {
+        return IsPassing(key, envelope) == true;
+    }
 
     /// <summary>Tells whether the post passes, fails or cannot be judged: the filter is absent or threw.</summary>
     internal bool? IsPassing(string? key, PostEnvelope envelope)
@@ -38,7 +41,10 @@ internal sealed partial class DeliveryPostFilters(
     }
 
     /// <summary>Tells whether the filter withholds the <c>post.changed</c> of a tags-only revision.</summary>
-    internal bool ShouldIgnoreTagOnlyUpdate(string? key) => key is not null && _byKey.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
+    internal bool ShouldIgnoreTagOnlyUpdate(string? key)
+    {
+        return key is not null && _byKey.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
+    }
 
     private void LogFailure(string key, Exception exception)
     {

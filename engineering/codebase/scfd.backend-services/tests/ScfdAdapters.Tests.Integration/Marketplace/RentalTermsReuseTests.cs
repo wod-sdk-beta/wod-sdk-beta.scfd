@@ -97,7 +97,10 @@ public sealed class RentalTermsReuseTests
         fresh.RootElement.GetProperty("isFromCache").GetBoolean().Should().BeFalse();
     }
 
-    private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+    private static string Sha256(string text)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+    }
 
     private static async Task<(Guid CaptureId, Guid PostId)> SaveAsync(
         IServiceProvider services,
@@ -209,39 +212,61 @@ public sealed class RentalTermsReuseTests
 
     private sealed class ScriptedPrompts : IPromptsBroker
     {
-        public Task<Result<UseCaseModel>> GetUseCaseAsync(string key, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<UseCaseModel>.Ok(new()
+        public Task<Result<UseCaseModel>> GetUseCaseAsync(string key, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Result<UseCaseModel>.Ok(new()
             {
                 Key = key, PromptMode = PromptMode.Versioned, OutputSchema = RentalTermsDefinition.OutputSchema, KeepOutputs = false,
             }));
+        }
 
         public Task<Result<PromptModel>> ResolveAsync(
             string useCase,
             string model,
             int? version = null,
             string? label = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<PromptModel>.Ok(new()
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Result<PromptModel>.Ok(new()
             {
                 Id = Guid.NewGuid(), UseCase = useCase, Version = PromptVersion, ContentHash = "prompt-hash",
                 SystemTemplate = "fixture", UserTemplate = "{{description}}",
             }));
+        }
 
-        public Task<Result<UseCaseModel>> PutUseCaseAsync(UseCaseModel useCase, CancellationToken cancellationToken = default) =>
+        public Task<Result<UseCaseModel>> PutUseCaseAsync(UseCaseModel useCase, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
-        public Task<Result<IReadOnlyList<UseCaseModel>>> ListUseCasesAsync(CancellationToken cancellationToken = default) =>
+        }
+
+        public Task<Result<IReadOnlyList<UseCaseModel>>> ListUseCasesAsync(CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
-        public Task<Result<PromptModel>> SavePromptAsync(PromptDraft draft, CancellationToken cancellationToken = default) =>
+        }
+
+        public Task<Result<PromptModel>> SavePromptAsync(PromptDraft draft, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
-        public Task<Result<IReadOnlyList<PromptModel>>> ListPromptsAsync(string useCase, CancellationToken cancellationToken = default) =>
+        }
+
+        public Task<Result<IReadOnlyList<PromptModel>>> ListPromptsAsync(string useCase, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
+
         public Task<Result<PromptLabelModel>> MoveLabelAsync(
             string useCase,
             string label,
             int version,
             string? by = null,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<Result<IReadOnlyList<PromptLabelModel>>> ListLabelsAsync(string useCase, CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
+
+        public Task<Result<IReadOnlyList<PromptLabelModel>>> ListLabelsAsync(string useCase, CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

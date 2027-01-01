@@ -55,7 +55,10 @@ internal sealed class SyncHost : IAsyncDisposable
     internal EligibleContentSources Eligible => Services.GetRequiredService<EligibleContentSources>();
 
     /// <summary>Creates a migrated test database; the test disposes it, after every host it boots over it.</summary>
-    internal static Task<TestDatabase> CreateDatabaseAsync() => ScfdTestDatabase.CreateMigratedAsync("package_sync");
+    internal static Task<TestDatabase> CreateDatabaseAsync()
+    {
+        return ScfdTestDatabase.CreateMigratedAsync("package_sync");
+    }
 
     /// <summary>Boots the module over a database with the packages this boot loads.</summary>
     /// <param name="connectionString">The test database.</param>
@@ -103,8 +106,10 @@ internal sealed class SyncHost : IAsyncDisposable
 
     /// <summary>Runs the startup sync the way a host does.</summary>
     /// <param name="cancellationToken">The token that cancels the sync.</param>
-    internal Task<Result<ContentPackageSyncSummary>> SyncAsync(CancellationToken cancellationToken = default) =>
-        Services.SyncScfdContentPackagesAsync(cancellationToken);
+    internal Task<Result<ContentPackageSyncSummary>> SyncAsync(CancellationToken cancellationToken = default)
+    {
+        return Services.SyncScfdContentPackagesAsync(cancellationToken);
+    }
 
     /// <summary>Runs the startup sync and returns the summary of a sync that must commit.</summary>
     internal async Task<ContentPackageSyncSummary> SyncedAsync()
@@ -130,9 +135,11 @@ internal sealed class SyncHost : IAsyncDisposable
 
     /// <summary>Stores a publisher through its range upsert, as a row the next sync finds.</summary>
     /// <param name="publisher">The publisher.</param>
-    internal async Task StorePublisherAsync(ContentPublisherEntity publisher) =>
+    internal async Task StorePublisherAsync(ContentPublisherEntity publisher)
+    {
         (await RunAsync<IContentPublisherRepository, RangeResult>(publishers => publishers.UpsertRangeAsync([publisher])))
             .Outcomes().Should().ContainSingle();
+    }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

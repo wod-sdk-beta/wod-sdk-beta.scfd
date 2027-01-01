@@ -44,8 +44,10 @@ internal static partial class VerbArguments
     }
 
     /// <summary>Whether every given option is one of <paramref name="allowed"/>.</summary>
-    internal static bool HasOnly(IReadOnlyDictionary<string, string?> options, params string[] allowed) =>
-        options.Keys.All(key => allowed.Contains(key, StringComparer.Ordinal));
+    internal static bool HasOnly(IReadOnlyDictionary<string, string?> options, params string[] allowed)
+    {
+        return options.Keys.All(key => allowed.Contains(key, StringComparer.Ordinal));
+    }
 
     /// <summary>Reads an optional <c>--since</c>, as <see cref="TryInstant"/> does.</summary>
     internal static bool TrySince(IReadOnlyDictionary<string, string?> options, out DateTimeOffset? since)
@@ -115,8 +117,10 @@ internal static partial class VerbArguments
     }
 
     /// <summary>Reads an optional comma-separated list of words.</summary>
-    internal static IReadOnlyList<string> Words(IReadOnlyDictionary<string, string?> options, string name) =>
-        options.TryGetValue(name, out var raw) ? (raw ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
+    internal static IReadOnlyList<string> Words(IReadOnlyDictionary<string, string?> options, string name)
+    {
+        return options.TryGetValue(name, out var raw) ? (raw ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
+    }
 
     /// <summary>Reads a JSON prompt draft from a file or, for <c>-</c>, standard input.</summary>
     internal static async Task<(PromptDraft? Draft, string? Error)> ReadDraftAsync(
@@ -184,14 +188,18 @@ internal static partial class VerbArguments
     }
 
     /// <summary>Names the first placeholder outside <paramref name="variables"/>, or null when all are known.</summary>
-    internal static string? UnknownPlaceholder(PromptDraft draft, IReadOnlyList<string> variables) =>
-        Placeholders().Matches(draft.SystemTemplate + "\n" + draft.UserTemplate)
+    internal static string? UnknownPlaceholder(PromptDraft draft, IReadOnlyList<string> variables)
+    {
+        return Placeholders().Matches(draft.SystemTemplate + "\n" + draft.UserTemplate)
             .Select(match => match.Groups["name"].Value)
             .FirstOrDefault(name => !variables.Contains(name, StringComparer.Ordinal));
+    }
 
     /// <summary>Whether <paramref name="template"/> binds the variable <paramref name="name"/>.</summary>
-    internal static bool CanBind(string template, string name) =>
-        Placeholders().Matches(template).Any(match => match.Groups["name"].Value == name);
+    internal static bool CanBind(string template, string name)
+    {
+        return Placeholders().Matches(template).Any(match => match.Groups["name"].Value == name);
+    }
 
     /// <summary>Writes a refusal's message and returns exit code one.</summary>
     internal static async Task<int> RefusedAsync<T>(TextWriter error, Result<T> result) where T : notnull

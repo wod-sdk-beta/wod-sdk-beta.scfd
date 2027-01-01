@@ -54,8 +54,10 @@ public sealed class ServiceClientExtensionsTests
     [InlineData("https://orders.test", "https://orders.test/")]
     [InlineData("https://orders.test/api", "https://orders.test/api/")]
     [InlineData("https://orders.test/api/", "https://orders.test/api/")]
-    public void WithTrailingSlash_ShouldEndInOneSlash(string configured, string root) =>
+    public void WithTrailingSlash_ShouldEndInOneSlash(string configured, string root)
+    {
         new Uri(configured).WithTrailingSlash().AbsoluteUri.Should().Be(root);
+    }
 
     [Fact]
     public void Validate_ShouldPass_WithAKeyWithIdentityOrWithNeither()
@@ -137,10 +139,13 @@ public sealed class ServiceClientExtensionsTests
         return address;
     }
 
-    private static OrdersIdentityOptions Client() => new()
+    private static OrdersIdentityOptions Client()
     {
-        TokenEndpoint = new Uri("https://identity.test/connect/token"), ClientId = "orders", ClientSecret = "synthetic-secret",
-    };
+        return new()
+        {
+            TokenEndpoint = new Uri("https://identity.test/connect/token"), ClientId = "orders", ClientSecret = "synthetic-secret",
+        };
+    }
 
     private static IEnumerable<string> Failures(Action<OrdersClientOptions> configure)
     {

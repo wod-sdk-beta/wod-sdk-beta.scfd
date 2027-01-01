@@ -22,9 +22,11 @@ internal static partial class PostgresSubjectRepository
     internal static Task LockAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        CancellationToken ct) =>
-        connection.ScalarAsync(transaction, AdvisoryLocks.LockSubjects,
+        CancellationToken ct)
+    {
+        return connection.ScalarAsync(transaction, AdvisoryLocks.LockSubjects,
             ct);
+    }
 
     /// <summary>Reads a post's existing bindings for one use case.</summary>
     internal static async Task<List<SubjectBinding>> ReadBindingsAsync(
@@ -76,11 +78,13 @@ internal static partial class PostgresSubjectRepository
         NpgsqlTransaction transaction,
         Guid left,
         Guid right,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.subject_keep_apart WHERE left_subject_id=LEAST(@left,@right)
               AND right_subject_id=GREATEST(@left,@right)
             """, ct, ("left", left), ("right", right)) is not null;
+    }
 
     /// <summary>Keeps two subjects apart; a pair already kept apart is left as it is.</summary>
     /// <returns>The number of pairs written: one for a new pair, zero for an existing one.</returns>
@@ -90,11 +94,13 @@ internal static partial class PostgresSubjectRepository
         Guid left,
         Guid right,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
             VALUES(LEAST(@left,@right),GREATEST(@left,@right),@now) ON CONFLICT DO NOTHING
             """, ct, ("left", left), ("right", right), ("now", now));
+    }
 
     /// <summary>Reads the lower of two subject ids, the one a kept-apart pair stores first.</summary>
     internal static async Task<Guid> ReadLowerIdAsync(
@@ -102,9 +108,12 @@ internal static partial class PostgresSubjectRepository
         NpgsqlTransaction transaction,
         Guid left,
         Guid right,
-        CancellationToken ct) =>
-        (Guid)(await connection.ScalarAsync(transaction, "SELECT LEAST(CAST(@left AS uuid),CAST(@right AS uuid))",
+        CancellationToken ct)
+    {
+        return (Guid)(await connection.ScalarAsync(transaction,
+            "SELECT LEAST(CAST(@left AS uuid),CAST(@right AS uuid))",
             ct, ("left", left), ("right", right)))!;
+    }
 
     /// <summary>Points the relations of a folded occurrence at the occurrence that replaces it.</summary>
     internal static Task<int> RepointRelationsAsync(
@@ -112,9 +121,11 @@ internal static partial class PostgresSubjectRepository
         NpgsqlTransaction transaction,
         Guid fromOccurrence,
         Guid toOccurrence,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, "UPDATE scfd.subject_relations SET occurrence_id=@to WHERE occurrence_id=@from",
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, "UPDATE scfd.subject_relations SET occurrence_id=@to WHERE occurrence_id=@from",
             ct, ("from", fromOccurrence), ("to", toOccurrence));
+    }
 
     /// <summary>Moves a merged subject's relations to its target, dropping posts the target already has.</summary>
     /// <returns>The number of relation rows the move deleted and updated.</returns>
@@ -123,11 +134,13 @@ internal static partial class PostgresSubjectRepository
         NpgsqlTransaction transaction,
         Guid fromId,
         Guid intoId,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             DELETE FROM scfd.subject_relations WHERE subject_id=@from AND post_id IN (SELECT post_id FROM scfd.subject_relations WHERE subject_id=@into);
             UPDATE scfd.subject_relations SET subject_id=@into WHERE subject_id=@from
             """, ct, ("from", fromId), ("into", intoId));
+    }
 
     /// <summary>Repoints open flags, kept-apart pairs and earlier merges from a merged subject to its target.</summary>
     internal static Task<int> RedirectMergedAsync(
@@ -136,8 +149,9 @@ internal static partial class PostgresSubjectRepository
         Guid fromId,
         Guid intoId,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             UPDATE scfd.subject_flags SET candidate_id=@into WHERE candidate_id=@from;
             INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
             SELECT LEAST(@into,other),GREATEST(@into,other),@now FROM (
@@ -147,6 +161,7 @@ internal static partial class PostgresSubjectRepository
             DELETE FROM scfd.subject_keep_apart WHERE (left_subject_id=@from OR right_subject_id=@from);
             UPDATE scfd.subjects SET merged_into=@into,updated_at=@now WHERE merged_into=@from
             """, ct, ("from", fromId), ("into", intoId), ("now", now));
+    }
 
     /// <summary>Reads open events with a passed prediction, or not settled since a post of theirs went.</summary>
     /// <remarks>Every settlement saves the event; the five minutes cover one that ran while the post went.</remarks>
@@ -234,8 +249,9 @@ internal static partial class PostgresSubjectRepository
         NpgsqlTransaction transaction,
         SubjectEntity subject,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subjects(id,subject_type,name,name_key,aliases,alias_keys,primary_domain,facts,status,cadence_type,
                 cadence_confidence,first_seen_at,last_seen_at,merged_into,created_at,updated_at)
             VALUES(@id,@type,@name,@key,@aliases,@aliasKeys,@domain,CAST(@facts AS jsonb),@status,@cadence,@confidence,@first,@last,
@@ -249,6 +265,7 @@ internal static partial class PostgresSubjectRepository
             ("domain", subject.PrimaryDomain), ("facts", subject.Facts.ToJsonString()), ("status", SubjectJson.Wire(subject.Status)), ("cadence", subject.Cadence),
             ("confidence", subject.CadenceConfidence), ("first", subject.FirstSeenAt), ("last", subject.LastSeenAt), ("merged", subject.MergedInto),
             ("now", now));
+    }
 
     /// <summary>Writes the occurrence changes: inserts the added, updates the changed, deletes the removed.</summary>
     internal static async Task SaveOccurrenceRangeAsync(
@@ -322,11 +339,13 @@ internal static partial class PostgresSubjectRepository
         Guid postId,
         Guid subjectId,
         Guid? occurrenceId,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             UPDATE scfd.subject_relations SET occurrence_id=CAST(@occurrence AS uuid)
             WHERE post_id=@post AND subject_id=@subject AND occurrence_id IS DISTINCT FROM CAST(@occurrence AS uuid)
             """, ct, ("post", postId), ("subject", subjectId), ("occurrence", occurrenceId));
+    }
 
     /// <summary>Drops a post's bindings of one use case and closes its open flags.</summary>
     /// <returns>The subjects whose binding was dropped.</returns>
@@ -361,22 +380,28 @@ internal static partial class PostgresSubjectRepository
         Guid? candidateId,
         decimal? confidence,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subject_flags(post_id,content_hash,use_case,field,reason,candidate_id,confidence,created_at)
             VALUES(@post,@hash,@useCase,@field,@reason,@candidate,@confidence,@now)
             ON CONFLICT (post_id,content_hash,use_case,field) DO UPDATE SET reason=EXCLUDED.reason,candidate_id=EXCLUDED.candidate_id,
                 confidence=EXCLUDED.confidence,created_at=EXCLUDED.created_at,resolved_at=NULL
             """, ct, ("post", post.PostId), ("hash", post.ContentHash), ("useCase", useCase), ("field", field), ("reason", reason), ("candidate", candidateId), ("confidence", confidence), ("now", now));
+    }
 
-    private static SubjectEntity ReadSubject(NpgsqlDataReader reader) => new()
+    private static SubjectEntity ReadSubject(NpgsqlDataReader reader)
     {
-        Id = reader.GetGuid(0), SubjectType = reader.GetString(1), Name = reader.GetString(2),
-        NameKey = reader.GetString(3), Aliases = [.. reader.GetFieldValue<string[]>(4)], AliasKeys = [.. reader.GetFieldValue<string[]>(5)],
-        PrimaryDomain = reader.IsDBNull(6) ? null : reader.GetString(6), Facts = SubjectJson.Object(reader, 7),
-        Status = SubjectJson.Read<SubjectStatus>(reader.GetString(8)), Cadence = reader.GetString(9), CadenceConfidence = reader.GetDecimal(10),
-        FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(11), LastSeenAt = reader.GetFieldValue<DateTimeOffset>(12),
-        MergedInto = reader.IsDBNull(13) ? null : reader.GetGuid(13), CreatedAt = reader.GetFieldValue<DateTimeOffset>(14),
-        UpdatedAt = reader.GetFieldValue<DateTimeOffset>(15),
-    };
+        return new()
+        {
+            Id = reader.GetGuid(0), SubjectType = reader.GetString(1), Name = reader.GetString(2),
+            NameKey = reader.GetString(3), Aliases = [.. reader.GetFieldValue<string[]>(4)], AliasKeys = [.. reader.GetFieldValue<string[]>(5)],
+            PrimaryDomain = reader.IsDBNull(6) ? null : reader.GetString(6), Facts = SubjectJson.Object(reader, 7),
+            Status = SubjectJson.Read<SubjectStatus>(reader.GetString(8)), Cadence = reader.GetString(9), CadenceConfidence = reader.GetDecimal(10),
+            FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(11),
+            LastSeenAt = reader.GetFieldValue<DateTimeOffset>(12),
+            MergedInto = reader.IsDBNull(13) ? null : reader.GetGuid(13), CreatedAt = reader.GetFieldValue<DateTimeOffset>(14),
+            UpdatedAt = reader.GetFieldValue<DateTimeOffset>(15),
+        };
+    }
 }

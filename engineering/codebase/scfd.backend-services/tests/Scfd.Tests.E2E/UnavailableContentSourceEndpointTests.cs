@@ -62,7 +62,9 @@ public sealed class UnavailableContentSourceEndpointTests(ScfdApiFixture fixture
         started.StatusCode.Should().Be(HttpStatusCode.Accepted, await started.Content.ReadAsStringAsync());
     }
 
-    private static async Task<JsonElement> OverviewAsync(HttpClient client, string contentSourceId) =>
-        (await DataAsync(await client.GetAsync("/api/content-sources/overview"))).EnumerateArray()
+    private static async Task<JsonElement> OverviewAsync(HttpClient client, string contentSourceId)
+    {
+        return (await DataAsync(await client.GetAsync("/api/content-sources/overview"))).EnumerateArray()
             .Single(source => source.GetProperty("contentSourceId").GetString() == contentSourceId);
+    }
 }

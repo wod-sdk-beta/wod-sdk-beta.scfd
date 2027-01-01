@@ -143,7 +143,10 @@ public sealed class HostUnpauseTests
         lease.State.PauseChallengeType.Should().BeNull();
     }
 
-    private static string Message(Result<HostUnpause> result) => result.Should().BeOfType<Result<HostUnpause>.Failure>().Subject.Error.Message;
+    private static string Message(Result<HostUnpause> result)
+    {
+        return result.Should().BeOfType<Result<HostUnpause>.Failure>().Subject.Error.Message;
+    }
 
     private static void Fixtures(EngineHost host, int count)
     {

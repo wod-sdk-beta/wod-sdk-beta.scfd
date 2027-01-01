@@ -39,15 +39,20 @@ public sealed class PipelineStages(
         ContentSourceModel source,
         AdapterDescriptor descriptor,
         ContentSourceSectionDefinition? catalog,
-        WorkType kind) =>
-        pipeline.Status == PipelineStatus.Active && ContentSourceCollectionSelection.CanRead(source)
-        && RunPlanner.StageSteps(descriptor, kind).Count > 0 && (kind != WorkType.PostPreviewCapture || catalog is not null);
+        WorkType kind)
+    {
+        return pipeline.Status == PipelineStatus.Active && ContentSourceCollectionSelection.CanRead(source)
+            && RunPlanner.StageSteps(descriptor, kind).Count > 0 && (kind != WorkType.PostPreviewCapture || catalog is not null);
+    }
 
     /// <summary>Returns an adapter's descriptor for a source, or an empty one when no adapter serves it.</summary>
     /// <param name="adapter">The serving adapter.</param>
     /// <param name="source">The source.</param>
-    internal static AdapterDescriptor Describe(ISourceAdapter? adapter, ContentSourceModel source) => adapter?.Describe(source)
-        ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
+    internal static AdapterDescriptor Describe(ISourceAdapter? adapter, ContentSourceModel source)
+    {
+        return adapter?.Describe(source)
+            ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
+    }
 
     /// <summary>Resolves one registered section by its source key and section url.</summary>
     public async Task<Guid?> FindSectionAsync(

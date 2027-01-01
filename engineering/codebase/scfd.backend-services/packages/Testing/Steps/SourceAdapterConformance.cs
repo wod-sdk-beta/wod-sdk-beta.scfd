@@ -27,7 +27,10 @@ public abstract class SourceAdapterConformance
 
     /// <summary>The suite holds at least one sample, so no case passes by looping over nothing.</summary>
     [Fact]
-    public virtual void Samples_ShouldNotBeEmpty() => Samples.Should().NotBeEmpty();
+    public virtual void Samples_ShouldNotBeEmpty()
+    {
+        Samples.Should().NotBeEmpty();
+    }
 
     /// <summary>The adapter can read each sample, as the engine requires of the reader bound to a source.</summary>
     [Fact]
@@ -39,9 +42,11 @@ public abstract class SourceAdapterConformance
 
     /// <summary>No other registered adapter has this adapter's key, which finds its step brokers.</summary>
     [Fact]
-    public virtual void Key_ShouldNameOneRegisteredAdapter() =>
+    public virtual void Key_ShouldNameOneRegisteredAdapter()
+    {
         RegisteredAdapters.Where(candidate => candidate.Key == Adapter.Key).Should().ContainSingle(
             $"the engine finds a step's broker by the key '{Adapter.Key}'").Which.Should().BeSameAs(Adapter);
+    }
 
     /// <summary>A step key and a step lane match the key pattern, and no two steps share a key.</summary>
     [Fact]
@@ -151,7 +156,10 @@ public abstract class SourceAdapterConformance
     }
 
     /// <summary>Describes each sample once.</summary>
-    private List<AdapterDescriptor> Describe() => [.. Samples.Select(Adapter.Describe)];
+    private List<AdapterDescriptor> Describe()
+    {
+        return [.. Samples.Select(Adapter.Describe)];
+    }
 
     /// <summary>Names why the descriptor's address gives no request origin, or null when it does.</summary>
     private static string? AddressError(ContentSourceModel source, AdapterDescriptor descriptor)
@@ -192,6 +200,9 @@ public abstract class SourceAdapterConformance
         string Lane,
         StepRequirements Requires)
     {
-        internal static StepShape Of(StepDescriptor step) => new(step.Key, step.RoleType, step.IsOptional, step.Lane, step.Requires);
+        internal static StepShape Of(StepDescriptor step)
+        {
+            return new(step.Key, step.RoleType, step.IsOptional, step.Lane, step.Requires);
+        }
     }
 }

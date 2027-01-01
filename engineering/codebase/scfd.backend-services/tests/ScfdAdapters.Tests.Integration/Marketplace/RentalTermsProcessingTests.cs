@@ -99,15 +99,18 @@ public sealed class RentalTermsProcessingTests
         await ExpectTermsAsync(host.Connection, capture);
     }
 
-    private static PipelineDeclaration ProcessPipeline(Guid contentSourceId, string? url) => new()
+    private static PipelineDeclaration ProcessPipeline(Guid contentSourceId, string? url)
     {
-        ContentSourceId = contentSourceId, Name = "Fixture rental terms", Scope = new() { Url = url },
-        Schedules = [new()
+        return new()
         {
-            Type = WorkType.PostContentProcessing, ModeType = ScheduleModeType.Manual,
-            Stage = new() { BatchSize = 1, Processor = Processor, Model = Model },
-        }],
-    };
+            ContentSourceId = contentSourceId, Name = "Fixture rental terms", Scope = new() { Url = url },
+            Schedules = [new()
+            {
+                Type = WorkType.PostContentProcessing, ModeType = ScheduleModeType.Manual,
+                Stage = new() { BatchSize = 1, Processor = Processor, Model = Model },
+            }],
+        };
+    }
 
     private static async Task<Guid> SaveAsync(
         IServiceProvider services,
@@ -221,9 +224,15 @@ public sealed class RentalTermsProcessingTests
         public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages,
             ChatOptions? options = null,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
 
-        public object? GetService(Type serviceType, object? serviceKey = null) => serviceType.IsInstanceOfType(this) ? this : null;
+        public object? GetService(Type serviceType, object? serviceKey = null)
+        {
+            return serviceType.IsInstanceOfType(this) ? this : null;
+        }
 
         public void Dispose() { }
     }

@@ -71,15 +71,18 @@ public static class TestContentPackages
         return services;
     }
 
-    private static ContentPublisherSpec PublisherOf(string key, string name) => new()
+    private static ContentPublisherSpec PublisherOf(string key, string name)
     {
-        Key = new OrganizationKey(key),
-        Name = name,
-        Description = $"The {key} publisher of a test content package.",
-        Logo = new FileContentSpec
+        return new()
         {
-            ContentType = LogoContentType,
-            Content = Encoding.UTF8.GetBytes($"<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"{key}\"/>"),
-        },
-    };
+            Key = new OrganizationKey(key),
+            Name = name,
+            Description = $"The {key} publisher of a test content package.",
+            Logo = new FileContentSpec
+            {
+                ContentType = LogoContentType,
+                Content = Encoding.UTF8.GetBytes($"<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"{key}\"/>"),
+            },
+        };
+    }
 }

@@ -139,8 +139,11 @@ internal sealed class RunsRequestHandler(
     private async Task<bool> IsAllowedAsync(
         Guid pipelineId,
         CancellationToken ct,
-        Caller? resolvedCaller) =>
-        resolvedCaller is not null && await registry.GetPipelineAsync(pipelineId, ct) is Result<PipelineModel>.Success;
+        Caller? resolvedCaller)
+    {
+        return resolvedCaller is not null
+            && await registry.GetPipelineAsync(pipelineId, ct) is Result<PipelineModel>.Success;
+    }
 
     /// <inheritdoc />
     public async ValueTask<AppResult<RunModel>> HandleAsync(StartPipelineRunCommand message, CancellationToken ct)

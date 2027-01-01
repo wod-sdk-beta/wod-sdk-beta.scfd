@@ -34,7 +34,10 @@ internal static class SetupHost
 
     /// <summary>Gets the clock the host's services read.</summary>
     /// <param name="host">The host started by <see cref="StartAsync"/>.</param>
-    internal static FakeTimeProvider ClockOf(WebApplication host) => host.Services.GetRequiredService<FakeTimeProvider>();
+    internal static FakeTimeProvider ClockOf(WebApplication host)
+    {
+        return host.Services.GetRequiredService<FakeTimeProvider>();
+    }
 
     /// <summary>Runs one setup verb on a host the way the process does, after its arguments were split.</summary>
     /// <param name="host">The host.</param>
@@ -43,11 +46,13 @@ internal static class SetupHost
     internal static Task<(int Exit, string Output, string Error)> RunAsync(
         WebApplication host,
         string verb,
-        params string[] arguments) =>
-        VerbOutput.CaptureAsync((output, error) => verb switch
+        params string[] arguments)
+    {
+        return VerbOutput.CaptureAsync((output, error) => verb switch
         {
             MarketplaceSetupVerb.Name => MarketplaceSetupVerb.RunAsync(host.Services, arguments, output, error, CancellationToken.None),
             OcharoSetupVerb.Name => OcharoSetupVerb.RunAsync(host.Services, arguments, output, error, CancellationToken.None),
             _ => throw new ArgumentOutOfRangeException(nameof(verb), verb, "Name a setup verb."),
         });
+    }
 }

@@ -31,7 +31,10 @@ public sealed class PostgresUpsertRangeRepositoryTests(PostgresDatabase database
         await command.ExecuteNonQueryAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public Task DisposeAsync()
+    {
+        return Task.CompletedTask;
+    }
 
     [Fact]
     public async Task UpsertRangeAsync_ShouldReturnTheStoredIds_WhenTheProposedOnesDiffer()
@@ -68,8 +71,10 @@ public sealed class PostgresUpsertRangeRepositoryTests(PostgresDatabase database
         (await CountAsync()).Should().Be(0);
     }
 
-    private static CrateEntity Crate(string key, string label) =>
-        new() { Id = Guid.CreateVersion7(), Key = key, Label = label };
+    private static CrateEntity Crate(string key, string label)
+    {
+        return new() { Id = Guid.CreateVersion7(), Key = key, Label = label };
+    }
 
     private async Task<RangeResult> UpsertAsync(params CrateEntity[] crates)
     {
@@ -95,44 +100,61 @@ public sealed class PostgresUpsertRangeRepositoryTests(PostgresDatabase database
             new UtcClock(TimeProvider.System),
             NullLogger.Instance)
     {
-        protected override NpgsqlBatchCommand BuildConflictCheckCommand(IReadOnlyList<CrateEntity> rows) =>
-            BuildCommand("SELECT 1 FROM unnest($1)", BuildColumnParameter(rows, static row => row.Key));
+        protected override NpgsqlBatchCommand BuildConflictCheckCommand(IReadOnlyList<CrateEntity> rows)
+        {
+            return BuildCommand("SELECT 1 FROM unnest($1)", BuildColumnParameter(rows, static row => row.Key));
+        }
 
-        protected override AppError? ValidateConflict(CrateEntity row, NpgsqlDataReader reader) => null;
+        protected override AppError? ValidateConflict(CrateEntity row, NpgsqlDataReader reader)
+        {
+            return null;
+        }
 
-        protected override NpgsqlBatchCommand BuildUpsertCommand(IReadOnlyList<CrateEntity> rows, DateTimeOffset now) => BuildCommand(
-            """
-            INSERT INTO crates AS stored (id, key, label)
-            SELECT * FROM unnest($1, $2, $3)
-            ON CONFLICT (key) DO UPDATE SET label = EXCLUDED.label WHERE stored.label <> EXCLUDED.label
-            RETURNING stored.id, OLD.id IS NULL
-            """,
-            BuildColumnParameter(rows, static row => row.Id),
-            BuildColumnParameter(rows, static row => row.Key),
-            BuildColumnParameter(rows, static row => row.Label));
+        protected override NpgsqlBatchCommand BuildUpsertCommand(IReadOnlyList<CrateEntity> rows, DateTimeOffset now)
+        {
+            return BuildCommand(
+                """
+                INSERT INTO crates AS stored (id, key, label)
+                SELECT * FROM unnest($1, $2, $3)
+                ON CONFLICT (key) DO UPDATE SET label = EXCLUDED.label WHERE stored.label <> EXCLUDED.label
+                RETURNING stored.id, OLD.id IS NULL
+                """,
+                BuildColumnParameter(rows, static row => row.Id),
+                BuildColumnParameter(rows, static row => row.Key),
+                BuildColumnParameter(rows, static row => row.Label));
+        }
 
-        protected override NpgsqlBatchCommand BuildReadbackCommand(IReadOnlyList<CrateEntity> rows) => BuildCommand(
-            """
-            SELECT i.position - 1, s.id, s.label = i.label
-            FROM unnest($1, $2) WITH ORDINALITY AS i (key, label, position)
-            LEFT JOIN crates s ON s.key = i.key
-            ORDER BY i.position
-            """,
-            BuildColumnParameter(rows, static row => row.Key),
-            BuildColumnParameter(rows, static row => row.Label));
+        protected override NpgsqlBatchCommand BuildReadbackCommand(IReadOnlyList<CrateEntity> rows)
+        {
+            return BuildCommand(
+                """
+                SELECT i.position - 1, s.id, s.label = i.label
+                FROM unnest($1, $2) WITH ORDINALITY AS i (key, label, position)
+                LEFT JOIN crates s ON s.key = i.key
+                ORDER BY i.position
+                """,
+                BuildColumnParameter(rows, static row => row.Key),
+                BuildColumnParameter(rows, static row => row.Label));
+        }
     }
 
     private sealed class CrateContext(NpgsqlDataSource dataSource) : DbContext
     {
-        protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseNpgsql(dataSource);
-
-        protected override void OnModelCreating(ModelBuilder model) => model.Entity<CrateEntity>(crate =>
+        protected override void OnConfiguring(DbContextOptionsBuilder options)
         {
-            crate.ToTable("crates");
-            crate.Property(row => row.Id).HasColumnName("id");
-            crate.Property(row => row.Key).HasColumnName("key");
-            crate.Property(row => row.Label).HasColumnName("label");
-        });
+            options.UseNpgsql(dataSource);
+        }
+
+        protected override void OnModelCreating(ModelBuilder model)
+        {
+            model.Entity<CrateEntity>(crate =>
+            {
+                crate.ToTable("crates");
+                crate.Property(row => row.Id).HasColumnName("id");
+                crate.Property(row => row.Key).HasColumnName("key");
+                crate.Property(row => row.Label).HasColumnName("label");
+            });
+        }
     }
 
     private sealed record CrateEntity : IEntityWithId<Guid>, IHasKey<string>

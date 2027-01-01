@@ -146,25 +146,28 @@ internal static class PostgresAssetsReportRepository
     private static AssetsModel ToAssets(
         ImageReadProjection image,
         SortedDictionary<string, long> byOutcome,
-        PostReadProjection post) => new()
+        PostReadProjection post)
     {
-        Jobs = image.Jobs,
-        Copied = image.Copied,
-        Due = image.Due,
-        Deferred = image.Deferred,
-        ByOutcome = byOutcome,
-        Sized = image.Sized,
-        Unsized = image.Unsized,
-        Total = image.Total,
-        Min = image.Min,
-        Median = image.Median,
-        Max = image.Max,
-        IsFaviconCopied = image.IsFavicon,
-        Posts = post.Total,
-        PostsWithContact = post.WithContact,
-        PostsWithPhone = post.WithPhone,
-        PostsWithEmail = post.WithEmail,
-    };
+        return new()
+        {
+            Jobs = image.Jobs,
+            Copied = image.Copied,
+            Due = image.Due,
+            Deferred = image.Deferred,
+            ByOutcome = byOutcome,
+            Sized = image.Sized,
+            Unsized = image.Unsized,
+            Total = image.Total,
+            Min = image.Min,
+            Median = image.Median,
+            Max = image.Max,
+            IsFaviconCopied = image.IsFavicon,
+            Posts = post.Total,
+            PostsWithContact = post.WithContact,
+            PostsWithPhone = post.WithPhone,
+            PostsWithEmail = post.WithEmail,
+        };
+    }
 
     /// <summary>Reads a grouped statement: the source id (<c>null</c> for all listed sources) and its row.</summary>
     private static async IAsyncEnumerable<(Guid? ContentSourceId, T Row)> ReadRowsAsync<T>(
@@ -184,7 +187,10 @@ internal static class PostgresAssetsReportRepository
             yield return (reader.IsDBNull(0) ? null : reader.GetGuid(0), read(reader));
     }
 
-    private static long? ReadOptionalLong(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetInt64(ordinal);
+    private static long? ReadOptionalLong(NpgsqlDataReader reader, int ordinal)
+    {
+        return reader.IsDBNull(ordinal) ? null : reader.GetInt64(ordinal);
+    }
 
     private sealed record ContentSource(
         Guid Id,

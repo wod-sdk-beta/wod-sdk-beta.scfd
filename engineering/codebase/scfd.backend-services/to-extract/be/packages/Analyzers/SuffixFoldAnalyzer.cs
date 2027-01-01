@@ -79,19 +79,26 @@ public sealed class SuffixFoldAnalyzer : DiagnosticAnalyzer
         return type.AllInterfaces.Any(contract => Gives(contract, suffix));
     }
 
-    private static bool Gives(INamedTypeSymbol parent, string suffix) =>
-        parent.Name.EndsWith(suffix, StringComparison.Ordinal)
-        && parent.ContainingNamespace.ToDisplayString().Split('.')[0] is "System" or "Microsoft";
+    private static bool Gives(INamedTypeSymbol parent, string suffix)
+    {
+        return parent.Name.EndsWith(suffix, StringComparison.Ordinal)
+            && parent.ContainingNamespace.ToDisplayString().Split('.')[0] is "System" or "Microsoft";
+    }
 
     // One name a line, "*" before a name to pass every type that ends in it; "#" starts a comment line.
-    private static string[] ReadAllowed(ImmutableArray<AdditionalText> files, CancellationToken cancellationToken) =>
-    [
-        .. files.Where(file => Path.GetFileName(file.Path) == AllowedFile)
-            .SelectMany(file => file.GetText(cancellationToken)?.Lines ?? Enumerable.Empty<TextLine>())
-            .Select(line => line.ToString().Trim())
-            .Where(entry => entry.Length > 0 && entry[0] != '#'),
-    ];
+    private static string[] ReadAllowed(ImmutableArray<AdditionalText> files, CancellationToken cancellationToken)
+    {
+        return
+        [
+            .. files.Where(file => Path.GetFileName(file.Path) == AllowedFile)
+                .SelectMany(file => file.GetText(cancellationToken)?.Lines ?? Enumerable.Empty<TextLine>())
+                .Select(line => line.ToString().Trim())
+                .Where(entry => entry.Length > 0 && entry[0] != '#'),
+        ];
+    }
 
-    private static bool Allows(string entry, string name) =>
-        entry[0] == '*' ? name.EndsWith(entry.Substring(1), StringComparison.Ordinal) : entry == name;
+    private static bool Allows(string entry, string name)
+    {
+        return entry[0] == '*' ? name.EndsWith(entry.Substring(1), StringComparison.Ordinal) : entry == name;
+    }
 }

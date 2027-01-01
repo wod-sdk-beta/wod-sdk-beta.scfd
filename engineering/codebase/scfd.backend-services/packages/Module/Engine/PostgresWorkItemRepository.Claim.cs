@@ -62,30 +62,36 @@ internal static partial class PostgresWorkItemRepository
         "CASE WHEN r.frozen->'pipeline'->'limits'->>'maxRequests' ~ '^[0-9]{1,9}$' THEN (r.frozen->'pipeline'->'limits'->>'maxRequests')::int ELSE @requests END";
 
     // A value that is no small whole number counts as one: a failed cast would stop every claim, not fail one item.
-    private static string BuildParallelFetchesSql(string run) =>
-        $"CASE WHEN {run}.frozen->'stage'->>'parallel' ~ '^[0-9]{{1,4}}$' THEN ({run}.frozen->'stage'->>'parallel')::int ELSE 1 END";
+    private static string BuildParallelFetchesSql(string run)
+    {
+        return $"CASE WHEN {run}.frozen->'stage'->>'parallel' ~ '^[0-9]{{1,4}}$' THEN ({run}.frozen->'stage'->>'parallel')::int ELSE 1 END";
+    }
 
-    private static string BuildClaimSql(string poolRule) => $"""
-        SELECT w.id,w.run_id,w.pipeline_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen,
-          (SELECT count(*)::int FROM scfd.step_attempts ga
-           WHERE ga.work_item_id=w.id AND (ga.outcome='rate_limited' AND ga.http_status IS NULL OR ga.outcome IN ('fetch_timeout','capability_unavailable'))),
-          r.type,p.content_source_id
-        FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
-        JOIN scfd.pipelines p ON p.id=w.pipeline_id JOIN scfd.content_source_settings s ON s.content_source_id=p.content_source_id
-        JOIN scfd.host_lane h ON h.host_key=w.host_key AND h.lane=w.lane
-        JOIN scfd.host_state hs ON hs.host_key=w.host_key
-        WHERE w.run_id=ANY(@runs) AND w.host_key||' '||w.lane=ANY(@lanes)
-          AND (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))
-          AND w.due_at<=@now AND w.not_before<=@now
-          AND {RunCanWork}
-          AND (r.status<>'paused' OR (w.state='queued' AND w.outcome='rate_limited'))
-          AND {HasItsTurn}
-          AND {LaneIsOpen}
-          AND (r.type='post_content_processing' OR {HostIsOpen})
-          AND (w.plan_ref->'requirements'->>'shouldQueueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
-          AND {poolRule}
-        ORDER BY w.priority DESC,w.due_at,w.id LIMIT 1 FOR NO KEY UPDATE OF r,w,h SKIP LOCKED
-        """;
+    private static string BuildClaimSql(string poolRule)
+    {
+        return
+            $"""
+            SELECT w.id,w.run_id,w.pipeline_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen,
+              (SELECT count(*)::int FROM scfd.step_attempts ga
+               WHERE ga.work_item_id=w.id AND (ga.outcome='rate_limited' AND ga.http_status IS NULL OR ga.outcome IN ('fetch_timeout','capability_unavailable'))),
+              r.type,p.content_source_id
+            FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
+            JOIN scfd.pipelines p ON p.id=w.pipeline_id JOIN scfd.content_source_settings s ON s.content_source_id=p.content_source_id
+            JOIN scfd.host_lane h ON h.host_key=w.host_key AND h.lane=w.lane
+            JOIN scfd.host_state hs ON hs.host_key=w.host_key
+            WHERE w.run_id=ANY(@runs) AND w.host_key||' '||w.lane=ANY(@lanes)
+              AND (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))
+              AND w.due_at<=@now AND w.not_before<=@now
+              AND {RunCanWork}
+              AND (r.status<>'paused' OR (w.state='queued' AND w.outcome='rate_limited'))
+              AND {HasItsTurn}
+              AND {LaneIsOpen}
+              AND (r.type='post_content_processing' OR {HostIsOpen})
+              AND (w.plan_ref->'requirements'->>'shouldQueueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
+              AND {poolRule}
+            ORDER BY w.priority DESC,w.due_at,w.id LIMIT 1 FOR NO KEY UPDATE OF r,w,h SKIP LOCKED
+            """;
+    }
 
     /// <summary>Reads the runs of a pool that can work now and the open lanes with unfinished work.</summary>
     /// <remarks>Without either no item can be claimed, and the claim would read the whole queue to find that.</remarks>
@@ -166,13 +172,15 @@ internal static partial class PostgresWorkItemRepository
         StepItem item,
         DateTimeOffset now,
         int maxRequests,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, $"""
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, $"""
             SELECT r.requests+(SELECT count(*)::int FROM scfd.work_item busy WHERE busy.run_id=r.id AND busy.state='running' AND busy.lease_until>@now)
             FROM scfd.runs r CROSS JOIN scfd.host_lane h
             WHERE r.id=@run AND h.host_key=@host AND h.lane=@lane AND {(pool == ClaimPoolType.Shared ? SharedRule : ParallelRun)}
             """, ct, ("run", item.RunId), ("host", item.HostKey), ("lane", item.Lane), ("now", now),
                 ("requests", maxRequests)) as int?;
+    }
 
     /// <summary>Leases a claimed item, starts its run and opens its attempt, closing one an expired lease left.</summary>
     internal static async Task StartAttemptAsync(
@@ -181,7 +189,8 @@ internal static partial class PostgresWorkItemRepository
         WorkClaim claim,
         DateTimeOffset now,
         DateTimeOffset leaseUntil,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.work_item SET state='running',attempts=attempts+1,lease_owner=@owner,lease_until=@until,
@@ -195,6 +204,7 @@ internal static partial class PostgresWorkItemRepository
             """, ct, ("id", claim.Item.WorkItemId), ("owner", claim.Owner), ("until", leaseUntil),
             ("run", claim.Item.RunId), ("now", now), ("step", claim.Item.StepKey), ("attempt", claim.Item.Attempt+1),
             ("expired", RunStepTexts.LeaseExpired.Text));
+    }
 
     /// <summary>Ends an item as done without a request, with an attempt that says why.</summary>
     internal static async Task EndUnreadAsync(
@@ -203,7 +213,8 @@ internal static partial class PostgresWorkItemRepository
         StepItem item,
         string message,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired
@@ -214,6 +225,7 @@ internal static partial class PostgresWorkItemRepository
               lease_owner=NULL,lease_until=NULL WHERE id=@id
             """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("attempt", item.Attempt+1), ("now", now), ("message", message),
             ("expired", RunStepTexts.LeaseExpired.Text));
+    }
 
     /// <summary>Fails an item without a claim, closes its open attempt and counts it failed on its run.</summary>
     internal static async Task FailUnclaimedAsync(
@@ -222,7 +234,8 @@ internal static partial class PostgresWorkItemRepository
         StepItem item,
         string message,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired
@@ -232,6 +245,7 @@ internal static partial class PostgresWorkItemRepository
             UPDATE scfd.runs SET failed=failed+1,message=@message WHERE id=@run
             """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("now", now), ("message", message),
             ("expired", RunStepTexts.LeaseExpired.Text));
+    }
 
     /// <summary>Represents a due item a claim has locked, with what it needs to judge it.</summary>
     /// <param name="Item">The item, with its attempts before this claim.</param>

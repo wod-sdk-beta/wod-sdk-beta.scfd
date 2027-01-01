@@ -37,27 +37,37 @@ public sealed class ExtractionDemandTests
         AssertNone(ProductionTypes().Where(type => type.Namespace == typeof(PostgresSelectorRepository).Namespace).SelectMany(QueueingsOf));
     }
 
-    private static IEnumerable<Type> ProductionTypes() => SolutionAssemblies.Read().SelectMany(assembly => assembly.GetTypes());
+    private static IEnumerable<Type> ProductionTypes()
+    {
+        return SolutionAssemblies.Read().SelectMany(assembly => assembly.GetTypes());
+    }
 
     /// <summary>Whether a type says what is wanted extracted, or is a compiled part of one that does.</summary>
-    private static bool IsDemand(Type type) =>
-        typeof(IPostExtractionDemand).IsAssignableFrom(type) || type.DeclaringType is { } owner && IsDemand(owner);
+    private static bool IsDemand(Type type)
+    {
+        return typeof(IPostExtractionDemand).IsAssignableFrom(type)
+            || type.DeclaringType is { } owner && IsDemand(owner);
+    }
 
-    private static IEnumerable<string> SelectorReadsOf(Type type) =>
-        from method in type.GetMethods(Declared)
-        where MethodBodies.Operands(method).OfType<MethodBase>().Any(called => called.DeclaringType is { } owner
-            && owner.Name.Contains("Selector", StringComparison.Ordinal) && SelectorNamespaces.Contains(owner.Namespace))
-        select $"{type.FullName}.{method.Name} reads a subscription's selector";
+    private static IEnumerable<string> SelectorReadsOf(Type type)
+    {
+        return from method in type.GetMethods(Declared)
+               where MethodBodies.Operands(method).OfType<MethodBase>().Any(called => called.DeclaringType is { } owner
+                   && owner.Name.Contains("Selector", StringComparison.Ordinal) && SelectorNamespaces.Contains(owner.Namespace))
+               select $"{type.FullName}.{method.Name} reads a subscription's selector";
+    }
 
-    private static IEnumerable<string> QueueingsOf(Type type) =>
-        from method in type.GetMethods(Declared)
-        where MethodBodies.Operands(method).Any(operand => operand switch
-        {
-            MethodBase called => called.DeclaringType == typeof(PostgresPostWorkRepository) || called.DeclaringType == typeof(IPostExtractionBroker),
-            string text => text.Contains("INTO scfd.post_work", StringComparison.Ordinal),
-            _ => false,
-        })
-        select $"{type.FullName}.{method.Name} queues an AI pass";
+    private static IEnumerable<string> QueueingsOf(Type type)
+    {
+        return from method in type.GetMethods(Declared)
+               where MethodBodies.Operands(method).Any(operand => operand switch
+               {
+                   MethodBase called => called.DeclaringType == typeof(PostgresPostWorkRepository) || called.DeclaringType == typeof(IPostExtractionBroker),
+                   string text => text.Contains("INTO scfd.post_work", StringComparison.Ordinal),
+                   _ => false,
+               })
+               select $"{type.FullName}.{method.Name} queues an AI pass";
+    }
 
     private static void AssertNone(IEnumerable<string> found)
     {
@@ -69,9 +79,14 @@ public sealed class ExtractionDemandTests
     /// <summary>What both rules refuse: a demand made of a selector, and a selector that queues.</summary>
     private sealed class SelectorDemand(SubscriptionSelector selector) : IPostExtractionDemand
     {
-        public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IReadOnlyList<PostExtractionWant>>([.. selector.Domains.Select(domain => new PostExtractionWant { SubjectType = "event", Domain = domain.Key })]);
+        public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IReadOnlyList<PostExtractionWant>>([.. selector.Domains.Select(domain => new PostExtractionWant { SubjectType = "event", Domain = domain.Key })]);
+        }
 
-        internal static string Queue() => "INSERT INTO scfd.post_work(post_id,kind)";
+        internal static string Queue()
+        {
+            return "INSERT INTO scfd.post_work(post_id,kind)";
+        }
     }
 }

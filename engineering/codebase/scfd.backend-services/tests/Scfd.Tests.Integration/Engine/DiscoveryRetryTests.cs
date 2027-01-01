@@ -358,29 +358,44 @@ public sealed class DiscoveryRetryTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(1);
     }
 
-    private static Task<EngineHost> StartOlxAsync() =>
-        EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(ContentSourceKeys.SourceKey("www.olx.uz")));
+    private static Task<EngineHost> StartOlxAsync()
+    {
+        return EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(ContentSourceKeys.SourceKey("www.olx.uz")));
+    }
 
     private static void Answer(
         EngineHost host,
         string url,
-        FetchOutcomeType outcome) =>
+        FetchOutcomeType outcome)
+    {
         host.Fetcher.Set(url, (_, _) => Task.FromResult(new FetchResponse { OutcomeType = outcome, ResourceUsage = new() { Requests = 1 } }));
+    }
 
-    private static string Listing(params string[] urls) => "<urlset>" + string.Concat(urls.Select(url => $"<url><loc>{url}</loc></url>")) + "</urlset>";
+    private static string Listing(params string[] urls)
+    {
+        return "<urlset>" + string.Concat(urls.Select(url => $"<url><loc>{url}</loc></url>")) + "</urlset>";
+    }
 
-    private static string Event(int index) => $$"""
-        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
-        "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
-        """;
+    private static string Event(int index)
+    {
+        return
+            $$"""
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+            "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
+            """;
+    }
 
     /// <summary>Builds a results page of one ad, with a link to the next page unless there is none.</summary>
-    private static string OlxGrid(string ad, string next) =>
-        $"<html lang='ru'><div data-testid='listing-grid'><a href='{new Uri(ad).AbsolutePath}'>Ad</a></div>"
-        + (next.Length == 0 ? "</html>" : $"<a data-testid='pagination-forward' href='{next}'>Next</a></html>");
+    private static string OlxGrid(string ad, string next)
+    {
+        return $"<html lang='ru'><div data-testid='listing-grid'><a href='{new Uri(ad).AbsolutePath}'>Ad</a></div>"
+            + (next.Length == 0 ? "</html>" : $"<a data-testid='pagination-forward' href='{next}'>Next</a></html>");
+    }
 
-    private static string OlxPage(string title) =>
-        $"<html lang='ru'><div data-testid='offer_title'><h4>{title}</h4></div><div data-testid='ad_description'><div>Две комнаты в центре города</div></div></html>";
+    private static string OlxPage(string title)
+    {
+        return $"<html lang='ru'><div data-testid='offer_title'><h4>{title}</h4></div><div data-testid='ad_description'><div>Две комнаты в центре города</div></div></html>";
+    }
 
     private static async Task<RunModel> RunAsync(
         EngineHost host,

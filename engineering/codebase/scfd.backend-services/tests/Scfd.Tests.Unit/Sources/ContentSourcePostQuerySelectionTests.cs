@@ -124,7 +124,10 @@ public sealed class ContentSourcePostQuerySelectionTests
         processed.Complete().Items.Should().ContainSingle().Which.Language.Should().Be("ru");
     }
 
-    private static Result<ContentSourcePostQuerySelection> Start(ContentSourcePostQuery query) => ContentSourcePostQuerySelection.Start(ContentSource, query, Now, []);
+    private static Result<ContentSourcePostQuerySelection> Start(ContentSourcePostQuery query)
+    {
+        return ContentSourcePostQuerySelection.Start(ContentSource, query, Now, []);
+    }
 
     private static ContentSourcePostPage Run(ContentSourcePostQuery query)
     {
@@ -135,15 +138,25 @@ public sealed class ContentSourcePostQuerySelectionTests
         return selection.Complete();
     }
 
-    private static Dictionary<string, IReadOnlyList<string>> Filters(params (string Key, string[] Values)[] filters) =>
-        filters.ToDictionary(filter => filter.Key, filter => (IReadOnlyList<string>)filter.Values);
+    private static Dictionary<string, IReadOnlyList<string>> Filters(params (string Key, string[] Values)[] filters)
+    {
+        return filters.ToDictionary(filter => filter.Key, filter => (IReadOnlyList<string>)filter.Values);
+    }
 
-    private static IEnumerable<string> Titles(ContentSourcePostPage page) => page.Items.Select(post => post.Title);
+    private static IEnumerable<string> Titles(ContentSourcePostPage page)
+    {
+        return page.Items.Select(post => post.Title);
+    }
 
-    private static IEnumerable<(string, int)> Counts(ContentSourcePostPage page, string key) => Counts(page.Facets, key);
+    private static IEnumerable<(string, int)> Counts(ContentSourcePostPage page, string key)
+    {
+        return Counts(page.Facets, key);
+    }
 
-    private static IEnumerable<(string, int)> Counts(IReadOnlyList<ContentSourcePostFacet> facets, string key) =>
-        facets.Single(facet => facet.Key == key).Options.Select(option => (option.Value, option.Count));
+    private static IEnumerable<(string, int)> Counts(IReadOnlyList<ContentSourcePostFacet> facets, string key)
+    {
+        return facets.Single(facet => facet.Key == key).Options.Select(option => (option.Value, option.Count));
+    }
 
     private static ContentSourcePostModel Post(
         string title,
@@ -151,25 +164,38 @@ public sealed class ContentSourcePostQuerySelectionTests
         string? language,
         int hours,
         string? posted = null,
-        DateTimeOffset? goneAt = null) => new()
+        DateTimeOffset? goneAt = null)
     {
-        PostId = Guid.NewGuid(), Title = title, Type = kind, Language = language, Revision = 1, PostedAt = posted,
-        Status = goneAt is null ? PostStatus.Live : PostStatus.Gone, GoneAt = goneAt,
-        FirstSeenAt = new DateTimeOffset(2026, 11, 15, 0, 0, 0, TimeSpan.Zero).AddHours(hours * 24 * 3),
-        LastUpdatedAt = Now.AddDays(-1),
-    };
+        return new()
+        {
+            PostId = Guid.NewGuid(), Title = title, Type = kind, Language = language, Revision = 1, PostedAt = posted,
+            Status = goneAt is null ? PostStatus.Live : PostStatus.Gone, GoneAt = goneAt,
+            FirstSeenAt = new DateTimeOffset(2026, 11, 15, 0, 0, 0, TimeSpan.Zero).AddHours(hours * 24 * 3),
+            LastUpdatedAt = Now.AddDays(-1),
+        };
+    }
 
-    private static ContentSourceProcessedPostModel Processed(ContentSourcePostModel post, string type) => new()
+    private static ContentSourceProcessedPostModel Processed(ContentSourcePostModel post, string type)
     {
-        PostId = post.PostId, Title = post.Title, Revision = 1, FirstSeenAt = post.FirstSeenAt, Status = post.Status,
-        Type = post.Type, PostedAt = post.PostedAt, Language = post.Language, GoneAt = post.GoneAt,
-        Tags = new() { Status = ExtractionStatus.Done, SubjectType = Enum.Parse<PostSubjectType>(type, ignoreCase: true), Answer = new() { AnsweredAt = Now } },
-    };
+        return new()
+        {
+            PostId = post.PostId, Title = post.Title, Revision = 1, FirstSeenAt = post.FirstSeenAt,
+            Status = post.Status,
+            Type = post.Type, PostedAt = post.PostedAt, Language = post.Language, GoneAt = post.GoneAt,
+            Tags = new() { Status = ExtractionStatus.Done, SubjectType = Enum.Parse<PostSubjectType>(type, ignoreCase: true), Answer = new() { AnsweredAt = Now } },
+        };
+    }
 
     private sealed class RussianSection : IContentSourceConfigurationProvider, IContentSourceSectionCatalog
     {
-        public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new() { DisplayName = "Test", ScopeSchema = default(JsonElement) };
+        public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
+        {
+            return new() { DisplayName = "Test", ScopeSchema = default(JsonElement) };
+        }
 
-        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => [new("Events", "https://example.com/events/", "ru")];
+        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+        {
+            return [new("Events", "https://example.com/events/", "ru")];
+        }
     }
 }

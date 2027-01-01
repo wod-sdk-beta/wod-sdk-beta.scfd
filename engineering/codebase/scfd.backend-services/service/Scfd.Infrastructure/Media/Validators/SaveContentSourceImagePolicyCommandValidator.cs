@@ -11,6 +11,8 @@ internal sealed class SaveContentSourceImagePolicyCommandValidator : AbstractVal
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="update">The rules of the selection.</param>
-    public SaveContentSourceImagePolicyCommandValidator(FluentValidation.IValidator<ContentSourceImagePolicyUpdate> update) =>
+    public SaveContentSourceImagePolicyCommandValidator(FluentValidation.IValidator<ContentSourceImagePolicyUpdate> update)
+    {
         this.RuleForPayload(command => command.Update, update);
+    }
 }

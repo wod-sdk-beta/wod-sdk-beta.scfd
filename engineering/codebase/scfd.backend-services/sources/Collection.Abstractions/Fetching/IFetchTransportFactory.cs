@@ -23,6 +23,8 @@ public interface IFetchTransportFactory
         Uri destination,
         CookieContainer? runCookies,
         bool allowPrefix,
-        CancellationToken cancellationToken) =>
-        AcquireAsync(destination, runCookies, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        return AcquireAsync(destination, runCookies, cancellationToken);
+    }
 }

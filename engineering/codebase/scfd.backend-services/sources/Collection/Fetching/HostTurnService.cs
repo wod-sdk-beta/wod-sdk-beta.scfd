@@ -156,5 +156,8 @@ internal sealed class HostTurnService(
     }
 
     /// <summary>Tells whether the fetch sent every request it may, so the next one is left to another fetch.</summary>
-    private static bool IsBudgetSpent(FetchRequest policy, FetchResourceUsageCounters counters) => counters.Requests >= policy.MaxRequests;
+    private static bool IsBudgetSpent(FetchRequest policy, FetchResourceUsageCounters counters)
+    {
+        return counters.Requests >= policy.MaxRequests;
+    }
 }

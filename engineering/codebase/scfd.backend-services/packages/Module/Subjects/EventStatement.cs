@@ -55,10 +55,16 @@ internal sealed record EventStatement(
     internal bool IsMoving => HasUpdate(SubjectPostUpdateType.Dates) || Role == "update" && Status == OccurrenceStatus.Postponed;
 
     /// <summary>Whether the post is an update that lists this kind of change.</summary>
-    internal bool HasUpdate(SubjectPostUpdateType type) => Role == "update" && Answer?.Relation?.Updates?.Contains(type) == true;
+    internal bool HasUpdate(SubjectPostUpdateType type)
+    {
+        return Role == "update" && Answer?.Relation?.Updates?.Contains(type) == true;
+    }
 
     /// <summary>Whether the post told this after another told its own.</summary>
-    internal bool IsAfter(EventStatement other) => Order.CompareTo(other.Order) > 0;
+    internal bool IsAfter(EventStatement other)
+    {
+        return Order.CompareTo(other.Order) > 0;
+    }
 
     /// <summary>Returns when a post told its text: at its edit, else on its post date or when it was first seen.</summary>
     /// <remarks>Of posts dated the same day, an announcement comes first.</remarks>
@@ -79,8 +85,10 @@ internal sealed record EventStatement(
         Guid? occurrenceId,
         string role,
         ExtractEventAnswer? answer,
-        SubjectTelling telling) =>
-        new(postId, occurrenceId, role, answer, TellingTime(role, telling.FirstSeenAt, telling.PostedAt, telling.EditedAt), null);
+        SubjectTelling telling)
+    {
+        return new(postId, occurrenceId, role, answer, TellingTime(role, telling.FirstSeenAt, telling.PostedAt, telling.EditedAt), null);
+    }
 
     /// <summary>Returns what a post told with the text it had before, on the post's own date; none without one.</summary>
     internal static EventStatement? ToldEarlier(
@@ -88,14 +96,19 @@ internal sealed record EventStatement(
         Guid? occurrenceId,
         SubjectTelling telling,
         DateTimeOffset firstSeenAt,
-        string? postedAt) =>
-        telling is { EarlierRole: { } role, EarlierJson: { } json }
+        string? postedAt)
+    {
+        return telling is { EarlierRole: { } role, EarlierJson: { } json }
             ? new(postId, occurrenceId, role, PostExtractionDefinitions.Parse<ExtractEventAnswer>(json), TellingTime(role, firstSeenAt, postedAt, null), null)
             : null;
+    }
 
     /// <summary>Returns the statement with what the post told before it.</summary>
     /// <remarks>A text older than that one is no change of it: the post only shows old words again.</remarks>
-    internal EventStatement After(EventStatement? earlier) => earlier is null || earlier.IsAfter(this) ? this : this with { Previous = earlier };
+    internal EventStatement After(EventStatement? earlier)
+    {
+        return earlier is null || earlier.IsAfter(this) ? this : this with { Previous = earlier };
+    }
 }
 
 /// <summary>Represents the resolving post's statement beside those of the event's other live posts.</summary>

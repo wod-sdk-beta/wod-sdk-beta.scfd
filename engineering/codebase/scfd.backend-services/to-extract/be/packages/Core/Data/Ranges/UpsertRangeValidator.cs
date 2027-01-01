@@ -83,6 +83,8 @@ public static class UpsertRangeValidator
         return new RangeValidationModel { ValidIndices = validIndices.AsReadOnly(), Failures = failures.AsReadOnly() };
     }
 
-    private static ValidationError Append(ValidationError? error, FieldError failure) =>
-        error is null ? ValidationError.From([failure]) : error with { Failures = [.. error.Failures, failure] };
+    private static ValidationError Append(ValidationError? error, FieldError failure)
+    {
+        return error is null ? ValidationError.From([failure]) : error with { Failures = [.. error.Failures, failure] };
+    }
 }

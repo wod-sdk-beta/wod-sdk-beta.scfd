@@ -78,9 +78,15 @@ public abstract class ContentPublisherDeclarationRules
         (publisher.Key, publisher.Name, publisher.Description).Should().Be((key, name, description));
     }
 
-    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    private static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
 
-    private static AppError Error<T>(Result<T> result) where T : notnull => result.Should().BeOfType<Result<T>.Failure>().Which.Error;
+    private static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result.Should().BeOfType<Result<T>.Failure>().Which.Error;
+    }
 }
 
 /// <summary>The declaration rules over the module's PostgreSQL store, written through its range upsert.</summary>
@@ -88,14 +94,22 @@ public sealed class ModuleContentPublisherDeclarationTests : ContentPublisherDec
 {
     private readonly AsyncServiceScope _scope;
 
-    public ModuleContentPublisherDeclarationTests(ModuleFixture fixture) => _scope = fixture.Services.CreateAsyncScope();
+    public ModuleContentPublisherDeclarationTests(ModuleFixture fixture)
+    {
+        _scope = fixture.Services.CreateAsyncScope();
+    }
 
     protected override IRegistrationBroker Broker => _scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
 
-    protected override Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec) =>
-        ModuleSourceDeclarer.From(_scope.ServiceProvider).DeclareContentPublisherAsync(spec);
+    protected override Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec)
+    {
+        return ModuleSourceDeclarer.From(_scope.ServiceProvider).DeclareContentPublisherAsync(spec);
+    }
 
-    public void Dispose() => _scope.Dispose();
+    public void Dispose()
+    {
+        _scope.Dispose();
+    }
 }
 
 /// <summary>The same rules over the test kit's fake, which the provisioners' unit tests declare through.</summary>
@@ -105,5 +119,8 @@ public sealed class FakeContentPublisherDeclarationTests : ContentPublisherDecla
 
     protected override IRegistrationBroker Broker => _registry;
 
-    protected override Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec) => _registry.DeclareContentPublisherAsync(spec);
+    protected override Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec)
+    {
+        return _registry.DeclareContentPublisherAsync(spec);
+    }
 }

@@ -21,83 +21,115 @@ public sealed class RealEstateSearchController(ISender sender, CallerResolver ca
 {
     /// <summary>Searches apartments.</summary>
     [HttpGet(RealEstateSearchRoutes.Apartment)]
-    public Task<IActionResult> SearchApartments([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Apartment, parameters, ct);
+    public Task<IActionResult> SearchApartments([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Apartment, parameters, ct);
+    }
 
     /// <summary>Searches houses.</summary>
     [HttpGet(RealEstateSearchRoutes.House)]
-    public Task<IActionResult> SearchHouses([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.House, parameters, ct);
+    public Task<IActionResult> SearchHouses([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.House, parameters, ct);
+    }
 
     /// <summary>Searches rooms.</summary>
     [HttpGet(RealEstateSearchRoutes.Room)]
-    public Task<IActionResult> SearchRooms([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Room, parameters, ct);
+    public Task<IActionResult> SearchRooms([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Room, parameters, ct);
+    }
 
     /// <summary>Searches townhouses.</summary>
     [HttpGet(RealEstateSearchRoutes.Townhouse)]
-    public Task<IActionResult> SearchTownhouses([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Townhouse, parameters, ct);
+    public Task<IActionResult> SearchTownhouses([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Townhouse, parameters, ct);
+    }
 
     /// <summary>Searches cottages.</summary>
     [HttpGet(RealEstateSearchRoutes.Cottage)]
-    public Task<IActionResult> SearchCottages([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Cottage, parameters, ct);
+    public Task<IActionResult> SearchCottages([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Cottage, parameters, ct);
+    }
 
     /// <summary>Searches villas.</summary>
     [HttpGet(RealEstateSearchRoutes.Villa)]
-    public Task<IActionResult> SearchVillas([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Villa, parameters, ct);
+    public Task<IActionResult> SearchVillas([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Villa, parameters, ct);
+    }
 
     /// <summary>Searches land.</summary>
     [HttpGet(RealEstateSearchRoutes.Land)]
-    public Task<IActionResult> SearchLand([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Land, parameters, ct);
+    public Task<IActionResult> SearchLand([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Land, parameters, ct);
+    }
 
     /// <summary>Searches commercial.</summary>
     [HttpGet(RealEstateSearchRoutes.Commercial)]
-    public Task<IActionResult> SearchCommercial([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Commercial, parameters, ct);
+    public Task<IActionResult> SearchCommercial([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Commercial, parameters, ct);
+    }
 
     /// <summary>Searches offices.</summary>
     [HttpGet(RealEstateSearchRoutes.Office)]
-    public Task<IActionResult> SearchOffices([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Office, parameters, ct);
+    public Task<IActionResult> SearchOffices([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Office, parameters, ct);
+    }
 
     /// <summary>Searches retail.</summary>
     [HttpGet(RealEstateSearchRoutes.Retail)]
-    public Task<IActionResult> SearchRetail([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Retail, parameters, ct);
+    public Task<IActionResult> SearchRetail([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Retail, parameters, ct);
+    }
 
     /// <summary>Searches warehouses.</summary>
     [HttpGet(RealEstateSearchRoutes.Warehouse)]
-    public Task<IActionResult> SearchWarehouses([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Warehouse, parameters, ct);
+    public Task<IActionResult> SearchWarehouses([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Warehouse, parameters, ct);
+    }
 
     /// <summary>Searches industrial.</summary>
     [HttpGet(RealEstateSearchRoutes.Industrial)]
-    public Task<IActionResult> SearchIndustrial([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Industrial, parameters, ct);
+    public Task<IActionResult> SearchIndustrial([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Industrial, parameters, ct);
+    }
 
     /// <summary>Searches food service.</summary>
     [HttpGet(RealEstateSearchRoutes.FoodService)]
-    public Task<IActionResult> SearchFoodService([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.FoodService, parameters, ct);
+    public Task<IActionResult> SearchFoodService([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.FoodService, parameters, ct);
+    }
 
     /// <summary>Searches parking.</summary>
     [HttpGet(RealEstateSearchRoutes.Parking)]
-    public Task<IActionResult> SearchParking([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Parking, parameters, ct);
+    public Task<IActionResult> SearchParking([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Parking, parameters, ct);
+    }
 
     /// <summary>Searches basements.</summary>
     [HttpGet(RealEstateSearchRoutes.Basement)]
-    public Task<IActionResult> SearchBasements([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.Basement, parameters, ct);
+    public Task<IActionResult> SearchBasements([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.Basement, parameters, ct);
+    }
 
     /// <summary>Searches bed spaces.</summary>
     [HttpGet(RealEstateSearchRoutes.BedSpace)]
-    public Task<IActionResult> SearchBedSpaces([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
-        SearchAsync(RealEstateListingType.BedSpace, parameters, ct);
+    public Task<IActionResult> SearchBedSpaces([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct)
+    {
+        return SearchAsync(RealEstateListingType.BedSpace, parameters, ct);
+    }
 
     private async Task<IActionResult> SearchAsync(
         RealEstateListingType type,

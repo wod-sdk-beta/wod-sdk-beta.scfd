@@ -31,32 +31,43 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IContentSourceSection
 
     /// <inheritdoc />
     /// <remarks>An import source has nothing to read, so no generic adapter serves it.</remarks>
-    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.ReadMethod == ReadMethod
-        && !ContentSourceImportConstants.IsImport(source);
-
-    /// <inheritdoc />
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => ReadMethod == ContentSourceReadMethod.Sitemap
-        ? [new("Sitemap", $"https://{source.Url.IdnHost}/sitemap.xml", "und")
-            { Key = "sitemap", IsRestrictedToPath = false }]
-        : [];
-
-    /// <inheritdoc />
-    public AdapterDescriptor Describe(ContentSourceModel source) => new()
+    public bool CanServe(ContentSourceModel source)
     {
-        Steps =
-        [
-            new() { Key = "enumerate", RoleType = StepRoleType.Enumerate },
-            new() { Key = "detail", RoleType = StepRoleType.Detail },
-            new() { Key = "check", RoleType = StepRoleType.Check },
-        ],
-        Plans = new Dictionary<WorkType, IReadOnlyList<string>>
+        return source.PlatformInstanceType == PlatformInstanceType.Other && source.ReadMethod == ReadMethod
+            && !ContentSourceImportConstants.IsImport(source);
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return ReadMethod == ContentSourceReadMethod.Sitemap
+            ? [new("Sitemap", $"https://{source.Url.IdnHost}/sitemap.xml", "und")
+                { Key = "sitemap", IsRestrictedToPath = false }]
+            : [];
+    }
+
+    /// <inheritdoc />
+    public AdapterDescriptor Describe(ContentSourceModel source)
+    {
+        return new()
         {
-            [WorkType.Capture] = ReadMethod == ContentSourceReadMethod.Sitemap ? ["enumerate", "detail"] : ["detail"],
-            [WorkType.PostPreviewCapture] = ["enumerate"],
-            [WorkType.Refresh] = ["detail"],
-            [WorkType.Sweep] = ["enumerate", "detail", "check"],
-            [WorkType.Check] = ["check"],
-            [WorkType.Link] = ["detail"],
-        },
-    };
+            Steps =
+            [
+                new() { Key = "enumerate", RoleType = StepRoleType.Enumerate },
+                new() { Key = "detail", RoleType = StepRoleType.Detail },
+                new() { Key = "check", RoleType = StepRoleType.Check },
+            ],
+            Plans = new Dictionary<WorkType, IReadOnlyList<string>>
+            {
+                [WorkType.Capture] = ReadMethod == ContentSourceReadMethod.Sitemap
+                    ? ["enumerate", "detail"]
+                    : ["detail"],
+                [WorkType.PostPreviewCapture] = ["enumerate"],
+                [WorkType.Refresh] = ["detail"],
+                [WorkType.Sweep] = ["enumerate", "detail", "check"],
+                [WorkType.Check] = ["check"],
+                [WorkType.Link] = ["detail"],
+            },
+        };
+    }
 }

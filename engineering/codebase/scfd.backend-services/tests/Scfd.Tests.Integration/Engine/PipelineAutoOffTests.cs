@@ -454,30 +454,43 @@ public sealed class PipelineAutoOffTests
         (await IsEnabledAsync(host, registration.PipelineId, "post_preview_capture")).Should().BeTrue("the operator saved it so");
     }
 
-    private static ScheduleDeclaration Interval(WorkType kind, int hours = 1) => new()
+    private static ScheduleDeclaration Interval(WorkType kind, int hours = 1)
     {
-        Type = kind, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(hours),
-        Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? new() { BatchSize = 1 } : null,
-    };
+        return new()
+        {
+            Type = kind, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(hours),
+            Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? new() { BatchSize = 1 } : null,
+        };
+    }
 
-    private static ScheduleDeclaration Manual(WorkType kind) => new()
+    private static ScheduleDeclaration Manual(WorkType kind)
     {
-        Type = kind, ModeType = ScheduleModeType.Manual,
-        Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? new() { BatchSize = 1 } : null,
-    };
+        return new()
+        {
+            Type = kind, ModeType = ScheduleModeType.Manual,
+            Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? new() { BatchSize = 1 } : null,
+        };
+    }
 
-    private static ScheduleDeclaration Stage(WorkType kind) => Interval(kind);
+    private static ScheduleDeclaration Stage(WorkType kind)
+    {
+        return Interval(kind);
+    }
 
-    private static IRegistrationBroker Registry(EngineHost host) =>
-        host.Services.CreateScope().ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    private static IRegistrationBroker Registry(EngineHost host)
+    {
+        return host.Services.CreateScope().ServiceProvider.GetRequiredService<IRegistrationBroker>();
+    }
 
     /// <summary>Makes the site's root page answer with a refusal or an error, and no capture.</summary>
-    private static void Block(EngineHost host, FetchOutcomeType outcome = FetchOutcomeType.Blocked) =>
+    private static void Block(EngineHost host, FetchOutcomeType outcome = FetchOutcomeType.Blocked)
+    {
         host.Fetcher.Set(Root, (_, _) => Task.FromResult(new FetchResponse
         {
             OutcomeType = outcome, ResourceUsage = new() { Requests = 1 },
             ChallengeType = outcome == FetchOutcomeType.Challenge ? ChallengeType.CaptchaTurnstile : null,
         }));
+    }
 
     private static void Fixtures(EngineHost host)
     {
@@ -513,9 +526,13 @@ public sealed class PipelineAutoOffTests
     private static Task<bool> IsEnabledAsync(
         EngineHost host,
         Guid pipeline,
-        string kind) =>
-        host.ScalarAsync<bool>("SELECT is_enabled FROM scfd.schedules WHERE pipeline_id=@p AND type=@k", ("p", pipeline), ("k", kind));
+        string kind)
+    {
+        return host.ScalarAsync<bool>("SELECT is_enabled FROM scfd.schedules WHERE pipeline_id=@p AND type=@k", ("p", pipeline), ("k", kind));
+    }
 
-    private static IEnumerable<FakeLogRecord> Warnings(FakeLogger<PipelineAutoOff> logger) =>
-        logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning);
+    private static IEnumerable<FakeLogRecord> Warnings(FakeLogger<PipelineAutoOff> logger)
+    {
+        return logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning);
+    }
 }

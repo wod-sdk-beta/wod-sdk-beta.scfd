@@ -40,36 +40,44 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IContentSourceCon
     public const string CommercialSaleCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/prodazha/tashkent/";
 
     /// <inheritdoc />
-    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
-        DisplayName = "OLX Uzbekistan",
-        Message = ContentSourceTexts.CheckedDuringRuns,
-        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
-        SourceFieldsSchema = OlxSourceFields.JsonSchema,
-    };
+        return new()
+        {
+            DisplayName = "OLX Uzbekistan",
+            Message = ContentSourceTexts.CheckedDuringRuns,
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
+            SourceFieldsSchema = OlxSourceFields.JsonSchema,
+        };
+    }
 
     /// <inheritdoc />
     /// <remarks>Each section implies <c>listing</c> and a real-estate node; commercial use comes from the ad.</remarks>
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-    [
-        Section("apartments-rent", "Tashkent long-term apartments", ApartmentRentCatalog, "real-estate/apartments"),
-        Section("houses-rent", "Tashkent long-term houses", HouseRentCatalog, "real-estate/houses"),
-        Section("daily-rent", "Tashkent daily rentals", DailyRentCatalog, "real-estate/real-estate-renting-and-leasing"),
-        Section("apartments-sale", "Tashkent apartments for sale", ApartmentSaleCatalog, "real-estate/apartments"),
-        Section("houses-sale", "Tashkent houses for sale", HouseSaleCatalog, "real-estate/houses"),
-        Section("commercial-rent", "Tashkent commercial rentals", CommercialRentCatalog, "real-estate/real-estate-renting-and-leasing"),
-        Section("commercial-sale", "Tashkent commercial sales", CommercialSaleCatalog, "real-estate/real-estate-buying-and-selling"),
-    ];
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return
+        [
+            Section("apartments-rent", "Tashkent long-term apartments", ApartmentRentCatalog, "real-estate/apartments"),
+            Section("houses-rent", "Tashkent long-term houses", HouseRentCatalog, "real-estate/houses"),
+            Section("daily-rent", "Tashkent daily rentals", DailyRentCatalog, "real-estate/real-estate-renting-and-leasing"),
+            Section("apartments-sale", "Tashkent apartments for sale", ApartmentSaleCatalog, "real-estate/apartments"),
+            Section("houses-sale", "Tashkent houses for sale", HouseSaleCatalog, "real-estate/houses"),
+            Section("commercial-rent", "Tashkent commercial rentals", CommercialRentCatalog, "real-estate/real-estate-renting-and-leasing"),
+            Section("commercial-sale", "Tashkent commercial sales", CommercialSaleCatalog, "real-estate/real-estate-buying-and-selling"),
+        ];
+    }
 
     private static ContentSourceSectionDefinition Section(
         string key,
         string name,
         string url,
-        string domain) =>
-        new(name, url, "und")
+        string domain)
+    {
+        return new(name, url, "und")
         {
             Key = key, IsRestrictedToPath = false, ImpliedTags = new SectionImpliedTags("listing", domain),
         };
+    }
 
     /// <inheritdoc />
     public string Key => OlxConstants.SourceKey;

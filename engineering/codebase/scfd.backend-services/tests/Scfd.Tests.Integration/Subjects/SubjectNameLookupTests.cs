@@ -226,11 +226,17 @@ public sealed class SubjectNameLookupTests
     }
 
     /// <summary>Makes a name of a theme and a place, which many share, or of random syllables, which few come near.</summary>
-    private static string Name(Random random) => random.Next(2) == 0 ? $"{Word(random)} {Word(random)}" : string.Join(' ', new[]
+    private static string Name(Random random)
     {
-        random.Next(3) == 0 ? new string((char)random.Next('a', 'z' + 1), random.Next(1, 4)) : "", Themes[random.Next(Themes.Length)],
-        Places[random.Next(Places.Length)],
-    }.Where(word => word.Length > 0));
+        return random.Next(2) == 0 ? $"{Word(random)} {Word(random)}" : string.Join(' ', new[]
+        {
+            random.Next(3) == 0 ? new string((char)random.Next('a', 'z' + 1), random.Next(1, 4)) : "", Themes[random.Next(Themes.Length)],
+            Places[random.Next(Places.Length)],
+        }.Where(word => word.Length > 0));
+    }
 
-    private static string Word(Random random) => string.Concat(Enumerable.Range(0, random.Next(2, 4)).Select(_ => Syllables[random.Next(Syllables.Length)]));
+    private static string Word(Random random)
+    {
+        return string.Concat(Enumerable.Range(0, random.Next(2, 4)).Select(_ => Syllables[random.Next(Syllables.Length)]));
+    }
 }

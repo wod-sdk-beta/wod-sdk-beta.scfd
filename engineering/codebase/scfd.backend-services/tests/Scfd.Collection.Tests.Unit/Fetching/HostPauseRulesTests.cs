@@ -29,8 +29,10 @@ public sealed class HostPauseRulesTests
         FetchOutcomeType outcome,
         int? status,
         int? wait,
-        bool expected) =>
+        bool expected)
+    {
         HostPauseRules.ShouldPauseHost(outcome, status, wait is { } seconds ? TimeSpan.FromSeconds(seconds) : null).Should().Be(expected);
+    }
 
     [Theory]
     [InlineData(0, null, 5)]
@@ -43,7 +45,9 @@ public sealed class HostPauseRulesTests
     public void PauseFor_ShouldDoubleUpToItsMaximum_AndNeverEndBeforeTheWaitTheAnswerNames(
         int failures,
         int? asked,
-        int minutes) =>
+        int minutes)
+    {
         HostPauseRules.PauseFor(failures, TimeSpan.FromMinutes(5), HostPauseRules.MaximumPause, asked is { } wait ? TimeSpan.FromMinutes(wait) : null)
             .Should().Be(TimeSpan.FromMinutes(minutes));
+    }
 }

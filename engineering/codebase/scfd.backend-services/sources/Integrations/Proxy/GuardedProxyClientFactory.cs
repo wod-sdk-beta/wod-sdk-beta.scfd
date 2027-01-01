@@ -11,15 +11,24 @@ public sealed class GuardedProxyClientFactory(IOutboundAddressResolver resolver)
     public bool CanStopBodyEarly => true;
 
     /// <inheritdoc />
-    public HttpClient CreateClient(OutboundProxyLease lease) => lease.CreateWebReadClient(resolver.ResolveAsync);
+    public HttpClient CreateClient(OutboundProxyLease lease)
+    {
+        return lease.CreateWebReadClient(resolver.ResolveAsync);
+    }
 
     /// <inheritdoc />
-    public HttpClient CreateClient(OutboundProxyLease lease, bool allowPrefix) => allowPrefix
-        ? CreatePrefixClient(lease.CreateHandler(OutboundProxyTraffic.WebRead, resolver.ResolveAsync))
-        : CreateClient(lease);
+    public HttpClient CreateClient(OutboundProxyLease lease, bool allowPrefix)
+    {
+        return allowPrefix
+            ? CreatePrefixClient(lease.CreateHandler(OutboundProxyTraffic.WebRead, resolver.ResolveAsync))
+            : CreateClient(lease);
+    }
 
     /// <inheritdoc />
-    public HttpClient CreateClient(Uri sourceOrigin, ProxyConnectionOptions proxy) => CreateClient(sourceOrigin, proxy, allowPrefix: false);
+    public HttpClient CreateClient(Uri sourceOrigin, ProxyConnectionOptions proxy)
+    {
+        return CreateClient(sourceOrigin, proxy, allowPrefix: false);
+    }
 
     /// <inheritdoc />
     public HttpClient CreateClient(

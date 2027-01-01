@@ -102,12 +102,17 @@ public sealed class ValidatorRegistrationTests
     }
 
     /// <summary>Returns the assembly that brought a service: of its type, its instance or its factory.</summary>
-    private static Assembly? Origin(ServiceDescriptor service) => service.IsKeyedService
-        ? (service.KeyedImplementationType ?? service.KeyedImplementationInstance?.GetType() ?? service.KeyedImplementationFactory?.Method.DeclaringType)?.Assembly
-        : (service.ImplementationType ?? service.ImplementationInstance?.GetType() ?? service.ImplementationFactory?.Method.DeclaringType)?.Assembly;
+    private static Assembly? Origin(ServiceDescriptor service)
+    {
+        return service.IsKeyedService
+            ? (service.KeyedImplementationType ?? service.KeyedImplementationInstance?.GetType() ?? service.KeyedImplementationFactory?.Method.DeclaringType)?.Assembly
+            : (service.ImplementationType ?? service.ImplementationInstance?.GetType() ?? service.ImplementationFactory?.Method.DeclaringType)?.Assembly;
+    }
 
-    private static Type? Argument(Type type, Type contract) =>
-        type.IsGenericType && type.GetGenericTypeDefinition() == contract ? type.GetGenericArguments()[0] : null;
+    private static Type? Argument(Type type, Type contract)
+    {
+        return type.IsGenericType && type.GetGenericTypeDefinition() == contract ? type.GetGenericArguments()[0] : null;
+    }
 
     private sealed class ScopedPostRule : IDeliveryPostFilter
     {
@@ -115,6 +120,9 @@ public sealed class ValidatorRegistrationTests
 
         public string Key => FilterKey;
 
-        public bool IsMatch(PostEnvelope envelope) => true;
+        public bool IsMatch(PostEnvelope envelope)
+        {
+            return true;
+        }
     }
 }

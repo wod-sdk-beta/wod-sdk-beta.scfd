@@ -20,7 +20,10 @@ internal sealed class ModulePipelineCapabilities(Func<string, bool> hasProcessor
     }
 
     /// <inheritdoc />
-    public bool HasProcessor(string key) => hasProcessor(key);
+    public bool HasProcessor(string key)
+    {
+        return hasProcessor(key);
+    }
 
     /// <inheritdoc />
     public bool HasSlot(ScheduleDeclaration schedule)

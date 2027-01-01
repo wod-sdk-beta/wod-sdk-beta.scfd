@@ -35,5 +35,8 @@ internal sealed class SearchRequestHandler(IPostSearchService search)
     }
 
     // Route scopes are the only limit: any caller that reached this handler reads the whole pool.
-    private static bool IsKnown(Caller? caller) => caller is not null && (caller.IsOperator || caller.TenantId is not null);
+    private static bool IsKnown(Caller? caller)
+    {
+        return caller is not null && (caller.IsOperator || caller.TenantId is not null);
+    }
 }

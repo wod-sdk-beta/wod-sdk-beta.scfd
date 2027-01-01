@@ -15,8 +15,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 internal sealed record ImpliedTags(string SubjectType, IReadOnlyList<string> Nodes)
 {
     /// <summary>Gets the row the post store keeps: no model, prompt version, English title or topics.</summary>
-    internal StoredPostTags ToStored() => new(SubjectType, [.. Nodes.Select((node, index) => new PostTagsDomain(node, index == 0))], [], null,
-        null, null, null, "evergreen", PostTagsConstants.SectionRule);
+    internal StoredPostTags ToStored()
+    {
+        return new(SubjectType, [.. Nodes.Select((node, index) => new PostTagsDomain(node, index == 0))], [], null,
+            null, null, null, "evergreen", PostTagsConstants.SectionRule);
+    }
 }
 
 /// <summary>Reads the tags a post's sections imply (<see cref="SectionImpliedTags"/>).</summary>

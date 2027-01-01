@@ -47,6 +47,8 @@ internal static class UpsertRangeRival
     /// <summary>Executes SQL on the scope's connection, inside its transaction when it has one.</summary>
     /// <param name="services">The scope's services.</param>
     /// <param name="sql">The command text.</param>
-    internal static Task ExecuteAsync(IServiceProvider services, string sql) =>
-        services.GetRequiredService<ScfdDbContext>().Database.ExecuteSqlRawAsync(sql);
+    internal static Task ExecuteAsync(IServiceProvider services, string sql)
+    {
+        return services.GetRequiredService<ScfdDbContext>().Database.ExecuteSqlRawAsync(sql);
+    }
 }

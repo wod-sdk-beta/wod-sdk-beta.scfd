@@ -27,8 +27,16 @@ public sealed class ModuleSubjectsConformanceTests : SubjectsBrokerConformance, 
     protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override ISubjectsBroker Subjects => _scope.ServiceProvider.GetRequiredService<ISubjectsBroker>();
     protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
-    protected override Task SeedAsync(SubjectSeed seed) => SubjectSeedWriter.WriteAsync(_fixture.ConnectionString, seed);
-    public void Dispose() => _scope.Dispose();
+
+    protected override Task SeedAsync(SubjectSeed seed)
+    {
+        return SubjectSeedWriter.WriteAsync(_fixture.ConnectionString, seed);
+    }
+
+    public void Dispose()
+    {
+        _scope.Dispose();
+    }
 }
 
 /// <summary>Runs the same rules through the HTTP client and the service's <c>api/subjects</c> routes.</summary>
@@ -39,7 +47,11 @@ public sealed class ClientSubjectsConformanceTests(SubjectClientFixture fixture)
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override ISubjectsBroker Subjects => fixture.Services.GetRequiredService<ISubjectsBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
-    protected override Task SeedAsync(SubjectSeed seed) => SubjectSeedWriter.WriteAsync(fixture.ConnectionString, seed);
+
+    protected override Task SeedAsync(SubjectSeed seed)
+    {
+        return SubjectSeedWriter.WriteAsync(fixture.ConnectionString, seed);
+    }
 }
 
 /// <summary>Runs the same rules over the test kit's in-memory fakes.</summary>

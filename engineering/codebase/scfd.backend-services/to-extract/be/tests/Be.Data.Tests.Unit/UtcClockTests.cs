@@ -74,8 +74,14 @@ public sealed class UtcClockTests
 
         public override long TimestampFrequency => 1_000;
 
-        public override DateTimeOffset GetUtcNow() => Now;
+        public override DateTimeOffset GetUtcNow()
+        {
+            return Now;
+        }
 
-        public override long GetTimestamp() => Timestamp;
+        public override long GetTimestamp()
+        {
+            return Timestamp;
+        }
     }
 }

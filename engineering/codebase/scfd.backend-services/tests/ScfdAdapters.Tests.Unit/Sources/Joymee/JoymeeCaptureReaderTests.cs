@@ -128,13 +128,16 @@ public sealed class JoymeeCaptureReaderTests
         return result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
     }
 
-    private static Task<Result<CaptureReadResult>> ReadAsync(string url, string content) => new JoymeeCaptureReader().ReadAsync(new()
+    private static Task<Result<CaptureReadResult>> ReadAsync(string url, string content)
     {
-        RequestUrl = new Uri(url),
-        FinalUrl = new Uri(url),
-        Body = Encoding.UTF8.GetBytes(content),
-        ContentType = "application/json",
-        StatusCode = 200,
-        FetchedAtUtc = new DateTimeOffset(2026, 11, 14, 12, 0, 0, TimeSpan.Zero),
-    });
+        return new JoymeeCaptureReader().ReadAsync(new()
+        {
+            RequestUrl = new Uri(url),
+            FinalUrl = new Uri(url),
+            Body = Encoding.UTF8.GetBytes(content),
+            ContentType = "application/json",
+            StatusCode = 200,
+            FetchedAtUtc = new DateTimeOffset(2026, 11, 14, 12, 0, 0, TimeSpan.Zero),
+        });
+    }
 }

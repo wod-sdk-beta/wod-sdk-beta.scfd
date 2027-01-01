@@ -196,13 +196,23 @@ public sealed class ScfdWorkerTests
     private static ScfdWorker NewWorker(
         IServiceScopeFactory scopes,
         FakeTimeProvider clock,
-        int parallelSlots) => new(scopes,
-        Options.Create(new ScfdEngineOptions { Enabled = true, PollInterval = Poll, ParallelSlots = parallelSlots }),
-        new UtcClock(clock), clock, NullLogger<ScfdWorker>.Instance);
+        int parallelSlots)
+    {
+        return new(scopes,
+            Options.Create(
+                new ScfdEngineOptions { Enabled = true, PollInterval = Poll, ParallelSlots = parallelSlots }),
+            new UtcClock(clock), clock, NullLogger<ScfdWorker>.Instance);
+    }
 
-    private static ScheduleDeclaration PostPreviewCaptureSchedule() => new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() };
+    private static ScheduleDeclaration PostPreviewCaptureSchedule()
+    {
+        return new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() };
+    }
 
-    private static Task WaitForAsync(Func<bool> done, string what) => WaitForAsync(() => Task.FromResult(done()), what);
+    private static Task WaitForAsync(Func<bool> done, string what)
+    {
+        return WaitForAsync(() => Task.FromResult(done()), what);
+    }
 
     /// <summary>Waits for a condition; a passed worker clock advances one poll interval per check.</summary>
     private static async Task WaitForAsync(

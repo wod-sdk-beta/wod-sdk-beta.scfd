@@ -98,6 +98,8 @@ public sealed class PipelineDiscoveriesEndpointTests(ScfdApiFixture fixture)
     private static async Task<JsonElement> PageAsync(
         HttpClient client,
         string pipeline,
-        string query) =>
-        await DataAsync(await client.GetAsync($"/api/pipelines/{pipeline}/discoveries?{query}"));
+        string query)
+    {
+        return await DataAsync(await client.GetAsync($"/api/pipelines/{pipeline}/discoveries?{query}"));
+    }
 }

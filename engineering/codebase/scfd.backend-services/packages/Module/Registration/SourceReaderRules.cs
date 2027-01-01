@@ -64,28 +64,36 @@ internal static class SourceReaderRules
 
     /// <summary>Builds the source as its first sync stores it, so a reader can judge it before any write.</summary>
     /// <param name="spec">The declared source.</param>
-    internal static ContentSourceModel ModelOf(ContentSourceSpec spec) => new()
+    internal static ContentSourceModel ModelOf(ContentSourceSpec spec)
     {
-        Id = Guid.Empty,
-        Key = spec.Key.Value,
-        ContentPublisherId = Guid.Empty,
-        Name = spec.Name,
-        PlatformInstanceType = spec.PlatformInstanceType,
-        Url = spec.Url,
-        ReadMethod = spec.ReadMethod,
-        RobotsPolicyType = RobotsPolicyType.Obey,
-        RetentionClass = RegistrationConstants.StandardRetentionClass,
-        CapabilityPolicy = new CapabilityPolicy(),
-        Status = ContentSourceStatus.Active,
-        StateSinceUtc = default,
-        CreatedAtUtc = default,
-    };
+        return new()
+        {
+            Id = Guid.Empty,
+            Key = spec.Key.Value,
+            ContentPublisherId = Guid.Empty,
+            Name = spec.Name,
+            PlatformInstanceType = spec.PlatformInstanceType,
+            Url = spec.Url,
+            ReadMethod = spec.ReadMethod,
+            RobotsPolicyType = RobotsPolicyType.Obey,
+            RetentionClass = RegistrationConstants.StandardRetentionClass,
+            CapabilityPolicy = new CapabilityPolicy(),
+            Status = ContentSourceStatus.Active,
+            StateSinceUtc = default,
+            CreatedAtUtc = default,
+        };
+    }
 
-    private static string Listed(IEnumerable<string> keys) => string.Join(" and ", keys.Order(StringComparer.Ordinal));
+    private static string Listed(IEnumerable<string> keys)
+    {
+        return string.Join(" and ", keys.Order(StringComparer.Ordinal));
+    }
 
     private static Finding Broken(
         ContentSourceKey source,
         string code,
-        string problem) =>
-        (source, new FieldError { Property = nameof(SourceReaderBinding), Code = code, Message = $"Content source {source.Value}: {problem}" });
+        string problem)
+    {
+        return (source, new FieldError { Property = nameof(SourceReaderBinding), Code = code, Message = $"Content source {source.Value}: {problem}" });
+    }
 }

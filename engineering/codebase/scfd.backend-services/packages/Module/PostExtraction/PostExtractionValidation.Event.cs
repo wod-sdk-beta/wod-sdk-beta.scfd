@@ -83,8 +83,10 @@ internal static partial class PostExtractionValidation
         var languages = ValidateEventLanguages(answer.Languages, corpus, flags);
         var quotes = answer.FieldEvidence;
 
-        string? KeepQuote(string? quote, string field) =>
-            string.IsNullOrWhiteSpace(quote) ? null : Evidence(quote, corpus, field, flags);
+        string? KeepQuote(string? quote, string field)
+        {
+            return string.IsNullOrWhiteSpace(quote) ? null : Evidence(quote, corpus, field, flags);
+        }
 
         var fieldEvidence = quotes is null ? null : new EventFieldEvidence(
             name.En.Length > 0 || name.Original is not null ? KeepQuote(quotes.Name, "name") : null,

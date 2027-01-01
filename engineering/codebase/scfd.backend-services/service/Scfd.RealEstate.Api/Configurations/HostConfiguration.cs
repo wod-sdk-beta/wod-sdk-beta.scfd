@@ -44,7 +44,10 @@ internal static class HostConfiguration
         return NonBlank(configuration[MigrationConstants.OwnerInstanceConfigurationKey]) ?? $"{AiSchemaOwnerApplication}@{environment}";
     }
 
-    private static string? NonBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static string? NonBlank(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
 
     internal static async Task ConfigureAsync(this WebApplication app)
     {

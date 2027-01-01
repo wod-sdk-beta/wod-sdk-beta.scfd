@@ -6,7 +6,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 internal static class SubjectCursors
 {
     /// <summary>Encodes a change feed position.</summary>
-    internal static string Feed(ulong transactionId, long rowId) => PageTokenMapper.Encode([transactionId, rowId]);
+    internal static string Feed(ulong transactionId, long rowId)
+    {
+        return PageTokenMapper.Encode([transactionId, rowId]);
+    }
 
     /// <summary>Decodes a change feed position; an empty cursor is the start. False when malformed.</summary>
     internal static bool TryFeed(
@@ -31,7 +34,10 @@ internal static class SubjectCursors
     internal static string Posts(
         Guid subjectId,
         Guid postId,
-        string sortKey) => PageTokenMapper.Encode([subjectId, postId, sortKey]);
+        string sortKey)
+    {
+        return PageTokenMapper.Encode([subjectId, postId, sortKey]);
+    }
 
     /// <summary>Decodes a subject's posts position (empty is the start); false if malformed or foreign.</summary>
     internal static bool TryPosts(

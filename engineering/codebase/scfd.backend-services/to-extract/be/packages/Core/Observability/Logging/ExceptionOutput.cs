@@ -15,7 +15,10 @@ public static class ExceptionOutput
 
     /// <summary>Reports an exception that ends the process as its type, frames and known refusal, not its message.</summary>
     /// <remarks>A host's <c>Main</c> calls it first, so a failed start is covered; the process then exits 1.</remarks>
-    public static void ReportCrashesWithoutMessages() => _ = Crashes.Value;
+    public static void ReportCrashesWithoutMessages()
+    {
+        _ = Crashes.Value;
+    }
 
     /// <summary>Wraps the registered logger factory and redacts what exceptions put on spans.</summary>
     /// <remarks>Call it after the logger factory is registered.</remarks>
@@ -36,10 +39,12 @@ public static class ExceptionOutput
         return builder;
     }
 
-    private static object Create(ServiceDescriptor registered, IServiceProvider services) =>
-        registered.ImplementationInstance
-        ?? registered.ImplementationFactory?.Invoke(services)
-        ?? ActivatorUtilities.CreateInstance(services, registered.ImplementationType!);
+    private static object Create(ServiceDescriptor registered, IServiceProvider services)
+    {
+        return registered.ImplementationInstance
+            ?? registered.ImplementationFactory?.Invoke(services)
+            ?? ActivatorUtilities.CreateInstance(services, registered.ImplementationType!);
+    }
 
     /// <summary>Redacts every span, for the whole process.</summary>
     /// <remarks>Listening before a tracer provider does makes its exporters read the redacted span.</remarks>

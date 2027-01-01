@@ -59,10 +59,16 @@ internal sealed class SetupHost : IAsyncDisposable
     internal IReadOnlySet<Guid> EligibleSourceIds => Provider.GetRequiredService<EligibleContentSources>().Ids;
 
     /// <summary>Creates a migrated test database for hosts that share it; the test disposes it.</summary>
-    internal static Task<TestDatabase> NewDatabaseAsync() => ContentSourcePostgres.NewDatabaseAsync();
+    internal static Task<TestDatabase> NewDatabaseAsync()
+    {
+        return ContentSourcePostgres.NewDatabaseAsync();
+    }
 
     /// <summary>Starts a clock a test moves on between two setups.</summary>
-    internal static FakeTimeProvider NewClock() => new(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
+    internal static FakeTimeProvider NewClock()
+    {
+        return new(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
+    }
 
     /// <summary>Boots the host: the engine, the catalog, its own composition, then migrates and syncs.</summary>
     /// <param name="connectionString">The test database; a second boot over the same one is a restart.</param>
@@ -102,21 +108,27 @@ internal sealed class SetupHost : IAsyncDisposable
     /// <summary>Composes a boot over a Files store that outlives it, so a restart finds the logos it uploaded.</summary>
     /// <param name="files">The store every boot of the database shares.</param>
     /// <param name="compose">The sources and packages this boot loads.</param>
-    internal static Action<IServiceCollection> Sharing(InMemoryFiles files, Action<IServiceCollection> compose) => services =>
+    internal static Action<IServiceCollection> Sharing(InMemoryFiles files, Action<IServiceCollection> compose)
     {
-        services.Replace(ServiceDescriptor.Singleton<IFileStoreBroker>(files.Store));
-        services.Replace(ServiceDescriptor.Singleton<IFileUploadsBroker>(files.Uploads));
-        compose(services);
-    };
+        return services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<IFileStoreBroker>(files.Store));
+            services.Replace(ServiceDescriptor.Singleton<IFileUploadsBroker>(files.Uploads));
+            compose(services);
+        };
+    }
 
     /// <summary>Adds a package of two sources that no setup provisions, to show setup leaves them alone.</summary>
     /// <param name="services">The host's services.</param>
-    internal static IServiceCollection AddUnrelatedPackage(IServiceCollection services) => services.AddTestContentPackage(
-        UnrelatedPublisher, "Unrelated publisher",
-        [
-            UnrelatedSpec("unrelated_a", "https://a.unrelated.example/"),
-            UnrelatedSpec("unrelated_b", "https://b.unrelated.example/"),
-        ]);
+    internal static IServiceCollection AddUnrelatedPackage(IServiceCollection services)
+    {
+        return services.AddTestContentPackage(
+            UnrelatedPublisher, "Unrelated publisher",
+            [
+                UnrelatedSpec("unrelated_a", "https://a.unrelated.example/"),
+                UnrelatedSpec("unrelated_b", "https://b.unrelated.example/"),
+            ]);
+    }
 
     /// <summary>Runs one call on a service resolved in a scope of its own, as one invocation of a verb does.</summary>
     /// <typeparam name="TService">The service's type.</typeparam>
@@ -145,7 +157,10 @@ internal sealed class SetupHost : IAsyncDisposable
     }
 
     /// <summary>Queues what is due, as the worker's scheduler pass does; returns the count it reports.</summary>
-    internal Task<int> TickAsync() => RunAsync<ScfdEngine, int>(engine => engine.QueueDueAsync());
+    internal Task<int> TickAsync()
+    {
+        return RunAsync<ScfdEngine, int>(engine => engine.QueueDueAsync());
+    }
 
     /// <summary>Claims and runs one item, a pacing gap later; false when none can be claimed.</summary>
     internal Task<bool> WorkAsync()
@@ -156,17 +171,22 @@ internal sealed class SetupHost : IAsyncDisposable
     }
 
     /// <summary>Claims the next item as a worker does before it reads it; null when none can be claimed.</summary>
-    internal Task<ScfdEngine.WorkClaim?> ClaimAsync() =>
-        RunAsync<ScfdEngine, ScfdEngine.WorkClaim?>(engine => engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None));
+    internal Task<ScfdEngine.WorkClaim?> ClaimAsync()
+    {
+        return RunAsync<ScfdEngine, ScfdEngine.WorkClaim?>(engine => engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None));
+    }
 
     /// <summary>Reads a claimed item and reports its result, as the worker that holds the claim does.</summary>
     /// <param name="claim">The claim.</param>
-    internal Task FinishAsync(ScfdEngine.WorkClaim claim) => RunAsync<ScfdEngine, bool>(async engine =>
+    internal Task FinishAsync(ScfdEngine.WorkClaim claim)
     {
-        await engine.ExecuteAsync(claim, CancellationToken.None);
+        return RunAsync<ScfdEngine, bool>(async engine =>
+        {
+            await engine.ExecuteAsync(claim, CancellationToken.None);
 
-        return true;
-    });
+            return true;
+        });
+    }
 
     /// <summary>Works until nothing can be claimed.</summary>
     internal async Task DrainAsync()
@@ -197,19 +217,30 @@ internal sealed class SetupHost : IAsyncDisposable
     }
 
     /// <summary>Reads the stored posts, as the posts API does.</summary>
-    internal Task<IReadOnlyList<PostModel>> PostsAsync() => ValueAsync<IPostBroker, IReadOnlyList<PostModel>>(posts => posts.GetAllPostsAsync());
+    internal Task<IReadOnlyList<PostModel>> PostsAsync()
+    {
+        return ValueAsync<IPostBroker, IReadOnlyList<PostModel>>(posts => posts.GetAllPostsAsync());
+    }
 
     /// <summary>Pulls a subscription's events from its start, as a consumer does.</summary>
     /// <param name="subscriptionId">The subscription.</param>
-    internal async Task<IReadOnlyList<DeliveryEvent>> EventsAsync(Guid subscriptionId) =>
-        (await ValueAsync<IDeliveryBroker, CursorPage<DeliveryEvent>>(delivery => delivery.PullAsync(subscriptionId))).Data;
+    internal async Task<IReadOnlyList<DeliveryEvent>> EventsAsync(Guid subscriptionId)
+    {
+        return (await ValueAsync<IDeliveryBroker, CursorPage<DeliveryEvent>>(delivery => delivery.PullAsync(subscriptionId))).Data;
+    }
 
     /// <summary>Reads every run as one line, oldest first: its type, end and counts.</summary>
-    internal Task<string[]> RunsAsync() => RunLinesAsync("true");
+    internal Task<string[]> RunsAsync()
+    {
+        return RunLinesAsync("true");
+    }
 
     /// <summary>Reads the runs of one pipeline as <see cref="RunsAsync()"/> does.</summary>
     /// <param name="pipelineId">The pipeline.</param>
-    internal Task<string[]> RunsAsync(Guid pipelineId) => RunLinesAsync($"pipeline_id = '{pipelineId}'");
+    internal Task<string[]> RunsAsync(Guid pipelineId)
+    {
+        return RunLinesAsync($"pipeline_id = '{pipelineId}'");
+    }
 
     /// <summary>Runs a statement that writes, as an operator or an earlier setup left the store.</summary>
     /// <param name="sql">The statement.</param>
@@ -234,16 +265,22 @@ internal sealed class SetupHost : IAsyncDisposable
     }
 
     /// <summary>Reads the ids of the stored sources no setup provisions.</summary>
-    internal Task<Guid[]> UnrelatedSourceIdsAsync() => ScalarAsync<Guid[]>(
-        $"SELECT array_agg(id ORDER BY key) FROM scfd.content_sources WHERE content_publisher_key = '{UnrelatedPublisher}'");
+    internal Task<Guid[]> UnrelatedSourceIdsAsync()
+    {
+        return ScalarAsync<Guid[]>(
+            $"SELECT array_agg(id ORDER BY key) FROM scfd.content_sources WHERE content_publisher_key = '{UnrelatedPublisher}'");
+    }
 
     /// <summary>Reads the unrelated publisher and source rows with their <c>xmin</c>, every column included.</summary>
-    internal Task<string> UnrelatedRowsAsync() => ScalarAsync<string>($"""
-        SELECT string_agg(line, E'\n' ORDER BY line) FROM (
-            SELECT t.xmin::text || t::text AS line FROM scfd.content_publishers t WHERE t.key = '{UnrelatedPublisher}'
-            UNION ALL
-            SELECT t.xmin::text || t::text FROM scfd.content_sources t WHERE t.content_publisher_key = '{UnrelatedPublisher}') AS stored
-        """);
+    internal Task<string> UnrelatedRowsAsync()
+    {
+        return ScalarAsync<string>($"""
+            SELECT string_agg(line, E'\n' ORDER BY line) FROM (
+                SELECT t.xmin::text || t::text AS line FROM scfd.content_publishers t WHERE t.key = '{UnrelatedPublisher}'
+                UNION ALL
+                SELECT t.xmin::text || t::text FROM scfd.content_sources t WHERE t.content_publisher_key = '{UnrelatedPublisher}') AS stored
+            """);
+    }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -253,19 +290,25 @@ internal sealed class SetupHost : IAsyncDisposable
             await _owned.DisposeAsync();
     }
 
-    private async Task<string[]> RunLinesAsync(string filter) => (await ScalarAsync<string>($"""
-        SELECT coalesce(string_agg(concat_ws(' ', type, status, completion_reason_type, 'captured=' || captured,
-            'unchanged=' || unchanged, 'failed=' || failed, 'requests=' || requests), E'\n' ORDER BY queued_at, type), '')
-        FROM scfd.runs WHERE {filter}
-        """)).Split('\n');
-
-    private static ContentSourceSpec UnrelatedSpec(string key, string url) => new()
+    private async Task<string[]> RunLinesAsync(string filter)
     {
-        Key = new ContentSourceKey(key),
-        ContentPublisherKey = new OrganizationKey(UnrelatedPublisher),
-        Name = key,
-        PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri(url),
-        ReadMethod = ContentSourceReadMethod.Page,
-    };
+        return (await ScalarAsync<string>($"""
+            SELECT coalesce(string_agg(concat_ws(' ', type, status, completion_reason_type, 'captured=' || captured,
+                'unchanged=' || unchanged, 'failed=' || failed, 'requests=' || requests), E'\n' ORDER BY queued_at, type), '')
+            FROM scfd.runs WHERE {filter}
+            """)).Split('\n');
+    }
+
+    private static ContentSourceSpec UnrelatedSpec(string key, string url)
+    {
+        return new()
+        {
+            Key = new ContentSourceKey(key),
+            ContentPublisherKey = new OrganizationKey(UnrelatedPublisher),
+            Name = key,
+            PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri(url),
+            ReadMethod = ContentSourceReadMethod.Page,
+        };
+    }
 }

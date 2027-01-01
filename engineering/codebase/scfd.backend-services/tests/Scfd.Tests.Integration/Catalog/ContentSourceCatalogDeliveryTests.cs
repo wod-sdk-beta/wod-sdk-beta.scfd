@@ -119,24 +119,36 @@ public sealed class ContentSourceCatalogDeliveryTests
         await transaction.CommitAsync();
     }
 
-    private static SubscriptionDeclaration Channel(PostHost host, BackfillModeType backfill) => new()
+    private static SubscriptionDeclaration Channel(PostHost host, BackfillModeType backfill)
     {
-        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wod.event.v1", BackfillModeType = backfill,
-    };
+        return new()
+        {
+            TenantId = host.TenantId,
+            PipelineId = host.PipelineId,
+            Schema = "wod.event.v1",
+            BackfillModeType = backfill,
+        };
+    }
 
     private static SubscriptionDeclaration Selector(
         PostHost host,
         string name,
-        SubscriptionSelector selector) => new()
+        SubscriptionSelector selector)
     {
-        TenantId = host.TenantId, Name = name, Selector = selector,
-    };
+        return new()
+        {
+            TenantId = host.TenantId, Name = name, Selector = selector,
+        };
+    }
 
     private static PostEnvelope Tagged(
         string title,
         string text,
-        string[] tags) => PostStoreTests.Envelope(title, text) with
+        string[] tags)
     {
-        Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
-    };
+        return PostStoreTests.Envelope(title, text) with
+        {
+            Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
+        };
+    }
 }

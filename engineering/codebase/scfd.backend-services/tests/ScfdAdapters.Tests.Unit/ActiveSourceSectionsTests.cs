@@ -46,12 +46,15 @@ public sealed class ActiveSourceSectionsTests
         supported.Should().Contain(selected);
     }
 
-    private static ContentSourceModel ContentSource(string host) => new()
+    private static ContentSourceModel ContentSource(string host)
     {
-        ContentPublisherId = Guid.CreateVersion7(),
-        Id = Guid.CreateVersion7(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri($"https://{host}/"), ReadMethod = ContentSourceReadMethod.Page, RobotsPolicyType = RobotsPolicyType.Obey,
-        RetentionClass = "standard", CapabilityPolicy = new(), Status = ContentSourceStatus.Active,
-        StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
-    };
+        return new()
+        {
+            ContentPublisherId = Guid.CreateVersion7(),
+            Id = Guid.CreateVersion7(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri($"https://{host}/"), ReadMethod = ContentSourceReadMethod.Page, RobotsPolicyType = RobotsPolicyType.Obey,
+            RetentionClass = "standard", CapabilityPolicy = new(), Status = ContentSourceStatus.Active,
+            StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+    }
 }

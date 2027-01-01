@@ -97,29 +97,38 @@ public sealed class ScheduleProvisioningTests
         ScheduleSwitchRules.ToTurnOn(pipeline, Defaults).Should().ContainSingle().Which.Type.Should().Be(WorkType.Check);
     }
 
-    private static PipelinePlanDeclaration Plan(params WorkType[] operations) => new()
+    private static PipelinePlanDeclaration Plan(params WorkType[] operations)
     {
-        ContentSourceKey = new ContentSourceKey("market_site"),
-        Targets =
-        [
-            new()
-            {
-                Key = "rent", Name = "Rent", Selection = new() { ExternalCategoryKey = "rent" }, Url = "https://market.example/rent/", Limits = new(),
-                Operations = [.. operations.Select(type => new PipelineOperationSpec { Type = type, ModeType = ScheduleModeType.Interval })],
-            },
-        ],
-    };
+        return new()
+        {
+            ContentSourceKey = new ContentSourceKey("market_site"),
+            Targets =
+            [
+                new()
+                {
+                    Key = "rent", Name = "Rent", Selection = new() { ExternalCategoryKey = "rent" }, Url = "https://market.example/rent/", Limits = new(),
+                    Operations = [.. operations.Select(type => new PipelineOperationSpec { Type = type, ModeType = ScheduleModeType.Interval })],
+                },
+            ],
+        };
+    }
 
-    private static PipelineModel Pipeline(params ScheduleModel[] schedules) => new()
+    private static PipelineModel Pipeline(params ScheduleModel[] schedules)
     {
-        Id = Guid.NewGuid(), ContentSourceId = Guid.NewGuid(), ScopeKey = "*", Scope = new(),
-        Status = PipelineStatus.Active, IsPinned = false, Limits = new(),
-        Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = DateTimeOffset.UtcNow,
-    };
+        return new()
+        {
+            Id = Guid.NewGuid(), ContentSourceId = Guid.NewGuid(), ScopeKey = "*", Scope = new(),
+            Status = PipelineStatus.Active, IsPinned = false, Limits = new(),
+            Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = DateTimeOffset.UtcNow,
+        };
+    }
 
-    private static ScheduleModel Row(WorkType kind, bool isEnabled) => new()
+    private static ScheduleModel Row(WorkType kind, bool isEnabled)
     {
-        Id = Guid.NewGuid(), Type = kind, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
-        TimeZone = "Asia/Tashkent", IsEnabled = isEnabled,
-    };
+        return new()
+        {
+            Id = Guid.NewGuid(), Type = kind, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
+            TimeZone = "Asia/Tashkent", IsEnabled = isEnabled,
+        };
+    }
 }

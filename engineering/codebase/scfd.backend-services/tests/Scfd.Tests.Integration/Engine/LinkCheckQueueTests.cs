@@ -450,7 +450,10 @@ public sealed class LinkCheckQueueTests
         return registration.PipelineId;
     }
 
-    private static ScheduleDeclaration ManualCheck() => new() { Type = WorkType.Check, ModeType = ScheduleModeType.Manual };
+    private static ScheduleDeclaration ManualCheck()
+    {
+        return new() { Type = WorkType.Check, ModeType = ScheduleModeType.Manual };
+    }
 
     private static void PublishTwoEvents(EngineHost host)
     {
@@ -463,17 +466,24 @@ public sealed class LinkCheckQueueTests
     private static void Fail(
         EngineHost host,
         string url,
-        string answer) => host.Fetcher.Set(url, (_, _) =>
+        string answer)
     {
-        var elsewhere = host.Fetcher.Response(url, "<html></html>");
-
-        return Task.FromResult(answer switch
+        host.Fetcher.Set(url, (_, _) =>
         {
-            "redirect" => elsewhere with { Document = elsewhere.Document! with { FinalUrl = new Uri("https://mstar.uz/events") } },
-            "network_error" => new FetchResponse { OutcomeType = FetchOutcomeType.NetworkError, ResourceUsage = new() { Requests = 1 } },
-            _ => new FetchResponse { OutcomeType = FetchOutcomeType.Blocked, ResourceUsage = new() { Requests = 1 } },
+            var elsewhere = host.Fetcher.Response(url, "<html></html>");
+
+            return Task.FromResult(answer switch
+            {
+                "redirect" => elsewhere with { Document = elsewhere.Document! with { FinalUrl = new Uri("https://mstar.uz/events") } },
+                "network_error" => new FetchResponse { OutcomeType = FetchOutcomeType.NetworkError, ResourceUsage = new() { Requests = 1 } },
+                _ => new FetchResponse
+                {
+                    OutcomeType = FetchOutcomeType.Blocked,
+                    ResourceUsage = new() { Requests = 1 }
+                },
+            });
         });
-    });
+    }
 
     /// <summary>Claims the next item until the engine gives up on it, each claim lost with its worker.</summary>
     private static async Task LoseEveryClaimAsync(EngineHost host)
@@ -502,16 +512,24 @@ public sealed class LinkCheckQueueTests
         return EngineHost.Data(await runs.GetAsync(queued.Id));
     }
 
-    private static Task<string> StatusAsync(EngineHost host, string url) =>
-        host.ScalarAsync<string>("SELECT status FROM scfd.post_links WHERE url=@url", ("url", url));
+    private static Task<string> StatusAsync(EngineHost host, string url)
+    {
+        return host.ScalarAsync<string>("SELECT status FROM scfd.post_links WHERE url=@url", ("url", url));
+    }
 
     /// <summary>Reads how long from now the link's next check waits.</summary>
-    private static async Task<TimeSpan> WaitAsync(EngineHost host, string url) =>
-        await host.ScalarAsync<DateTimeOffset>("SELECT next_check_at FROM scfd.link_schedule s JOIN scfd.post_links l ON l.id=s.link_id WHERE l.url=@url", ("url", url))
-        - host.Clock.GetUtcNow();
+    private static async Task<TimeSpan> WaitAsync(EngineHost host, string url)
+    {
+        return await host.ScalarAsync<DateTimeOffset>("SELECT next_check_at FROM scfd.link_schedule s JOIN scfd.post_links l ON l.id=s.link_id WHERE l.url=@url", ("url", url))
+            - host.Clock.GetUtcNow();
+    }
 
-    private static string Event(int index) => $$"""
-        <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
-        "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
-        """;
+    private static string Event(int index)
+    {
+        return
+            $$"""
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+            "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
+            """;
+    }
 }

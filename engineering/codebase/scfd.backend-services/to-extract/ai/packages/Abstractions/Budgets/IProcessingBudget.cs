@@ -14,6 +14,10 @@ public interface IProcessingBudget
     /// <param name="useCase">The use case the call runs.</param>
     /// <param name="cancellationToken">The token that cancels the wait.</param>
     /// <returns>The reservation to settle or dispose when the call ends; null at the hard limit.</returns>
-    async Task<BudgetReservation?> ReserveAsync(string useCase, CancellationToken cancellationToken = default) =>
-        (await ReadAsync(cancellationToken)).Status == BudgetStatus.Hard ? null : new BudgetReservation(0, ended: null);
+    async Task<BudgetReservation?> ReserveAsync(string useCase, CancellationToken cancellationToken = default)
+    {
+        return (await ReadAsync(cancellationToken)).Status == BudgetStatus.Hard
+            ? null
+            : new BudgetReservation(0, ended: null);
+    }
 }

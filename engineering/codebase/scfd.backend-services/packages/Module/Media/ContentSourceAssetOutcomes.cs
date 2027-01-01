@@ -28,5 +28,8 @@ internal static class ContentSourceAssetOutcomes
     public const string FilesDeclined = "files_declined";
 
     /// <summary>The fetch did not return <see cref="FetchOutcomeType.Ok"/>: <c>fetch_</c> plus the outcome.</summary>
-    public static string Fetch(FetchOutcomeType outcome) => "fetch_" + CaseMapper.ToSnakeCase(outcome.ToString());
+    public static string Fetch(FetchOutcomeType outcome)
+    {
+        return "fetch_" + CaseMapper.ToSnakeCase(outcome.ToString());
+    }
 }

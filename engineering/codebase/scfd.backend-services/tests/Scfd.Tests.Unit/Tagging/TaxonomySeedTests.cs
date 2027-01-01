@@ -67,10 +67,12 @@ public sealed partial class TaxonomySeedTests
         return reader.ReadToEnd();
     }
 
-    private static IReadOnlyList<Node> Read() =>
-        [.. Row().Matches(Sql()).Select(match => new Node(match.Groups["key"].Value, match.Groups["iab"].Value,
+    private static IReadOnlyList<Node> Read()
+    {
+        return [.. Row().Matches(Sql()).Select(match => new Node(match.Groups["key"].Value, match.Groups["iab"].Value,
             match.Groups["parent"].Success ? match.Groups["parent"].Value : null, int.Parse(match.Groups["tier"].Value),
             match.Groups["label"].Value.Replace("''", "'")))];
+    }
 
     private sealed record Node(
         string Key,

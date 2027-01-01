@@ -46,7 +46,10 @@ internal sealed class ErrorTextMetadata : IReadOnlyDictionary<string, object?>
     public object? this[string key] => TryGetValue(key, out var value) ? value : throw new KeyNotFoundException($"The error has no entry '{key}'.");
 
     /// <inheritdoc />
-    public bool ContainsKey(string key) => TryGetValue(key, out _);
+    public bool ContainsKey(string key)
+    {
+        return TryGetValue(key, out _);
+    }
 
     /// <inheritdoc />
     public bool TryGetValue(string key, [MaybeNullWhen(false)] out object? value)
@@ -80,7 +83,10 @@ internal sealed class ErrorTextMetadata : IReadOnlyDictionary<string, object?>
     }
 
     /// <inheritdoc />
-    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
 
     private Dictionary<string, object?> Extensions()
     {
@@ -92,11 +98,14 @@ internal sealed class ErrorTextMetadata : IReadOnlyDictionary<string, object?>
     }
 
     /// <summary>Returns a value as the body writes it: a number, a word as its key, else the text the sentence shows.</summary>
-    private static object? ToWire(object? value) => value switch
+    private static object? ToWire(object? value)
     {
-        null or bool or byte or short or int or long or float or double or decimal => value,
-        ErrorText word => word.Key,
-        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-        _ => value.ToString(),
-    };
+        return value switch
+        {
+            null or bool or byte or short or int or long or float or double or decimal => value,
+            ErrorText word => word.Key,
+            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+            _ => value.ToString(),
+        };
+    }
 }

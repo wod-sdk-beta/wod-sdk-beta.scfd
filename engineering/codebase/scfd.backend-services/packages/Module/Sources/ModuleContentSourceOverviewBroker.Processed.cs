@@ -102,14 +102,16 @@ internal sealed partial class ModuleContentSourceOverviewBroker
     }
 
     /// <summary>Returns the row's post with each answer priced from the inference log.</summary>
-    private static ContentSourceProcessedPostModel Priced(ProcessedPostModel row, IReadOnlyDictionary<Guid, InferenceModel> attempts) =>
-        row.Post with
+    private static ContentSourceProcessedPostModel Priced(ProcessedPostModel row, IReadOnlyDictionary<Guid, InferenceModel> attempts)
+    {
+        return row.Post with
         {
             Tags = row.Post.Tags with { Answer = Priced(row.Post.Tags.Answer, row.TagsInference, attempts) },
             Extraction = row.Post.Extraction is { } extraction
                 ? extraction with { Answer = Priced(extraction.Answer, row.ExtractionInference, attempts) }
                 : null,
         };
+    }
 
     /// <summary>Reads the inference log's rows per post revision the answers name; empty without a log.</summary>
     private async Task<IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>>> SubjectsAsync(
@@ -132,15 +134,18 @@ internal sealed partial class ModuleContentSourceOverviewBroker
     }
 
     /// <summary>Indexes every logged attempt by its inference id, to price the answer each one produced.</summary>
-    private static IReadOnlyDictionary<Guid, InferenceModel> ById(IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>> subjects) =>
-        subjects.Values.SelectMany(attempts => attempts).GroupBy(attempt => attempt.Id).ToDictionary(group => group.Key, group => group.First());
+    private static IReadOnlyDictionary<Guid, InferenceModel> ById(IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>> subjects)
+    {
+        return subjects.Values.SelectMany(attempts => attempts).GroupBy(attempt => attempt.Id).ToDictionary(group => group.Key, group => group.First());
+    }
 
     /// <summary>Returns a pass's attempts over its answer's revision, oldest first, without eval calls.</summary>
     private static IReadOnlyList<ProcessedAttemptModel> AttemptsOf(
         string useCase,
         AttemptKeyModel? key,
-        IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>> subjects) =>
-        key is not null && subjects.TryGetValue(key.Subject, out var attempts)
+        IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>> subjects)
+    {
+        return key is not null && subjects.TryGetValue(key.Subject, out var attempts)
             ? [.. attempts.Where(attempt => attempt.EvalRunId is null && string.Equals(attempt.UseCase, useCase, StringComparison.Ordinal))
                 .OrderBy(attempt => attempt.AtUtc).ThenBy(attempt => attempt.Attempt)
                 .Select(attempt => new ProcessedAttemptModel
@@ -152,16 +157,19 @@ internal sealed partial class ModuleContentSourceOverviewBroker
                     LatencyMs = attempt.LatencyMs, InputTokens = attempt.InputTokens, OutputTokens = attempt.OutputTokens,
                 })]
             : [];
+    }
 
     private static ProcessedAnswerModel Priced(
         ProcessedAnswerModel answer,
         AttemptKeyModel? key,
-        IReadOnlyDictionary<Guid, InferenceModel> attempts) =>
-        key is not null && attempts.TryGetValue(key.InferenceId, out var attempt)
+        IReadOnlyDictionary<Guid, InferenceModel> attempts)
+    {
+        return key is not null && attempts.TryGetValue(key.InferenceId, out var attempt)
             ? answer with
             {
                 CostMicroUsd = attempt.CostMicroUsd, LatencyMs = attempt.LatencyMs,
                 InputTokens = attempt.InputTokens, OutputTokens = attempt.OutputTokens,
             }
             : answer;
+    }
 }

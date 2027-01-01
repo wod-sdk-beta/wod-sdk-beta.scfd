@@ -126,8 +126,11 @@ public sealed class ReferenceGraphTests
     }
 
     /// <summary>Lists the project files under a folder of the solution, as paths from the solution folder.</summary>
-    private static IEnumerable<string> Projects(string folder) =>
-        Directory.EnumerateFiles(Path.Combine(Root, folder), "*.csproj", SearchOption.AllDirectories).Select(Relative);
+    private static IEnumerable<string> Projects(string folder)
+    {
+        return Directory.EnumerateFiles(Path.Combine(Root, folder), "*.csproj", SearchOption.AllDirectories)
+            .Select(Relative);
+    }
 
     /// <summary>Lists every project a project reaches through its references, itself left out.</summary>
     private static IReadOnlyCollection<string> Reached(string project)
@@ -142,23 +145,32 @@ public sealed class ReferenceGraphTests
         return found;
     }
 
-    private static IEnumerable<string> Direct(string project) =>
-        Items(project, "ProjectReference").Select(include =>
+    private static IEnumerable<string> Direct(string project)
+    {
+        return Items(project, "ProjectReference").Select(include =>
             Relative(Path.GetFullPath(include.Replace('\\', '/'), Path.GetDirectoryName(Path.Combine(Root, project))!)));
+    }
 
     /// <summary>Lists the SCFD-named packages a project or one it reaches takes.</summary>
-    private static IEnumerable<string> ScfdPackages(string project) =>
-        Reached(project).Append(project)
+    private static IEnumerable<string> ScfdPackages(string project)
+    {
+        return Reached(project).Append(project)
             .SelectMany(reached => Items(reached, "PackageReference"))
             .Where(package => package.StartsWith(ScfdPrefix, StringComparison.Ordinal))
             .Distinct(StringComparer.Ordinal);
+    }
 
     /// <summary>Reads what a project file includes under an item name; an analyzer reference is no reference.</summary>
-    private static IEnumerable<string> Items(string project, string name) =>
-        XDocument.Load(Path.Combine(Root, project)).Descendants()
+    private static IEnumerable<string> Items(string project, string name)
+    {
+        return XDocument.Load(Path.Combine(Root, project)).Descendants()
             .Where(item => item.Name.LocalName == name && (string?)item.Attribute("ReferenceOutputAssembly") != "false")
             .Select(item => (string?)item.Attribute("Include"))
             .OfType<string>();
+    }
 
-    private static string Relative(string path) => Path.GetRelativePath(Root, path).Replace('\\', '/');
+    private static string Relative(string path)
+    {
+        return Path.GetRelativePath(Root, path).Replace('\\', '/');
+    }
 }

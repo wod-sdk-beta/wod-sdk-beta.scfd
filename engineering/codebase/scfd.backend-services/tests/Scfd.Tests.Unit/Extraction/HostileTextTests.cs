@@ -109,15 +109,23 @@ public sealed class HostileTextTests
         return Environment.CpuUsage.TotalTime - start;
     }
 
-    private static string Repeat(string unit, int length) => string.Concat(Enumerable.Repeat(unit, (length / unit.Length) + 1))[..length];
+    private static string Repeat(string unit, int length)
+    {
+        return string.Concat(Enumerable.Repeat(unit, (length / unit.Length) + 1))[..length];
+    }
 
-    private static RentalTerm<T> Term<T>(string quote, T value) where T : class => new(RentalTermStatus.Present, [new(quote, value)]);
+    private static RentalTerm<T> Term<T>(string quote, T value) where T : class
+    {
+        return new(RentalTermStatus.Present, [new(quote, value)]);
+    }
 
     private static void Check(
         string text,
         string cue,
-        Func<string, RentalTermsAnswer> answer) =>
+        Func<string, RentalTermsAnswer> answer)
+    {
         RentalTermEvidence.CheckTerms(answer(cue + text), cue + text, cue.Length + text.Length);
+    }
 
     private static void CheckCommission(string text)
     {
@@ -127,5 +135,8 @@ public sealed class HostileTextTests
         RentalTermEvidence.CheckListingTerms(answer, quote, quote.Length);
     }
 
-    private static RentalTerm<T> None<T>() where T : class => new(RentalTermStatus.Unknown, []);
+    private static RentalTerm<T> None<T>() where T : class
+    {
+        return new(RentalTermStatus.Unknown, []);
+    }
 }

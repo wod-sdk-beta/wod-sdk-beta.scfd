@@ -97,7 +97,10 @@ public sealed class LinkSightingTests
         return (first, second);
     }
 
-    private static string Detail(int number) => $"https://{Host}/events/{number}";
+    private static string Detail(int number)
+    {
+        return $"https://{Host}/events/{number}";
+    }
 
     private static void Publish(EngineHost host, params int[] numbers)
     {

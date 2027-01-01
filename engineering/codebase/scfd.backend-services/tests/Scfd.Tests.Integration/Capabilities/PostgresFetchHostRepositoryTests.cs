@@ -29,7 +29,10 @@ public sealed class PostgresFetchHostRepositoryConformanceTests : FetchHostRepos
         _repository = new PostgresFetchHostRepository(source, new UtcClock(_host.Clock));
     }
 
-    public async Task DisposeAsync() => await _host.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        await _host.DisposeAsync();
+    }
 }
 
 public sealed class PostgresFetchHostRepositoryTests
@@ -213,10 +216,13 @@ public sealed class PostgresFetchHostRepositoryTests
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         var fetcher = provider.GetRequiredService<IPageFetcher>();
 
-        async Task<FetchOutcomeType> SendAsync() => (await fetcher.FetchAsync(new FetchRequest
+        async Task<FetchOutcomeType> SendAsync()
         {
-            Uri = new Uri("https://paced.example/event"), RobotsPolicyType = RobotsPolicyType.Ignore, Pace = new RequestPace { Gap = gap },
-        })).OutcomeType;
+            return (await fetcher.FetchAsync(new FetchRequest
+            {
+                Uri = new Uri("https://paced.example/event"), RobotsPolicyType = RobotsPolicyType.Ignore, Pace = new RequestPace { Gap = gap },
+            })).OutcomeType;
+        }
 
         var first = SendAsync();
         await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(20));
@@ -289,8 +295,10 @@ public sealed class PostgresFetchHostRepositoryTests
 
     private sealed class ScriptedTransport(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> script) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            script(request, cancellationToken);
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            return script(request, cancellationToken);
+        }
     }
 
     private sealed class Routes(HttpMessageHandler handler) : IFetchTransportFactory
@@ -298,8 +306,10 @@ public sealed class PostgresFetchHostRepositoryTests
         public ValueTask<IFetchTransportLease> AcquireAsync(
             Uri destination,
             System.Net.CookieContainer? runCookies = null,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(handler, disposeHandler: false), destination));
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(handler, disposeHandler: false), destination));
+        }
     }
 
     private sealed class Route(HttpClient client, Uri origin) : IFetchTransportLease
@@ -308,7 +318,12 @@ public sealed class PostgresFetchHostRepositoryTests
         public System.Net.CookieContainer? Cookies => null;
         public bool IsPrivate => false;
         public string RouteKey => "test-route";
-        public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
+
+        public bool IsAllowed(Uri destination)
+        {
+            return destination.IdnHost == origin.IdnHost;
+        }
+
         public ValueTask DisposeAsync()
         {
             client.Dispose();

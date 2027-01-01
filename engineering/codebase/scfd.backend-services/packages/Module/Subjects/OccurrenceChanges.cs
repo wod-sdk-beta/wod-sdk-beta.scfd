@@ -15,24 +15,44 @@ internal sealed class OccurrenceChanges
     internal HashSet<Guid> Removed { get; } = [];
 
     /// <summary>Marks an occurrence as created; the save inserts it.</summary>
-    internal void Add(OccurrenceEntity occurrence) => Added.Add(occurrence.Id);
+    internal void Add(OccurrenceEntity occurrence)
+    {
+        Added.Add(occurrence.Id);
+    }
 
     /// <summary>Marks an occurrence as edited; the save updates it.</summary>
-    internal void Change(OccurrenceEntity occurrence) => Changed.Add(occurrence.Id);
+    internal void Change(OccurrenceEntity occurrence)
+    {
+        Changed.Add(occurrence.Id);
+    }
 
     /// <summary>Marks an occurrence as removed; the save deletes it unless the change also created it.</summary>
-    internal void Remove(OccurrenceEntity occurrence) => Removed.Add(occurrence.Id);
+    internal void Remove(OccurrenceEntity occurrence)
+    {
+        Removed.Add(occurrence.Id);
+    }
 
     /// <summary>Whether the change removed the occurrence.</summary>
-    internal bool IsRemoved(OccurrenceEntity occurrence) => Removed.Contains(occurrence.Id);
+    internal bool IsRemoved(OccurrenceEntity occurrence)
+    {
+        return Removed.Contains(occurrence.Id);
+    }
 
     /// <summary>Whether the save deletes the occurrence: removed, and stored before the change.</summary>
-    internal bool IsDeleted(OccurrenceEntity occurrence) => Removed.Contains(occurrence.Id) && !Added.Contains(occurrence.Id);
+    internal bool IsDeleted(OccurrenceEntity occurrence)
+    {
+        return Removed.Contains(occurrence.Id) && !Added.Contains(occurrence.Id);
+    }
 
     /// <summary>Whether the save writes the occurrence: kept, and created or edited by the change.</summary>
-    internal bool IsWritten(OccurrenceEntity occurrence) =>
-        !Removed.Contains(occurrence.Id) && (Added.Contains(occurrence.Id) || Changed.Contains(occurrence.Id));
+    internal bool IsWritten(OccurrenceEntity occurrence)
+    {
+        return !Removed.Contains(occurrence.Id) && (Added.Contains(occurrence.Id) || Changed.Contains(occurrence.Id));
+    }
 
     /// <summary>Returns the occurrences the change did not remove.</summary>
-    internal IEnumerable<OccurrenceEntity> Live(IEnumerable<OccurrenceEntity> occurrences) => occurrences.Where(row => !IsRemoved(row));
+    internal IEnumerable<OccurrenceEntity> Live(IEnumerable<OccurrenceEntity> occurrences)
+    {
+        return occurrences.Where(row => !IsRemoved(row));
+    }
 }

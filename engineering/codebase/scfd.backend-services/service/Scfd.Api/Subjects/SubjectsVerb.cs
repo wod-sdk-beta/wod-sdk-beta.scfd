@@ -273,14 +273,18 @@ public static class SubjectsVerb
     private static bool TryId(
         IReadOnlyDictionary<string, string?> options,
         string name,
-        out Guid id) =>
-        Guid.TryParseExact(options.GetValueOrDefault(name), "D", out id);
+        out Guid id)
+    {
+        return Guid.TryParseExact(options.GetValueOrDefault(name), "D", out id);
+    }
 
     private static bool TryDay(
         IReadOnlyDictionary<string, string?> options,
         string name,
-        out DateOnly day) =>
-        DateOnly.TryParseExact(options.GetValueOrDefault(name), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
+        out DateOnly day)
+    {
+        return DateOnly.TryParseExact(options.GetValueOrDefault(name), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
+    }
 
     private static bool TryYear(IReadOnlyDictionary<string, string?> options, out int? year)
     {

@@ -171,14 +171,21 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     /// <summary>Returns the SQL that leaves the posts a condition names with the one image <c>@url</c>.</summary>
-    private static string ShowImageSql(string condition) => $$"""
-        UPDATE scfd.posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('type','image','url',CAST(@url AS text))))
-        WHERE {{condition}}
-        """;
+    private static string ShowImageSql(string condition)
+    {
+        return
+            $$"""
+            UPDATE scfd.posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('type','image','url',CAST(@url AS text))))
+            WHERE {{condition}}
+            """;
+    }
 
     /// <summary>Reads the image jobs as <c>handle url</c>, in that order.</summary>
-    private static Task<string> ImagesAsync(Fixture fixture) => fixture.ScalarAsync<string>("""
-        SELECT COALESCE(string_agg(substring(cs.url from '/([a-z]+)/?$') || ' ' || a.origin_url,'; ' ORDER BY cs.url,a.origin_url),'')
-        FROM scfd.source_assets a JOIN scfd.content_sources cs ON cs.id=a.content_source_id WHERE a.kind='image'
-        """);
+    private static Task<string> ImagesAsync(Fixture fixture)
+    {
+        return fixture.ScalarAsync<string>("""
+            SELECT COALESCE(string_agg(substring(cs.url from '/([a-z]+)/?$') || ' ' || a.origin_url,'; ' ORDER BY cs.url,a.origin_url),'')
+            FROM scfd.source_assets a JOIN scfd.content_sources cs ON cs.id=a.content_source_id WHERE a.kind='image'
+            """);
+    }
 }

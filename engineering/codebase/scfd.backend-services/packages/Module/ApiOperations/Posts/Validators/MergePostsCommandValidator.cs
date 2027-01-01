@@ -10,6 +10,8 @@ internal sealed class MergePostsCommandValidator : AbstractValidator<MergePostsC
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="request">The validator of the command's body.</param>
-    public MergePostsCommandValidator(FluentValidation.IValidator<MergePostsRequest> request) =>
+    public MergePostsCommandValidator(FluentValidation.IValidator<MergePostsRequest> request)
+    {
         this.RuleForPayload(command => command.Request, request);
+    }
 }

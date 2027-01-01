@@ -27,7 +27,10 @@ public sealed class ScfdEngine
     }
 
     /// <summary>Coalesces missed schedule ticks into one current execution per pipeline and work kind.</summary>
-    public Task<int> QueueDueAsync(CancellationToken cancellationToken = default) => _scheduler.QueueDueAsync(cancellationToken);
+    public Task<int> QueueDueAsync(CancellationToken cancellationToken = default)
+    {
+        return _scheduler.QueueDueAsync(cancellationToken);
+    }
 
     /// <summary>Claims one due item, shared pool then parallel pool, and runs it; false when none can work.</summary>
     public async Task<bool> ProcessNextAsync(CancellationToken cancellationToken = default)
@@ -43,11 +46,17 @@ public sealed class ScfdEngine
     }
 
     /// <summary>Runs one claim: the step, the extraction, the fenced result write and the auto-off check.</summary>
-    internal Task ExecuteAsync(WorkClaim claim, CancellationToken cancellationToken) => _executor.ExecuteAsync(claim, cancellationToken);
+    internal Task ExecuteAsync(WorkClaim claim, CancellationToken cancellationToken)
+    {
+        return _executor.ExecuteAsync(claim, cancellationToken);
+    }
 
     /// <summary>Claims one due item from a pool, or returns null when no lane of it can work.</summary>
     /// <remarks>Fails an item that cannot run in the claim's own transaction, then claims the next due one.</remarks>
-    internal Task<WorkClaim?> ClaimAsync(ClaimPoolType pool, CancellationToken ct) => _claimer.ClaimAsync(pool, ct);
+    internal Task<WorkClaim?> ClaimAsync(ClaimPoolType pool, CancellationToken ct)
+    {
+        return _claimer.ClaimAsync(pool, ct);
+    }
 
     /// <summary>Lifts a host's pause as the operator: the one write that undoes a refusal's lane backoff.</summary>
     /// <remarks>Check <see cref="HostUnpause.WasPaused"/>: an unpaused host still has stale values cleared.</remarks>
@@ -59,7 +68,9 @@ public sealed class ScfdEngine
         string hostKey,
         string? lane = null,
         CancellationToken ct = default)
-        => _unpauser.UnpauseHostAsync(hostKey, lane, ct);
+    {
+        return _unpauser.UnpauseHostAsync(hostKey, lane, ct);
+    }
 
     /// <summary>Names the pool a claim draws from.</summary>
     internal enum ClaimPoolType

@@ -187,7 +187,10 @@ internal static partial class SubjectNames
         return word;
     }
 
-    private static bool IsNumber(string word) => word.All(char.IsAsciiDigit);
+    private static bool IsNumber(string word)
+    {
+        return word.All(char.IsAsciiDigit);
+    }
 
     [GeneratedRegex(@"[\p{L}\p{Nd}]+", RegexOptions.CultureInvariant)]
     private static partial Regex Token();

@@ -484,28 +484,34 @@ public sealed class ReprocessingTests
             .Should().BeOfType<Result<PostEvalSetModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
     }
 
-    private static async Task<TagsHost> StartAsync(bool subjects = false, params PostExtractionWant[] wanted) =>
-        await StartAsync(enabled: true, subjects, wanted);
+    private static async Task<TagsHost> StartAsync(bool subjects = false, params PostExtractionWant[] wanted)
+    {
+        return await StartAsync(enabled: true, subjects, wanted);
+    }
 
     private static async Task<TagsHost> StartAsync(
         bool enabled,
         bool subjects = false,
-        params PostExtractionWant[] wanted) =>
-        await RegisterExtractionAsync(await TagsHost.StartAsync(enabled, configure: services =>
+        params PostExtractionWant[] wanted)
+    {
+        return await RegisterExtractionAsync(await TagsHost.StartAsync(enabled, configure: services =>
         {
             services.AddScfdPostExtraction().Configure(options => options.Wanted = [.. wanted]);
             services.AddScfdSubjects().Configure(options => options.Enabled = subjects);
             services.AddScfdPostReprocessing();
         }));
+    }
 
-    private static async Task<TagsHost> StartAsync(IPostExtractionDemand demand) =>
-        await RegisterExtractionAsync(await TagsHost.StartAsync(configure: services =>
+    private static async Task<TagsHost> StartAsync(IPostExtractionDemand demand)
+    {
+        return await RegisterExtractionAsync(await TagsHost.StartAsync(configure: services =>
         {
             services.AddSingleton(demand);
             services.AddScfdPostExtraction();
             services.AddScfdSubjects().Configure(options => options.Enabled = false);
             services.AddScfdPostReprocessing();
         }));
+    }
 
     private static async Task<TagsHost> RegisterExtractionAsync(TagsHost host)
     {
@@ -525,44 +531,67 @@ public sealed class ReprocessingTests
         TagsHost host,
         string useCase,
         string system,
-        string user) =>
+        string user)
+    {
         (await host.Scoped.GetRequiredService<IPromptsBroker>().SavePromptAsync(new PromptDraft
         {
             UseCase = useCase, SystemTemplate = system, UserTemplate = user, By = "test",
         })).ValueOrThrow();
+    }
 
     private static async Task TurnAsync(
         TagsHost host,
         Guid contentSourceId,
-        bool isOn) =>
+        bool isOn)
+    {
         (await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, isTurnedOn: isOn)).ValueOrThrow().IsTurnedOn.Should().Be(isOn);
+    }
 
-    private static IPostReprocessingBroker Reruns(TagsHost host) => host.Scoped.GetRequiredService<IPostReprocessingBroker>();
+    private static IPostReprocessingBroker Reruns(TagsHost host)
+    {
+        return host.Scoped.GetRequiredService<IPostReprocessingBroker>();
+    }
 
-    private static IPostExtractionBroker Extraction(TagsHost host) => host.Scoped.GetRequiredService<IPostExtractionBroker>();
+    private static IPostExtractionBroker Extraction(TagsHost host)
+    {
+        return host.Scoped.GetRequiredService<IPostExtractionBroker>();
+    }
 
-    private static ISubjectBroker Subjects(TagsHost host) => host.Scoped.GetRequiredService<ISubjectBroker>();
+    private static ISubjectBroker Subjects(TagsHost host)
+    {
+        return host.Scoped.GetRequiredService<ISubjectBroker>();
+    }
 
     private static Task<long> WorkAsync(
         TagsHost host,
         Guid postId,
-        string kind) => host.ScalarAsync<long>(WorkCount, ("post", postId), ("kind", kind));
+        string kind)
+    {
+        return host.ScalarAsync<long>(WorkCount, ("post", postId), ("kind", kind));
+    }
 
     private static Task<long> RunRowsAsync(
         TagsHost host,
         Guid runId,
-        Guid postId) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE run_id=@run AND post_id=@post AND kind='extract-event'",
+        Guid postId)
+    {
+        return host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE run_id=@run AND post_id=@post AND kind='extract-event'",
             ("run", runId), ("post", postId));
+    }
 
     /// <summary>A demand whose pairs a test sets.</summary>
     private sealed class SwitchableDemand : IPostExtractionDemand
     {
         internal IReadOnlyList<PostExtractionWant> Wanted { get; set; } = [];
 
-        public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(Wanted);
+        public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult(Wanted);
+        }
     }
 
-    private static string Render(string template, IReadOnlyDictionary<string, string?> variables) =>
-        variables.Aggregate(template, (text, variable) => text.Replace("{{" + variable.Key + "}}", variable.Value, StringComparison.Ordinal));
+    private static string Render(string template, IReadOnlyDictionary<string, string?> variables)
+    {
+        return variables.Aggregate(template, (text, variable) => text.Replace("{{" + variable.Key + "}}", variable.Value, StringComparison.Ordinal));
+    }
 }

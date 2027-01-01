@@ -119,8 +119,10 @@ public sealed class ContentSourceRunPagesEndpointTests(ScfdApiFixture fixture)
     private static async Task<HttpResponseMessage> PostAsync(
         HttpClient client,
         string path,
-        object body) =>
-        await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+        object body)
+    {
+        return await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+    }
 
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
     {
@@ -129,7 +131,11 @@ public sealed class ContentSourceRunPagesEndpointTests(ScfdApiFixture fixture)
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
-    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    private static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
+
     private sealed record Lane(
         string TenantId,
         string ContentSourceId,

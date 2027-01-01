@@ -33,9 +33,12 @@ internal static class ScheduleProvisioning
     /// <summary>Lists the requested schedules an operator turned off, which setup leaves off.</summary>
     /// <param name="pipeline">The pipeline.</param>
     /// <param name="requested">The schedules setup was asked to turn on.</param>
-    internal static IReadOnlyList<WorkType> LeftOff(PipelineModel pipeline, IReadOnlyList<ScheduleDeclaration> requested) =>
-    [
-        .. pipeline.Schedules.Where(row => row.TurnedOffAtUtc is not null && requested.Any(item => item.IsEnabled && item.Type == row.Type))
-            .Select(row => row.Type),
-    ];
+    internal static IReadOnlyList<WorkType> LeftOff(PipelineModel pipeline, IReadOnlyList<ScheduleDeclaration> requested)
+    {
+        return
+        [
+            .. pipeline.Schedules.Where(row => row.TurnedOffAtUtc is not null && requested.Any(item => item.IsEnabled && item.Type == row.Type))
+                .Select(row => row.Type),
+        ];
+    }
 }

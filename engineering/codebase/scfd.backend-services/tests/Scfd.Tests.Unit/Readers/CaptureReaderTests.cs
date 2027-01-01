@@ -241,9 +241,12 @@ public sealed class CaptureReaderTests
     internal static FetchedDocument Document(
         string body,
         string url = "https://example.com/page",
-        string contentType = "text/html") => new()
+        string contentType = "text/html")
     {
-        RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType,
-        Body = Encoding.UTF8.GetBytes(body), FetchedAtUtc = new(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
-    };
+        return new()
+        {
+            RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType,
+            Body = Encoding.UTF8.GetBytes(body), FetchedAtUtc = new(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
+        };
+    }
 }

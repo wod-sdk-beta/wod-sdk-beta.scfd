@@ -78,7 +78,10 @@ public sealed class PostTagsWorkerLogTests
 
     private sealed class ComposedRunner : IServiceProviderIsService
     {
-        public bool IsService(Type serviceType) => serviceType == typeof(IAiRunner);
+        public bool IsService(Type serviceType)
+        {
+            return serviceType == typeof(IAiRunner);
+        }
     }
 
     /// <summary>Plays one outcome per pass, then holds the worker until it stops.</summary>
@@ -103,13 +106,19 @@ public sealed class PostTagsWorkerLogTests
         public Task<Result<PostTagsRunModel>> RunAsync(
             Guid postId,
             bool dryRun = false,
-            CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
 
-        public Task<Result<int>> BackfillAsync(PostTagsBackfillRequest request, CancellationToken cancellationToken = default) =>
+        public Task<Result<int>> BackfillAsync(PostTagsBackfillRequest request, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
 
-        public Task<Result<PostTagsReportModel>> ReportAsync(DateTimeOffset? sinceUtc = null, CancellationToken cancellationToken = default) =>
+        public Task<Result<PostTagsReportModel>> ReportAsync(DateTimeOffset? sinceUtc = null, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException();
+        }
     }
 }

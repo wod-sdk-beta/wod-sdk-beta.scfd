@@ -772,18 +772,23 @@ public sealed class PostTagsQueueTests
     /// <summary>The longest one route's call lasts at the AI module's defaults: every try times out.</summary>
     internal static TimeSpan LongestRoute { get; } = Longest(new AiModuleOptions(), new AiProviderOptions());
 
-    private static TimeSpan Longest(AiModuleOptions module, AiProviderOptions provider) =>
-        (module.RetriesPerModel + 1) * TimeSpan.FromSeconds(provider.TimeoutSeconds)
-        + Enumerable.Range(0, module.RetriesPerModel).Aggregate(TimeSpan.Zero, (sum, retry) => sum + module.RetryDelay * (1 << retry));
+    private static TimeSpan Longest(AiModuleOptions module, AiProviderOptions provider)
+    {
+        return (module.RetriesPerModel + 1) * TimeSpan.FromSeconds(provider.TimeoutSeconds)
+            + Enumerable.Range(0, module.RetriesPerModel).Aggregate(TimeSpan.Zero, (sum, retry) => sum + module.RetryDelay * (1 << retry));
+    }
 
     /// <summary>Starts a host whose routes are <c>anthropic/m1</c> and on, with a cap that no two waits reach.</summary>
-    private static Task<TagsHost> StartRoutesAsync(int routes, TimeSpan lease) => TagsHost.StartAsync(configure: services =>
-        services.Configure<PostTagsOptions>(options =>
-        {
-            options.Models = [.. Enumerable.Range(1, routes).Select(route => $"anthropic/m{route}")];
-            options.LeaseDuration = lease;
-            options.MaxInvalidAnswers = 10;
-        }));
+    private static Task<TagsHost> StartRoutesAsync(int routes, TimeSpan lease)
+    {
+        return TagsHost.StartAsync(configure: services =>
+            services.Configure<PostTagsOptions>(options =>
+            {
+                options.Models = [.. Enumerable.Range(1, routes).Select(route => $"anthropic/m{route}")];
+                options.LeaseDuration = lease;
+                options.MaxInvalidAnswers = 10;
+            }));
+    }
 
     /// <summary>Prices each route at one micro-USD per input token.</summary>
     internal static async Task PriceAsync(TagsHost host, int routes)
@@ -820,8 +825,10 @@ public sealed class PostTagsQueueTests
         }
     }
 
-    private static Task<string> AnswerAsync(TagsHost host, Guid postId) =>
-        host.ScalarAsync<string>("SELECT status || ':' || error FROM scfd.post_tags WHERE post_id=@post", ("post", postId));
+    private static Task<string> AnswerAsync(TagsHost host, Guid postId)
+    {
+        return host.ScalarAsync<string>("SELECT status || ':' || error FROM scfd.post_tags WHERE post_id=@post", ("post", postId));
+    }
 
     /// <summary>Tags a post, changes its text and changes it back, so the queued row names a text the post lost.</summary>
     private static async Task<Guid> RevertedAsync(TagsHost host)
@@ -838,31 +845,48 @@ public sealed class PostTagsQueueTests
         return saved.Post.Id;
     }
 
-    private static Task<TagsHost> StartRerunsAsync() => TagsHost.StartAsync(configure: services =>
+    private static Task<TagsHost> StartRerunsAsync()
     {
-        services.AddScfdPostExtraction();
-        services.AddScfdPostReprocessing();
-    });
+        return TagsHost.StartAsync(configure: services =>
+        {
+            services.AddScfdPostExtraction();
+            services.AddScfdPostReprocessing();
+        });
+    }
 
-    private static async Task<PostRerunModel> RerunAsync(IServiceProvider services, Guid postId) =>
-        (await services.GetRequiredService<IPostReprocessingBroker>().RerunAsync(new PostRerunRequest
+    private static async Task<PostRerunModel> RerunAsync(IServiceProvider services, Guid postId)
+    {
+        return (await services.GetRequiredService<IPostReprocessingBroker>().RerunAsync(new PostRerunRequest
         {
             PostIds = [postId], UseCases = [PostTagsConstants.UseCase],
         })).ValueOrThrow();
+    }
 
-    private static NpgsqlDataSource Data(TagsHost host) => host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+    private static NpgsqlDataSource Data(TagsHost host)
+    {
+        return host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+    }
 
-    private static Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(TagsHost host, string owner) => PostgresPostWorkRepository.ClaimAsync(Data(host),
-        [PostTagsConstants.WorkKind], owner, host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10, CancellationToken.None);
+    private static Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(TagsHost host, string owner)
+    {
+        return PostgresPostWorkRepository.ClaimAsync(Data(host),
+            [PostTagsConstants.WorkKind], owner, host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10, CancellationToken.None);
+    }
 
-    private static Task<string> RowAsync(TagsHost host, Guid postId) => RowAsync(host, postId, PostTagsConstants.WorkKind);
+    private static Task<string> RowAsync(TagsHost host, Guid postId)
+    {
+        return RowAsync(host, postId, PostTagsConstants.WorkKind);
+    }
 
     /// <summary>Reads a row as <c>attempts:error:owner:due or waiting</c>, or <c>none</c>.</summary>
     internal static Task<string> RowAsync(
         TagsHost host,
         Guid postId,
-        string kind) => host.ScalarAsync<string>("""
-        SELECT COALESCE((SELECT attempts || ':' || COALESCE(last_error,'-') || ':' || COALESCE(lease_owner,'free') || ':'
-            || CASE WHEN not_before<=@now THEN 'due' ELSE 'waiting' END FROM scfd.post_work WHERE post_id=@post AND kind=@kind),'none')
-        """, ("post", postId), ("kind", kind), ("now", host.Clock.GetUtcNow()));
+        string kind)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT COALESCE((SELECT attempts || ':' || COALESCE(last_error,'-') || ':' || COALESCE(lease_owner,'free') || ':'
+                || CASE WHEN not_before<=@now THEN 'due' ELSE 'waiting' END FROM scfd.post_work WHERE post_id=@post AND kind=@kind),'none')
+            """, ("post", postId), ("kind", kind), ("now", host.Clock.GetUtcNow()));
+    }
 }

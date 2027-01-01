@@ -25,11 +25,17 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
     public string Key => TelegramSourceAdapter.AdapterKey;
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => TelegramChannels.TryReadPreview(destination, out _, out _);
+    public bool IsAllowed(Uri destination)
+    {
+        return TelegramChannels.TryReadPreview(destination, out _, out _);
+    }
 
     /// <inheritdoc />
     /// <remarks>Any answer at a preview address is this reader's, so a non-HTML answer fails here.</remarks>
-    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl);
+    public bool CanRead(FetchedDocument document)
+    {
+        return IsAllowed(document.FinalUrl);
+    }
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
@@ -138,8 +144,11 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         return media;
     }
 
-    private static string? BackgroundImage(string? style) => style is not null && BackgroundUrl().Match(style) is { Success: true } match
-        ? match.Groups["url"].Value : null;
+    private static string? BackgroundImage(string? style)
+    {
+        return style is not null && BackgroundUrl().Match(style) is { Success: true } match
+            ? match.Groups["url"].Value : null;
+    }
 
     private static string? PublicMedia(string? address)
     {
@@ -163,9 +172,15 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
             && long.TryParse(match.Groups["id"].Value, out id) && id > 0;
     }
 
-    private static string Collapse(string? value) => Spaces().Replace(value ?? string.Empty, " ").Trim();
+    private static string Collapse(string? value)
+    {
+        return Spaces().Replace(value ?? string.Empty, " ").Trim();
+    }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
     [GeneratedRegex("^(?<name>[A-Za-z][A-Za-z0-9_]{3,31})/(?<id>[0-9]{1,12})$", RegexOptions.CultureInvariant)]
     private static partial Regex DataPost();

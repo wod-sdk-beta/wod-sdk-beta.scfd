@@ -119,7 +119,10 @@ public sealed class BlockerOrigin : HttpMessageHandler, IFetchTransportFactory
         public string RouteKey => "blocker-origin";
 
         /// <inheritdoc />
-        public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
+        public bool IsAllowed(Uri destination)
+        {
+            return destination.IdnHost == origin.IdnHost;
+        }
 
         /// <inheritdoc />
         public ValueTask DisposeAsync()

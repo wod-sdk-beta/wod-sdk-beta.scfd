@@ -28,19 +28,27 @@ public static class ContentSourceSummaryRules
 
     /// <summary>Returns the first UTC day the activity grid covers: <see cref="Days"/> − 1 days before today.</summary>
     /// <param name="now">The clock's time.</param>
-    public static DateOnly FirstDay(DateTimeOffset now) => DateOnly.FromDateTime(now.UtcDateTime).AddDays(-(Days - 1));
+    public static DateOnly FirstDay(DateTimeOffset now)
+    {
+        return DateOnly.FromDateTime(now.UtcDateTime).AddDays(-(Days - 1));
+    }
 
     /// <summary>Tells whether a stage is turned off on its section.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="stage">The stage.</param>
-    public static bool IsDisabled(PipelineModel pipeline, WorkType stage) =>
-        pipeline.Schedules.Any(schedule => schedule.Type == stage && schedule.Stage?.IsDisabled == true);
+    public static bool IsDisabled(PipelineModel pipeline, WorkType stage)
+    {
+        return pipeline.Schedules.Any(schedule => schedule.Type == stage && schedule.Stage?.IsDisabled == true);
+    }
 
     /// <summary>Returns the schedule row that drives a stage; null when only a person starts it.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="stage">The stage.</param>
-    public static ScheduleModel? Driving(PipelineModel pipeline, WorkType stage) => pipeline.Schedules.FirstOrDefault(schedule =>
-        schedule.Type == stage && schedule.IsEnabled && schedule.ModeType != ScheduleModeType.Manual && schedule.Stage?.IsDisabled != true);
+    public static ScheduleModel? Driving(PipelineModel pipeline, WorkType stage)
+    {
+        return pipeline.Schedules.FirstOrDefault(schedule =>
+            schedule.Type == stage && schedule.IsEnabled && schedule.ModeType != ScheduleModeType.Manual && schedule.Stage?.IsDisabled != true);
+    }
 
     /// <summary>Builds an available stage from its schedule, its runs and its waiting items.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
@@ -98,7 +106,10 @@ public static class ContentSourceSummaryRules
 
     /// <summary>Tells whether a stage makes its source need attention, as <see cref="HasFailed"/> decides.</summary>
     /// <param name="stage">The stage, as <see cref="Stage"/> built it.</param>
-    public static bool IsAttentionNeeded(ContentSourceStageSummaryModel stage) => HasFailed(stage);
+    public static bool IsAttentionNeeded(ContentSourceStageSummaryModel stage)
+    {
+        return HasFailed(stage);
+    }
 
     /// <summary>Finds what on a source needs the operator, most severe first, then newest first.</summary>
     /// <param name="sections">The summary's sections.</param>

@@ -305,7 +305,10 @@ public sealed class SubjectResolutionTests
 
         advisor.Offered.Should().ContainSingle().Which.StartsOn.Should().Be("2034-06-20", "the host's clock tells the day, not the database's");
 
-        static string Linked(string answer) => answer.Replace("\"link\":null", "\"link\":\"https://teplo.example/poetry\"", StringComparison.Ordinal);
+        static string Linked(string answer)
+        {
+            return answer.Replace("\"link\":null", "\"link\":\"https://teplo.example/poetry\"", StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -404,22 +407,29 @@ public sealed class SubjectResolutionTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subjects")).Should().Be(2, "the listing kept its subject");
     }
 
-    private static Task<string> RelationsAsync(TagsHost host, Guid post) => host.ScalarAsync<string>(
-        "SELECT string_agg(use_case,',' ORDER BY use_case) FROM scfd.subject_relations WHERE post_id=@post", ("post", post));
+    private static Task<string> RelationsAsync(TagsHost host, Guid post)
+    {
+        return host.ScalarAsync<string>(
+            "SELECT string_agg(use_case,',' ORDER BY use_case) FROM scfd.subject_relations WHERE post_id=@post", ("post", post));
+    }
 
     private static async Task SwitchAsync(
         TagsHost host,
         Guid contentSourceId,
-        bool isOn) =>
+        bool isOn)
+    {
         (await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, isTurnedOn: isOn)).ValueOrThrow();
+    }
 
-    private static Task<TagsHost> StartAdvisedAsync(IEventMatchAdvisor advisor, Action<IServiceCollection>? configure = null) =>
-        TagsHost.StartAsync(enabled: false, ai: false, configure: services =>
+    private static Task<TagsHost> StartAdvisedAsync(IEventMatchAdvisor advisor, Action<IServiceCollection>? configure = null)
+    {
+        return TagsHost.StartAsync(enabled: false, ai: false, configure: services =>
         {
             services.AddScfdSubjects().Configure(options => options.Enabled = true);
             services.AddSingleton(advisor);
             configure?.Invoke(services);
         });
+    }
 
     /// <summary>Records what an advisor is shown and asks for a review.</summary>
     private sealed class RecordingAdvisor : IEventMatchAdvisor
@@ -459,16 +469,21 @@ public sealed class SubjectResolutionTests
         public Task<EventMatchDecision?> AdviseAsync(
             EventMatchEvidence evidence,
             Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup,
-            CancellationToken cancellationToken) =>
+            CancellationToken cancellationToken)
+        {
             throw new InvalidOperationException("The advisor is down.");
+        }
     }
 
     private sealed class FixedBudget(BudgetStatus status) : IProcessingBudget
     {
-        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(new BudgetReading
+        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default)
         {
-            Status = status, WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 0, ReadAtUtc = DateTimeOffset.UnixEpoch,
-        });
+            return Task.FromResult(new BudgetReading
+            {
+                Status = status, WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 0, ReadAtUtc = DateTimeOffset.UnixEpoch,
+            });
+        }
     }
 
     private sealed class SelectOnlyCandidate : IEventMatchAdvisor
@@ -909,7 +924,10 @@ public sealed class SubjectResolutionTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'")).Should().Be(0);
     }
 
-    private static Task TagAsNoneAsync(TagsHost host, Guid postId) => TagAsync(host, postId, "none");
+    private static Task TagAsNoneAsync(TagsHost host, Guid postId)
+    {
+        return TagAsync(host, postId, "none");
+    }
 
     /// <summary>Stores done tags of a subject type for the post's present text, as an operator's direct call does.</summary>
     private static async Task TagAsync(
@@ -923,24 +941,36 @@ public sealed class SubjectResolutionTests
             new ValidatedPostTags(subjectType, [], [], null, "past", 1, "en", 1m, null, []), RetryAtUtc: null, Claim: null), CancellationToken.None);
     }
 
-    private static Task<string> OccurrenceAsync(TagsHost host, Guid id) => host.ScalarAsync<string>("""
-        SELECT starts || ':' || COALESCE(ends::text,'') || ':' || certainty_type || ':' || status || ':' || jsonb_array_length(history)
-        FROM scfd.subject_occurrences WHERE id=@id
-        """, ("id", id));
+    private static Task<string> OccurrenceAsync(TagsHost host, Guid id)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT starts || ':' || COALESCE(ends::text,'') || ':' || certainty_type || ':' || status || ':' || jsonb_array_length(history)
+            FROM scfd.subject_occurrences WHERE id=@id
+            """, ("id", id));
+    }
 
-    private static Task<string> SnapshotAsync(TagsHost host) => host.ScalarAsync<string>("""
-        SELECT (SELECT string_agg(name || facts::text || cadence_type || status || array_to_string(aliases, '|'), ',') FROM scfd.subjects)
-            || (SELECT COALESCE(string_agg(o.id || o.starts::text || o.status || o.history::text || o.is_predicted, ',' ORDER BY o.starts), '')
-                FROM scfd.subject_occurrences o)
-        """);
+    private static Task<string> SnapshotAsync(TagsHost host)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT (SELECT string_agg(name || facts::text || cadence_type || status || array_to_string(aliases, '|'), ',') FROM scfd.subjects)
+                || (SELECT COALESCE(string_agg(o.id || o.starts::text || o.status || o.history::text || o.is_predicted, ',' ORDER BY o.starts), '')
+                    FROM scfd.subject_occurrences o)
+            """);
+    }
 
-    private static Task<string> SpreadAsync(TagsHost host) => host.ScalarAsync<string>("""
-        SELECT string_agg((s->>'currency') || '/' || (s->>'period') || ':' || (s->>'min') || '-' || (s->>'max') || ':' || (s->>'offers'), ',')
-        FROM scfd.subjects e, jsonb_array_elements(e.facts->'priceSpread') s
-        """);
+    private static Task<string> SpreadAsync(TagsHost host)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT string_agg((s->>'currency') || '/' || (s->>'period') || ':' || (s->>'min') || '-' || (s->>'max') || ':' || (s->>'offers'), ',')
+            FROM scfd.subjects e, jsonb_array_elements(e.facts->'priceSpread') s
+            """);
+    }
 
-    private static Task<string> SpreadOfAsync(TagsHost host, Guid subjectId) => host.ScalarAsync<string>("""
-        SELECT string_agg((s->>'currency') || '/' || (s->>'period') || ':' || (s->>'min') || '-' || (s->>'max') || ':' || (s->>'offers'), ',')
-        FROM scfd.subjects e, jsonb_array_elements(e.facts->'priceSpread') s WHERE e.id=@subject
-        """, ("subject", subjectId));
+    private static Task<string> SpreadOfAsync(TagsHost host, Guid subjectId)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT string_agg((s->>'currency') || '/' || (s->>'period') || ':' || (s->>'min') || '-' || (s->>'max') || ':' || (s->>'offers'), ',')
+            FROM scfd.subjects e, jsonb_array_elements(e.facts->'priceSpread') s WHERE e.id=@subject
+            """, ("subject", subjectId));
+    }
 }

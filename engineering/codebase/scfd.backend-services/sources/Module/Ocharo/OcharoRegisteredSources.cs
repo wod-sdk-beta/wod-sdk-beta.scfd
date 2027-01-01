@@ -15,6 +15,8 @@ public sealed record OcharoRegisteredSources(IReadOnlySet<string> ContentPublish
 
     /// <summary>Returns whether a registry route is registered: its publisher and channel type both are.</summary>
     /// <param name="route">The registry route.</param>
-    internal bool Includes(OcharoContentSourceRegistry.CollectionRoute route) =>
-        ContentPublisherIds.Contains(route.ContentPublisher.Id) && ChannelTypes.Contains(route.Profile.PlatformInstanceType);
+    internal bool Includes(OcharoContentSourceRegistry.CollectionRoute route)
+    {
+        return ContentPublisherIds.Contains(route.ContentPublisher.Id) && ChannelTypes.Contains(route.Profile.PlatformInstanceType);
+    }
 }

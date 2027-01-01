@@ -147,12 +147,15 @@ internal sealed partial class WorkClaimer(
         ErrorText unreadable,
         ErrorText unreadableAt,
         ErrorText incomplete,
-        Exception? error) => error switch
+        Exception? error)
     {
-        JsonException { Path: { Length: > 0 } path } => unreadableAt.ToText([("exception", error.GetType().Name), ("path", path)]),
-        not null => unreadable.ToText([("exception", error.GetType().Name)]),
-        null => incomplete.ToText(),
-    };
+        return error switch
+        {
+            JsonException { Path: { Length: > 0 } path } => unreadableAt.ToText([("exception", error.GetType().Name), ("path", path)]),
+            not null => unreadable.ToText([("exception", error.GetType().Name)]),
+            null => incomplete.ToText(),
+        };
+    }
 
     /// <summary>Says why a claimed item needs no request any more, or null while its page is still to be read.</summary>
     /// <remarks>Another run may read it while this one waits, as under a paused pipeline, which holds nothing.</remarks>

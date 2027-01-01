@@ -22,8 +22,10 @@ public static class ValidationErrorExtensions
 
     /// <summary>Returns the messages of the failures as one text, each once.</summary>
     /// <param name="failures">The failures.</param>
-    public static string Sentences(this IEnumerable<FieldError> failures) =>
-        string.Join(' ', failures.Select(failure => failure.Message).Distinct(StringComparer.Ordinal));
+    public static string Sentences(this IEnumerable<FieldError> failures)
+    {
+        return string.Join(' ', failures.Select(failure => failure.Message).Distinct(StringComparer.Ordinal));
+    }
 
     /// <summary>Builds the error of one field that only the code beside the stored data can judge.</summary>
     /// <param name="text">The declared text.</param>

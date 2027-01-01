@@ -87,10 +87,13 @@ public sealed class LaneClaimTests
         }
     }
 
-    private static Task ReturnToQueueAsync(EngineHost host) => host.ExecuteAsync("""
-        UPDATE scfd.work_item SET state='queued',attempts=0,lease_owner=NULL,lease_until=NULL;
-        DELETE FROM scfd.step_attempts
-        """);
+    private static Task ReturnToQueueAsync(EngineHost host)
+    {
+        return host.ExecuteAsync("""
+            UPDATE scfd.work_item SET state='queued',attempts=0,lease_owner=NULL,lease_until=NULL;
+            DELETE FROM scfd.step_attempts
+            """);
+    }
 
     /// <summary>Starts a run with several queued items on its one lane.</summary>
     private static async Task<EngineHost> StartAsync()

@@ -19,8 +19,11 @@ public static class ScfdWebBrokerServiceCollectionExtensions
     /// <param name="contentSourceKey">The key of the source the adapter serves.</param>
     public static IServiceCollection AddScfdWebBroker<TAdapter, TReader>(this IServiceCollection services, ContentSourceKey contentSourceKey)
         where TAdapter : class, ISourceAdapter
-        where TReader : class, ICaptureReader => services.AddWebBroker<TAdapter, TReader>()
-            .AddSingleton(provider => new SourceReaderBinding(provider.GetRequiredService<TAdapter>(), contentSourceKey));
+        where TReader : class, ICaptureReader
+    {
+        return services.AddWebBroker<TAdapter, TReader>()
+                .AddSingleton(provider => new SourceReaderBinding(provider.GetRequiredService<TAdapter>(), contentSourceKey));
+    }
 
     /// <summary>Registers such an adapter for every source of a read method it can read and no binding names.</summary>
     /// <remarks>Implement <see cref="IChallengeDetector"/> on the reader to add its own challenge pages.</remarks>
@@ -28,8 +31,11 @@ public static class ScfdWebBrokerServiceCollectionExtensions
     /// <param name="readMethod">The read method the adapter serves on purpose.</param>
     public static IServiceCollection AddScfdWebBroker<TAdapter, TReader>(this IServiceCollection services, ContentSourceReadMethod readMethod)
         where TAdapter : class, ISourceAdapter
-        where TReader : class, ICaptureReader => services.AddWebBroker<TAdapter, TReader>()
-            .AddSingleton(provider => new SourceReaderBinding(provider.GetRequiredService<TAdapter>(), readMethod));
+        where TReader : class, ICaptureReader
+    {
+        return services.AddWebBroker<TAdapter, TReader>()
+                .AddSingleton(provider => new SourceReaderBinding(provider.GetRequiredService<TAdapter>(), readMethod));
+    }
 
     private static IServiceCollection AddWebBroker<TAdapter, TReader>(this IServiceCollection services)
         where TAdapter : class, ISourceAdapter

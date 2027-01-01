@@ -74,6 +74,9 @@ public sealed class ScheduleCalculatorTests
         ScheduleCalculator.Next(Schedule(ScheduleModeType.Interval) with { IsEnabled = false }, now).Should().BeNull();
     }
 
-    private static ScheduleModel Schedule(ScheduleModeType mode) => new()
-    { Id = Guid.NewGuid(), Type = WorkType.Capture, ModeType = mode, TimeZone = "UTC", IsEnabled = true };
+    private static ScheduleModel Schedule(ScheduleModeType mode)
+    {
+        return new()
+        { Id = Guid.NewGuid(), Type = WorkType.Capture, ModeType = mode, TimeZone = "UTC", IsEnabled = true };
+    }
 }

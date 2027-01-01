@@ -32,15 +32,21 @@ internal static class SubjectEntityRules
     }
 
     /// <summary>Gets the last day the occurrence covers: its end, else its start at its precision.</summary>
-    internal static DateOnly Last(OccurrenceEntity occurrence) => occurrence.Ends ?? SubjectDates.Cover(occurrence.Starts, occurrence.Precision);
+    internal static DateOnly Last(OccurrenceEntity occurrence)
+    {
+        return occurrence.Ends ?? SubjectDates.Cover(occurrence.Starts, occurrence.Precision);
+    }
 
     /// <summary>Returns the occurrence's dates as one JSON value for its history.</summary>
-    internal static JsonObject Dates(OccurrenceEntity occurrence) => new()
+    internal static JsonObject Dates(OccurrenceEntity occurrence)
     {
-        ["starts"] = SubjectDates.Format(occurrence.Starts),
-        ["ends"] = occurrence.Ends is { } ends ? SubjectDates.Format(ends) : null,
-        ["precision"] = occurrence.Precision, ["certainty"] = occurrence.Certainty,
-    };
+        return new()
+        {
+            ["starts"] = SubjectDates.Format(occurrence.Starts),
+            ["ends"] = occurrence.Ends is { } ends ? SubjectDates.Format(ends) : null,
+            ["precision"] = occurrence.Precision, ["certainty"] = occurrence.Certainty,
+        };
+    }
 
     /// <summary>Records a change in the occurrence's history with its post, then marks it changed.</summary>
     internal static void Record(
@@ -61,6 +67,8 @@ internal static class SubjectEntityRules
     }
 
     /// <summary>Returns the values a run's field had before each change that a post told.</summary>
-    internal static IEnumerable<JsonNode?> Earlier(OccurrenceEntity row, string field) =>
-        row.History.Where(entry => SubjectJson.Text(entry, "field") == field && entry!["isRetold"] is null).Select(entry => entry!["from"]);
+    internal static IEnumerable<JsonNode?> Earlier(OccurrenceEntity row, string field)
+    {
+        return row.History.Where(entry => SubjectJson.Text(entry, "field") == field && entry!["isRetold"] is null).Select(entry => entry!["from"]);
+    }
 }

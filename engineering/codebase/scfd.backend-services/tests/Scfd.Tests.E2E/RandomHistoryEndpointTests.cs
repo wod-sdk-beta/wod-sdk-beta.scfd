@@ -304,10 +304,16 @@ public sealed class RandomHistoryEndpointTests
                 yield return $"{name} was not told that {log.Key} is merged";
         }
 
-        private static string Say(PostModel post) => string.Create(CultureInfo.InvariantCulture,
-            $"{post.Id} at {post.Revision}, {post.Status}, '{post.Base.Title}: {post.Base.Text}', {string.Join(' ', post.Links.Select(link => $"{link.ExternalKey}={link.Status}").Order())}");
+        private static string Say(PostModel post)
+        {
+            return string.Create(CultureInfo.InvariantCulture,
+                $"{post.Id} at {post.Revision}, {post.Status}, '{post.Base.Title}: {post.Base.Text}', {string.Join(' ', post.Links.Select(link => $"{link.ExternalKey}={link.Status}").Order())}");
+        }
 
-        private static bool IsFrom(PostModel post, Guid source) => post.Links.Any(link => link.ContentSourceId == source);
+        private static bool IsFrom(PostModel post, Guid source)
+        {
+            return post.Links.Any(link => link.ContentSourceId == source);
+        }
 
         private async Task CompareCatalogAsync(
             Guid source,
@@ -324,7 +330,10 @@ public sealed class RandomHistoryEndpointTests
                 (await PagesAsync(source, new Dictionary<string, IReadOnlyList<string>> { [ContentSourcePostFilterKeys.Availability] = [isLive ? "live" : "gone"] }, because))
                     .Select(post => post.PostId).Should().BeEquivalentTo(expected.Where(post => post.Status != PostStatus.Gone == isLive).Select(post => post.Id), because);
 
-            static (Guid, int, PostStatus, string) Row(ContentSourcePostModel post) => (post.PostId, post.Revision, post.Status, post.Title);
+            static (Guid, int, PostStatus, string) Row(ContentSourcePostModel post)
+            {
+                return (post.PostId, post.Revision, post.Status, post.Title);
+            }
         }
 
         /// <summary>Walks a source's posts by the cursor in small pages; every page tells the same count.</summary>
@@ -352,8 +361,10 @@ public sealed class RandomHistoryEndpointTests
             return shown;
         }
 
-        private async Task<IReadOnlyDictionary<Guid, PostModel>> PostsAsync() =>
-            (await GetAsync<IReadOnlyList<PostModel>>("/api/posts?limit=500")).ToDictionary(post => post.Id);
+        private async Task<IReadOnlyDictionary<Guid, PostModel>> PostsAsync()
+        {
+            return (await GetAsync<IReadOnlyList<PostModel>>("/api/posts?limit=500")).ToDictionary(post => post.Id);
+        }
 
         private async Task<T> GetAsync<T>(string path)
         {

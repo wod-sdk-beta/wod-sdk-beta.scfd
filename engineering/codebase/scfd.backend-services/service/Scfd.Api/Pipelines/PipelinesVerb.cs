@@ -38,8 +38,10 @@ public static class PipelinesVerb
     /// <summary>Reads whether the host's engine worker runs queued work (<c>Scfd:Worker:Enabled</c>).</summary>
     /// <param name="services">The host's services.</param>
     /// <returns>Whether a queued run will be claimed on this target.</returns>
-    public static bool IsWorkerEnabled(IServiceProvider services) =>
-        services.GetService<IOptions<ScfdEngineOptions>>()?.Value.Enabled ?? true;
+    public static bool IsWorkerEnabled(IServiceProvider services)
+    {
+        return services.GetService<IOptions<ScfdEngineOptions>>()?.Value.Enabled ?? true;
+    }
 
     /// <summary>Runs the verb over the host's services.</summary>
     /// <param name="services">The built host's services.</param>

@@ -280,12 +280,15 @@ internal sealed partial class ModuleRegistrationBroker
     private static PipelineUpdate NewInput(
         PipelineUpdate update,
         bool isSameScope,
-        IReadOnlyList<ScheduleEntity> stored) => update with
+        IReadOnlyList<ScheduleEntity> stored)
     {
-        Scope = isSameScope ? new PipelineScope() : update.Scope,
-        Schedules = update.Schedules is not { } rows ? null! : [.. rows.Select(row => row is null ? null! : PipelineScheduleRules.AsItRuns(
-            row, stored.SingleOrDefault(candidate => candidate.Type == row.Type)?.ToModel().Stage))],
-    };
+        return update with
+        {
+            Scope = isSameScope ? new PipelineScope() : update.Scope,
+            Schedules = update.Schedules is not { } rows ? null! : [.. rows.Select(row => row is null ? null! : PipelineScheduleRules.AsItRuns(
+                row, stored.SingleOrDefault(candidate => candidate.Type == row.Type)?.ToModel().Stage))],
+        };
+    }
 
     /// <summary>Turns a row on or off as an operator does; a row that was on remembers when it went off.</summary>
     private void Switch(ScheduleEntity row, bool isEnabled)

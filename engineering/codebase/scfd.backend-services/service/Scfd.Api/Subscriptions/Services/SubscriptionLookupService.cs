@@ -22,9 +22,15 @@ internal sealed class SubscriptionLookupService(
         return (await TenantsAsync()).SingleOrDefault(tenant => tenant.Slug == slug) ?? throw new VerbRefusal($"No tenant '{slug}'.");
     }
 
-    private async Task<IReadOnlyList<TenantModel>> TenantsAsync() => _tenants ??= (await registry.GetAllTenantsAsync(ct)).ValueOrRefuse();
+    private async Task<IReadOnlyList<TenantModel>> TenantsAsync()
+    {
+        return _tenants ??= (await registry.GetAllTenantsAsync(ct)).ValueOrRefuse();
+    }
 
-    internal async Task<Dictionary<Guid, string>> SlugsAsync() => (await TenantsAsync()).ToDictionary(tenant => tenant.Id, tenant => tenant.Slug);
+    internal async Task<Dictionary<Guid, string>> SlugsAsync()
+    {
+        return (await TenantsAsync()).ToDictionary(tenant => tenant.Id, tenant => tenant.Slug);
+    }
 
     /// <summary>Finds the subscription an id or a name denotes; a name takes the non-archived holder.</summary>
     internal async Task<SubscriptionModel> FindAsync(string token, TenantModel? tenant)
@@ -51,9 +57,11 @@ internal sealed class SubscriptionLookupService(
     }
 
     /// <summary>Returns the selector of a selector subscription; any other type is refused.</summary>
-    internal static SubscriptionSelector RequireSelector(SubscriptionModel subscription) =>
-        subscription is { Type: SubscriptionType.Selector, Selector: { } selector }
+    internal static SubscriptionSelector RequireSelector(SubscriptionModel subscription)
+    {
+        return subscription is { Type: SubscriptionType.Selector, Selector: { } selector }
             ? selector
             : throw new VerbRefusal($"Subscription {SubscriptionTextFormatter.Label(subscription)} is a "
                 + $"{SubscriptionTextFormatter.Lower(subscription.Type)} subscription, not a selector subscription.");
+    }
 }

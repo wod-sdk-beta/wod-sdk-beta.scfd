@@ -293,7 +293,10 @@ public sealed class FakeContentSourceOverviewBroker(
     /// <summary>Pauses a host until a moment, as a refusal would; the pause shows only while it lasts.</summary>
     /// <param name="hostKey">The host key, a source's handle in the fake.</param>
     /// <param name="until">When the pause ends.</param>
-    public void SeedHostPause(string hostKey, DateTimeOffset until) => runs.SeedHostPause(hostKey, until);
+    public void SeedHostPause(string hostKey, DateTimeOffset until)
+    {
+        runs.SeedHostPause(hostKey, until);
+    }
 
     /// <summary>Records a host's failures in a row, as failed requests would leave them; 0 clears them.</summary>
     /// <param name="hostKey">The host key, a source's handle in the fake.</param>
@@ -326,7 +329,10 @@ public sealed class FakeContentSourceOverviewBroker(
     /// <summary>Sets whether the host loaded a source's package, on the registry fake the runs read too.</summary>
     /// <param name="contentSourceId">The source.</param>
     /// <param name="isAvailable">Whether the host loaded the package; every source is available until set otherwise.</param>
-    public void SeedAvailability(Guid contentSourceId, bool isAvailable) => registry.SetLoaded(contentSourceId, isAvailable);
+    public void SeedAvailability(Guid contentSourceId, bool isAvailable)
+    {
+        registry.SetLoaded(contentSourceId, isAvailable);
+    }
 
     /// <summary>Builds a source's host health from the run fake, with the seeded failures.</summary>
     private async Task<ContentSourceHealthModel> HealthAsync(
@@ -351,8 +357,11 @@ public sealed class FakeContentSourceOverviewBroker(
         (long Pending, long Failed)? waiting,
         DateTimeOffset now)
     {
-        RunModel? Newest(WorkType stage, IReadOnlySet<RunStatus> statuses) => contentSourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id
-            && PipelineStageKinds.StageOf(run.Type) == stage && statuses.Contains(run.Status));
+        RunModel? Newest(WorkType stage, IReadOnlySet<RunStatus> statuses)
+        {
+            return contentSourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id
+                && PipelineStageKinds.StageOf(run.Type) == stage && statuses.Contains(run.Status));
+        }
 
         return [.. PipelineStageKinds.All
             .Where(kind => IsStageAvailable(pipeline, source, kind) && !ContentSourceSummaryRules.IsDisabled(pipeline, kind))
@@ -389,7 +398,11 @@ public sealed class FakeContentSourceOverviewBroker(
     {
         var first = ContentSourceSummaryRules.FirstDay(now);
         var last = DateOnly.FromDateTime(now.UtcDateTime);
-        bool IsInside(DateOnly day) => day >= first && day <= last;
+
+        bool IsInside(DateOnly day)
+        {
+            return day >= first && day <= last;
+        }
 
         var finished = contentSourceRuns
             .Where(run => ContentSourceSummaryRules.Finished.Contains(run.Status) && run.FinishedAtUtc is not null && PipelineStageKinds.StageOf(run.Type) is not null)
@@ -422,41 +435,45 @@ public sealed class FakeContentSourceOverviewBroker(
             _answers[seed.PostId] = seed;
     }
 
-    private static ContentSourceProcessedPostModel Processed(ContentSourcePostModel post, ProcessedAnswerSeed seed) => new()
+    private static ContentSourceProcessedPostModel Processed(ContentSourcePostModel post, ProcessedAnswerSeed seed)
     {
-        PostId = post.PostId,
-        Title = post.Title,
-        Url = post.Url,
-        Revision = post.Revision,
-        FirstSeenAt = post.FirstSeenAt,
-        Type = post.Type,
-        Status = post.Status,
-        GoneAt = post.GoneAt,
-        PostedAt = post.PostedAt,
-        Language = post.Language,
-        PipelineId = post.PipelineId,
-        ImageUrl = post.ImageUrl,
-        Tags = new ProcessedTagsModel
+        return new()
         {
-            Status = seed.Status, ErrorType = seed.ErrorType, IsCurrent = true, SubjectType = seed.SubjectType,
-            IsParked = seed.IsParked, FailureCount = seed.FailureCount,
-            Domains = [.. seed.Domains.Select((key, index) => new ProcessedDomainModel(key, key, index == 0))],
-            Topics = seed.Topics, About = seed.About, TimeframeType = seed.TimeframeType, TitleEn = seed.TitleEn,
-            Confidence = seed.Confidence, Flags = seed.Flags, Answer = Answer(seed.Model, seed.PromptVersion, seed.AnsweredAtUtc),
-        },
-        Extraction = seed.Extraction is { } extraction
-            && extraction.UseCaseType == (seed.SubjectType == PostSubjectType.Event ? ExtractionUseCaseType.ExtractEvent
-                : seed.SubjectType == PostSubjectType.Listing ? ExtractionUseCaseType.ExtractListing : (ExtractionUseCaseType?)null)
-            ? new ProcessedExtractionModel
+            PostId = post.PostId,
+            Title = post.Title,
+            Url = post.Url,
+            Revision = post.Revision,
+            FirstSeenAt = post.FirstSeenAt,
+            Type = post.Type,
+            Status = post.Status,
+            GoneAt = post.GoneAt,
+            PostedAt = post.PostedAt,
+            Language = post.Language,
+            PipelineId = post.PipelineId,
+            ImageUrl = post.ImageUrl,
+            Tags = new ProcessedTagsModel
             {
-                UseCaseType = extraction.UseCaseType, Status = extraction.Status, RoleType = extraction.RoleType,
-                Event = extraction.Status == ExtractionStatus.Done ? extraction.Event : null,
-                Listing = extraction.Status == ExtractionStatus.Done ? extraction.Listing : null,
-                Flags = extraction.Flags, Answer = Answer(extraction.Model, extraction.PromptVersion, seed.AnsweredAtUtc),
-                IsParked = extraction.IsParked, FailureCount = extraction.FailureCount,
-            }
-            : null,
-    };
+                Status = seed.Status, ErrorType = seed.ErrorType, IsCurrent = true, SubjectType = seed.SubjectType,
+                IsParked = seed.IsParked, FailureCount = seed.FailureCount,
+                Domains = [.. seed.Domains.Select((key, index) => new ProcessedDomainModel(key, key, index == 0))],
+                Topics = seed.Topics, About = seed.About, TimeframeType = seed.TimeframeType, TitleEn = seed.TitleEn,
+                Confidence = seed.Confidence, Flags = seed.Flags, Answer = Answer(seed.Model, seed.PromptVersion, seed.AnsweredAtUtc),
+            },
+            Extraction = seed.Extraction is { } extraction
+                && extraction.UseCaseType == (seed.SubjectType == PostSubjectType.Event
+                    ? ExtractionUseCaseType.ExtractEvent
+                    : seed.SubjectType == PostSubjectType.Listing ? ExtractionUseCaseType.ExtractListing : (ExtractionUseCaseType?)null)
+                ? new ProcessedExtractionModel
+                {
+                    UseCaseType = extraction.UseCaseType, Status = extraction.Status, RoleType = extraction.RoleType,
+                    Event = extraction.Status == ExtractionStatus.Done ? extraction.Event : null,
+                    Listing = extraction.Status == ExtractionStatus.Done ? extraction.Listing : null,
+                    Flags = extraction.Flags, Answer = Answer(extraction.Model, extraction.PromptVersion, seed.AnsweredAtUtc),
+                    IsParked = extraction.IsParked, FailureCount = extraction.FailureCount,
+                }
+                : null,
+        };
+    }
 
     /// <summary>The fake keeps no inference log, so an answer has no cost, latency or token counts.</summary>
     private static ProcessedAnswerModel Answer(
@@ -525,7 +542,10 @@ public sealed class FakeContentSourceOverviewBroker(
                 : Result<IReadOnlyList<PostRevisionModel>>.Fail(PostErrors.NotFound()));
     }
 
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 
     private static ContentSourceSectionModel Section(
         PipelineModel pipeline,
@@ -569,16 +589,20 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <summary>Gets, per post and source, the earliest link's pipeline; call under the post fake's gate.</summary>
-    private Dictionary<(Guid Post, Guid ContentSource), Guid?> FirstPipelines(IEnumerable<FakePostBroker.LinkView> links) =>
-        links.GroupBy(link => (link.PostId, link.ContentSourceId))
+    private Dictionary<(Guid Post, Guid ContentSource), Guid?> FirstPipelines(IEnumerable<FakePostBroker.LinkView> links)
+    {
+        return links.GroupBy(link => (link.PostId, link.ContentSourceId))
             .ToDictionary(group => (group.Key.PostId, group.Key.ContentSourceId),
                 group => posts.PipelineFor(group.OrderBy(link => link.FirstSeen).ThenBy(link => link.Id).First().FirstRun));
+    }
 
     /// <summary>Gets, per post and source, the pipeline that found the earliest link first; null for several at once.</summary>
-    private static Dictionary<(Guid Post, Guid ContentSource), Guid?> FoundFirst(IEnumerable<FakePostBroker.LinkView> links) =>
-        links.GroupBy(link => (link.PostId, link.ContentSourceId))
+    private static Dictionary<(Guid Post, Guid ContentSource), Guid?> FoundFirst(IEnumerable<FakePostBroker.LinkView> links)
+    {
+        return links.GroupBy(link => (link.PostId, link.ContentSourceId))
             .ToDictionary(group => (group.Key.PostId, group.Key.ContentSourceId),
                 group => group.OrderBy(link => link.FirstSeen).ThenBy(link => link.Id).First().FoundFirstBy);
+    }
 
     private static IReadOnlyList<int> Daily(IEnumerable<FakePostBroker.LinkView> links, DateTimeOffset now)
     {
@@ -589,10 +613,13 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <summary>Shows a run as a source's Post FollowUp Capture, as the store reads it; null for no run.</summary>
-    private static ContentSourcePostFollowUpCaptureModel? PostFollowUpCaptureOf(RunModel? run) => run is null ? null : new ContentSourcePostFollowUpCaptureModel
+    private static ContentSourcePostFollowUpCaptureModel? PostFollowUpCaptureOf(RunModel? run)
     {
-        RunId = run.Id, PipelineId = run.PipelineId, Type = run.Type, TriggerType = run.TriggerType,
-        At = run.FinishedAtUtc ?? run.QueuedAtUtc, Status = run.Status,
-        ReasonType = run.CompletionReasonType, NewPosts = run.Captured, Found = run.Discovered,
-    };
+        return run is null ? null : new ContentSourcePostFollowUpCaptureModel
+        {
+            RunId = run.Id, PipelineId = run.PipelineId, Type = run.Type, TriggerType = run.TriggerType,
+            At = run.FinishedAtUtc ?? run.QueuedAtUtc, Status = run.Status,
+            ReasonType = run.CompletionReasonType, NewPosts = run.Captured, Found = run.Discovered,
+        };
+    }
 }

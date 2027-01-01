@@ -158,8 +158,10 @@ public sealed class AnswerRepairerTests
     [Theory]
     [InlineData("""{"color":"red","color":"red"}""")]
     [InlineData("""{"color":"red","rooms":[{"name":"a","name":"b"}]}""")]
-    public void Repair_ShouldRejectAPropertyNamedTwice(string json) =>
+    public void Repair_ShouldRejectAPropertyNamedTwice(string json)
+    {
         Repair(JsonNode.Parse(json)!.AsObject(), Drop).Status.Should().Be(AnswerRepairStatus.Rejected);
+    }
 
     [Fact]
     public void Repair_ShouldKnowAPropertyInAnotherCase_WhenTheReadDoes()
@@ -209,9 +211,11 @@ public sealed class AnswerRepairerTests
     }
 
     [Fact]
-    public void Repair_ShouldLeaveATextToTheRead_WhenTheEnumIsReadAsANumber() =>
+    public void Repair_ShouldLeaveATextToTheRead_WhenTheEnumIsReadAsANumber()
+    {
         new AnswerRepairer(new JsonSerializerOptions(JsonSerializerDefaults.Web), Drop).Repair(new JsonObject { ["color"] = "red" }, typeof(PaintOrder))
             .Status.Should().Be(AnswerRepairStatus.Accepted);
+    }
 
     [Fact]
     public void Constructor_ShouldRefuseAnAliasForAValueTheEnumLacks()
@@ -255,8 +259,10 @@ public sealed class AnswerRepairerTests
     private static AnswerRepairResult Repair(
         JsonObject answer,
         AnswerRepairOptions options,
-        Type? type = null) =>
-        new AnswerRepairer(Wire, options).Repair(answer, type ?? typeof(PaintOrder));
+        Type? type = null)
+    {
+        return new AnswerRepairer(Wire, options).Repair(answer, type ?? typeof(PaintOrder));
+    }
 
     private static JsonObject Order(Action<JsonObject>? change = null)
     {

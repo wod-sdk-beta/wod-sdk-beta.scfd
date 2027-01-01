@@ -9,17 +9,22 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Domtut;
 public sealed class DomtutSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <inheritdoc />
-    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
-        DisplayName = "Domtut",
-        Message = ContentSourceTexts.CheckedDuringRuns,
-        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
-    };
+        return new()
+        {
+            DisplayName = "Domtut",
+            Message = ContentSourceTexts.CheckedDuringRuns,
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
+        };
+    }
 
     /// <inheritdoc />
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [new("New developments", $"https://{source.Url?.IdnHost}/catalog-nedvijimosty", "ru")
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return [new("New developments", $"https://{source.Url?.IdnHost}/catalog-nedvijimosty", "ru")
             { Key = "new-developments", IsRestrictedToPath = false }];
+    }
 
     /// <inheritdoc />
     public string Key => "domtut-uz";

@@ -106,17 +106,24 @@ internal sealed class ReplayReport
 		return IsPresent(value) ? [path] : [];
 	}
 
-	private static bool IsPresent(JsonElement value) => value.ValueKind switch
+	private static bool IsPresent(JsonElement value)
 	{
-		JsonValueKind.Undefined or JsonValueKind.Null => false,
-		JsonValueKind.String => !string.IsNullOrWhiteSpace(value.GetString()),
-		JsonValueKind.Array => value.GetArrayLength() > 0,
-		JsonValueKind.Object => value.EnumerateObject().Any(),
-		_ => true,
-	};
+		return value.ValueKind switch
+		{
+			JsonValueKind.Undefined or JsonValueKind.Null => false,
+			JsonValueKind.String => !string.IsNullOrWhiteSpace(value.GetString()),
+			JsonValueKind.Array => value.GetArrayLength() > 0,
+			JsonValueKind.Object => value.EnumerateObject().Any(),
+			_ => true,
+		};
+	}
 
-	private static IEnumerable<JsonElement> ArrayItems(JsonElement output, string key) =>
-		ListingInputs.Property(output, key) is { ValueKind: JsonValueKind.Array } array ? array.EnumerateArray() : [];
+	private static IEnumerable<JsonElement> ArrayItems(JsonElement output, string key)
+	{
+		return ListingInputs.Property(output, key) is { ValueKind: JsonValueKind.Array } array
+			? array.EnumerateArray()
+			: [];
+	}
 
 	private static string? EvidenceKey(JsonElement item, string category)
 	{
@@ -159,11 +166,13 @@ internal sealed class ReplayReport
 		return "/" + string.Join('/', parts);
 	}
 
-	private static string? SchemaToken(string? value) =>
-		value is { Length: > 0 and <= 80 } && char.IsAsciiLetter(value[0])
+	private static string? SchemaToken(string? value)
+	{
+		return value is { Length: > 0 and <= 80 } && char.IsAsciiLetter(value[0])
 		                                   && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-')
 			? value
 			: null;
+	}
 
 	private static void Count(SortedDictionary<string, int> counts, IEnumerable<string?> values)
 	{
@@ -171,6 +180,8 @@ internal sealed class ReplayReport
 			Increment(counts, value);
 	}
 
-	private static void Increment(SortedDictionary<string, int> counts, string key) =>
+	private static void Increment(SortedDictionary<string, int> counts, string key)
+	{
 		counts[key] = counts.GetValueOrDefault(key) + 1;
+	}
 }

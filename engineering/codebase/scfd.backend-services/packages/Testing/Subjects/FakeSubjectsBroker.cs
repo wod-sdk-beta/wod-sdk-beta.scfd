@@ -227,7 +227,10 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
         return Result<CursorPage<SubjectEvent>>.Ok(new CursorPage<SubjectEvent> { Data = [.. page.Select(row => row.Event)], Next = next, HasMore = rows.Count > limit });
     }
 
-    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator)
+    {
+        return new FluentValidationAdapter<T>([validator]);
+    }
 
     private async Task<Result<SubjectSeed>> FindAsync(Guid subjectId, CancellationToken ct)
     {
@@ -274,21 +277,29 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     }
 
     /// <summary>The time the last of the posts was found gone; null while one is not gone, or with none.</summary>
-    private static DateTimeOffset? GoneAt(List<BoundPost> bound) => bound.All(post => post.GoneAt is not null) ? bound.Max(post => post.GoneAt) : null;
+    private static DateTimeOffset? GoneAt(List<BoundPost> bound)
+    {
+        return bound.All(post => post.GoneAt is not null) ? bound.Max(post => post.GoneAt) : null;
+    }
 
-    private static List<SubjectYearSummaryModel> Years(SubjectSeed subject, List<BoundPost> bound) =>
-    [
-        .. subject.Occurrences.SelectMany(YearsOf).Concat(bound.SelectMany(post => post.Years)).Distinct().Order()
-            .Select(year => new SubjectYearSummaryModel
-            {
-                Year = year, Occurrences = subject.Occurrences.Count(occurrence => SubjectQueryRules.IsInYear(occurrence, year) && !occurrence.IsPredicted),
-                IsPredicted = subject.Occurrences.Any(occurrence => SubjectQueryRules.IsInYear(occurrence, year) && occurrence.IsPredicted),
-                Posts = bound.Count(post => post.Years.Contains(year)),
-            }),
-    ];
+    private static List<SubjectYearSummaryModel> Years(SubjectSeed subject, List<BoundPost> bound)
+    {
+        return
+        [
+            .. subject.Occurrences.SelectMany(YearsOf).Concat(bound.SelectMany(post => post.Years)).Distinct().Order()
+                .Select(year => new SubjectYearSummaryModel
+                {
+                    Year = year, Occurrences = subject.Occurrences.Count(occurrence => SubjectQueryRules.IsInYear(occurrence, year) && !occurrence.IsPredicted),
+                    IsPredicted = subject.Occurrences.Any(occurrence => SubjectQueryRules.IsInYear(occurrence, year) && occurrence.IsPredicted),
+                    Posts = bound.Count(post => post.Years.Contains(year)),
+                }),
+        ];
+    }
 
-    private static int[] YearsOf(OccurrenceModel occurrence) =>
-        [.. Enumerable.Range(occurrence.Starts.Year, (occurrence.Ends ?? occurrence.Starts).Year - occurrence.Starts.Year + 1)];
+    private static int[] YearsOf(OccurrenceModel occurrence)
+    {
+        return [.. Enumerable.Range(occurrence.Starts.Year, (occurrence.Ends ?? occurrence.Starts).Year - occurrence.Starts.Year + 1)];
+    }
 
     private static decimal? Score(string? text, SubjectSeed subject)
     {
@@ -330,21 +341,28 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
         return words;
     }
 
-    private static DateOnly Last(OccurrenceModel occurrence) => occurrence.Ends ?? occurrence.PrecisionLevel switch
+    private static DateOnly Last(OccurrenceModel occurrence)
     {
-        DatePrecisionLevel.Year => new DateOnly(occurrence.Starts.Year, 12, 31),
-        DatePrecisionLevel.Month => new DateOnly(occurrence.Starts.Year, occurrence.Starts.Month, DateTime.DaysInMonth(occurrence.Starts.Year, occurrence.Starts.Month)),
-        _ => occurrence.Starts,
-    };
+        return occurrence.Ends ?? occurrence.PrecisionLevel switch
+        {
+            DatePrecisionLevel.Year => new DateOnly(occurrence.Starts.Year, 12, 31),
+            DatePrecisionLevel.Month => new DateOnly(occurrence.Starts.Year, occurrence.Starts.Month, DateTime.DaysInMonth(occurrence.Starts.Year, occurrence.Starts.Month)),
+            _ => occurrence.Starts,
+        };
+    }
 
-    private static bool IsMatch<TEnum>(string? wanted, TEnum value) where TEnum : struct, Enum =>
-        wanted is null || string.Equals(wanted, value.ToString(), StringComparison.OrdinalIgnoreCase);
+    private static bool IsMatch<TEnum>(string? wanted, TEnum value) where TEnum : struct, Enum
+    {
+        return wanted is null || string.Equals(wanted, value.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool IsAfter(
         SubjectSeed subject,
         DateTimeOffset seen,
-        Guid subjectId) =>
-        subject.SeenAtUtc < seen || subject.SeenAtUtc == seen && string.CompareOrdinal(subject.Id.ToString("N"), subjectId.ToString("N")) > 0;
+        Guid subjectId)
+    {
+        return subject.SeenAtUtc < seen || subject.SeenAtUtc == seen && string.CompareOrdinal(subject.Id.ToString("N"), subjectId.ToString("N")) > 0;
+    }
 
     private static bool IsBefore(
         BoundPost post,
@@ -358,14 +376,20 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     private static SubjectEvent Event(
         SubjectSeed subject,
         SubjectEventType type,
-        OccurrenceModel? occurrence) => new()
+        OccurrenceModel? occurrence)
     {
-        EventId = Guid.CreateVersion7(subject.SeenAtUtc), Type = type, OccurredAtUtc = subject.SeenAtUtc, 
-        SubjectId = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, PrimaryDomain = subject.PrimaryDomain, Status = subject.Status,
-        CadenceType = subject.CadenceType, OccurrenceId = occurrence?.Id, Occurrence = occurrence,
-    };
+        return new()
+        {
+            EventId = Guid.CreateVersion7(subject.SeenAtUtc), Type = type, OccurredAtUtc = subject.SeenAtUtc, 
+            SubjectId = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, PrimaryDomain = subject.PrimaryDomain, Status = subject.Status,
+            CadenceType = subject.CadenceType, OccurrenceId = occurrence?.Id, Occurrence = occurrence,
+        };
+    }
 
-    private static string FeedCursor(long after) => PageTokenMapper.Encode([after]);
+    private static string FeedCursor(long after)
+    {
+        return PageTokenMapper.Encode([after]);
+    }
 
     private static bool TryFeedCursor(string? cursor, out long after)
     {
@@ -383,7 +407,10 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     private static string PostsCursor(
         Guid subjectId,
         Guid postId,
-        string key) => PageTokenMapper.Encode([subjectId, postId, key]);
+        string key)
+    {
+        return PageTokenMapper.Encode([subjectId, postId, key]);
+    }
 
     private static bool TryPostsCursor(
         Guid subjectId,

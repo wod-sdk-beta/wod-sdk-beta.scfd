@@ -67,6 +67,8 @@ public sealed class ContentSourcePostCaptureReadTests
             .Select(node => node.GetProperty("Actual Loops").GetDouble())];
     }
 
-    private static IEnumerable<JsonElement> Nodes(JsonElement node) =>
-        node.TryGetProperty("Plans", out var children) ? children.EnumerateArray().SelectMany(Nodes).Prepend(node) : [node];
+    private static IEnumerable<JsonElement> Nodes(JsonElement node)
+    {
+        return node.TryGetProperty("Plans", out var children) ? children.EnumerateArray().SelectMany(Nodes).Prepend(node) : [node];
+    }
 }

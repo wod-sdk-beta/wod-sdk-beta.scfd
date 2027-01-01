@@ -94,16 +94,21 @@ internal static class StoredDocuments
     ];
 
     /// <summary>Reads the native fields each source keeps under <c>extras.source</c> from its own schema.</summary>
-    private static IEnumerable<StoredDocument> SourceFields() => SolutionAssemblies.Read()
-        .SelectMany(assembly => assembly.GetTypes())
-        .Where(type => type.Name.EndsWith("Fields", StringComparison.Ordinal))
-        .Select(type => type.GetProperty("JsonSchema", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(null))
-        .OfType<JsonElement>()
-        .Select(schema => new StoredDocument($"{Envelope} extras.source {SchemaName(schema)}") { Schema = schema })
-        .OrderBy(document => document.Name, StringComparer.Ordinal);
+    private static IEnumerable<StoredDocument> SourceFields()
+    {
+        return SolutionAssemblies.Read()
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => type.Name.EndsWith("Fields", StringComparison.Ordinal))
+            .Select(type => type.GetProperty("JsonSchema", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(null))
+            .OfType<JsonElement>()
+            .Select(schema => new StoredDocument($"{Envelope} extras.source {SchemaName(schema)}") { Schema = schema })
+            .OrderBy(document => document.Name, StringComparer.Ordinal);
+    }
 
-    private static string? SchemaName(JsonElement schema) =>
-        schema.GetProperty("properties").GetProperty("schema").GetProperty("const").GetString();
+    private static string? SchemaName(JsonElement schema)
+    {
+        return schema.GetProperty("properties").GetProperty("schema").GetProperty("const").GetString();
+    }
 
     /// <summary>Gets what <see cref="EventSchemaMapper"/> writes for a made-up event with every part filled.</summary>
     private static JsonElement MappedEvent()

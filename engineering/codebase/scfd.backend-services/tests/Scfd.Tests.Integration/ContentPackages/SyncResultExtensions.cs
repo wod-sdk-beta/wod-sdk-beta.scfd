@@ -10,7 +10,9 @@ internal static class SyncResultExtensions
 {
     /// <summary>Asserts the sync failed and returns its one failure.</summary>
     /// <param name="result">The sync's result.</param>
-    internal static ContentPackageSyncError ShouldFail(this Result<ContentPackageSyncSummary> result) =>
-        result.Should().BeOfType<Result<ContentPackageSyncSummary>.Failure>().Subject.Error
+    internal static ContentPackageSyncError ShouldFail(this Result<ContentPackageSyncSummary> result)
+    {
+        return result.Should().BeOfType<Result<ContentPackageSyncSummary>.Failure>().Subject.Error
             .Should().BeOfType<ContentPackageSyncError>().Subject;
+    }
 }

@@ -279,23 +279,30 @@ public sealed class ContentSourceCategoryStoreTests
         attempt.Causes().Should().ContainSingle().Which.Error.Should().BeOfType<ValidationError>();
     }
 
-    private static ContentSourceCategoryEntity<OlxExternalCategoryType> Olx(OlxExternalCategoryType external) =>
-        new(Guid.CreateVersion7(), SourceOf(OlxId, OlxKey), external);
-
-    private static ContentSourceCategoryEntity<StageExternalType> Staged(StageExternalType external) =>
-        new(Guid.CreateVersion7(), SourceOf(StageId, StageKey), external);
-
-    private static ContentSourceEntity SourceOf(Guid id, ContentSourceKey key) => new()
+    private static ContentSourceCategoryEntity<OlxExternalCategoryType> Olx(OlxExternalCategoryType external)
     {
-        Id = id,
-        Key = key,
-        ContentPublisherId = Guid.Empty,
-        ContentPublisherKey = default,
-        Name = key.Value,
-        PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri("https://source.example/"),
-        ReadMethod = ContentSourceReadMethod.Page,
-    };
+        return new(Guid.CreateVersion7(), SourceOf(OlxId, OlxKey), external);
+    }
+
+    private static ContentSourceCategoryEntity<StageExternalType> Staged(StageExternalType external)
+    {
+        return new(Guid.CreateVersion7(), SourceOf(StageId, StageKey), external);
+    }
+
+    private static ContentSourceEntity SourceOf(Guid id, ContentSourceKey key)
+    {
+        return new()
+        {
+            Id = id,
+            Key = key,
+            ContentPublisherId = Guid.Empty,
+            ContentPublisherKey = default,
+            Name = key.Value,
+            PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri("https://source.example/"),
+            ReadMethod = ContentSourceReadMethod.Page,
+        };
+    }
 
     [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
     public enum StageExternalType
@@ -369,11 +376,14 @@ public sealed class ContentSourceCategoryStoreTests
             inserted.Should().Be(1);
         }
 
-        public async Task SaveAsync(Action<ScfdDbContext> change) => await SaveAsync(db =>
+        public async Task SaveAsync(Action<ScfdDbContext> change)
         {
-            change(db);
-            return Task.CompletedTask;
-        });
+            await SaveAsync(db =>
+            {
+                change(db);
+                return Task.CompletedTask;
+            });
+        }
 
         public async Task SaveAsync(Func<ScfdDbContext, Task> change)
         {

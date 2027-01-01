@@ -123,17 +123,20 @@ public sealed class RunRequestBudgetTests
         claims.Select(claim => claim.RequestsLeft).Should().Equal([5, 4, 3], "each item under way is about to send one");
     }
 
-    private static Task<EngineHost> StartAsync(Site site, int? budget) => EngineHost.StartAsync(services =>
+    private static Task<EngineHost> StartAsync(Site site, int? budget)
     {
-        services.RemoveAll<IPageFetcher>().RemoveAll<IFetchClientFactory>().RemoveAll<IChallengeDetector>();
-        services.AddSingleton<TimeProvider>(site.Clock).AddSingleton<IFetchTransportFactory>(site);
-        services.AddScfdFetching();
-        services.Configure<ScfdEngineOptions>(options =>
+        return EngineHost.StartAsync(services =>
         {
-            options.LeaseDuration = TimeSpan.FromMinutes(3);
-            options.MaxRequests = budget ?? options.MaxRequests;
+            services.RemoveAll<IPageFetcher>().RemoveAll<IFetchClientFactory>().RemoveAll<IChallengeDetector>();
+            services.AddSingleton<TimeProvider>(site.Clock).AddSingleton<IFetchTransportFactory>(site);
+            services.AddScfdFetching();
+            services.Configure<ScfdEngineOptions>(options =>
+            {
+                options.LeaseDuration = TimeSpan.FromMinutes(3);
+                options.MaxRequests = budget ?? options.MaxRequests;
+            });
         });
-    });
+    }
 
     private static async Task<RunModel> RunAsync(
         EngineHost host,
@@ -161,8 +164,10 @@ public sealed class RunRequestBudgetTests
         public ValueTask<IFetchTransportLease> AcquireAsync(
             Uri destination,
             CookieContainer? runCookies = null,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(this, disposeHandler: false)));
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(this, disposeHandler: false)));
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -193,7 +198,11 @@ public sealed class RunRequestBudgetTests
         public CookieContainer? Cookies => null;
         public bool IsPrivate => false;
         public string RouteKey => "site";
-        public bool IsAllowed(Uri destination) => true;
+
+        public bool IsAllowed(Uri destination)
+        {
+            return true;
+        }
 
         public ValueTask DisposeAsync()
         {

@@ -193,8 +193,10 @@ internal sealed partial class RunChangeBroadcaster(
         return isResync || batch.Count > 0;
     }
 
-    private async Task SendAsync(RunChange change) =>
+    private async Task SendAsync(RunChange change)
+    {
         await hub.Clients.All.RunChanged(new RunChangedMessage(change.RunId, change.PipelineId, change.ContentSourceId, change.Status));
+    }
 
     [LoggerMessage(EventId = 3001, Level = LogLevel.Error,
         Message = "SCFD run broadcast failed ({ExceptionType}), {FailureCount} so far; restarting in {DelayMs}ms")]

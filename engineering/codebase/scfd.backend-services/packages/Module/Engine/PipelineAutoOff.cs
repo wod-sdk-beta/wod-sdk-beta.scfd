@@ -25,8 +25,10 @@ public sealed partial class PipelineAutoOff(
     /// <summary>Tells whether a schedule kind counts toward the auto-off; Post Content Processing never does.</summary>
     /// <param name="kind">The schedule's work kind.</param>
     /// <returns>True for capture, check, refresh, Post Preview Capture and Post FollowUp Capture.</returns>
-    internal static bool IsCollecting(WorkType kind) =>
-        kind is WorkType.Capture or WorkType.Check or WorkType.Refresh or WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture;
+    internal static bool IsCollecting(WorkType kind)
+    {
+        return kind is WorkType.Capture or WorkType.Check or WorkType.Refresh or WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture;
+    }
 
     /// <summary>Turns the pipeline's collecting schedules off once its failed runs reach the count.</summary>
     /// <param name="connection">The caller's open connection.</param>

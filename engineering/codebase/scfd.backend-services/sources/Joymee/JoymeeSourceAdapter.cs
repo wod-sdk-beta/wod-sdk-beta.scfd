@@ -16,26 +16,35 @@ public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IContentSource
 
     /// <inheritdoc />
     public string Key => "joymee-uz";
-    /// <inheritdoc />
-    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
     /// <inheritdoc />
-    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
+    public bool CanServe(ContentSourceModel source)
     {
-        DisplayName = "Joymee",
-        Message = "Reads the public Tashkent long-term apartment rental catalog.",
-        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
-        SourceFieldsSchema = JoymeeSourceFields.JsonSchema,
-    };
+        return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    }
+
+    /// <inheritdoc />
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
+    {
+        return new()
+        {
+            DisplayName = "Joymee",
+            Message = "Reads the public Tashkent long-term apartment rental catalog.",
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
+            SourceFieldsSchema = JoymeeSourceFields.JsonSchema,
+        };
+    }
 
     /// <inheritdoc />
     /// <remarks>Implies <c>listing</c> and <c>real-estate/apartments</c>, so its posts are tagged in code.</remarks>
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [new(ContentSourceTexts.TashkentApartmentRentals, RentCatalog, "und")
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return [new(ContentSourceTexts.TashkentApartmentRentals, RentCatalog, "und")
             {
                 Key = "apartments-rent", IsRestrictedToPath = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             }];
+    }
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(ContentSourceModel source)

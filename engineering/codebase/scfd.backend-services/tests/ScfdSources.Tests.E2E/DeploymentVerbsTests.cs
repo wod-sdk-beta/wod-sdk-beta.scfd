@@ -73,8 +73,9 @@ public sealed class DeploymentVerbsTests
         run.Exit.Should().Be(expected, run.Output + run.Error);
     }
 
-    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings) =>
-        VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
+    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings)
+    {
+        return VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
             builder =>
             {
                 builder.Configuration.AddInMemoryCollection(settings);
@@ -84,4 +85,5 @@ public sealed class DeploymentVerbsTests
             },
             _ => throw new InvalidOperationException("Deployment commands must not start the source host."),
             null, output, error, CancellationToken.None));
+    }
 }

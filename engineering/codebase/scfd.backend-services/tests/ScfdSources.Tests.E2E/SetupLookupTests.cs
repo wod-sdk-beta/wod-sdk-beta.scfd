@@ -139,16 +139,30 @@ public sealed class SetupLookupTests
         (await StoreSnapshot.TakeAsync(host)).ChangedSince(before).Should().NotContain(SourceTables);
     }
 
-    private static string Unavailable(string key) => $"The content source '{key}' is not available: its package is not loaded on this host.";
+    private static string Unavailable(string key)
+    {
+        return $"The content source '{key}' is not available: its package is not loaded on this host.";
+    }
 
     /// <summary>Gets the packages a host loads so the verb's default setup finds every source it provisions.</summary>
-    private static IEnumerable<ContentSourceSpec> Packages(string verb) =>
-        verb == "marketplace" ? EverySource.MarketplaceSpecsOf(MarketplaceProfiles.Haven) : EverySource.OcharoDefaultSpecs;
+    private static IEnumerable<ContentSourceSpec> Packages(string verb)
+    {
+        return verb == "marketplace" ? EverySource.MarketplaceSpecsOf(MarketplaceProfiles.Haven) : EverySource.OcharoDefaultSpecs;
+    }
 
-    private static string[] SetupArguments(string verb) => verb == "marketplace" ? ["setup", "--profile", "haven"] : ["setup"];
+    private static string[] SetupArguments(string verb)
+    {
+        return verb == "marketplace" ? ["setup", "--profile", "haven"] : ["setup"];
+    }
 
-    private static string[] RefusedArguments(string verb) =>
-        [.. SetupArguments(verb), "--schedules", .. verb == "marketplace" ? new[] { "--issue-key" } : ["--selector"]];
+    private static string[] RefusedArguments(string verb)
+    {
+        return [
+            .. SetupArguments(verb),
+            "--schedules",
+            .. verb == "marketplace" ? new[] { "--issue-key" } : ["--selector"]
+        ];
+    }
 
     /// <summary>Finds the key a setup names first on a host that loads no package but the deployed ones.</summary>
     private static string FirstMissingKey(string verb)

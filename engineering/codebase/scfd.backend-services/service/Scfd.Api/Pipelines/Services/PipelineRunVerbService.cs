@@ -121,6 +121,8 @@ internal static class PipelineRunVerbService
     }
 
     /// <summary>Spells how long ago a run was queued, in whole seconds: <c>0s</c>, <c>45s</c>, <c>3h12m</c>.</summary>
-    private static string Age(TimeSpan age) =>
-        age < TimeSpan.FromSeconds(1) ? "0s" : PipelineDurationFormatter.Format(TimeSpan.FromSeconds(Math.Floor(age.TotalSeconds)));
+    private static string Age(TimeSpan age)
+    {
+        return age < TimeSpan.FromSeconds(1) ? "0s" : PipelineDurationFormatter.Format(TimeSpan.FromSeconds(Math.Floor(age.TotalSeconds)));
+    }
 }

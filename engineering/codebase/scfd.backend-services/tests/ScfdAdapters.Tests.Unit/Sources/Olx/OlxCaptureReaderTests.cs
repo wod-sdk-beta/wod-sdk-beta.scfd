@@ -417,10 +417,17 @@ public sealed class OlxCaptureReaderTests
     private static ChallengeProbe Probe(
         string html,
         string url = Ad,
-        string contentType = "text/html") => new()
+        string contentType = "text/html")
     {
-        RequestUri = new Uri(url), FinalUri = new Uri(url), StatusCode = 200, ContentType = contentType, Body = html,
-    };
+        return new()
+        {
+            RequestUri = new Uri(url),
+            FinalUri = new Uri(url),
+            StatusCode = 200,
+            ContentType = contentType,
+            Body = html,
+        };
+    }
 
     [Theory]
     [InlineData("<html><head><title>Access denied</title></head></html>", "challenge_title")]

@@ -74,9 +74,11 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     internal OcharoContentSourceProvisioner Ocharo(
         IDeliveryBroker delivery,
         IContentSourceCatalogRecords? records = null,
-        OcharoRegisteredSources? registered = null) =>
-        new(registry, Eligible, Schedules, delivery, [AfishaPipelinePlan.Declaration],
+        OcharoRegisteredSources? registered = null)
+    {
+        return new(registry, Eligible, Schedules, delivery, [AfishaPipelinePlan.Declaration],
             new FluentValidationAdapter<OcharoSetupRequest>([new OcharoSetupRequestValidator()]), records, registered);
+    }
 
     /// <summary>Composes the marketplace provisioner over what this host accepted so far.</summary>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
@@ -85,8 +87,10 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     internal MarketplaceProvisioner Marketplace(
         IDeliveryBroker delivery,
         IContentSourceCatalogRecords? records = null,
-        MarketplaceRegisteredSites? registered = null) =>
-        new(registry, Eligible, Schedules, delivery, [OlxPipelinePlan.Declaration], records, registered);
+        MarketplaceRegisteredSites? registered = null)
+    {
+        return new(registry, Eligible, Schedules, delivery, [OlxPipelinePlan.Declaration], records, registered);
+    }
 
     /// <summary>Stores and accepts every source of the registered Ocharo routes, each under its publisher.</summary>
     /// <param name="registered">The sources to store.</param>
@@ -124,8 +128,10 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     }
 
     /// <summary>Makes every stored source eligible, as a committed sync does.</summary>
-    internal async Task AcceptAsync() =>
+    internal async Task AcceptAsync()
+    {
         Eligible.Publish((await registry.GetAllContentSourcesAsync()).ValueOrThrow().Select(source => source.Id));
+    }
 
     /// <summary>Applies a source's pipeline plan when this host loads the source.</summary>
     private async Task PlanAsync(PipelinePlanDeclaration plan)
@@ -186,6 +192,9 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
             Guid pipelineId,
             WorkType type,
             Func<ScheduleDeclaration, ScheduleDeclaration> change,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException("No setup changes a schedule's cadence.");
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException("No setup changes a schedule's cadence.");
+        }
     }
 }

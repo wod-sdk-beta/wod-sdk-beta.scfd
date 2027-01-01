@@ -28,8 +28,9 @@ public sealed partial class AfishaSourceAdapter : ISourceAdapter, IContentSource
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [.. from section in AfishaUrls.Sections
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
+    {
+        return [.. from section in AfishaUrls.Sections
             select new ContentSourceSectionDefinition(section.Value,
                 $"https://{source.Url?.IdnHost}/{AfishaUrls.CollectedLocale}/{section.Key}", AfishaUrls.CollectedLocale)
             {
@@ -37,6 +38,7 @@ public sealed partial class AfishaSourceAdapter : ISourceAdapter, IContentSource
                 // Afisha also publishes category entries at /{locale}/{date}/{slug}.
                 IsRestrictedToPath = false,
             }];
+    }
 
     /// <inheritdoc />
     public string? ReadPostFilter(string key, string? url)

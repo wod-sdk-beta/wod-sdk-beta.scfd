@@ -63,22 +63,34 @@ public sealed class DeliveryPostFiltersTests
     {
         public string Key => key;
 
-        public bool IsMatch(PostEnvelope envelope) => throw new InvalidOperationException("fixture failure");
+        public bool IsMatch(PostEnvelope envelope)
+        {
+            throw new InvalidOperationException("fixture failure");
+        }
     }
 
     private sealed class DecidingFilter(string key) : IDeliveryPostFilter
     {
         public string Key => key;
 
-        public bool IsMatch(PostEnvelope envelope) => true;
+        public bool IsMatch(PostEnvelope envelope)
+        {
+            return true;
+        }
     }
 
     private sealed class ManualClock : TimeProvider
     {
         private DateTimeOffset _now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
 
-        public override DateTimeOffset GetUtcNow() => _now;
+        public override DateTimeOffset GetUtcNow()
+        {
+            return _now;
+        }
 
-        internal void Advance(TimeSpan by) => _now += by;
+        internal void Advance(TimeSpan by)
+        {
+            _now += by;
+        }
     }
 }

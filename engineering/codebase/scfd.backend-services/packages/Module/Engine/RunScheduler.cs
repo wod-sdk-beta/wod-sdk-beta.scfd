@@ -147,7 +147,10 @@ internal sealed partial class RunScheduler(
         return kind;
     }
 
-    private static string KindName(WorkType kind) => RegistrationRules.ScheduleKindName(kind);
+    private static string KindName(WorkType kind)
+    {
+        return RegistrationRules.ScheduleKindName(kind);
+    }
 
     [LoggerMessage(EventId = 1011, Level = LogLevel.Warning,
         Message = "The {ScheduleKind} schedule {ScheduleId} could not queue its run ({ExceptionType}); it is tried again in {DelayMs}ms")]

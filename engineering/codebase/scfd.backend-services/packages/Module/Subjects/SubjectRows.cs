@@ -69,12 +69,15 @@ internal sealed record EventSpan(
 internal static class SubjectDates
 {
     /// <summary>Returns the last day a date covers at its precision: the year's or month's end, else the day.</summary>
-    internal static DateOnly Cover(DateOnly starts, string precision) => precision switch
+    internal static DateOnly Cover(DateOnly starts, string precision)
     {
-        "year" => new DateOnly(starts.Year, 12, 31),
-        "month" => new DateOnly(starts.Year, starts.Month, DateTime.DaysInMonth(starts.Year, starts.Month)),
-        _ => starts,
-    };
+        return precision switch
+        {
+            "year" => new DateOnly(starts.Year, 12, 31),
+            "month" => new DateOnly(starts.Year, starts.Month, DateTime.DaysInMonth(starts.Year, starts.Month)),
+            _ => starts,
+        };
+    }
 
     /// <summary>Reads an ISO date at a precision into its first day, or null.</summary>
     internal static DateOnly? Parse(string? value, string precision)
@@ -94,7 +97,10 @@ internal static class SubjectDates
     }
 
     /// <summary>Formats a date as <c>yyyy-MM-dd</c>.</summary>
-    internal static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    internal static string Format(DateOnly date)
+    {
+        return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
 
     /// <summary>Whether two spans overlap once the first is widened by <paramref name="windowDays"/>.</summary>
     internal static bool HasOverlap(
@@ -102,8 +108,10 @@ internal static class SubjectDates
         DateOnly last,
         DateOnly otherStarts,
         DateOnly otherLast,
-        int windowDays) =>
-        starts.AddDays(-windowDays) <= otherLast && otherStarts <= last.AddDays(windowDays);
+        int windowDays)
+    {
+        return starts.AddDays(-windowDays) <= otherLast && otherStarts <= last.AddDays(windowDays);
+    }
 }
 
 /// <summary>Holds the JSON helpers subject rows share.</summary>
@@ -116,22 +124,35 @@ internal static class SubjectJson
     };
 
     /// <summary>Reads a stored wire string as its enum member; an unknown value throws.</summary>
-    internal static TEnum Read<TEnum>(string value) where TEnum : struct, Enum =>
-        JsonSerializer.SerializeToElement(value).Deserialize<TEnum>(Options);
+    internal static TEnum Read<TEnum>(string value) where TEnum : struct, Enum
+    {
+        return JsonSerializer.SerializeToElement(value).Deserialize<TEnum>(Options);
+    }
 
     /// <summary>Writes an enum member as its wire string.</summary>
-    internal static string Wire<TEnum>(TEnum value) where TEnum : struct, Enum => JsonSerializer.SerializeToElement(value, Options).GetString()!;
+    internal static string Wire<TEnum>(TEnum value) where TEnum : struct, Enum
+    {
+        return JsonSerializer.SerializeToElement(value, Options).GetString()!;
+    }
 
     /// <summary>Names an enum value as an answer writes it (<c>rent-or-sale</c>, <c>management-company</c>).</summary>
-    internal static string AnswerWire<T>(T value) where T : struct, Enum => JsonSerializer.SerializeToElement(value, EvidenceWire.Options).GetString()!;
+    internal static string AnswerWire<T>(T value) where T : struct, Enum
+    {
+        return JsonSerializer.SerializeToElement(value, EvidenceWire.Options).GetString()!;
+    }
 
     /// <summary>Parses a jsonb object column, or returns an empty object.</summary>
-    internal static JsonObject Object(NpgsqlDataReader reader, int ordinal) =>
-        StoreJson.Deserialize<JsonNode>(reader, ordinal, JsonSerializerOptions.Default) as JsonObject ?? new JsonObject();
+    internal static JsonObject Object(NpgsqlDataReader reader, int ordinal)
+    {
+        return StoreJson.Deserialize<JsonNode>(reader, ordinal, JsonSerializerOptions.Default) as JsonObject ?? new JsonObject();
+    }
 
     /// <summary>Parses a jsonb array column, or returns an empty array.</summary>
-    internal static JsonArray Array(NpgsqlDataReader reader, int ordinal) =>
-        StoreJson.Deserialize<JsonNode>(reader, ordinal, JsonSerializerOptions.Default) as JsonArray ?? new JsonArray();
+    internal static JsonArray Array(NpgsqlDataReader reader, int ordinal)
+    {
+        return StoreJson.Deserialize<JsonNode>(reader, ordinal, JsonSerializerOptions.Default) as JsonArray
+            ?? new JsonArray();
+    }
 
     /// <summary>Reads a string at a path of object keys, or null.</summary>
     internal static string? Text(JsonNode? node, params string[] path)
@@ -152,14 +173,22 @@ internal static class SubjectJson
     }
 
     /// <summary>Whether two JSON values hold the same data.</summary>
-    internal static bool IsSame(JsonNode? left, JsonNode? right) => JsonNode.DeepEquals(left, right);
+    internal static bool IsSame(JsonNode? left, JsonNode? right)
+    {
+        return JsonNode.DeepEquals(left, right);
+    }
 
     /// <summary>Trims a text; one of spaces alone is none.</summary>
-    internal static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    internal static string? Clean(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
 
     /// <summary>Cuts a text to <paramref name="max"/> characters without splitting a surrogate pair.</summary>
-    internal static string? Clip(string? value, int max) =>
-        value is null ? null : TextExtensions.Cut(value, max);
+    internal static string? Clip(string? value, int max)
+    {
+        return value is null ? null : TextExtensions.Cut(value, max);
+    }
 
     /// <summary>Copies each key of <paramref name="source"/> the target lacks or holds as null.</summary>
     internal static void FillMissing(JsonObject target, JsonObject source)

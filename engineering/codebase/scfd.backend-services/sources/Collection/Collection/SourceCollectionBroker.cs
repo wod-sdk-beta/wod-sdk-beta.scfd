@@ -163,7 +163,10 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     /// <param name="url">The ad's URL, on a registry host.</param>
     /// <returns>The ad id; <see langword="null"/> when the URL holds none.</returns>
     /// <remarks>An ad without one ends as <c>Unrecognized</c> when its reader checks availability by id.</remarks>
-    protected virtual string? ExternalKeyForUrl(Uri url) => null;
+    protected virtual string? ExternalKeyForUrl(Uri url)
+    {
+        return null;
+    }
 
     /// <summary>Gets the next page of the route; by default the first listing URL other than the page.</summary>
     /// <param name="read">The reader's result for the page.</param>
@@ -182,17 +185,29 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     /// <param name="capture">The ad's capture.</param>
     /// <param name="resourceUsage">What the read spent.</param>
     /// <returns>The item a <see cref="GetByIdAsync"/> call returns.</returns>
-    protected virtual SourceCollectionItem Describe(Capture capture, FetchResourceUsage resourceUsage) => new(capture, resourceUsage);
+    protected virtual SourceCollectionItem Describe(Capture capture, FetchResourceUsage resourceUsage)
+    {
+        return new(capture, resourceUsage);
+    }
 
     /// <summary>Reads one page in the broker's mode.</summary>
     private protected abstract Task<CollectedPage> CollectAsync(PageCollectionRequest request, CancellationToken cancellationToken);
 
-    private bool IsOnHost(string url) => Uri.TryCreate(url, UriKind.Absolute, out var parsed) && IsOnHost(parsed);
+    private bool IsOnHost(string url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var parsed) && IsOnHost(parsed);
+    }
 
-    private bool IsOnHost(Uri url) => PageReading.IsWebUrl(url)
-        && Hosts.Contains(url.IdnHost.TrimEnd('.'), StringComparer.OrdinalIgnoreCase);
+    private bool IsOnHost(Uri url)
+    {
+        return PageReading.IsWebUrl(url)
+            && Hosts.Contains(url.IdnHost.TrimEnd('.'), StringComparer.OrdinalIgnoreCase);
+    }
 
-    private static string Cursor(int route, Uri page) => string.Create(CultureInfo.InvariantCulture, $"{route}{CursorSeparator}{page.AbsoluteUri}");
+    private static string Cursor(int route, Uri page)
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"{route}{CursorSeparator}{page.AbsoluteUri}");
+    }
 
     private bool TryReadCursor(
         string cursor,
@@ -208,15 +223,20 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
             && Uri.TryCreate(cursor[(separator + 1)..], UriKind.Absolute, out page!) && IsOnHost(page);
     }
 
-    private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(SourceCollectionErrors.InvalidRequest(message));
+    private static Result<T> Invalid<T>(string message) where T : notnull
+    {
+        return Result<T>.Fail(SourceCollectionErrors.InvalidRequest(message));
+    }
 
     private static AppError ReadError(
         CollectedPage collected,
         FetchOutcomeType outcome,
-        string? message) =>
-        SourceCollectionErrors.FromFailure(new SourceFailure
+        string? message)
+    {
+        return SourceCollectionErrors.FromFailure(new SourceFailure
         {
             OutcomeType = outcome, ChallengeType = collected.ChallengeType, RetryAfter = collected.RetryAfter, IsDeferred = collected.IsDeferred,
             Evidence = new() { HttpStatus = collected.Document?.StatusCode, FinalUrl = collected.Document?.FinalUrl, Message = message },
         }, message);
+    }
 }

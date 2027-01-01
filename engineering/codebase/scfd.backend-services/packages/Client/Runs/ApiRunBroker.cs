@@ -14,14 +14,18 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
     public Task<Result<RunModel>> StartAsync(
         Guid pipelineId,
         WorkType kind = WorkType.Capture,
-        CancellationToken cancellationToken = default) =>
-        !Enum.IsDefined(kind) ? Task.FromResult(Result<RunModel>.Fail(RunErrors.WorkKindUnknown()))
+        CancellationToken cancellationToken = default)
+    {
+        return !Enum.IsDefined(kind) ? Task.FromResult(Result<RunModel>.Fail(RunErrors.WorkKindUnknown()))
             : ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, RunRouteConstants.Runs,
                 new StartRunRequest { PipelineId = pipelineId, Type = kind }, cancellationToken);
+    }
 
     /// <inheritdoc />
-    public Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Get, $"{RunRouteConstants.Runs}/{runId}", null, cancellationToken);
+    public Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Get, $"{RunRouteConstants.Runs}/{runId}", null, cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<RunModel>>> GetAllAsync(
@@ -72,31 +76,41 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<RunStepModel>>> GetAllStepsAsync(Guid runId, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<IReadOnlyList<RunStepModel>>(http, HttpMethod.Get,
+    public Task<Result<IReadOnlyList<RunStepModel>>> GetAllStepsAsync(Guid runId, CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<IReadOnlyList<RunStepModel>>(http, HttpMethod.Get,
             $"{RunRouteConstants.Runs}/{runId}/{RunRouteConstants.Steps}", null, cancellationToken);
+    }
 
     /// <inheritdoc />
-    public Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, $"{RunRouteConstants.Runs}/{runId}/{RunRouteConstants.Cancel}", null, cancellationToken);
+    public Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, $"{RunRouteConstants.Runs}/{runId}/{RunRouteConstants.Cancel}", null, cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<Result<PipelineModel>> SetPausedAsync(
         Guid pipelineId,
         bool isPaused,
-        CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Post, $"{RegistrationRouteConstants.Pipelines}/{pipelineId}/{RunRouteConstants.Pause}",
+        CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Post, $"{RegistrationRouteConstants.Pipelines}/{pipelineId}/{RunRouteConstants.Pause}",
             new PausePipelineRequest { IsPaused = isPaused }, cancellationToken);
+    }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<IReadOnlyList<HostHealthModel>>(http, HttpMethod.Get, RunRouteConstants.Hosts, null, cancellationToken);
+    public Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<IReadOnlyList<HostHealthModel>>(http, HttpMethod.Get, RunRouteConstants.Hosts, null, cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<Result<ContentSourceHealthModel>> SetReadingPaceAsync(
         Guid contentSourceId,
         int minDelayMs,
-        CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<ContentSourceHealthModel>(http, HttpMethod.Put,
+        CancellationToken cancellationToken = default)
+    {
+        return ScfdDataHttp.SendAsync<ContentSourceHealthModel>(http, HttpMethod.Put,
             $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}/{ContentSourceRouteConstants.Reading}", new SetReadingPaceRequest { MinDelayMs = minDelayMs }, cancellationToken);
+    }
 }

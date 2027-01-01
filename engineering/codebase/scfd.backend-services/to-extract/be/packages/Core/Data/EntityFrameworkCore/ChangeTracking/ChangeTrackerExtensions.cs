@@ -47,6 +47,8 @@ public static class ChangeTrackerExtensions
     /// <param name="row">The proposed row.</param>
     /// <returns>The error, or null when the row is detached.</returns>
     public static ValidationError? ValidateUntracked<TEntity>(this ChangeTracker tracker, TEntity row)
-        where TEntity : class =>
-        tracker.Context.Entry(row).State == EntityState.Detached ? null : ValidationError.From([TrackedRow]);
+        where TEntity : class
+    {
+        return tracker.Context.Entry(row).State == EntityState.Detached ? null : ValidationError.From([TrackedRow]);
+    }
 }

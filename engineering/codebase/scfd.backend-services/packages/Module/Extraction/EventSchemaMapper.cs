@@ -18,7 +18,10 @@ public static class EventSchemaMapper
     /// <summary>Maps an event envelope with no site deadline mappers, so its typed dates state every deadline.</summary>
     /// <param name="envelope">The deterministic base-envelope reading.</param>
     /// <returns>The <c>wod.event.v1</c> payload.</returns>
-    public static JsonElement? Map(PostEnvelope envelope) => Map(envelope, ApplicationDeadlineMappers.None);
+    public static JsonElement? Map(PostEnvelope envelope)
+    {
+        return Map(envelope, ApplicationDeadlineMappers.None);
+    }
 
     /// <summary>Maps an event envelope into <c>wod.event.v1</c>, or returns null for another post kind.</summary>
     /// <param name="envelope">The deterministic base-envelope reading.</param>
@@ -63,8 +66,10 @@ public static class EventSchemaMapper
     }
 
     /// <summary>Reads the English title the post-tags pass wrote, trimmed; null when the post has none.</summary>
-    private static string? EnglishTitle(PostEnvelope envelope) =>
-        PostTagsOverlay.TitleEn(envelope.Extras)?.Trim() is { Length: > 0 } english ? english : null;
+    private static string? EnglishTitle(PostEnvelope envelope)
+    {
+        return PostTagsOverlay.TitleEn(envelope.Extras)?.Trim() is { Length: > 0 } english ? english : null;
+    }
 
     /// <summary>Renders the first date of a role as <c>{ value, precisionLevel, certaintyType }</c>.</summary>
     private static object? Date(PostEnvelope envelope, DateRoleType role)

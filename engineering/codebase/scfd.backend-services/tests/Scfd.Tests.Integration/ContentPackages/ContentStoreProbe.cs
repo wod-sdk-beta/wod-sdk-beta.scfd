@@ -42,13 +42,17 @@ internal static class ContentStoreProbe
 
     /// <summary>Reads every row of the content tables as JSON, one line per row, sorted.</summary>
     /// <param name="connectionString">The test database.</param>
-    internal static async Task<string[]> AllRowsAsync(string connectionString) =>
-        await ReadAsync(connectionString, Tables, table => $"SELECT '{table}|' || row_to_json(t)::text FROM scfd.{table} t");
+    internal static async Task<string[]> AllRowsAsync(string connectionString)
+    {
+        return await ReadAsync(connectionString, Tables, table => $"SELECT '{table}|' || row_to_json(t)::text FROM scfd.{table} t");
+    }
 
     /// <summary>Reads every row of the content tables with its <c>xmin</c>, so a rewrite of equal values shows.</summary>
     /// <param name="connectionString">The test database.</param>
-    internal static async Task<string[]> AllRowVersionsAsync(string connectionString) =>
-        await ReadAsync(connectionString, Tables, RowVersions);
+    internal static async Task<string[]> AllRowVersionsAsync(string connectionString)
+    {
+        return await ReadAsync(connectionString, Tables, RowVersions);
+    }
 
     /// <summary>Reads every row of the whole <c>scfd</c> schema with its <c>xmin</c>, one line per row, sorted.</summary>
     /// <param name="connectionString">The test database.</param>
@@ -85,7 +89,10 @@ internal static class ContentStoreProbe
         return await ReadAsync(connectionString, Tables, table => $"{RowVersions(table)} WHERE {filters[table]}");
     }
 
-    private static string RowVersions(string table) => $"SELECT '{table}|' || t.xmin::text || '|' || row_to_json(t)::text FROM scfd.{table} t";
+    private static string RowVersions(string table)
+    {
+        return $"SELECT '{table}|' || t.xmin::text || '|' || row_to_json(t)::text FROM scfd.{table} t";
+    }
 
     private static async Task<string[]> ReadAsync(
         string connectionString,

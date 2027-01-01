@@ -5,8 +5,11 @@ internal static class BirBirListingUrls
     private const string RussianPath = "/ru/tashkent/cat/nedvizhimost/arenda/kvartiry";
     private const string UzbekPath = "/uz/toshkent/cat/kochmas-mulk/ijara/kvartiralar";
 
-    internal static bool IsCatalog(Uri url) => IsSupportedHost(url)
-        && url.AbsolutePath.TrimEnd('/') is RussianPath or UzbekPath;
+    internal static bool IsCatalog(Uri url)
+    {
+        return IsSupportedHost(url)
+            && url.AbsolutePath.TrimEnd('/') is RussianPath or UzbekPath;
+    }
 
     internal static string? ListingId(Uri url)
     {
@@ -29,13 +32,24 @@ internal static class BirBirListingUrls
         return id.Length is > 0 and <= BirBirSourceFields.IdLimit && id.All(char.IsAsciiDigit) ? id : null;
     }
 
-    internal static bool IsImage(string? url) => url is { Length: > 0 and <= BirBirSourceFields.UrlLimit }
-        && Uri.TryCreate(url, UriKind.Absolute, out var image)
-        && IsSafeHttps(image) && image.IdnHost is "img.birbir.uz" or "cdn-img.birbir.uz";
+    internal static bool IsImage(string? url)
+    {
+        return url is { Length: > 0 and <= BirBirSourceFields.UrlLimit }
+            && Uri.TryCreate(url, UriKind.Absolute, out var image)
+            && IsSafeHttps(image) && image.IdnHost is "img.birbir.uz" or "cdn-img.birbir.uz";
+    }
 
-    private static bool IsSupportedHost(Uri url) => IsSafeHttps(url) && url.IdnHost == BirBirSourceAdapter.Host
-        && url.Query.Length == 0 && url.Fragment.Length == 0 && url.AbsoluteUri.Length <= BirBirSourceFields.UrlLimit;
+    private static bool IsSupportedHost(Uri url)
+    {
+        return IsSafeHttps(url) && url.IdnHost == BirBirSourceAdapter.Host
+            && url.Query.Length == 0
+            && url.Fragment.Length == 0
+            && url.AbsoluteUri.Length <= BirBirSourceFields.UrlLimit;
+    }
 
-    private static bool IsSafeHttps(Uri url) => url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps
-        && url.UserInfo.Length == 0 && url.IsDefaultPort;
+    private static bool IsSafeHttps(Uri url)
+    {
+        return url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps
+            && url.UserInfo.Length == 0 && url.IsDefaultPort;
+    }
 }

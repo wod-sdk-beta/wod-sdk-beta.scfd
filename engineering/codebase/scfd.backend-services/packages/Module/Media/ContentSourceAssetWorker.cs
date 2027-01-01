@@ -240,14 +240,17 @@ internal sealed partial class ContentSourceAssetWorker(
 
 internal sealed record ContentSourceImageFormat(string ContentType, string Extension)
 {
-    public static ContentSourceImageFormat? From(string? mime) => mime?.ToLowerInvariant() switch
+    public static ContentSourceImageFormat? From(string? mime)
     {
-        "image/png" => new("image/png", ".png"),
-        "image/jpeg" => new("image/jpeg", ".jpg"),
-        "image/webp" => new("image/webp", ".webp"),
-        "image/gif" => new("image/gif", ".gif"),
-        "image/avif" => new("image/avif", ".avif"),
-        "image/x-icon" or "image/vnd.microsoft.icon" => new("image/vnd.microsoft.icon", ".ico"),
-        _ => null,
-    };
+        return mime?.ToLowerInvariant() switch
+        {
+            "image/png" => new("image/png", ".png"),
+            "image/jpeg" => new("image/jpeg", ".jpg"),
+            "image/webp" => new("image/webp", ".webp"),
+            "image/gif" => new("image/gif", ".gif"),
+            "image/avif" => new("image/avif", ".avif"),
+            "image/x-icon" or "image/vnd.microsoft.icon" => new("image/vnd.microsoft.icon", ".ico"),
+            _ => null,
+        };
+    }
 }

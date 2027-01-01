@@ -15,7 +15,10 @@ public sealed record PlatformAddressShape(
 {
     /// <summary>Describes the shape: the address with a handle placeholder, and the handle pattern.</summary>
     /// <returns>The text, such as <c>https://x.com/{handle} where the handle matches ^[a-z0-9_]{1,15}$</c>.</returns>
-    public string Describe() => $"{Prefix}{{{HandleName}}}{Suffix} where the {HandleName} matches {HandlePattern}";
+    public string Describe()
+    {
+        return $"{Prefix}{{{HandleName}}}{Suffix} where the {HandleName} matches {HandlePattern}";
+    }
 
     /// <summary>Tells whether an address is exactly this shape: prefix, an accepted handle and suffix.</summary>
     /// <param name="url">The address, read as its absolute form.</param>

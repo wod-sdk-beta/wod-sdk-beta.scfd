@@ -200,10 +200,15 @@ public sealed partial class ContentSourceAssetsTests
         await fixture.CaptureAsync(lane, "https://img.cdn.example/one.jpg", "https://other.cdn.example/two.jpg");
         await fixture.QueueAssetsAsync();
         await fixture.ExecuteAsync("UPDATE scfd.source_assets SET retry_at=@at WHERE kind='favicon'", ("at", fixture.Now.AddDays(1)));
-        async Task PaceAsync(string host, int seconds) => await fixture.ExecuteAsync("""
-            INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,@next,@now)
-            ON CONFLICT (host_key) DO UPDATE SET next_allowed_at=excluded.next_allowed_at
-            """, ("host", host), ("next", fixture.Now.AddSeconds(seconds)), ("now", fixture.Now));
+
+        async Task PaceAsync(string host, int seconds)
+        {
+            await fixture.ExecuteAsync("""
+                INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,@next,@now)
+                ON CONFLICT (host_key) DO UPDATE SET next_allowed_at=excluded.next_allowed_at
+                """, ("host", host), ("next", fixture.Now.AddSeconds(seconds)), ("now", fixture.Now));
+        }
+
         await PaceAsync("shop.example.test", 3600);
         await PaceAsync("img.cdn.example", 45);
 
@@ -708,7 +713,10 @@ public sealed partial class ContentSourceAssetsTests
             .Should().Be(2);
 
         // A recapture that moves an image past the limit stops its claim; moving it back restores it.
-        string Media(params string[] urls) => JsonSerializer.Serialize(urls.Select(url => new { type = "image", url }));
+        string Media(params string[] urls)
+        {
+            return JsonSerializer.Serialize(urls.Select(url => new { type = "image", url }));
+        }
 
         const string Reorder = "UPDATE scfd.posts SET base=jsonb_set(base,'{media}',@media::jsonb) WHERE jsonb_array_length(base->'media')=4";
         await fixture.ExecuteAsync(Reorder, ("media", Media(original[1], original[2], original[3], original[0])));
@@ -863,14 +871,17 @@ public sealed partial class ContentSourceAssetsTests
     private static FetchResponse Answer(
         FetchRequest request,
         string contentType,
-        byte[] body) => new()
+        byte[] body)
     {
-        OutcomeType = FetchOutcomeType.Ok,
-        Document = new FetchedDocument
+        return new()
         {
-            RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = contentType, Body = body, FetchedAtUtc = DateTimeOffset.UtcNow,
-        },
-    };
+            OutcomeType = FetchOutcomeType.Ok,
+            Document = new FetchedDocument
+            {
+                RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = contentType, Body = body, FetchedAtUtc = DateTimeOffset.UtcNow,
+            },
+        };
+    }
 
     private sealed record Lane(string Tenant, string ContentSource);
 
@@ -887,11 +898,15 @@ public sealed partial class ContentSourceAssetsTests
         public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         public HttpClient Client { get; } = ClientFor(host, "hv_SourceAssetOperatorFixture000000");
 
-        public static Task<Fixture> CreateAsync(params ISourceAdapter[] adapters) =>
-            CreateAsync(useStartupPackages: false, adapters);
+        public static Task<Fixture> CreateAsync(params ISourceAdapter[] adapters)
+        {
+            return CreateAsync(useStartupPackages: false, adapters);
+        }
 
-        public static Task<Fixture> CreateAsync(bool useStartupPackages, params ISourceAdapter[] adapters) =>
-            CreateAsync(useStartupPackages, TimeProvider.System, adapters);
+        public static Task<Fixture> CreateAsync(bool useStartupPackages, params ISourceAdapter[] adapters)
+        {
+            return CreateAsync(useStartupPackages, TimeProvider.System, adapters);
+        }
 
         public static async Task<Fixture> CreateAsync(
             bool useStartupPackages,
@@ -956,13 +971,18 @@ public sealed partial class ContentSourceAssetsTests
             return asset;
         }
 
-        public ContentSourceAssetWorker Worker() => Worker(NullLogger<ContentSourceAssetWorker>.Instance);
+        public ContentSourceAssetWorker Worker()
+        {
+            return Worker(NullLogger<ContentSourceAssetWorker>.Instance);
+        }
 
-        public ContentSourceAssetWorker Worker(ILogger<ContentSourceAssetWorker> logger) =>
-            new(Host.Services.GetRequiredService<IContentSourceAssetRepository>(),
+        public ContentSourceAssetWorker Worker(ILogger<ContentSourceAssetWorker> logger)
+        {
+            return new(Host.Services.GetRequiredService<IContentSourceAssetRepository>(),
                 Host.Services.GetRequiredService<IContentSourceImagePolicyRepository>(),
                 Host.Services.GetRequiredService<ContentSourceMediaRules>(),
                 Host.Services.GetServices<SignedMediaHosts>(), Eligible, Fetcher, Files, new UtcClock(Clock), Clock, new ContentSourceAssetWorkerOptions(), logger);
+        }
 
         public async Task<Lane> ContentSourceAsync(
             string family,
@@ -991,8 +1011,10 @@ public sealed partial class ContentSourceAssetsTests
             return (await new HostSourceDeclarer(Host.Services).DeclareAsync(spec, handle)).Id.ToString();
         }
 
-        public Task CaptureAsync(Lane lane, params string[] images) =>
-            CaptureMediaAsync(lane, [.. images.Select(image => ("image", image))]);
+        public Task CaptureAsync(Lane lane, params string[] images)
+        {
+            return CaptureMediaAsync(lane, [.. images.Select(image => ("image", image))]);
+        }
 
         public async Task CaptureMediaAsync(Lane lane, (string Type, string Url)[] items)
         {
@@ -1011,24 +1033,36 @@ public sealed partial class ContentSourceAssetsTests
         private const string OffKey = "ocharo.assets_off";
 
         /// <summary>Stamps the source with a catalog entry and records the entry as turned off.</summary>
-        public async Task TurnOffAsync(Lane lane) => await ExecuteAsync("""
-            UPDATE scfd.content_source_settings SET catalog_key=@key WHERE content_source_id=@source;
-            INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES (@key,false,'subject-1') ON CONFLICT (key) DO UPDATE SET is_turned_on=false
-            """, ("key", OffKey), ("source", Guid.Parse(lane.ContentSource)));
+        public async Task TurnOffAsync(Lane lane)
+        {
+            await ExecuteAsync("""
+                UPDATE scfd.content_source_settings SET catalog_key=@key WHERE content_source_id=@source;
+                INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES (@key,false,'subject-1') ON CONFLICT (key) DO UPDATE SET is_turned_on=false
+                """, ("key", OffKey), ("source", Guid.Parse(lane.ContentSource)));
+        }
 
-        public Task TurnOnAsync() => ExecuteAsync(
-            "UPDATE scfd.catalog_sources SET is_turned_on=true WHERE key=@key", ("key", OffKey));
+        public Task TurnOnAsync()
+        {
+            return ExecuteAsync(
+                "UPDATE scfd.catalog_sources SET is_turned_on=true WHERE key=@key", ("key", OffKey));
+        }
 
         /// <summary>Queues images no post of the source holds, each due for a day.</summary>
-        public Task QueueUnwantedAsync(Lane lane, int count) => ExecuteAsync("""
-            INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
-            SELECT gen_random_uuid(),@source,'image','https://scontent.example.cdninstagram.com/unwanted-' || n || '.jpg',@due
-            FROM generate_series(1,@count) n
-            """, ("source", Guid.Parse(lane.ContentSource)), ("count", count), ("due", Now.AddDays(-1)));
+        public Task QueueUnwantedAsync(Lane lane, int count)
+        {
+            return ExecuteAsync("""
+                INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
+                SELECT gen_random_uuid(),@source,'image','https://scontent.example.cdninstagram.com/unwanted-' || n || '.jpg',@due
+                FROM generate_series(1,@count) n
+                """, ("source", Guid.Parse(lane.ContentSource)), ("count", count), ("due", Now.AddDays(-1)));
+        }
 
         /// <summary>Makes every open copy due, as the hour a claim puts an unwanted one off by does.</summary>
-        public Task PassTheHourAsync() => ExecuteAsync(
-            "UPDATE scfd.source_assets SET retry_at=retry_at-interval '1 hour' WHERE file_id IS NULL");
+        public Task PassTheHourAsync()
+        {
+            return ExecuteAsync(
+                "UPDATE scfd.source_assets SET retry_at=retry_at-interval '1 hour' WHERE file_id IS NULL");
+        }
 
         public async Task<HttpClient> ReaderAsync(string tenant, string scope)
         {
@@ -1069,11 +1103,19 @@ public sealed partial class ContentSourceAssetsTests
     private sealed class MediaAdapter(string handle, ContentSourceMediaHosts? media) : ISourceAdapter
     {
         public string Key { get; } = "media-fixture-" + Guid.NewGuid().ToString("N");
-        public bool CanServe(ContentSourceModel source) => source.Url.IdnHost == handle || source.Url.AbsolutePath.Trim('/') == handle;
-        public AdapterDescriptor Describe(ContentSourceModel source) => new()
+
+        public bool CanServe(ContentSourceModel source)
         {
-            Media = media, Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
-        };
+            return source.Url.IdnHost == handle || source.Url.AbsolutePath.Trim('/') == handle;
+        }
+
+        public AdapterDescriptor Describe(ContentSourceModel source)
+        {
+            return new()
+            {
+                Media = media, Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
+            };
+        }
     }
 
     private sealed class FixtureFetcher : IPageFetcher
@@ -1138,11 +1180,15 @@ public sealed partial class ContentSourceAssetsTests
                 State = FileState.Ready, CreatedAtUtc = DateTimeOffset.UtcNow,
             });
         }
+
         public Task<Result<FileContent>> OpenReadAsync(
             FileId id,
             ByteRange? range = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<FileContent>.Ok(new FileContent(new MemoryStream(_content[id]), "image/png", _content[id].Length, _content[id].Length, null)));
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Result<FileContent>.Ok(new FileContent(new MemoryStream(_content[id]), "image/png", _content[id].Length, _content[id].Length, null)));
+        }
+
         public Task<Result<FileContent>> OpenImageAsync(
             FileId id,
             string preset,
@@ -1151,13 +1197,33 @@ public sealed partial class ContentSourceAssetsTests
             RequestedPresets.Add(preset);
             return OpenReadAsync(id, cancellationToken: cancellationToken);
         }
-        public Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
+
         public Task<Result<FileModel>> UpdateAsync(
             FileId id,
             FilePatch patch,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<Result<FileModel>> DeleteAsync(FileId id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task<Result<FileModel>> DeleteAsync(FileId id, CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

@@ -45,6 +45,8 @@ public sealed class AnswerChoices
         return _allowed.Contains(text) ? text : _values.GetValueOrDefault(Key(text));
     }
 
-    private static string Key(string text) =>
-        string.Concat(text.Where(character => character is not ('-' or '_') && !char.IsWhiteSpace(character))).ToLowerInvariant();
+    private static string Key(string text)
+    {
+        return string.Concat(text.Where(character => character is not ('-' or '_') && !char.IsWhiteSpace(character))).ToLowerInvariant();
+    }
 }

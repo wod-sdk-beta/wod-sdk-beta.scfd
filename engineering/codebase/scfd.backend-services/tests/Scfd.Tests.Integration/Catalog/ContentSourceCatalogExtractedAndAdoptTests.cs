@@ -101,26 +101,37 @@ public sealed class ContentSourceCatalogExtractedAndAdoptTests
         await transaction.CommitAsync();
     }
 
-    private static Task<long> Events(PostHost host, Guid subscriptionId) =>
-        host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscriptionId));
-
-    private static SubscriptionDeclaration Channel(PostHost host) => new()
+    private static Task<long> Events(PostHost host, Guid subscriptionId)
     {
-        TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wod.event.v1", BackfillModeType = BackfillModeType.None,
-    };
+        return host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscriptionId));
+    }
 
-    private static SubscriptionDeclaration Selector(PostHost host, string name) => new()
+    private static SubscriptionDeclaration Channel(PostHost host)
     {
-        TenantId = host.TenantId, Name = name, Selector = Fashion,
-    };
+        return new()
+        {
+            TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wod.event.v1", BackfillModeType = BackfillModeType.None,
+        };
+    }
+
+    private static SubscriptionDeclaration Selector(PostHost host, string name)
+    {
+        return new()
+        {
+            TenantId = host.TenantId, Name = name, Selector = Fashion,
+        };
+    }
 
     private static PostEnvelope Tagged(
         string title,
         string text,
-        string[] tags) => PostStoreTests.Envelope(title, text) with
+        string[] tags)
     {
-        Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
-    };
+        return PostStoreTests.Envelope(title, text) with
+        {
+            Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
+        };
+    }
 
     /// <summary>Opens the module again over the host's database with the subscription operations broker.</summary>
     internal static OperationsScope Open(PostHost host)

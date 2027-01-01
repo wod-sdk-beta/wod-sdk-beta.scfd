@@ -26,11 +26,17 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
     public string Key => "realting-uz";
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => CatalogPage(destination) is not null || Listing(destination) is not null;
+    public bool IsAllowed(Uri destination)
+    {
+        return CatalogPage(destination) is not null || Listing(destination) is not null;
+    }
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => document.StatusCode == 200
-        && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true && IsAllowed(document.FinalUrl);
+    public bool CanRead(FetchedDocument document)
+    {
+        return document.StatusCode == 200
+            && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true && IsAllowed(document.FinalUrl);
+    }
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
@@ -310,21 +316,29 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return (byCategory ?? byCrumbs) == true && byCategory != false && byCrumbs != false;
     }
 
-    private static bool IsRentalPath(string path) => path.StartsWith("/property-to-rent", StringComparison.Ordinal);
+    private static bool IsRentalPath(string path)
+    {
+        return path.StartsWith("/property-to-rent", StringComparison.Ordinal);
+    }
 
     private static List<string> Breadcrumbs(
         Uri page,
         IDocument html,
-        IEnumerable<JsonElement> nodes) =>
-        nodes.Where(node => IsType(node, "BreadcrumbList"))
+        IEnumerable<JsonElement> nodes)
+    {
+        return nodes.Where(node => IsType(node, "BreadcrumbList"))
             .SelectMany(node => SourceJson.Items(SourceJson.Property(node, "itemListElement")))
             .Select(entry => SourceJson.Property(entry, "item") is { ValueKind: JsonValueKind.Object } target ? SourceJson.TextOrNumber(target, "@id") : SourceJson.TextOrNumber(entry, "item"))
             .Concat(html.QuerySelectorAll("ol.navigation a[href]").Select(anchor => anchor.GetAttribute("href")))
             .Select(href => Resolve(page, href)?.AbsolutePath).OfType<string>().ToList();
+    }
 
-    private static bool IsTashkent(string? city) => city?.Trim() is { } name
-        && (name.Equals("Ташкент", StringComparison.OrdinalIgnoreCase) || name.Equals("Tashkent", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("Toshkent", StringComparison.OrdinalIgnoreCase));
+    private static bool IsTashkent(string? city)
+    {
+        return city?.Trim() is { } name
+            && (name.Equals("Ташкент", StringComparison.OrdinalIgnoreCase) || name.Equals("Tashkent", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("Toshkent", StringComparison.OrdinalIgnoreCase));
+    }
 
     private static IEnumerable<Spec> Specs(IElement? block)
     {
@@ -344,16 +358,22 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         }
     }
 
-    private static string? Take(Dictionary<string, string> specs, string label) =>
-        specs.Remove(label, out string? value) ? value : null;
+    private static string? Take(Dictionary<string, string> specs, string label)
+    {
+        return specs.Remove(label, out string? value) ? value : null;
+    }
 
-    private static int? TakeWhole(Dictionary<string, string> specs, string label) =>
-        specs.TryGetValue(label, out string? text) && WholeNumber(text) is { } number && specs.Remove(label) ? number : null;
+    private static int? TakeWhole(Dictionary<string, string> specs, string label)
+    {
+        return specs.TryGetValue(label, out string? text) && WholeNumber(text) is { } number && specs.Remove(label) ? number : null;
+    }
 
-    private static decimal? TakeArea(Dictionary<string, string> specs, string label) =>
-        specs.TryGetValue(label, out string? text) && AreaValue().Match(text) is { Success: true } match
-        && PositiveDecimal(Spaces().Replace(match.Groups["number"].Value, "") + match.Groups["fraction"].Value) is { } area
-        && specs.Remove(label) ? area : null;
+    private static decimal? TakeArea(Dictionary<string, string> specs, string label)
+    {
+        return specs.TryGetValue(label, out string? text) && AreaValue().Match(text) is { Success: true } match
+            && PositiveDecimal(Spaces().Replace(match.Groups["number"].Value, "") + match.Groups["fraction"].Value) is { } area
+            && specs.Remove(label) ? area : null;
+    }
 
     private static SortedDictionary<string, string> Attributes(IEnumerable<KeyValuePair<string, string>> pairs)
     {
@@ -371,7 +391,10 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return attributes;
     }
 
-    private static bool IsPerMetre(IElement element) => Collapse(element.TextContent)?.Contains("/м²", StringComparison.Ordinal) == true;
+    private static bool IsPerMetre(IElement element)
+    {
+        return Collapse(element.TextContent)?.Contains("/м²", StringComparison.Ordinal) == true;
+    }
 
     private static SortedDictionary<string, string> PriceByCurrency(IElement? price)
     {
@@ -390,23 +413,26 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return values;
     }
 
-    private static RealtingPricePoint[] PriceHistory(IDocument html) => html.QuerySelectorAll("[aria-labelledby='priceHistory'] > div")
-        .Select(row =>
-        {
-            string? date = Collapse(row.QuerySelector(".color-dark")?.TextContent);
-            IElement? price = row.QuerySelector(".price-item");
-            return new RealtingPricePoint
+    private static RealtingPricePoint[] PriceHistory(IDocument html)
+    {
+        return html.QuerySelectorAll("[aria-labelledby='priceHistory'] > div")
+            .Select(row =>
             {
-                Date = DateOnly.TryParseExact(date, "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day)
-                    ? day : null,
-                DateText = RealtingSourceFields.ReadText(date, RealtingSourceFields.CodeLimit),
-                PriceText = RealtingSourceFields.ReadText(Collapse(price?.TextContent), RealtingSourceFields.PriceTextLimit),
-                AmountUsd = Money(price?.GetAttribute("data-price-usd")),
-                PriceByCurrency = PriceByCurrency(price),
-            };
-        })
-        .Where(point => point.DateText is not null || point.PriceText is not null)
-        .Take(RealtingSourceFields.PriceHistoryLimit).ToArray();
+                string? date = Collapse(row.QuerySelector(".color-dark")?.TextContent);
+                IElement? price = row.QuerySelector(".price-item");
+                return new RealtingPricePoint
+                {
+                    Date = DateOnly.TryParseExact(date, "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day)
+                        ? day : null,
+                    DateText = RealtingSourceFields.ReadText(date, RealtingSourceFields.CodeLimit),
+                    PriceText = RealtingSourceFields.ReadText(Collapse(price?.TextContent), RealtingSourceFields.PriceTextLimit),
+                    AmountUsd = Money(price?.GetAttribute("data-price-usd")),
+                    PriceByCurrency = PriceByCurrency(price),
+                };
+            })
+            .Where(point => point.DateText is not null || point.PriceText is not null)
+            .Take(RealtingSourceFields.PriceHistoryLimit).ToArray();
+    }
 
     private static string[] Images(IDocument html, JsonElement property)
     {
@@ -421,12 +447,15 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return sources.Select(Image).OfType<string>().Distinct(StringComparer.Ordinal).Take(RealtingSourceFields.ImageLimit).ToArray();
     }
 
-    private static string? Image(string? value) =>
-        value is { Length: > 0 and <= RealtingSourceFields.UrlLimit } && Uri.TryCreate(value, UriKind.Absolute, out var url)
-        && url.Scheme == Uri.UriSchemeHttps && url.IsDefaultPort && url.UserInfo.Length == 0
-        && (url.IdnHost == RealtingSourceAdapter.Host || url.IdnHost.EndsWith(".realting.com", StringComparison.Ordinal)
-            || url.IdnHost.EndsWith(".realting.uz", StringComparison.Ordinal))
-            ? url.AbsoluteUri : null;
+    private static string? Image(string? value)
+    {
+        return value is { Length: > 0 and <= RealtingSourceFields.UrlLimit } && Uri.TryCreate(value, UriKind.Absolute, out var url)
+            && url.Scheme == Uri.UriSchemeHttps && url.IsDefaultPort && url.UserInfo.Length == 0
+            && (url.IdnHost == RealtingSourceAdapter.Host
+                || url.IdnHost.EndsWith(".realting.com", StringComparison.Ordinal)
+                || url.IdnHost.EndsWith(".realting.uz", StringComparison.Ordinal))
+                ? url.AbsoluteUri : null;
+    }
 
     private static (string? Type, string? Name, string? Url, string? Languages) Seller(IDocument html, Uri page)
     {
@@ -471,9 +500,11 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return (null, null);
     }
 
-    private static double? Coordinate(string? text, double limit) =>
-        double.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double value)
-        && value != 0 && Math.Abs(value) <= limit ? value : null;
+    private static double? Coordinate(string? text, double limit)
+    {
+        return double.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double value)
+            && value != 0 && Math.Abs(value) <= limit ? value : null;
+    }
 
     private static string? BlockText(IElement? element)
     {
@@ -528,8 +559,11 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         }
     }
 
-    private static string? MarkupText(string? markup) => markup is null ? null
-        : Paragraphs(WebUtility.HtmlDecode(Tags().Replace(LineBreak().Replace(markup.Replace("\r\n", "\n", StringComparison.Ordinal), "\n"), "")));
+    private static string? MarkupText(string? markup)
+    {
+        return markup is null ? null
+            : Paragraphs(WebUtility.HtmlDecode(Tags().Replace(LineBreak().Replace(markup.Replace("\r\n", "\n", StringComparison.Ordinal), "\n"), "")));
+    }
 
     private static string? Paragraphs(string text)
     {
@@ -553,27 +587,46 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return result.Length == 0 ? null : result.ToString();
     }
 
-    private static string? Collapse(string? text) =>
-        text is null ? null : Spaces().Replace(text, " ").Trim() is { Length: > 0 } value ? value : null;
+    private static string? Collapse(string? text)
+    {
+        return text is null ? null : Spaces().Replace(text, " ").Trim() is { Length: > 0 } value ? value : null;
+    }
 
-    private static decimal? PositiveDecimal(string? text) => SourceNumbers.PositiveDecimal(text) / 1.000000000000000000000000000000000m;
+    private static decimal? PositiveDecimal(string? text)
+    {
+        return SourceNumbers.PositiveDecimal(text) / 1.000000000000000000000000000000000m;
+    }
 
-    private static decimal? Money(string? text) =>
-        text is not null && MoneyValue().Match(text) is { Success: true } match
+    private static decimal? Money(string? text)
+    {
+        return text is not null && MoneyValue().Match(text) is { Success: true } match
             ? PositiveDecimal(Spaces().Replace(match.Value, "")) : null;
+    }
 
-    private static int? WholeNumber(string? text) => SourceNumbers.WholeNumber(Spaces().Replace(text ?? "", ""));
+    private static int? WholeNumber(string? text)
+    {
+        return SourceNumbers.WholeNumber(Spaces().Replace(text ?? "", ""));
+    }
 
-    private static string? SafeUrl(Uri page, string? href) =>
-        href is { Length: > 0 and <= RealtingSourceFields.UrlLimit } && Uri.TryCreate(page, href, out var url)
-        && url.Scheme == Uri.UriSchemeHttps && url.IsDefaultPort && url.UserInfo.Length == 0 ? url.AbsoluteUri : null;
+    private static string? SafeUrl(Uri page, string? href)
+    {
+        return href is { Length: > 0 and <= RealtingSourceFields.UrlLimit } && Uri.TryCreate(page, href, out var url)
+            && url.Scheme == Uri.UriSchemeHttps && url.IsDefaultPort && url.UserInfo.Length == 0
+                ? url.AbsoluteUri
+                : null;
+    }
 
-    private static Uri? Resolve(Uri page, string? href) =>
-        !string.IsNullOrWhiteSpace(href) && Uri.TryCreate(page, href, out var url) && IsPublic(url) ? url : null;
+    private static Uri? Resolve(Uri page, string? href)
+    {
+        return !string.IsNullOrWhiteSpace(href) && Uri.TryCreate(page, href, out var url) && IsPublic(url) ? url : null;
+    }
 
-    private static bool IsPublic(Uri url) => url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps && url.IsDefaultPort
-        && url.IdnHost == RealtingSourceAdapter.Host && url.UserInfo.Length == 0 && url.Fragment.Length == 0
-        && url.AbsoluteUri.Length <= RealtingSourceFields.UrlLimit;
+    private static bool IsPublic(Uri url)
+    {
+        return url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps && url.IsDefaultPort
+            && url.IdnHost == RealtingSourceAdapter.Host && url.UserInfo.Length == 0 && url.Fragment.Length == 0
+            && url.AbsoluteUri.Length <= RealtingSourceFields.UrlLimit;
+    }
 
     private static CatalogRef? CatalogPage(Uri url)
     {
@@ -609,29 +662,47 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return deal is not null && id.Length is > 0 and <= 18 && id[0] != '0' && id.All(char.IsAsciiDigit) ? new(id, deal.Value) : null;
     }
 
-    private static IEnumerable<JsonElement> Flatten(JsonElement node) => node.ValueKind switch
+    private static IEnumerable<JsonElement> Flatten(JsonElement node)
     {
-        JsonValueKind.Array => node.EnumerateArray().SelectMany(Flatten),
-        JsonValueKind.Object when SourceJson.Property(node, "@graph") is { ValueKind: JsonValueKind.Array } graph => graph.EnumerateArray().SelectMany(Flatten),
-        JsonValueKind.Object => new[] { node },
-        _ => Array.Empty<JsonElement>(),
-    };
+        return node.ValueKind switch
+        {
+            JsonValueKind.Array => node.EnumerateArray().SelectMany(Flatten),
+            JsonValueKind.Object when SourceJson.Property(node, "@graph") is { ValueKind: JsonValueKind.Array } graph => graph.EnumerateArray().SelectMany(Flatten),
+            JsonValueKind.Object => new[] { node },
+            _ => Array.Empty<JsonElement>(),
+        };
+    }
 
-    private static IEnumerable<string> Types(JsonElement node) => SourceJson.Property(node, "@type") switch
+    private static IEnumerable<string> Types(JsonElement node)
     {
-        { ValueKind: JsonValueKind.String } type => [type.GetString()!],
-        { ValueKind: JsonValueKind.Array } types => types.EnumerateArray()
-            .Where(type => type.ValueKind == JsonValueKind.String).Select(type => type.GetString()!),
-        _ => [],
-    };
+        return SourceJson.Property(node, "@type") switch
+        {
+            { ValueKind: JsonValueKind.String } type => [type.GetString()!],
+            { ValueKind: JsonValueKind.Array } types => types.EnumerateArray()
+                .Where(type => type.ValueKind == JsonValueKind.String).Select(type => type.GetString()!),
+            _ => [],
+        };
+    }
 
-    private static bool IsType(JsonElement node, string type) => Types(node).Contains(type, StringComparer.Ordinal);
+    private static bool IsType(JsonElement node, string type)
+    {
+        return Types(node).Contains(type, StringComparer.Ordinal);
+    }
 
-    private static bool IsTyped(JsonElement node) => Types(node).Any();
+    private static bool IsTyped(JsonElement node)
+    {
+        return Types(node).Any();
+    }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
-    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
+    private static Result<CaptureReadResult> Refused(AppError error)
+    {
+        return Result<CaptureReadResult>.Fail(error);
+    }
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

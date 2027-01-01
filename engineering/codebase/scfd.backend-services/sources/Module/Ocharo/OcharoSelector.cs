@@ -84,8 +84,9 @@ public sealed record OcharoSelector
     private static SelectorContentSourceRef Bind(
         ContentPublisherDto stored,
         OcharoContentPublisher publisher,
-        IReadOnlyDictionary<string, string>? context) =>
-        new()
+        IReadOnlyDictionary<string, string>? context)
+    {
+        return new()
         {
             ContentPublisherId = stored.Id,
             Context = new Dictionary<string, string>(context ?? new Dictionary<string, string>(), StringComparer.Ordinal)
@@ -94,6 +95,7 @@ public sealed record OcharoSelector
                 ["sourceName"] = publisher.Name,
             },
         };
+    }
 
     private static OcharoSelector Load()
     {

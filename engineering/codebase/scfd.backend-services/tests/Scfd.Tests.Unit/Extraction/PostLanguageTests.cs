@@ -61,8 +61,10 @@ public sealed class PostLanguageTests
     [InlineData("O'quv markazi, tajribali o'qituvchilar")]
     [InlineData("O'yinchoqlar sotiladi")]
     [InlineData("G'isht zavodi, 1 dona 900 so'm")]
-    public void Language_ShouldBeUzbek_ForWordsThatOpenWithAnUzbekLetter(string text) =>
+    public void Language_ShouldBeUzbek_ForWordsThatOpenWithAnUzbekLetter(string text)
+    {
         ExtractionRules.Language(text, "ru").Language.Code.Should().Be("uz");
+    }
 
     [Theory]
     [InlineData("Kvartira ijaraga beriladi, hamma sharoitlari bor, oila uchun. Сдаётся без посредников, звоните!", "uz", "Latn")]

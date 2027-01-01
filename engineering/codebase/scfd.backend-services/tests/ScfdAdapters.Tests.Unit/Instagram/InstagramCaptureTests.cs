@@ -89,10 +89,14 @@ public sealed class InstagramCaptureTests
         capture.Structured[0].GetProperty("title").GetString().Should().Be(head);
     }
 
-    internal static JsonElement Media(string caption, int likes) => JsonSerializer.SerializeToElement(new
+    internal static JsonElement Media(string caption, int likes)
     {
-        id = "123", caption, timestamp = "2026-10-27T10:00:00+0000", permalink = "https://www.instagram.com/p/Abc123/",
-        media_type = "IMAGE", media_url = $"https://scontent.cdninstagram.com/post.jpg?signature={likes}", like_count = likes,
-        paging = new { next = "https://graph.facebook.com?access_token=must-not-persist" },
-    });
+        return JsonSerializer.SerializeToElement(new
+        {
+            id = "123", caption, timestamp = "2026-10-27T10:00:00+0000",
+            permalink = "https://www.instagram.com/p/Abc123/",
+            media_type = "IMAGE", media_url = $"https://scontent.cdninstagram.com/post.jpg?signature={likes}", like_count = likes,
+            paging = new { next = "https://graph.facebook.com?access_token=must-not-persist" },
+        });
+    }
 }

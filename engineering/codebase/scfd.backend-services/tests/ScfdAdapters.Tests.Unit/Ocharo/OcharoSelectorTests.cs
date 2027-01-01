@@ -359,12 +359,16 @@ public sealed class OcharoSelectorTests
         string? type,
         string[] domains,
         string[] topics,
-        string? timeframe = null) =>
-        Evaluate(Post(publisher, PostType.Event, Tags(type, domains, topics, timeframe)));
+        string? timeframe = null)
+    {
+        return Evaluate(Post(publisher, PostType.Event, Tags(type, domains, topics, timeframe)));
+    }
 
-    private static SelectorEvaluation Evaluate(SelectorPostFacts post, SubscriptionSelector? selector = null) =>
-        SubscriptionSelectorMatcher.Evaluate(selector ?? Resolved, post,
+    private static SelectorEvaluation Evaluate(SelectorPostFacts post, SubscriptionSelector? selector = null)
+    {
+        return SubscriptionSelectorMatcher.Evaluate(selector ?? Resolved, post,
             new Dictionary<Guid, SelectorSection>(), OcharoSelector.Current.Schema, OcharoSelector.Current.Context);
+    }
 
     /// <summary>The stored publisher for a registry publisher, keyed and named as the registry has it.</summary>
     private static ContentPublisherDto GroupOf(string id)

@@ -73,6 +73,9 @@ public sealed class ScfdIntegrationOptions
                 && profiles.ContainsKey(route.ProxyProfile)));
     }
 
-    private static bool IsProfileName(string name) => name is { Length: > 0 and <= 80 }
-        && name.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.');
+    private static bool IsProfileName(string name)
+    {
+        return name is { Length: > 0 and <= 80 }
+            && name.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.');
+    }
 }

@@ -15,17 +15,20 @@ public static class HostPauseRules
     public static bool ShouldPauseHost(
         FetchOutcomeType outcome,
         int? httpStatus,
-        TimeSpan? retryAfter) => outcome switch
+        TimeSpan? retryAfter)
     {
-        FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited
-            or FetchOutcomeType.LoginRequired or FetchOutcomeType.Restricted or FetchOutcomeType.NetworkError
-            or FetchOutcomeType.ResponseTooLarge => true,
-        // These statuses reject the form of this one request, not the client.
-        FetchOutcomeType.HttpError => httpStatus is not (405 or 413 or 415 or 428 or 431),
-        // A rule on one path and a wait of our own name no wait; a robots.txt that refuses or stays silent does.
-        FetchOutcomeType.RobotsDisallowed or FetchOutcomeType.FetchTimeout => retryAfter is not null,
-        _ => false,
-    };
+        return outcome switch
+        {
+            FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited
+                or FetchOutcomeType.LoginRequired or FetchOutcomeType.Restricted or FetchOutcomeType.NetworkError
+                or FetchOutcomeType.ResponseTooLarge => true,
+            // These statuses reject the form of this one request, not the client.
+            FetchOutcomeType.HttpError => httpStatus is not (405 or 413 or 415 or 428 or 431),
+            // A rule on one path and a wait of our own name no wait; a robots.txt that refuses or stays silent does.
+            FetchOutcomeType.RobotsDisallowed or FetchOutcomeType.FetchTimeout => retryAfter is not null,
+            _ => false,
+        };
+    }
 
     /// <summary>Gets a pause's length: the first pause, doubled for each failure in a row before this one.</summary>
     /// <param name="failuresBefore">The failures in a row before this one.</param>

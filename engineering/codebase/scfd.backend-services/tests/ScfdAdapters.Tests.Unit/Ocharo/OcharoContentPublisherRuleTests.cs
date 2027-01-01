@@ -93,13 +93,19 @@ public sealed class OcharoContentPublisherRuleTests
             .Should().Be((PlatformInstanceType.Instagram, "cca_tashkent", "CCA Tashkent Instagram", "cca_tashkent"));
     }
 
-    private static IReadOnlySet<string> AllPublisherIds(OcharoContentSourceRegistry registry) => registry.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal);
+    private static IReadOnlySet<string> AllPublisherIds(OcharoContentSourceRegistry registry)
+    {
+        return registry.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal);
+    }
 
     /// <summary>Lists the routes whose publisher declares no usable name, as <c>publisher/channel (seed)</c>.</summary>
-    private static string[] WithoutPublisher(OcharoContentSourceRegistry registry) =>
-    [
-        .. registry.Routes(includeInstagram: true, AllPublisherIds(registry))
-            .Where(route => string.IsNullOrWhiteSpace(route.ContentPublisher.Name) || route.ContentPublisher.Name.Trim().Length > 200)
-            .Select(route => $"{route.ContentPublisher.Id}/{route.Channel.Id} ({route.Channel.PipelineUrl})"),
-    ];
+    private static string[] WithoutPublisher(OcharoContentSourceRegistry registry)
+    {
+        return
+        [
+            .. registry.Routes(includeInstagram: true, AllPublisherIds(registry))
+                .Where(route => string.IsNullOrWhiteSpace(route.ContentPublisher.Name) || route.ContentPublisher.Name.Trim().Length > 200)
+                .Select(route => $"{route.ContentPublisher.Id}/{route.Channel.Id} ({route.Channel.PipelineUrl})"),
+        ];
+    }
 }

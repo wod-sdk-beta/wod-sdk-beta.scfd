@@ -342,13 +342,16 @@ public sealed class ContentPackageSyncVerbTests
         TextWriter,
         CancellationToken,
         Task<int>
-    > VerbOf(string verb) => verb switch
+    > VerbOf(string verb)
     {
-        "marketplace" => MarketplaceSetupVerb.RunAsync,
-        "ocharo" => OcharoSetupVerb.RunAsync,
-        "sources" => ContentSourcesVerb.RunAsync,
-        _ => throw new ArgumentOutOfRangeException(nameof(verb), verb, "Name a verb that syncs."),
-    };
+        return verb switch
+        {
+            "marketplace" => MarketplaceSetupVerb.RunAsync,
+            "ocharo" => OcharoSetupVerb.RunAsync,
+            "sources" => ContentSourcesVerb.RunAsync,
+            _ => throw new ArgumentOutOfRangeException(nameof(verb), verb, "Name a verb that syncs."),
+        };
+    }
 
     private static async Task<(int? Exit, string Output, Exception? Thrown)> TryRunAsync(
         Func<IServiceProvider, IReadOnlyList<string>, TextWriter, TextWriter, CancellationToken, Task<int>> verb,

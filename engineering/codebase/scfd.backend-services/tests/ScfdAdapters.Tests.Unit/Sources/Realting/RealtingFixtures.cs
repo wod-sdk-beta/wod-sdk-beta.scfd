@@ -12,11 +12,14 @@ internal static class RealtingFixtures
     internal static FetchedDocument Page(
         string url,
         string html,
-        string? requestUrl = null) => new()
+        string? requestUrl = null)
     {
-        RequestUrl = new Uri(requestUrl ?? url), FinalUrl = new Uri(url), Body = Encoding.UTF8.GetBytes(html),
-        StatusCode = 200, ContentType = "text/html; charset=UTF-8", FetchedAtUtc = new DateTimeOffset(2026, 11, 27, 19, 0, 0, TimeSpan.Zero),
-    };
+        return new()
+        {
+            RequestUrl = new Uri(requestUrl ?? url), FinalUrl = new Uri(url), Body = Encoding.UTF8.GetBytes(html),
+            StatusCode = 200, ContentType = "text/html; charset=UTF-8", FetchedAtUtc = new DateTimeOffset(2026, 11, 27, 19, 0, 0, TimeSpan.Zero),
+        };
+    }
 
     internal const string SaleCatalogPage = """
         <html lang="ru"><body><main>

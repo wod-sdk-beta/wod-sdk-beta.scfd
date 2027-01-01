@@ -88,11 +88,20 @@ public static class AssetsVerb
         return 2;
     }
 
-    private static Images ImagesOf(AssetsModel assets) => new(assets.Jobs, assets.Copied, assets.Due, assets.Deferred, assets.ByOutcome);
+    private static Images ImagesOf(AssetsModel assets)
+    {
+        return new(assets.Jobs, assets.Copied, assets.Due, assets.Deferred, assets.ByOutcome);
+    }
 
-    private static Bytes Sizes(AssetsModel assets) => new(assets.Sized, assets.Unsized, assets.Total, assets.Min, assets.Median, assets.Max);
+    private static Bytes Sizes(AssetsModel assets)
+    {
+        return new(assets.Sized, assets.Unsized, assets.Total, assets.Min, assets.Median, assets.Max);
+    }
 
-    private static Posts Counts(AssetsModel assets) => new(assets.Posts, assets.PostsWithContact, assets.PostsWithPhone, assets.PostsWithEmail);
+    private static Posts Counts(AssetsModel assets)
+    {
+        return new(assets.Posts, assets.PostsWithContact, assets.PostsWithPhone, assets.PostsWithEmail);
+    }
 
     private sealed record Report(
         string GeneratedAt,

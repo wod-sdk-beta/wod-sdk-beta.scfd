@@ -163,12 +163,15 @@ public sealed class InstagramContentSourceConfigurationTests
         adapter.CanServe(ContentSource() with { PlatformInstanceType = PlatformInstanceType.Other }).Should().BeFalse();
     }
 
-    private static ContentSourceModel ContentSource(string handle = "www.instagram.com") => new()
+    private static ContentSourceModel ContentSource(string handle = "www.instagram.com")
     {
-        ContentPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Instagram, Url = new Uri($"https://www.instagram.com/{handle}/"), ReadMethod = ContentSourceReadMethod.Api,
-        RobotsPolicyType = RobotsPolicyType.Obey,
-        RetentionClass = "standard", CapabilityPolicy = new(),
-        Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
-    };
+        return new()
+        {
+            ContentPublisherId = Guid.CreateVersion7(),
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Instagram, Url = new Uri($"https://www.instagram.com/{handle}/"), ReadMethod = ContentSourceReadMethod.Api,
+            RobotsPolicyType = RobotsPolicyType.Obey,
+            RetentionClass = "standard", CapabilityPolicy = new(),
+            Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+    }
 }

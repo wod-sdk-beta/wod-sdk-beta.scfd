@@ -31,44 +31,63 @@ internal static class ExceptionText
     }
 
     /// <summary>Returns the exception's type and frames, then those of each exception inside it.</summary>
-    internal static string Of(Exception error) => Write(error, RefusalOf);
+    internal static string Of(Exception error)
+    {
+        return Write(error, RefusalOf);
+    }
 
     /// <summary>Returns the same for an exception that ends the process, with why a start or a verb was refused.</summary>
-    internal static string OfCrash(Exception error) => Write(error, static raised => RefusalOf(raised) ?? CatalogueTextOf(raised));
+    internal static string OfCrash(Exception error)
+    {
+        return Write(error, static raised => RefusalOf(raised) ?? CatalogueTextOf(raised));
+    }
 
     /// <summary>Returns the exception and each one inside it.</summary>
-    internal static IEnumerable<Exception> ChainOf(Exception error) => ChainOf(error, depth: 0);
+    internal static IEnumerable<Exception> ChainOf(Exception error)
+    {
+        return ChainOf(error, depth: 0);
+    }
 
     /// <summary>Returns the reason of a refused start, the one message kept everywhere; null otherwise.</summary>
     /// <remarks>It names only settings, migrations and types, and without it an operator cannot act.</remarks>
-    internal static string? RefusalOf(Exception error) =>
-        error is InvalidOperationException
-        && (_refusalStarts.Any(start => error.Message.StartsWith(start, StringComparison.Ordinal))
-            || error.Source?.StartsWith(ContainerAssemblyPrefix, StringComparison.Ordinal) is true)
-            ? error.Message
-            : null;
+    internal static string? RefusalOf(Exception error)
+    {
+        return error is InvalidOperationException
+            && (_refusalStarts.Any(start => error.Message.StartsWith(start, StringComparison.Ordinal))
+                || error.Source?.StartsWith(ContainerAssemblyPrefix, StringComparison.Ordinal) is true)
+                ? error.Message
+                : null;
+    }
 
     /// <summary>Returns the text of a broken setting rule or of the error catalogue; null otherwise.</summary>
-    private static string? CatalogueTextOf(Exception error) => error switch
+    private static string? CatalogueTextOf(Exception error)
     {
-        OptionsValidationException => error.Message,
-        // An unexpected error can quote what the database said; a failed migration has its own event.
-        AppException { Error.Type: not AppErrorType.Unexpected } => error.Message,
-        _ => null,
-    };
+        return error switch
+        {
+            OptionsValidationException => error.Message,
+            // An unexpected error can quote what the database said; a failed migration has its own event.
+            AppException { Error.Type: not AppErrorType.Unexpected } => error.Message,
+            _ => null,
+        };
+    }
 
-    private static IEnumerable<Exception> ChainOf(Exception error, int depth) =>
-        depth < MaxDepth
+    private static IEnumerable<Exception> ChainOf(Exception error, int depth)
+    {
+        return depth < MaxDepth
             ? InsideOf(error).SelectMany(inner => ChainOf(inner, depth + 1)).Prepend(error)
             : [error];
+    }
 
-    private static IEnumerable<Exception> InsideOf(Exception error) => error switch
+    private static IEnumerable<Exception> InsideOf(Exception error)
     {
-        AggregateException aggregate => aggregate.InnerExceptions,
-        ReflectionTypeLoadException load => load.LoaderExceptions.OfType<Exception>(),
-        { InnerException: { } inner } => [inner],
-        _ => [],
-    };
+        return error switch
+        {
+            AggregateException aggregate => aggregate.InnerExceptions,
+            ReflectionTypeLoadException load => load.LoaderExceptions.OfType<Exception>(),
+            { InnerException: { } inner } => [inner],
+            _ => [],
+        };
+    }
 
     private static string Write(Exception error, Func<Exception, string?> reasonOf)
     {

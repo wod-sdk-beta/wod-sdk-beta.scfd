@@ -106,11 +106,17 @@ public sealed class PostExtractionOverlayTests
         PostTagsContent.Dates([.. estimated.Dates, stated]).Should().Be("deadline: 2026-11-30");
     }
 
-    private static PostEnvelope Envelope() => new()
+    private static PostEnvelope Envelope()
     {
-        Type = PostType.Event, Title = "Tashkent Fashion Week", Text = "The show returns in December.",
-        Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            Type = PostType.Event, Title = "Tashkent Fashion Week", Text = "The show returns in December.",
+            Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 
-    private static StoredEventExtraction Stored() => StoredEventExtraction.Read(true, "runway", Occurrence)!;
+    private static StoredEventExtraction Stored()
+    {
+        return StoredEventExtraction.Read(true, "runway", Occurrence)!;
+    }
 }

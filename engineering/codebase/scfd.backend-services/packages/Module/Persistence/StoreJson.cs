@@ -14,18 +14,25 @@ internal static class StoreJson
     private static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>Serializes a value for a jsonb column.</summary>
-    public static string Write<T>(T value) => JsonSerializer.Serialize(value, JsonOptionsConstants.Default);
+    public static string Write<T>(T value)
+    {
+        return JsonSerializer.Serialize(value, JsonOptionsConstants.Default);
+    }
 
     /// <summary>Deserializes a jsonb column, or returns <paramref name="fallback"/> for an empty document.</summary>
-    public static T Read<T>(string json, T fallback) where T : class =>
-        string.IsNullOrWhiteSpace(json) ? fallback : JsonSerializer.Deserialize<T>(json, JsonOptionsConstants.Default) ?? fallback;
+    public static T Read<T>(string json, T fallback) where T : class
+    {
+        return string.IsNullOrWhiteSpace(json) ? fallback : JsonSerializer.Deserialize<T>(json, JsonOptionsConstants.Default) ?? fallback;
+    }
 
     /// <summary>Deserializes a jsonb column from its bytes, or returns <paramref name="fallback"/> for <c>null</c>.</summary>
     public static T Read<T>(
         NpgsqlDataReader reader,
         int ordinal,
-        T fallback) where T : class =>
-        Deserialize<T>(reader, ordinal, JsonOptionsConstants.Default) ?? fallback;
+        T fallback) where T : class
+    {
+        return Deserialize<T>(reader, ordinal, JsonOptionsConstants.Default) ?? fallback;
+    }
 
     /// <summary>Hands a column's document to the JSON reader as bytes; no string is made of it.</summary>
     /// <remarks>A NULL column and invalid UTF-8 throw what reading the column as a string throws.</remarks>

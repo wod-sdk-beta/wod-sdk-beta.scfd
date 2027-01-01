@@ -38,15 +38,21 @@ public sealed class CaptureClockTests(PostClientFixture client) : IClassFixture<
         saved.Should().BeOfType<Result<CaptureSaveResult>.Success>("a clock that runs a little ahead keeps working").Subject.Value.IsPostCreated.Should().BeTrue();
     }
 
-    private Capture Capture(string host, int minutesAhead) => new()
+    private Capture Capture(string host, int minutesAhead)
     {
-        ExternalKey = "ahead", Url = $"https://{host}/ahead", RequestUrl = $"https://{host}/ahead", FinalUrl = $"https://{host}/ahead",
-        CapturedAtUtc = client.Clock.GetUtcNow().ToUniversalTime().AddMinutes(minutesAhead), Body = Encoding.UTF8.GetBytes("ahead"), ContentProjection = "ahead",
-        ContentType = "text/html", HttpStatus = 200,
-    };
+        return new()
+        {
+            ExternalKey = "ahead", Url = $"https://{host}/ahead", RequestUrl = $"https://{host}/ahead", FinalUrl = $"https://{host}/ahead",
+            CapturedAtUtc = client.Clock.GetUtcNow().ToUniversalTime().AddMinutes(minutesAhead), Body = Encoding.UTF8.GetBytes("ahead"), ContentProjection = "ahead",
+            ContentType = "text/html", HttpStatus = 200,
+        };
+    }
 
-    private static PostEnvelope Envelope() => new()
+    private static PostEnvelope Envelope()
     {
-        Title = "Ahead", Text = "Ahead", Type = PostType.Event, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-    };
+        return new()
+        {
+            Title = "Ahead", Text = "Ahead", Type = PostType.Event, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+        };
+    }
 }

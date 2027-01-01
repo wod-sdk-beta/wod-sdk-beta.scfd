@@ -248,9 +248,12 @@ internal static partial class AfishaEventProjector
     }
 
     /// <summary>Tells whether an end is before its start: as instants when both state a time, else as days.</summary>
-    private static bool IsBefore(string end, string start) => end.Length > 10 && start.Length > 10
-        ? DateTimeOffset.Parse(end, CultureInfo.InvariantCulture) < DateTimeOffset.Parse(start, CultureInfo.InvariantCulture)
-        : string.CompareOrdinal(end[..10], start[..10]) < 0;
+    private static bool IsBefore(string end, string start)
+    {
+        return end.Length > 10 && start.Length > 10
+            ? DateTimeOffset.Parse(end, CultureInfo.InvariantCulture) < DateTimeOffset.Parse(start, CultureInfo.InvariantCulture)
+            : string.CompareOrdinal(end[..10], start[..10]) < 0;
+    }
 
     private static string? ValidDate(string? raw)
     {

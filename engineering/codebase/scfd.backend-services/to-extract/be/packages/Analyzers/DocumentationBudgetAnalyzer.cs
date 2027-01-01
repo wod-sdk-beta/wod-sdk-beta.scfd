@@ -86,7 +86,10 @@ public sealed class DocumentationBudgetAnalyzer : DiagnosticAnalyzer
             : null;
     }
 
-    private static int CountCodePoints(string value) => value.Count(character => !char.IsLowSurrogate(character));
+    private static int CountCodePoints(string value)
+    {
+        return value.Count(character => !char.IsLowSurrogate(character));
+    }
 
     private static void Report(
         SyntaxTreeAnalysisContext context,

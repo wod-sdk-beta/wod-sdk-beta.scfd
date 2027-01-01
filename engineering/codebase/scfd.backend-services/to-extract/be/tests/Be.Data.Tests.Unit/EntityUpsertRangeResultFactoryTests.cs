@@ -8,7 +8,10 @@ namespace Be.Data.Tests.Unit;
 public sealed class EntityUpsertRangeResultFactoryTests : UpsertRangeResultFactoryTests<SampleEntity>
 {
     /// <inheritdoc />
-    protected override SampleEntity NewStored() => new(Guid.NewGuid());
+    protected override SampleEntity NewStored()
+    {
+        return new(Guid.NewGuid());
+    }
 
     [Fact]
     public void Complete_ShouldRejectANullStoredValue()

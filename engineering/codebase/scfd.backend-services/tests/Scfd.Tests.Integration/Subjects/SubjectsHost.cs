@@ -16,14 +16,22 @@ namespace Scfd.Tests.Integration.Subjects;
 /// <summary>Scripted extraction rows over the module's store, and the subject broker under test. No AI call.</summary>
 internal static class SubjectsHost
 {
-    internal static Task<TagsHost> StartAsync(Action<SubjectOptions>? configure = null) =>
-        TagsHost.StartAsync(enabled: false, ai: false, configure: services => services.AddScfdSubjects()
+    internal static Task<TagsHost> StartAsync(Action<SubjectOptions>? configure = null)
+    {
+        return TagsHost.StartAsync(enabled: false, ai: false, configure: services => services.AddScfdSubjects()
             .Configure(options => configure?.Invoke(options)));
+    }
 
-    internal static ISubjectBroker Subjects(this TagsHost host) => host.Scoped.GetRequiredService<ISubjectBroker>();
+    internal static ISubjectBroker Subjects(this TagsHost host)
+    {
+        return host.Scoped.GetRequiredService<ISubjectBroker>();
+    }
 
     /// <summary>Gets the read contract (step D) over the same store.</summary>
-    internal static ISubjectsBroker Reads(this TagsHost host) => host.Scoped.GetRequiredService<ISubjectsBroker>();
+    internal static ISubjectsBroker Reads(this TagsHost host)
+    {
+        return host.Scoped.GetRequiredService<ISubjectsBroker>();
+    }
 
     /// <summary>Saves a capture of <paramref name="key"/> with an author profile, if any; returns the post.</summary>
     internal static async Task<Guid> PostAsync(
@@ -121,8 +129,10 @@ internal static class SubjectsHost
         string starts,
         string? ends = null,
         string certainty = "stated",
-        string precision = "day") =>
-        new { starts, ends, precisionLevel = precision, certaintyType = certainty, evidence = starts };
+        string precision = "day")
+    {
+        return new { starts, ends, precisionLevel = precision, certaintyType = certainty, evidence = starts };
+    }
 
     /// <summary>Builds a stored <c>extract-event</c> answer.</summary>
     internal static string Event(
@@ -135,8 +145,9 @@ internal static class SubjectsHost
         string? relationStatus = null,
         string status = "scheduled",
         string? editionLabel = null,
-        string? venue = null) =>
-        JsonSerializer.Serialize(new
+        string? venue = null)
+    {
+        return JsonSerializer.Serialize(new
         {
             name = new { en, original },
             editionLabel,
@@ -153,6 +164,7 @@ internal static class SubjectsHost
             fashion = (object?)null,
             flags = Array.Empty<object>(),
         });
+    }
 
     /// <summary>Builds a stored <c>extract-listing</c> answer (schema version 2) for a flat.</summary>
     internal static string Listing(
@@ -163,8 +175,9 @@ internal static class SubjectsHost
         int rooms = 2,
         string role = "announcement",
         string authorKind = "owner",
-        string[]? categoryPath = null) =>
-        JsonSerializer.Serialize(new
+        string[]? categoryPath = null)
+    {
+        return JsonSerializer.Serialize(new
         {
             title = "2-room flat for rent",
             categoryPath = categoryPath ?? ["Недвижимость", "Квартиры", "Аренда"],
@@ -192,4 +205,5 @@ internal static class SubjectsHost
             urgent = false,
             flags = Array.Empty<object>(),
         });
+    }
 }

@@ -60,9 +60,15 @@ public sealed class DrainLoopTests : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _stop.Dispose();
+    public void Dispose()
+    {
+        _stop.Dispose();
+    }
 
-    private Task RunAsync(params Func<bool>[] ticks) => RunWithIdleDelayAsync(() => Idle, ticks);
+    private Task RunAsync(params Func<bool>[] ticks)
+    {
+        return RunWithIdleDelayAsync(() => Idle, ticks);
+    }
 
     /// <summary>Plays the ticks, then stops the loop on the next one.</summary>
     private async Task RunWithIdleDelayAsync(Func<TimeSpan> idleDelay, params Func<bool>[] ticks)

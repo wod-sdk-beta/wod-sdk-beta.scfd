@@ -49,9 +49,11 @@ internal static class ContentSourceOverviewRules
 
     /// <summary>Returns the first moment of the daily series, as UTC midnight.</summary>
     /// <param name="now">The clock's time.</param>
-    internal static DateTimeOffset SeriesStart(DateTimeOffset now) =>
-        new DateTimeOffset(DateOnly.FromDateTime(now.UtcDateTime).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+    internal static DateTimeOffset SeriesStart(DateTimeOffset now)
+    {
+        return new DateTimeOffset(DateOnly.FromDateTime(now.UtcDateTime).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
             .AddDays(-(PostQueryConstants.OverviewDays - 1));
+    }
 
     /// <summary>Spreads counts by UTC day over the last <see cref="PostQueryConstants.OverviewDays"/> days.</summary>
     /// <param name="counts">The counts by UTC day.</param>
@@ -68,14 +70,18 @@ internal static class ContentSourceOverviewRules
 
     /// <summary>Tells whether an active section has automatic collection or processing work.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
-    internal static bool IsCollecting(PipelineModel pipeline) =>
-        pipeline.Status == PipelineStatus.Active && ContentSourceCollectionSelection.Automatic(pipeline).Any();
+    internal static bool IsCollecting(PipelineModel pipeline)
+    {
+        return pipeline.Status == PipelineStatus.Active && ContentSourceCollectionSelection.Automatic(pipeline).Any();
+    }
 
     /// <summary>Returns the enabled schedule row of a work kind, or null when that work is off.</summary>
     /// <param name="pipeline">The pipeline.</param>
     /// <param name="kind">The work kind.</param>
-    internal static ScheduleModel? Enabled(PipelineModel pipeline, WorkType kind) =>
-        pipeline.Schedules.FirstOrDefault(schedule => schedule.Type == kind && schedule.IsEnabled);
+    internal static ScheduleModel? Enabled(PipelineModel pipeline, WorkType kind)
+    {
+        return pipeline.Schedules.FirstOrDefault(schedule => schedule.Type == kind && schedule.IsEnabled);
+    }
 
     /// <summary>Builds a host's health from its state and the source's last refusal; an ended pause is none.</summary>
     /// <param name="hostKey">The host key.</param>
@@ -121,18 +127,24 @@ internal static class ContentSourceOverviewRules
     }
 
     /// <summary>Reads the fetch outcome a host stored as its pause reason, in snake_case or the member name.</summary>
-    private static FetchOutcomeType? HostOutcome(string? reason) => SnakeCaseEnum<FetchOutcomeType>.ReadStored(reason);
+    private static FetchOutcomeType? HostOutcome(string? reason)
+    {
+        return SnakeCaseEnum<FetchOutcomeType>.ReadStored(reason);
+    }
 
     /// <summary>Reads the outcome behind the kind a lane stored; a captcha or an interstitial is a challenge.</summary>
-    private static FetchOutcomeType? LaneOutcome(string? challenge) => challenge is null ? null
-        : SnakeCaseEnum<ChallengeType>.ReadStored(challenge) switch
-        {
-            ChallengeType.WaitingRoom => FetchOutcomeType.WaitingRoom,
-            ChallengeType.LoginWall => FetchOutcomeType.LoginRequired,
-            ChallengeType.GeoBlock => FetchOutcomeType.Blocked,
-            ChallengeType.LegalRestriction => FetchOutcomeType.Restricted,
-            _ => FetchOutcomeType.Challenge,
-        };
+    private static FetchOutcomeType? LaneOutcome(string? challenge)
+    {
+        return challenge is null ? null
+            : SnakeCaseEnum<ChallengeType>.ReadStored(challenge) switch
+            {
+                ChallengeType.WaitingRoom => FetchOutcomeType.WaitingRoom,
+                ChallengeType.LoginWall => FetchOutcomeType.LoginRequired,
+                ChallengeType.GeoBlock => FetchOutcomeType.Blocked,
+                ChallengeType.LegalRestriction => FetchOutcomeType.Restricted,
+                _ => FetchOutcomeType.Challenge,
+            };
+    }
 
     /// <summary>Represents a host's stored pace, pause and failures, with the worst of its lanes.</summary>
     /// <param name="MinDelayMs">The least gap between requests.</param>

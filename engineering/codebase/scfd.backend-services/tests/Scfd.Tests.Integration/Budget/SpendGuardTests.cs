@@ -272,20 +272,31 @@ public sealed class SpendGuardTests
         return host;
     }
 
-    private static void Guard(IServiceCollection services) => services.Configure<ProcessingBudgetOptions>(options =>
+    private static void Guard(IServiceCollection services)
     {
-        options.LimitUsd = 0.10m;
-        options.SoftShare = 0.5m;
-    });
+        services.Configure<ProcessingBudgetOptions>(options =>
+        {
+            options.LimitUsd = 0.10m;
+            options.SoftShare = 0.5m;
+        });
+    }
 
-    private static async Task PriceHaikuAsync(TagsHost host) =>
+    private static async Task PriceHaikuAsync(TagsHost host)
+    {
         (await host.Scoped.GetRequiredService<IModelPricesBroker>().PutAsync(new ModelPriceModel
         {
             Provider = "anthropic", Model = "claude-haiku-5-5", EffectiveFromUtc = host.Clock.GetUtcNow().AddDays(-1),
             InputPerMTokMicroUsd = 100_000, OutputPerMTokMicroUsd = 500_000,
         })).ValueOrThrow();
+    }
 
-    private static IProcessingBudget Budget(TagsHost host) => host.Scoped.GetRequiredService<IProcessingBudget>();
+    private static IProcessingBudget Budget(TagsHost host)
+    {
+        return host.Scoped.GetRequiredService<IProcessingBudget>();
+    }
 
-    private static string[] Routes(TagsHost host, int skip) => [.. host.Caller.Requests.Skip(skip).Select(request => request.Model.ToString())];
+    private static string[] Routes(TagsHost host, int skip)
+    {
+        return [.. host.Caller.Requests.Skip(skip).Select(request => request.Model.ToString())];
+    }
 }

@@ -480,13 +480,22 @@ public sealed class ContentPackageSyncTests
         Fruit,
     }
 
-    private static ContentPackageDeclaration MovedPackage(ContentSourceCategoryBinding binding) => PackageSamples.Package(
-        [PackageSamples.Publisher("moved", "Moved")], [PackageSamples.Source(binding.ContentSourceKey.Value, "moved")], [binding]);
+    private static ContentPackageDeclaration MovedPackage(ContentSourceCategoryBinding binding)
+    {
+        return PackageSamples.Package(
+            [PackageSamples.Publisher("moved", "Moved")], [PackageSamples.Source(binding.ContentSourceKey.Value, "moved")], [binding]);
+    }
 
-    private static Task<string> RoutesAsync(string connectionString) => ContentStoreProbe.ScalarAsync<string>(connectionString,
-        "SELECT string_agg(external_key || ':' || COALESCE(route, '-'), ',' ORDER BY external_key) FROM scfd.content_source_categories");
+    private static Task<string> RoutesAsync(string connectionString)
+    {
+        return ContentStoreProbe.ScalarAsync<string>(connectionString,
+            "SELECT string_agg(external_key || ':' || COALESCE(route, '-'), ',' ORDER BY external_key) FROM scfd.content_source_categories");
+    }
 
-    private static Task<string> OlxIdsAsync(string connectionString) => ContentStoreProbe.ScalarAsync<string>(connectionString,
-        "SELECT (SELECT id FROM scfd.content_publishers WHERE key = @publisher) || '|' || (SELECT id FROM scfd.content_sources WHERE key = @source)",
-        ("publisher", OlxConstants.OrganizationKey), ("source", OlxConstants.SourceKey));
+    private static Task<string> OlxIdsAsync(string connectionString)
+    {
+        return ContentStoreProbe.ScalarAsync<string>(connectionString,
+            "SELECT (SELECT id FROM scfd.content_publishers WHERE key = @publisher) || '|' || (SELECT id FROM scfd.content_sources WHERE key = @source)",
+            ("publisher", OlxConstants.OrganizationKey), ("source", OlxConstants.SourceKey));
+    }
 }

@@ -54,14 +54,18 @@ public sealed class CraftfairDeadlineTests
         return (await extractor.ExtractAsync(capture, new ExtractionRequest())).ValueOrThrow();
     }
 
-    private static string Page(string status) => $"""
-        <html lang="en"><body><h1 class="h1">Craft Fair 2026</h1>
-        <article class="event-detail-panel"><div class="detail-rich-text"><p>Garments and artisan crafts.</p></div></article>
-        <aside class="event-side-panel"><span class="status-badge">{status}</span>
-        <div class="countdown-minimal" data-deadline="2026-10-26T23:59:59+05:00"></div>
-        <div class="sidebar-meta-item"><span class="meta-label">Event dates</span><span class="meta-val">25 - 27 November, 2026</span></div>
-        <div class="sidebar-meta-item"><span class="meta-label">Registration deadline</span><span class="meta-val highlight">26 October, 2026</span></div>
-        <div class="sidebar-meta-item"><span class="meta-label">Location</span><span class="meta-val">Example expo centre</span></div>
-        </aside></body></html>
-        """;
+    private static string Page(string status)
+    {
+        return
+            $"""
+            <html lang="en"><body><h1 class="h1">Craft Fair 2026</h1>
+            <article class="event-detail-panel"><div class="detail-rich-text"><p>Garments and artisan crafts.</p></div></article>
+            <aside class="event-side-panel"><span class="status-badge">{status}</span>
+            <div class="countdown-minimal" data-deadline="2026-10-26T23:59:59+05:00"></div>
+            <div class="sidebar-meta-item"><span class="meta-label">Event dates</span><span class="meta-val">25 - 27 November, 2026</span></div>
+            <div class="sidebar-meta-item"><span class="meta-label">Registration deadline</span><span class="meta-val highlight">26 October, 2026</span></div>
+            <div class="sidebar-meta-item"><span class="meta-label">Location</span><span class="meta-val">Example expo centre</span></div>
+            </aside></body></html>
+            """;
+    }
 }

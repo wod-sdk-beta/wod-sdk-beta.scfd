@@ -114,19 +114,25 @@ public sealed class EcaSeparationTests
     }
 
     [Fact]
-    public void Domain_ShouldReferenceOnlyTheRuntime() =>
+    public void Domain_ShouldReferenceOnlyTheRuntime()
+    {
         OtherReferences(DomainName).Should().BeEmpty("the read method is independent of the contract and the SDK");
+    }
 
     [Fact]
-    public void Contract_ShouldReferenceOnlyTheDomainAndItsFoundationalContracts() =>
+    public void Contract_ShouldReferenceOnlyTheDomainAndItsFoundationalContracts()
+    {
         OtherReferences(ContractName, DomainName, KernelName, PendingKernelName, FilesAbstractionsName, PlatformsAbstractionsName, OmdAbstractionsName)
             .Should().BeEmpty("the ECA contract takes no store, framework reference, third-party package, DI or options");
+    }
 
     [Fact]
-    public void TestKit_ShouldReferenceOnlyTheContractsAndTheTestKitsBeneathIt() =>
+    public void TestKit_ShouldReferenceOnlyTheContractsAndTheTestKitsBeneathIt()
+    {
         OtherReferences(TestKitName, ContractName, DomainName, KernelName, PendingKernelName, FilesAbstractionsName,
                 PlatformsAbstractionsName, OmdAbstractionsName, PendingTestKitName, OreTestKitName, OmdTestKitName, VerifyName)
             .Should().BeEmpty("the ECA test kit takes the contracts it checks and the test kits it builds on");
+    }
 
     [Fact]
     public void TestKit_ShouldKeepEveryPublicTypeUnderItsNamespace()
@@ -174,18 +180,24 @@ public sealed class EcaSeparationTests
     }
 
     /// <summary>Lists every type a rule rejected, so one failure shows the whole set.</summary>
-    private static IReadOnlyList<string> Failing(TestResult result) =>
-        result.FailingTypeNames?.ToList() ?? [];
+    private static IReadOnlyList<string> Failing(TestResult result)
+    {
+        return result.FailingTypeNames?.ToList() ?? [];
+    }
 
     /// <summary>Reads what a family assembly references beyond the allowed names and the runtime.</summary>
-    private static IReadOnlyList<string> OtherReferences(string assemblyName, params string[] allowed) =>
-        EcaAssemblies.All.Single(assembly => assembly.GetName().Name == assemblyName)
+    private static IReadOnlyList<string> OtherReferences(string assemblyName, params string[] allowed)
+    {
+        return EcaAssemblies.All.Single(assembly => assembly.GetName().Name == assemblyName)
             .GetReferencedAssemblies()
             .Select(reference => reference.Name ?? "")
             .Where(name => !allowed.Contains(name) && name != "netstandard" && name != "mscorlib"
                 && !name.StartsWith("System", StringComparison.Ordinal))
             .ToList();
+    }
 
-    private static bool IsCollectionFamily(string name) =>
-        name == CollectionName || name.StartsWith(CollectionFamilyPrefix, StringComparison.Ordinal);
+    private static bool IsCollectionFamily(string name)
+    {
+        return name == CollectionName || name.StartsWith(CollectionFamilyPrefix, StringComparison.Ordinal);
+    }
 }

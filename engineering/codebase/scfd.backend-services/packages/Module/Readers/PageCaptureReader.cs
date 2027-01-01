@@ -11,8 +11,11 @@ public sealed class PageCaptureReader : ICaptureReader
     public string Key => "page";
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
-        || ReaderSupport.Decode(document).TrimStart().StartsWith('<') && !ReaderSupport.Decode(document).TrimStart().StartsWith("<?xml", StringComparison.OrdinalIgnoreCase);
+    public bool CanRead(FetchedDocument document)
+    {
+        return document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
+            || ReaderSupport.Decode(document).TrimStart().StartsWith('<') && !ReaderSupport.Decode(document).TrimStart().StartsWith("<?xml", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <inheritdoc />
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
@@ -22,9 +25,12 @@ public sealed class PageCaptureReader : ICaptureReader
 
         var html = ReaderSupport.Html(ReaderSupport.Decode(document));
 
-        string? Meta(string property) => html.QuerySelectorAll("meta")
-            .FirstOrDefault(element => element.GetAttribute("property")?.Equals(property, StringComparison.OrdinalIgnoreCase) == true
-                || element.GetAttribute("name")?.Equals(property, StringComparison.OrdinalIgnoreCase) == true)?.GetAttribute("content");
+        string? Meta(string property)
+        {
+            return html.QuerySelectorAll("meta")
+                .FirstOrDefault(element => element.GetAttribute("property")?.Equals(property, StringComparison.OrdinalIgnoreCase) == true
+                    || element.GetAttribute("name")?.Equals(property, StringComparison.OrdinalIgnoreCase) == true)?.GetAttribute("content");
+        }
 
         var canonical = ReaderSupport.Url(document.FinalUrl, html.QuerySelector("link[rel='canonical']")?.GetAttribute("href"));
         var url = canonical ?? document.FinalUrl.AbsoluteUri;

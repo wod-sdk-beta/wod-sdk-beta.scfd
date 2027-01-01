@@ -42,7 +42,10 @@ internal sealed class RepositoryHost : IAsyncDisposable
     public FakeTimeProvider Clock => (FakeTimeProvider)Services.GetRequiredService<TimeProvider>();
 
     /// <summary>Builds the host over a fresh migrated database and boots its store.</summary>
-    public static Task<RepositoryHost> StartAsync() => StartAsync(static _ => { });
+    public static Task<RepositoryHost> StartAsync()
+    {
+        return StartAsync(static _ => { });
+    }
 
     /// <summary>Builds the host with the test's own registrations, which win over the module's.</summary>
     /// <param name="configure">The test's registrations.</param>
@@ -78,8 +81,10 @@ internal sealed class RepositoryHost : IAsyncDisposable
     /// <param name="options">The range's policies.</param>
     public Task<RangeResult> UpsertAsync<TRepository, TEntity>(IReadOnlyList<TEntity> range, UpsertRangeOptions options = default)
         where TRepository : class, IUpsertRangeRepository<TEntity, Guid>
-        where TEntity : class, IEntityWithId<Guid> =>
-        RunAsync<TRepository, RangeResult>(repository => repository.UpsertRangeAsync(range, options));
+        where TEntity : class, IEntityWithId<Guid>
+    {
+        return RunAsync<TRepository, RangeResult>(repository => repository.UpsertRangeAsync(range, options));
+    }
 
     /// <summary>Stores a publisher and one of its sources, and returns the rows as proposed.</summary>
     /// <param name="key">The source's key.</param>

@@ -385,9 +385,11 @@ public sealed class AnswerNormalizerTests
         return answer.ToJsonString();
     }
 
-    private static ExtractionCorpus Corpus() =>
-        PostExtractionContent.Corpus(new PostEnvelope
+    private static ExtractionCorpus Corpus()
+    {
+        return PostExtractionContent.Corpus(new PostEnvelope
         {
             Title = Title, Text = Text, Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         }, SiteListingMaps.All, 6000);
+    }
 }

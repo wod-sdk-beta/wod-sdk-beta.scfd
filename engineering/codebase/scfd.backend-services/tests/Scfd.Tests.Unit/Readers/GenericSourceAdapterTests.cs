@@ -34,11 +34,14 @@ public sealed class GenericSourceAdapterTests
     private static ContentSourceModel Source(
         string url,
         ContentSourceReadMethod readMethod,
-        PlatformInstanceType platformInstanceType = PlatformInstanceType.Other) => new()
+        PlatformInstanceType platformInstanceType = PlatformInstanceType.Other)
     {
-        Id = Guid.NewGuid(), Key = "mstar_uz", Name = "mstar.uz", ContentPublisherId = Guid.CreateVersion7(),
-        PlatformInstanceType = platformInstanceType, Url = new Uri(url), ReadMethod = readMethod,
-        RobotsPolicyType = RobotsPolicyType.Obey, RetentionClass = "standard", CapabilityPolicy = new(), Status = ContentSourceStatus.Active,
-        StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
-    };
+        return new()
+        {
+            Id = Guid.NewGuid(), Key = "mstar_uz", Name = "mstar.uz", ContentPublisherId = Guid.CreateVersion7(),
+            PlatformInstanceType = platformInstanceType, Url = new Uri(url), ReadMethod = readMethod,
+            RobotsPolicyType = RobotsPolicyType.Obey, RetentionClass = "standard", CapabilityPolicy = new(), Status = ContentSourceStatus.Active,
+            StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+    }
 }

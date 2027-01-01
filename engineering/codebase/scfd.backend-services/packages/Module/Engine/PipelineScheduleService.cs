@@ -138,26 +138,32 @@ internal sealed class PipelineScheduleService(
     }
 
     /// <summary>Tells whether the scheduler runs the row by itself.</summary>
-    private static bool IsLive(ScheduleDeclaration schedule) => schedule.IsEnabled && schedule.ModeType != ScheduleModeType.Manual;
+    private static bool IsLive(ScheduleDeclaration schedule)
+    {
+        return schedule.IsEnabled && schedule.ModeType != ScheduleModeType.Manual;
+    }
 
     /// <summary>Builds a row the pipeline lacks; one added off is marked as turned off.</summary>
     private static ScheduleEntity NewRow(
         Guid pipelineId,
         ScheduleDeclaration schedule,
-        DateTimeOffset now) => new()
+        DateTimeOffset now)
     {
-        Id = Guid.CreateVersion7(now),
-        PipelineId = pipelineId,
-        Type = schedule.Type,
-        ModeType = schedule.ModeType,
-        EveryInterval = schedule.Every,
-        MaxInterval = schedule.MaxEvery,
-        Cron = schedule.Cron?.Trim(),
-        TimeZone = schedule.TimeZone,
-        WindowStart = schedule.Window?.Start,
-        WindowEnd = schedule.Window?.End,
-        IsEnabled = schedule.IsEnabled,
-        TurnedOffAt = schedule.IsEnabled ? null : now,
-        CreatedAt = now,
-    };
+        return new()
+        {
+            Id = Guid.CreateVersion7(now),
+            PipelineId = pipelineId,
+            Type = schedule.Type,
+            ModeType = schedule.ModeType,
+            EveryInterval = schedule.Every,
+            MaxInterval = schedule.MaxEvery,
+            Cron = schedule.Cron?.Trim(),
+            TimeZone = schedule.TimeZone,
+            WindowStart = schedule.Window?.Start,
+            WindowEnd = schedule.Window?.End,
+            IsEnabled = schedule.IsEnabled,
+            TurnedOffAt = schedule.IsEnabled ? null : now,
+            CreatedAt = now,
+        };
+    }
 }

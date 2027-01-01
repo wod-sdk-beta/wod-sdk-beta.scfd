@@ -69,15 +69,18 @@ public static class ContentSourceSpecs
         PlatformInstanceType platformInstanceType,
         string handle,
         ContentSourceReadMethod readMethod,
-        string? name) => new()
+        string? name)
     {
-        Key = ContentSourceKeys.SourceKey(handle),
-        ContentPublisherKey = ContentSourceKeys.PublisherKey(handle),
-        Name = name ?? handle,
-        PlatformInstanceType = platformInstanceType,
-        Url = UrlOf(platformInstanceType, handle.Trim()),
-        ReadMethod = readMethod,
-    };
+        return new()
+        {
+            Key = ContentSourceKeys.SourceKey(handle),
+            ContentPublisherKey = ContentSourceKeys.PublisherKey(handle),
+            Name = name ?? handle,
+            PlatformInstanceType = platformInstanceType,
+            Url = UrlOf(platformInstanceType, handle.Trim()),
+            ReadMethod = readMethod,
+        };
+    }
 
     private static Uri UrlOf(PlatformInstanceType platformInstanceType, string handle)
     {

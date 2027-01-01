@@ -124,22 +124,27 @@ internal static class ContentPackageCompositionRules
         }
     }
 
-    private static IEnumerable<Finding> DuplicatePublisherKeys(Package[] packages) =>
-        packages.SelectMany((package, position) =>
+    private static IEnumerable<Finding> DuplicatePublisherKeys(Package[] packages)
+    {
+        return packages.SelectMany((package, position) =>
                 package.Publishers.Select(spec => spec.Key).Distinct().Select(key => (Key: key, Position: position)))
             .GroupBy(claim => claim.Key).Where(group => group.Count() > 1)
             .Select(group => (group.First().Position, Error("DuplicatePublisherKey", nameof(ContentPublisherSpec.Key),
                 $"Publisher key {group.Key.Value} is claimed by"
                 + $" {string.Join(" and ", group.Select(claim => packages[claim.Position].Label))}."
                 + " Give each package its own publisher key.")));
+    }
 
-    private static IEnumerable<Finding> DuplicateSourceKeys(Package[] packages) =>
-        packages.SelectMany((package, position) => package.Sources.Select(spec => (spec.Key, Position: position)))
+    private static IEnumerable<Finding> DuplicateSourceKeys(Package[] packages)
+    {
+        return packages
+            .SelectMany((package, position) => package.Sources.Select(spec => (spec.Key, Position: position)))
             .GroupBy(declared => declared.Key).Where(group => group.Count() > 1)
             .Select(group => (group.First().Position, Error("DuplicateSourceKey", nameof(ContentSourceSpec.Key),
                 $"Content source key {group.Key.Value} is declared {group.Count()} times,"
                 + $" by {string.Join(" and ", group.Select(declared => packages[declared.Position].Label).Distinct())}."
                 + " Declare each source key once.")));
+    }
 
     private static IEnumerable<Finding> EnumBindings(Package[] packages)
     {
@@ -165,8 +170,9 @@ internal static class ContentPackageCompositionRules
     }
 
     // Two sets of one enum claim each category twice, so the code is the one a range answers for that.
-    private static IEnumerable<Finding> CategorySets(Package[] packages) =>
-        packages.SelectMany((package, position) => package.Bindings
+    private static IEnumerable<Finding> CategorySets(Package[] packages)
+    {
+        return packages.SelectMany((package, position) => package.Bindings
                 .Where(binding => binding.ExternalCategoryType is not null)
                 .Select(binding => (Source: binding.ContentSourceKey, Enum: binding.ExternalCategoryType, SetKey: binding.CategorySetKey, Position: position)))
             .DistinctBy(bound => (bound.Source, bound.Enum, bound.SetKey))
@@ -174,6 +180,7 @@ internal static class ContentPackageCompositionRules
             .Select(group => (group.First().Position, Error("DuplicateKey", nameof(ContentSourceCategoryBinding.CategorySetKey),
                 $"Content source {group.Key.Source.Value} binds category enum {TypeName(group.Key.Enum)} under {group.Count()} set keys:"
                 + $" {string.Join(", ", group.Select(bound => bound.SetKey))}. Give the source one set key.")));
+    }
 
     private static Dictionary<TKey, string> OwnerLabels<TKey>(
         Package[] packages,
@@ -187,14 +194,21 @@ internal static class ContentPackageCompositionRules
         return owners;
     }
 
-    private static string DeclaredBy<TKey>(Dictionary<TKey, string> owners, TKey key) where TKey : notnull =>
-        owners.TryGetValue(key, out var label) ? $" {label} declares it." : string.Empty;
+    private static string DeclaredBy<TKey>(Dictionary<TKey, string> owners, TKey key) where TKey : notnull
+    {
+        return owners.TryGetValue(key, out var label) ? $" {label} declares it." : string.Empty;
+    }
 
-    private static string TypeName(Type? type) => type?.FullName ?? type?.Name ?? "nothing";
+    private static string TypeName(Type? type)
+    {
+        return type?.FullName ?? type?.Name ?? "nothing";
+    }
 
     private static FieldError Error(
         string code,
         string property,
-        string message) =>
-        new() { Property = property, Code = code, Message = message };
+        string message)
+    {
+        return new() { Property = property, Code = code, Message = message };
+    }
 }

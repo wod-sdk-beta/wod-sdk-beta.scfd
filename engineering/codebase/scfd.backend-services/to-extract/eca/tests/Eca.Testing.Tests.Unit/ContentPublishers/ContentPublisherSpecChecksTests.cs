@@ -112,17 +112,20 @@ public sealed class ContentPublisherSpecChecksTests
         ContentPublisherSpecChecks.SpecsValid([CreateSpec(), CreateSpec()]).Should().ContainSingle().Which.Should().Contain(": Key: ");
     }
 
-    private static ContentPublisherSpec CreateSpec(int? logoSize = null) => new()
+    private static ContentPublisherSpec CreateSpec(int? logoSize = null)
     {
-        Key = new OrganizationKey("example_publisher"),
-        Name = "Example Publisher",
-        Description = "Example publisher declaration.",
-        Logo = new FileContentSpec
+        return new()
         {
-            ContentType = ContentPublisherConstants.LogoContentType,
-            Content = Encoding.UTF8.GetBytes(Svg.PadRight(logoSize ?? Svg.Length)),
-        },
-    };
+            Key = new OrganizationKey("example_publisher"),
+            Name = "Example Publisher",
+            Description = "Example publisher declaration.",
+            Logo = new FileContentSpec
+            {
+                ContentType = ContentPublisherConstants.LogoContentType,
+                Content = Encoding.UTF8.GetBytes(Svg.PadRight(logoSize ?? Svg.Length)),
+            },
+        };
+    }
 
     private static void AssertInvalid(IReadOnlyList<string> failures, string field)
     {

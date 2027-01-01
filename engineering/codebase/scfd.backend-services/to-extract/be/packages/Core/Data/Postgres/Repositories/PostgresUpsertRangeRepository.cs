@@ -92,7 +92,10 @@ public abstract class PostgresUpsertRangeRepository<TEntity, TKey>(
     /// <summary>Gets the error only this repository knows about a proposed row.</summary>
     /// <param name="row">The proposed row.</param>
     /// <returns>The error, or null when the row has none.</returns>
-    protected virtual FieldError? ValidateRow(TEntity row) => null;
+    protected virtual FieldError? ValidateRow(TEntity row)
+    {
+        return null;
+    }
 
     /// <summary>Creates the query that compares the range with the stored rows before the write.</summary>
     /// <param name="rows">The eligible rows in order.</param>

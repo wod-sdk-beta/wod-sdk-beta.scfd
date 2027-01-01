@@ -59,8 +59,12 @@ public sealed class PostgresDiscoveryRepositoryTests
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        Task<PostgresDiscoveryRepository.StoredListings> StoreAsync() => PostgresDiscoveryRepository.StoreListingsAsync(connection, transaction,
-            claim.Frozen, claim.Item, page, host.Clock.GetUtcNow(), CancellationToken.None);
+
+        Task<PostgresDiscoveryRepository.StoredListings> StoreAsync()
+        {
+            return PostgresDiscoveryRepository.StoreListingsAsync(connection, transaction,
+                claim.Frozen, claim.Item, page, host.Clock.GetUtcNow(), CancellationToken.None);
+        }
 
         var first = await StoreAsync();
         var again = await StoreAsync();
@@ -150,8 +154,12 @@ public sealed class PostgresDiscoveryRepositoryTests
         await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
         using var scope = host.Services.CreateScope();
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
-        async Task<CursorPage<PipelineDiscoveryModel>> PageAsync(string? cursor, int limit) =>
-            EngineHost.Data(await stages.DiscoveriesAsync(registration.PipelineId, null, cursor, limit, CancellationToken.None));
+
+        async Task<CursorPage<PipelineDiscoveryModel>> PageAsync(string? cursor, int limit)
+        {
+            return EngineHost.Data(await stages.DiscoveriesAsync(registration.PipelineId, null, cursor, limit, CancellationToken.None));
+        }
+
         var first = await PageAsync(null, 2);
 
         // The next run lists only the rows not read yet, and one new one.
@@ -184,11 +192,16 @@ public sealed class PostgresDiscoveryRepositoryTests
         using var scope = host.Services.CreateScope();
         var second = await DeclareSectionAsync(scope.ServiceProvider, first.PipelineId);
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
+
         async Task<CursorPage<PipelineDiscoveryModel>> PageAsync(
             Guid pipeline,
             string? cursor,
-            int limit) =>
-            EngineHost.Data(await stages.DiscoveriesAsync(pipeline, null, cursor, limit, CancellationToken.None));
+            int limit)
+        {
+            return EngineHost.Data(
+                await stages.DiscoveriesAsync(pipeline, null, cursor, limit, CancellationToken.None));
+        }
+
         PublishCatalog(host, "2026-10-25T09:00:00Z", [Listing(1)]);
         await RunAsync(host, first.PipelineId, WorkType.PostPreviewCapture);
         host.Clock.Advance(TimeSpan.FromDays(30));
@@ -399,30 +412,42 @@ public sealed class PostgresDiscoveryRepositoryTests
         return EngineHost.Data(await registry.DeclarePipelineAsync(new() { ContentSourceId = whole.ContentSourceId, Scope = new() { Url = Catalog } }));
     }
 
-    private static void PublishCatalog(EngineHost host, string lastModified) => PublishCatalog(host, lastModified, [Detail]);
+    private static void PublishCatalog(EngineHost host, string lastModified)
+    {
+        PublishCatalog(host, lastModified, [Detail]);
+    }
 
     private static void PublishCatalog(
         EngineHost host,
         string lastModified,
-        IReadOnlyList<string> listings) => host.Fetcher.Set(Catalog,
-        $"<urlset>{string.Concat(listings.Select(url => $"<url><loc>{url}</loc><lastmod>{lastModified}</lastmod></url>"))}</urlset>",
-        "application/xml");
+        IReadOnlyList<string> listings)
+    {
+        host.Fetcher.Set(Catalog,
+            $"<urlset>{string.Concat(listings.Select(url => $"<url><loc>{url}</loc><lastmod>{lastModified}</lastmod></url>"))}</urlset>",
+            "application/xml");
+    }
 
-    private static string Listing(int number) => $"https://{Host}/events/{number}";
+    private static string Listing(int number)
+    {
+        return $"https://{Host}/events/{number}";
+    }
 
     private static StepTarget Sighting(
         string key,
         int number,
         string? title,
-        string? lastModified) => new()
+        string? lastModified)
     {
-        StepKey = "detail", Target = Listing(number),
-        Discovery = new()
+        return new()
         {
-            Url = Listing(number), ExternalKey = key, Title = title,
-            LastModifiedUtc = lastModified is null ? null : DateTimeOffset.Parse(lastModified, CultureInfo.InvariantCulture),
-        },
-    };
+            StepKey = "detail", Target = Listing(number),
+            Discovery = new()
+            {
+                Url = Listing(number), ExternalKey = key, Title = title,
+                LastModifiedUtc = lastModified is null ? null : DateTimeOffset.Parse(lastModified, CultureInfo.InvariantCulture),
+            },
+        };
+    }
 
     private static async Task RunAsync(
         EngineHost host,
@@ -451,13 +476,18 @@ public sealed class PostgresDiscoveryRepositoryTests
         EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipelineId, WorkType.PostFollowUpCapture));
     }
 
-    private static Task<int> AttemptsAsync(EngineHost host, Guid id) =>
-        host.ScalarAsync<int>("SELECT detail_attempts FROM scfd.discoveries WHERE id=@id", ("id", id));
-
-    private static FetchResponse TimedOut() => new()
+    private static Task<int> AttemptsAsync(EngineHost host, Guid id)
     {
-        OutcomeType = FetchOutcomeType.FetchTimeout, Message = "Fixture timeout.", ResourceUsage = new() { Requests = 1 },
-    };
+        return host.ScalarAsync<int>("SELECT detail_attempts FROM scfd.discoveries WHERE id=@id", ("id", id));
+    }
+
+    private static FetchResponse TimedOut()
+    {
+        return new()
+        {
+            OutcomeType = FetchOutcomeType.FetchTimeout, Message = "Fixture timeout.", ResourceUsage = new() { Requests = 1 },
+        };
+    }
 
     private const string EventPage = """
         <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",

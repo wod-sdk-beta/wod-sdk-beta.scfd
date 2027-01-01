@@ -112,9 +112,15 @@ internal sealed class StubProxyFactory : IProxyHttpClientFactory
     internal int Requests { get; private set; }
     internal int Disposed { get; private set; }
 
-    public HttpClient CreateClient(Uri sourceOrigin, ProxyConnectionOptions proxy) => Create(new Uri(proxy.Server));
+    public HttpClient CreateClient(Uri sourceOrigin, ProxyConnectionOptions proxy)
+    {
+        return Create(new Uri(proxy.Server));
+    }
 
-    public HttpClient CreateClient(OutboundProxyLease lease) => Create(lease.ProxyUri);
+    public HttpClient CreateClient(OutboundProxyLease lease)
+    {
+        return Create(lease.ProxyUri);
+    }
 
     private HttpClient Create(Uri proxy)
     {

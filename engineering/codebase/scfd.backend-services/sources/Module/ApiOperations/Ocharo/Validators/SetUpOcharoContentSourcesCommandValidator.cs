@@ -11,6 +11,8 @@ internal sealed class SetUpOcharoContentSourcesCommandValidator : AbstractValida
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="request">The rules of the request.</param>
-    public SetUpOcharoContentSourcesCommandValidator(FluentValidation.IValidator<OcharoSetupRequest> request) =>
+    public SetUpOcharoContentSourcesCommandValidator(FluentValidation.IValidator<OcharoSetupRequest> request)
+    {
         this.RuleForPayload(command => command.Request, request);
+    }
 }

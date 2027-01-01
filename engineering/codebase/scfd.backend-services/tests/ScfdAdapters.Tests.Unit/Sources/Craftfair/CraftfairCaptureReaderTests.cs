@@ -206,22 +206,30 @@ public sealed class CraftfairCaptureReaderTests
     private static FetchedDocument Document(
         string html,
         string url,
-        string contentType = "text/html") => new()
+        string contentType = "text/html")
     {
-        RequestUrl = new Uri(url), FinalUrl = new Uri(url), StatusCode = 200, ContentType = contentType,
-        Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
-    };
+        return new()
+        {
+            RequestUrl = new Uri(url), FinalUrl = new Uri(url), StatusCode = 200, ContentType = contentType,
+            Body = Encoding.UTF8.GetBytes(html),
+            FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
+        };
+    }
 
-    private static string Page(string eventDates = "25 - 27 November, 2026") => $"""
-        <html lang="en"><body><h1 class="h1">Craft Fair 2026</h1>
-        <article class="event-detail-panel"><div class="detail-rich-text"><p>Garments and artisan crafts.</p></div>
-        <a class="btn-editorial-outline" href="#">Programme</a></article>
-        <aside class="event-side-panel"><span class="status-badge">Applications are closed</span>
-        <div class="countdown-minimal" data-deadline="2026-10-26T23:59:59+05:00"></div>
-        <div class="sidebar-meta-item"><span class="meta-label">Event dates</span><span class="meta-val">{eventDates}</span></div>
-        <div class="sidebar-meta-item"><span class="meta-label">Registration deadline</span><span class="meta-val highlight">26 October, 2026</span></div>
-        <div class="sidebar-meta-item"><span class="meta-label">Location</span><span class="meta-val">Example expo centre</span></div>
-        <a href="https://organizer.example/application?fair=2026">Registration information</a></aside>
-        </body></html>
-        """;
+    private static string Page(string eventDates = "25 - 27 November, 2026")
+    {
+        return
+            $"""
+            <html lang="en"><body><h1 class="h1">Craft Fair 2026</h1>
+            <article class="event-detail-panel"><div class="detail-rich-text"><p>Garments and artisan crafts.</p></div>
+            <a class="btn-editorial-outline" href="#">Programme</a></article>
+            <aside class="event-side-panel"><span class="status-badge">Applications are closed</span>
+            <div class="countdown-minimal" data-deadline="2026-10-26T23:59:59+05:00"></div>
+            <div class="sidebar-meta-item"><span class="meta-label">Event dates</span><span class="meta-val">{eventDates}</span></div>
+            <div class="sidebar-meta-item"><span class="meta-label">Registration deadline</span><span class="meta-val highlight">26 October, 2026</span></div>
+            <div class="sidebar-meta-item"><span class="meta-label">Location</span><span class="meta-val">Example expo centre</span></div>
+            <a href="https://organizer.example/application?fair=2026">Registration information</a></aside>
+            </body></html>
+            """;
+    }
 }

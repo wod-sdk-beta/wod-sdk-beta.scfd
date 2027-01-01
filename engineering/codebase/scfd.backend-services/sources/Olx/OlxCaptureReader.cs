@@ -426,9 +426,11 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     }
 
     /// <summary>Tells whether a page shows an ad, a catalog or a removed ad, whose own words its title repeats.</summary>
-    private static bool IsShowingAds(IDocument html) =>
-        html.QuerySelector("[data-testid='offer_title'], [data-testid='ad_description'], [data-testid='listing-grid']") is not null
-        || IsRemoved(html) || OlxEmbeddedData.Ad(html) is not null;
+    private static bool IsShowingAds(IDocument html)
+    {
+        return html.QuerySelector("[data-testid='offer_title'], [data-testid='ad_description'], [data-testid='listing-grid']") is not null
+            || IsRemoved(html) || OlxEmbeddedData.Ad(html) is not null;
+    }
 
     private static Dictionary<string, string> Attributes(IDocument html)
     {
@@ -491,7 +493,10 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         return expected.Any(url => !Uri.TryCreate(basis, url, out var photo) || !savedPaths.Contains(GalleryPath(photo)));
     }
 
-    private static string GalleryPath(Uri photo) => photo.AbsolutePath.Split(";s=", 2, StringSplitOptions.None)[0];
+    private static string GalleryPath(Uri photo)
+    {
+        return photo.AbsolutePath.Split(";s=", 2, StringSplitOptions.None)[0];
+    }
 
     private static string? First(IDocument html, string selectors)
     {
@@ -554,9 +559,15 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         return Uri.TryCreate(basis, raw, out Uri? uri) && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0 ? uri.AbsoluteUri : null;
     }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.SerializationFailed));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.SerializationFailed));
+    }
 
-    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
+    private static Result<CaptureReadResult> Refused(AppError error)
+    {
+        return Result<CaptureReadResult>.Fail(error);
+    }
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Space();

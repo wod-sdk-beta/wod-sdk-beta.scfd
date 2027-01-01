@@ -125,8 +125,11 @@ public sealed class PostTagsTests
 
         (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(0, "a settle for the row's own claim removes it");
 
-        Task<IReadOnlyList<PostWorkClaim>> ClaimAsync() => PostgresPostWorkRepository.ClaimAsync(dataSource, [PostTagsConstants.WorkKind], "owner",
-            host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10, CancellationToken.None);
+        Task<IReadOnlyList<PostWorkClaim>> ClaimAsync()
+        {
+            return PostgresPostWorkRepository.ClaimAsync(dataSource, [PostTagsConstants.WorkKind], "owner",
+                host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10, CancellationToken.None);
+        }
     }
 
     [Fact]

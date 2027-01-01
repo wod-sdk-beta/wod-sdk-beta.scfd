@@ -214,8 +214,10 @@ public sealed record EtagiSourceFields
 
     /// <summary>Serializes the declared fields, including nulls for unpublished values.</summary>
     /// <param name="parserVersion">The implementation that produced this reading.</param>
-    public JsonElement ToEnvelope(string parserVersion) =>
-        JsonSerializer.SerializeToElement(new NativeEnvelope(Schema, parserVersion, this), Wire);
+    public JsonElement ToEnvelope(string parserVersion)
+    {
+        return JsonSerializer.SerializeToElement(new NativeEnvelope(Schema, parserVersion, this), Wire);
+    }
 
     private static JsonElement BuildSchema()
     {

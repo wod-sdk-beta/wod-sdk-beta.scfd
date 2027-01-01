@@ -155,21 +155,31 @@ internal static class DeliveryEventWriter
     private static bool? Judge(
         ChannelSubscription subscription,
         PostModel post,
-        DeliveryPostFilters filters) =>
-        IsWithinSection(subscription.ContentSourceId, subscription.Scope, post) ? filters.IsPassing(subscription.FilterKey, post.Base) : false;
+        DeliveryPostFilters filters)
+    {
+        return IsWithinSection(subscription.ContentSourceId, subscription.Scope, post) ? filters.IsPassing(subscription.FilterKey, post.Base) : false;
+    }
 
     /// <summary>Tells whether one of the post's live links lies in a pipeline's section of its source.</summary>
     internal static bool IsWithinSection(
         Guid contentSourceId,
         PipelineScope scope,
-        PostModel post) => !scope.IsRestrictedToPath
-        || post.Links.Any(link => link.ContentSourceId == contentSourceId && scope.HasUrl(link.Url));
+        PostModel post)
+    {
+        return !scope.IsRestrictedToPath
+            || post.Links.Any(link => link.ContentSourceId == contentSourceId && scope.HasUrl(link.Url));
+    }
 
-    private static bool IsTagOnlyUpdate(string received, PostModel post) =>
-        ChannelDeliveryRules.IsTagOnlyUpdate(JsonNode.Parse(received), JsonNode.Parse(StoreJson.Write(post)));
+    private static bool IsTagOnlyUpdate(string received, PostModel post)
+    {
+        return ChannelDeliveryRules.IsTagOnlyUpdate(JsonNode.Parse(received), JsonNode.Parse(StoreJson.Write(post)));
+    }
 
     /// <summary>Returns the post's status, or null when it is merged into another post.</summary>
-    private static PostStatus? StatusOf(PostModel post) => post.MergedInto is null ? post.Status : null;
+    private static PostStatus? StatusOf(PostModel post)
+    {
+        return post.MergedInto is null ? post.Status : null;
+    }
 
     /// <summary>Appends a done extraction answer to the holders of the post as <c>post.extracted</c>.</summary>
     /// <remarks>A selector whose log lacks the post as it is gets it first, as an event without the answer.</remarks>
@@ -232,8 +242,10 @@ internal static class DeliveryEventWriter
     private static PostModel WithExtras(
         PostModel post,
         string key,
-        JsonElement extras) =>
-        post with { Base = post.Base with { Extras = new Dictionary<string, JsonElement>(post.Base.Extras) { [key] = extras } } };
+        JsonElement extras)
+    {
+        return post with { Base = post.Base with { Extras = new Dictionary<string, JsonElement>(post.Base.Extras) { [key] = extras } } };
+    }
 
     /// <summary>Judges a post by the active selector subscriptions, in as many reads for one as for all.</summary>
     /// <param name="connection">The connection the reads run on.</param>
@@ -260,8 +272,11 @@ internal static class DeliveryEventWriter
             post.Links.Concat(before?.Links ?? []).Select(link => link.Id), ct);
         var facts = PostgresSelectorRepository.ToSelectorFacts(post, publishers);
         var factsBefore = before is null ? null : PostgresSelectorRepository.ToSelectorFacts(before, publishers);
-        SelectorEvaluation Evaluate(SelectorSubscription selector, SelectorPostFacts judged) =>
-            SubscriptionSelectorMatcher.Evaluate(selector.Selector, judged, sections, selector.Schema, selector.Context);
+
+        SelectorEvaluation Evaluate(SelectorSubscription selector, SelectorPostFacts judged)
+        {
+            return SubscriptionSelectorMatcher.Evaluate(selector.Selector, judged, sections, selector.Schema, selector.Context);
+        }
 
         return [.. selectors.Select(selector => new JudgedSelector(selector, Evaluate(selector, facts),
             factsBefore is not null && Evaluate(selector, factsBefore).VerdictType == SelectorVerdictType.Match))];

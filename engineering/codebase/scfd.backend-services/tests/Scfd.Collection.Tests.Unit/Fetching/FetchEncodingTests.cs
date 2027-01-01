@@ -286,12 +286,15 @@ public sealed class FetchEncodingTests
         return host;
     }
 
-    private static FetchRequest Request(bool paced = false) => new()
+    private static FetchRequest Request(bool paced = false)
     {
-        Uri = new Uri("https://example.com/event"),
-        RobotsPolicyType = RobotsPolicyType.Ignore,
-        Pace = paced ? new RequestPace { Gap = TimeSpan.Zero } : null,
-    };
+        return new()
+        {
+            Uri = new Uri("https://example.com/event"),
+            RobotsPolicyType = RobotsPolicyType.Ignore,
+            Pace = paced ? new RequestPace { Gap = TimeSpan.Zero } : null,
+        };
+    }
 
     /// <summary>Builds a page of repeating, compressible markup of about the given size in KiB.</summary>
     private static byte[] Page(int kibibytes)
@@ -319,8 +322,10 @@ public sealed class FetchEncodingTests
         public ValueTask<IFetchTransportLease> AcquireAsync(
             Uri destination,
             CookieContainer? runCookies = null,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(handler, disposeHandler: false), destination));
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(handler, disposeHandler: false), destination));
+        }
     }
 
     private sealed class Route(HttpClient client, Uri origin) : IFetchTransportLease
@@ -330,7 +335,12 @@ public sealed class FetchEncodingTests
         public bool IsPrivate => true;
         public string RouteKey => "olx-ip-server";
         public bool IsRobotsCachedByRoute => false;
-        public bool IsAllowed(Uri destination) => destination.IdnHost == origin.IdnHost;
+
+        public bool IsAllowed(Uri destination)
+        {
+            return destination.IdnHost == origin.IdnHost;
+        }
+
         public ValueTask DisposeAsync()
         {
             client.Dispose();

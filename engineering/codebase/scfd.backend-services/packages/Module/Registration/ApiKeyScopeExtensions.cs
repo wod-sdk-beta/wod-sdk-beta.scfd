@@ -7,8 +7,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 internal static class ApiKeyScopeExtensions
 {
     /// <summary>Returns the scope text, one of <see cref="Tenants.ScfdScopeConstants.TenantScopes"/>.</summary>
-    internal static string ToText(this ApiKeyScopeType scope) => EnumWireMap<ApiKeyScopeType>.ToText(scope);
+    internal static string ToText(this ApiKeyScopeType scope)
+    {
+        return EnumWireMap<ApiKeyScopeType>.ToText(scope);
+    }
 
     /// <summary>Returns the scope of a stored text; the issue that wrote it admits tenant scopes only.</summary>
-    internal static ApiKeyScopeType Parse(string text) => EnumWireMap<ApiKeyScopeType>.Parse(text);
+    internal static ApiKeyScopeType Parse(string text)
+    {
+        return EnumWireMap<ApiKeyScopeType>.Parse(text);
+    }
 }

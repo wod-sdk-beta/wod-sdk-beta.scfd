@@ -18,7 +18,10 @@ public static partial class SubjectQueryRules
 
     /// <summary>Trims and lowercases a filter value; null when blank.</summary>
     /// <param name="value">The value as sent.</param>
-    public static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
+    public static string? Normalize(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
+    }
 
     /// <summary>Reads a query value as one of a set, ignoring case and outer spaces; a number is not a value.</summary>
     /// <param name="value">The value as sent; a blank one reads as no value.</param>
@@ -45,30 +48,46 @@ public static partial class SubjectQueryRules
     public static string RoleNames { get; } = string.Join(", ", Enum.GetNames<SubjectRoleType>().Select(name => name.ToLowerInvariant()));
 
     /// <summary>The failure of a subject type that is not one of the set.</summary>
-    public static AppError UnknownType() => SubjectErrorTexts.TypeUnknown.ToError(AppErrorType.Validation);
+    public static AppError UnknownType()
+    {
+        return SubjectErrorTexts.TypeUnknown.ToError(AppErrorType.Validation);
+    }
 
     /// <summary>The failure of a role that is not one of the set.</summary>
-    public static AppError UnknownRole() => SubjectErrorTexts.RoleUnknown.ToError(AppErrorType.Validation, [("Roles", RoleNames)]);
+    public static AppError UnknownRole()
+    {
+        return SubjectErrorTexts.RoleUnknown.ToError(AppErrorType.Validation, [("Roles", RoleNames)]);
+    }
 
     /// <summary>Trims a search text; null when blank.</summary>
     /// <param name="query">The text as sent.</param>
-    public static string? Text(string? query) => string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+    public static string? Text(string? query)
+    {
+        return string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+    }
 
     /// <summary>Whether a taxonomy key is well formed, such as <c>style-fashion/womens-fashion</c>.</summary>
     /// <param name="domain">The normalized key.</param>
-    public static bool IsDomainKey(string domain) => TaxonomyKey().IsMatch(domain);
+    public static bool IsDomainKey(string domain)
+    {
+        return TaxonomyKey().IsMatch(domain);
+    }
 
     /// <summary>Whether <paramref name="node"/> is <paramref name="key"/> or sits under it; null keeps all.</summary>
     /// <param name="node">A subject's primary domain.</param>
     /// <param name="key">The normalized filter.</param>
-    public static bool IsAtOrUnder(string? node, string? key) =>
-        key is null || node is not null && (node == key || node.Length > key.Length && node.StartsWith(key, StringComparison.Ordinal) && node[key.Length] == '/');
+    public static bool IsAtOrUnder(string? node, string? key)
+    {
+        return key is null || node is not null && (node == key || node.Length > key.Length && node.StartsWith(key, StringComparison.Ordinal) && node[key.Length] == '/');
+    }
 
     /// <summary>Whether any day of an occurrence falls in a year.</summary>
     /// <param name="occurrence">The occurrence; without a stated last day it ends in the year it starts.</param>
     /// <param name="year">The year.</param>
-    public static bool IsInYear(OccurrenceModel occurrence, int year) =>
-        occurrence.Starts.Year <= year && year <= (occurrence.Ends ?? occurrence.Starts).Year;
+    public static bool IsInYear(OccurrenceModel occurrence, int year)
+    {
+        return occurrence.Starts.Year <= year && year <= (occurrence.Ends ?? occurrence.Starts).Year;
+    }
 
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$", RegexOptions.CultureInvariant)]
     private static partial Regex TaxonomyKey();

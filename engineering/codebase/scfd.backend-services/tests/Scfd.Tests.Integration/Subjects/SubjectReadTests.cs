@@ -77,7 +77,10 @@ public sealed class SubjectReadTests
             """, ("old", old), ("spanning", spanning.SubjectId!.Value), ("guest", guest), ("gone", gone));
         Guid[] running = [spanning.SubjectId.Value, moved.SubjectId!.Value];
 
-        async Task<IEnumerable<Guid>> InYearAsync(int year) => (await host.Reads().SearchAsync(null, year)).ValueOrThrow().Data.Select(hit => hit.Id);
+        async Task<IEnumerable<Guid>> InYearAsync(int year)
+        {
+            return (await host.Reads().SearchAsync(null, year)).ValueOrThrow().Data.Select(hit => hit.Id);
+        }
 
         (await InYearAsync(2018)).Should().BeEmpty();
         (await InYearAsync(2019)).Should().Equal([posted.SubjectId!.Value], "the post names its year");
@@ -105,9 +108,14 @@ public sealed class SubjectReadTests
             await host.ExtractAsync(post, "extract-listing", Listing(price), "real-estate/apartments");
             return (await host.Subjects().ResolveAsync(post)).ValueOrThrow().Outcomes.Single().SubjectId!.Value;
         }
-        async Task RemoveAsync(string key) => (await host.Posts.ObserveLinkAsync(olx,
-            new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410" })).ValueOrThrow()
-            .Status.Should().Be(PostStatus.Gone);
+
+        async Task RemoveAsync(string key)
+        {
+            (await host.Posts.ObserveLinkAsync(olx,
+                new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410" })).ValueOrThrow()
+                .Status.Should().Be(PostStatus.Gone);
+        }
+
         async Task<DateTimeOffset?> GoneAsync(Guid subject)
         {
             var row = (await host.Reads().SearchAsync(null, null)).ValueOrThrow().Data.Single(found => found.Id == subject);

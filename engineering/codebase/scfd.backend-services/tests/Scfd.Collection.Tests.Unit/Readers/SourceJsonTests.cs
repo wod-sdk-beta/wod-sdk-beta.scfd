@@ -48,8 +48,10 @@ public sealed class SourceJsonTests
     [Theory]
     [InlineData("""{"a":false}""", false)]
     [InlineData("""{"a":"false"}""", null)]
-    public void Boolean_ShouldReadOnlyAJsonBoolean(string json, bool? expected) =>
+    public void Boolean_ShouldReadOnlyAJsonBoolean(string json, bool? expected)
+    {
         SourceJson.Boolean(SourceJson.Parse(json), "a").Should().Be(expected);
+    }
 
     [Fact]
     public void Items_ShouldBeNone_ForAValueThatIsNoArray()

@@ -21,11 +21,16 @@ internal sealed class ContentSourceMediaRules(
     private DateTimeOffset _expiresAt = DateTimeOffset.MinValue;
 
     /// <summary>Gets all sources whose adapter declares media hosts.</summary>
-    public async Task<IReadOnlyCollection<ContentSourceMediaRule>> GetAllAsync(CancellationToken ct) => (await LoadAsync(ct)).Values.ToArray();
+    public async Task<IReadOnlyCollection<ContentSourceMediaRule>> GetAllAsync(CancellationToken ct)
+    {
+        return (await LoadAsync(ct)).Values.ToArray();
+    }
 
     /// <summary>Finds a source's declared media hosts; null when its adapter declares none.</summary>
-    public async Task<ContentSourceMediaRule?> FindAsync(Guid contentSourceId, CancellationToken ct) =>
-        (await LoadAsync(ct)).GetValueOrDefault(contentSourceId);
+    public async Task<ContentSourceMediaRule?> FindAsync(Guid contentSourceId, CancellationToken ct)
+    {
+        return (await LoadAsync(ct)).GetValueOrDefault(contentSourceId);
+    }
 
     private async Task<IReadOnlyDictionary<Guid, ContentSourceMediaRule>> LoadAsync(CancellationToken ct)
     {
@@ -72,9 +77,15 @@ internal sealed class ContentSourceMediaRules(
     }
 
     /// <summary>Keeps a declared domain only when it is a dotted host name, in lower case.</summary>
-    private static string? Domain(string value) => value.Trim().Trim('.').ToLowerInvariant() is { } domain
-        && domain.Contains('.') && domain.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-') ? domain : null;
+    private static string? Domain(string value)
+    {
+        return value.Trim().Trim('.').ToLowerInvariant() is { } domain
+            && domain.Contains('.') && domain.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-') ? domain : null;
+    }
 
     /// <summary>Tells whether a source is active and turned on.</summary>
-    private static bool IsCopyable(ContentSourceModel source) => source.Status == ContentSourceStatus.Active && source.IsTurnedOn;
+    private static bool IsCopyable(ContentSourceModel source)
+    {
+        return source.Status == ContentSourceStatus.Active && source.IsTurnedOn;
+    }
 }

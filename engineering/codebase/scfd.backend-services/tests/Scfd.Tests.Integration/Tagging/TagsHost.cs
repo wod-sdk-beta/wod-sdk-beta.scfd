@@ -103,11 +103,13 @@ internal sealed class TagsHost(
         return host;
     }
 
-    internal async Task<Guid> ContentSourceAsync(string handle) =>
-        (await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+    internal async Task<Guid> ContentSourceAsync(string handle)
+    {
+        return (await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
         })).ValueOrThrow().Id;
+    }
 
     internal async Task RegisterPromptAsync()
     {
@@ -127,7 +129,10 @@ internal sealed class TagsHost(
     internal Task<CaptureSaveResult> SaveAsync(
         string key,
         string title,
-        string text) => SaveAsync(key, title, text, ContentSourceId, "mstar.uz");
+        string text)
+    {
+        return SaveAsync(key, title, text, ContentSourceId, "mstar.uz");
+    }
 
     /// <summary>Saves a capture of another source's page with the given title and text, now.</summary>
     internal Task<CaptureSaveResult> SaveAsync(
@@ -135,8 +140,10 @@ internal sealed class TagsHost(
         string title,
         string text,
         Guid contentSourceId,
-        string domain) =>
-        SaveAsync(key, contentSourceId, domain, PostStoreTests.Envelope(title, text), $"{title}\n{text}");
+        string domain)
+    {
+        return SaveAsync(key, contentSourceId, domain, PostStoreTests.Envelope(title, text), $"{title}\n{text}");
+    }
 
     /// <summary>Saves a capture with the given page body; one like the last is not read again.</summary>
     internal async Task<CaptureSaveResult> SaveAsync(
@@ -162,19 +169,22 @@ internal sealed class TagsHost(
         object[]? domains = null,
         string[]? topics = null,
         object[]? flags = null,
-        string timeframe = "upcoming") => JsonSerializer.Serialize(new
-        {
-            subjectType,
-            domains = domains ?? [new { node = "style-fashion", primary = true }],
-            topics = topics ?? ["fashion-week"],
-            about = "a fashion week",
-            timeframeType = timeframe,
-            items = 1,
-            language = "en",
-            confidence = 0.9,
-            titleEn = "Tashkent Fashion Week",
-            flags = flags ?? [],
-        });
+        string timeframe = "upcoming")
+    {
+        return JsonSerializer.Serialize(new
+            {
+                subjectType,
+                domains = domains ?? [new { node = "style-fashion", primary = true }],
+                topics = topics ?? ["fashion-week"],
+                about = "a fashion week",
+                timeframeType = timeframe,
+                items = 1,
+                language = "en",
+                confidence = 0.9,
+                titleEn = "Tashkent Fashion Week",
+                flags = flags ?? [],
+            });
+    }
 
     internal async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)
     {

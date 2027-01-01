@@ -13,7 +13,10 @@ public sealed partial class SalomUySourceAdapter : IListingFieldMap
     public bool ShouldPromptAttributes => false;
 
     /// <inheritdoc />
-    public string Seller(JsonElement fields) => "";
+    public string Seller(JsonElement fields)
+    {
+        return "";
+    }
 
     /// <inheritdoc />
     public ListingProjection? Project(ListingFieldInput input)

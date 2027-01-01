@@ -132,9 +132,15 @@ public sealed class ContentSourceSummaryEndpointTests(ScfdApiFixture fixture)
         })));
     }
 
-    private static IEnumerable<string> Keys(JsonElement value) => value.EnumerateObject().Select(property => property.Name);
+    private static IEnumerable<string> Keys(JsonElement value)
+    {
+        return value.EnumerateObject().Select(property => property.Name);
+    }
 
-    private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+    private static StringContent Json(object body)
+    {
+        return new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+    }
 
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
     {
@@ -143,7 +149,10 @@ public sealed class ContentSourceSummaryEndpointTests(ScfdApiFixture fixture)
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
-    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+    private static string Unique()
+    {
+        return Guid.NewGuid().ToString("N")[..12];
+    }
 
     private sealed record Lane(
         string TenantId,

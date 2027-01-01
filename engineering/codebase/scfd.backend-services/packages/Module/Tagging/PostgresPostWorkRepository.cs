@@ -52,8 +52,10 @@ internal static class PostgresPostWorkRepository
     internal const string ParkedSql = "not_before='infinity'";
 
     /// <summary>Selects <c>{name}_parked</c> and <c>{name}_failures</c> of the joined work row, which may be absent.</summary>
-    internal static string BuildFailureColumnsSql(string row, string name) =>
-        $"COALESCE({row}.{ParkedSql},false) AS {name}_parked,CASE WHEN {row}.last_error IS NULL THEN 0 ELSE {row}.attempts END AS {name}_failures";
+    internal static string BuildFailureColumnsSql(string row, string name)
+    {
+        return $"COALESCE({row}.{ParkedSql},false) AS {name}_parked,CASE WHEN {row}.last_error IS NULL THEN 0 ELSE {row}.attempts END AS {name}_failures";
+    }
 
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromDays(1);
 
@@ -67,8 +69,10 @@ internal static class PostgresPostWorkRepository
     }.Select(AiFailureReasons.Text)];
 
     /// <summary>Returns the wait after an attempt that failed: the base delay times the attempts, a day at most.</summary>
-    internal static TimeSpan ToRetryDelay(int attempts, TimeSpan retryDelay) =>
-        retryDelay >= MaxRetryDelay / Math.Max(1, attempts) ? MaxRetryDelay : retryDelay * Math.Max(1, attempts);
+    internal static TimeSpan ToRetryDelay(int attempts, TimeSpan retryDelay)
+    {
+        return retryDelay >= MaxRetryDelay / Math.Max(1, attempts) ? MaxRetryDelay : retryDelay * Math.Max(1, attempts);
+    }
 
     /// <summary>Queues what a scan found missing, in chunks, each in a transaction under the posts lock.</summary>
     /// <remarks>A post with another text since the scan was queued by that write, and stays as it queued it.</remarks>
@@ -144,9 +148,11 @@ internal static class PostgresPostWorkRepository
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         PostWorkClaim claim,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, "SELECT 1 FROM scfd.post_work WHERE post_id=@post AND kind=@kind FOR UPDATE", ct,
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, "SELECT 1 FROM scfd.post_work WHERE post_id=@post AND kind=@kind FOR UPDATE", ct,
             ("post", claim.PostId), ("kind", claim.Kind));
+    }
 
     /// <summary>Reads when an operator asked for a claimed row: its re-run's start, else its tags' time.</summary>
     /// <remarks>The row's own queue time moves with every text change, so it never tells when the request came.</remarks>
@@ -186,8 +192,9 @@ internal static class PostgresPostWorkRepository
         PostWorkClaim claim,
         DateTimeOffset? retryAt,
         string? error,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND lease_owner=@owner AND queued_at=@queued
                 AND CAST(@retry AS timestamptz) IS NULL;
             UPDATE scfd.post_work SET not_before=CASE WHEN @park THEN 'infinity' ELSE CAST(@retry AS timestamptz) END,last_error=@error,
@@ -197,10 +204,13 @@ internal static class PostgresPostWorkRepository
             """, ct, ("post", claim.PostId), ("kind", claim.Kind), ("owner", claim.Owner), ("queued", claim.QueuedAt), ("retry", retryAt),
             ("error", error), ("park", IsCharged(claim, error) == true && claim.Attempts >= ParkingAttempts),
             ("uncharged", IsCharged(claim, error) == false), ("held", UnchargedAttempts));
+    }
 
     /// <summary>Whether a tags or extraction claim failed in a way that may be charged; null for another end.</summary>
-    private static bool? IsCharged(PostWorkClaim claim, string? error) =>
-        error is null || claim.Kind == SubjectConstants.WorkKind ? null : !UnchargedErrors.Contains(error);
+    private static bool? IsCharged(PostWorkClaim claim, string? error)
+    {
+        return error is null || claim.Kind == SubjectConstants.WorkKind ? null : !UnchargedErrors.Contains(error);
+    }
 
     /// <summary>Settles the waiting row of an operator's direct call, by content; a row a worker holds stays.</summary>
     /// <remarks>A row queued after <paramref name="readAt"/> stays as it is; a failure leaves a parked one parked.</remarks>
@@ -213,8 +223,9 @@ internal static class PostgresPostWorkRepository
         DateTimeOffset readAt,
         DateTimeOffset? retryAt,
         string? error,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, $"""
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, $"""
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND queued_at<=@read
                 AND (lease_until IS NULL OR lease_until<@read) AND CAST(@retry AS timestamptz) IS NULL;
             UPDATE scfd.post_work SET not_before=CASE WHEN {ParkedSql} THEN not_before ELSE CAST(@retry AS timestamptz) END,
@@ -222,4 +233,5 @@ internal static class PostgresPostWorkRepository
             WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND queued_at<=@read
                 AND (lease_until IS NULL OR lease_until<@read)
             """, ct, ("post", postId), ("kind", kind), ("hash", contentHash), ("read", readAt), ("retry", retryAt), ("error", error));
+    }
 }

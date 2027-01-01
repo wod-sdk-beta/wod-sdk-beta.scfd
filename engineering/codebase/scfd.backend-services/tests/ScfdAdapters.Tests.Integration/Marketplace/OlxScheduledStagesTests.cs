@@ -343,10 +343,18 @@ public sealed class OlxScheduledStagesTests
         return await host.ValueAsync<IRunBroker, RunModel>(runs => runs.GetAsync(newest.Id));
     }
 
-    private static Task<IReadOnlyList<RunAttemptModel>> AuditAsync(SetupHost host, Guid runId) =>
-        host.RunAsync<PipelineStages, IReadOnlyList<RunAttemptModel>>(stages => stages.AuditAsync(runId, 0, 50, CancellationToken.None));
+    private static Task<IReadOnlyList<RunAttemptModel>> AuditAsync(SetupHost host, Guid runId)
+    {
+        return host.RunAsync<PipelineStages, IReadOnlyList<RunAttemptModel>>(stages => stages.AuditAsync(runId, 0, 50, CancellationToken.None));
+    }
 
-    private static string Mention(PostModel post, LocationType type) => post.Base.Location!.Mentions.Single(mention => mention.Type == type).Text;
+    private static string Mention(PostModel post, LocationType type)
+    {
+        return post.Base.Location!.Mentions.Single(mention => mention.Type == type).Text;
+    }
 
-    private static string Hash(string page) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(page)));
+    private static string Hash(string page)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(page)));
+    }
 }

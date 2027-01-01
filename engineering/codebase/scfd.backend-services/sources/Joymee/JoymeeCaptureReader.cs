@@ -27,11 +27,17 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
     public string Key => "joymee-uz";
 
     /// <inheritdoc />
-    public bool IsAllowed(Uri destination) => IsSafe(destination)
-        && (ListingId(destination) is not null || PageNumber(destination) is not null);
+    public bool IsAllowed(Uri destination)
+    {
+        return IsSafe(destination)
+            && (ListingId(destination) is not null || PageNumber(destination) is not null);
+    }
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl) && document.StatusCode == 200;
+    public bool CanRead(FetchedDocument document)
+    {
+        return IsAllowed(document.FinalUrl) && document.StatusCode == 200;
+    }
 
     /// <inheritdoc />
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
@@ -227,8 +233,11 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         return ([.. images.Distinct(StringComparer.Ordinal)], media);
     }
 
-    private static bool IsSafe(Uri uri) => uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort
-        && uri.IdnHost == JoymeeSourceAdapter.Host && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0;
+    private static bool IsSafe(Uri uri)
+    {
+        return uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort
+            && uri.IdnHost == JoymeeSourceAdapter.Host && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0;
+    }
 
     private static long? ListingId(Uri uri)
     {
@@ -270,13 +279,22 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         return page > 0 ? page : null;
     }
 
-    private static JsonElement? NumberOrText(JsonElement node, string name) => SourceJson.Property(node, name) switch
+    private static JsonElement? NumberOrText(JsonElement node, string name)
     {
-        { ValueKind: JsonValueKind.Number or JsonValueKind.String } value => value,
-        _ => null,
-    };
+        return SourceJson.Property(node, name) switch
+        {
+            { ValueKind: JsonValueKind.Number or JsonValueKind.String } value => value,
+            _ => null,
+        };
+    }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
-    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
+    private static Result<CaptureReadResult> Refused(AppError error)
+    {
+        return Result<CaptureReadResult>.Fail(error);
+    }
 }

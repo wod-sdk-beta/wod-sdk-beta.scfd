@@ -221,10 +221,12 @@ public sealed class MarketplaceProvisioner
     private static bool IsOwn(
         SubscriptionModel subscription,
         Guid pipelineId,
-        MarketplaceProfile profile) =>
-        subscription.PipelineId == pipelineId && subscription.FilterKey == MarketplaceListingFilter.FilterKey
-        && subscription.Schema == PostEnvelopeConstants.Schema
-        && subscription.Context.TryGetValue("catalog", out string? catalog) && catalog == profile.Catalog;
+        MarketplaceProfile profile)
+    {
+        return subscription.PipelineId == pipelineId && subscription.FilterKey == MarketplaceListingFilter.FilterKey
+            && subscription.Schema == PostEnvelopeConstants.Schema
+            && subscription.Context.TryGetValue("catalog", out string? catalog) && catalog == profile.Catalog;
+    }
 
     /// <summary>Finds the accepted source of a marketplace site and refuses one set up another way.</summary>
     private async Task<ContentSourceModel> EnsureContentSourceAsync(MarketplaceSite site, CancellationToken cancellationToken)
@@ -257,19 +259,25 @@ public sealed class MarketplaceProvisioner
 
     /// <summary>Checks whether a source is an import-only site's source, which sits at <c>/import</c>.</summary>
     /// <param name="source">The stored source.</param>
-    internal static bool IsImport(ContentSourceModel source) => source.Url is not null && ContentSourceImportConstants.IsImport(source);
+    internal static bool IsImport(ContentSourceModel source)
+    {
+        return source.Url is not null && ContentSourceImportConstants.IsImport(source);
+    }
 
     /// <summary>Builds a site's source spec: a web source at its root, or <c>/import</c> if import-only.</summary>
     /// <param name="site">The marketplace site.</param>
-    internal static ContentSourceSpec SpecOf(MarketplaceSite site) => new()
+    internal static ContentSourceSpec SpecOf(MarketplaceSite site)
     {
-        Key = new ContentSourceKey($"{site.Key}_{site.SourceKeySuffix}"),
-        ContentPublisherKey = new OrganizationKey(site.Key),
-        Name = site.Name,
-        PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri(site.IsImportOnly ? $"https://{site.Host}{ContentSourceImportConstants.Path}" : $"https://{site.Host}/"),
-        ReadMethod = site.ReadMethod,
-    };
+        return new()
+        {
+            Key = new ContentSourceKey($"{site.Key}_{site.SourceKeySuffix}"),
+            ContentPublisherKey = new OrganizationKey(site.Key),
+            Name = site.Name,
+            PlatformInstanceType = PlatformInstanceType.Other,
+            Url = new Uri(site.IsImportOnly ? $"https://{site.Host}{ContentSourceImportConstants.Path}" : $"https://{site.Host}/"),
+            ReadMethod = site.ReadMethod,
+        };
+    }
 
     /// <summary>Issues or rotates the consumer's <c>events:read</c> key as asked; reports the newest active.</summary>
     private async Task<MarketplaceConsumerKey?> EnsureKeyAsync(
@@ -324,12 +332,15 @@ public sealed class MarketplaceProvisioner
             throw new ProvisioningFailure(failure.Error);
     }
 
-    private static T Value<T>(Result<T> result) where T : notnull => result switch
+    private static T Value<T>(Result<T> result) where T : notnull
     {
-        Result<T>.Success success => success.Value,
-        Result<T>.Failure failure => throw new ProvisioningFailure(failure.Error),
-        _ => throw new InvalidOperationException("Unexpected registry result."),
-    };
+        return result switch
+        {
+            Result<T>.Success success => success.Value,
+            Result<T>.Failure failure => throw new ProvisioningFailure(failure.Error),
+            _ => throw new InvalidOperationException("Unexpected registry result."),
+        };
+    }
 
     private sealed class ProvisioningFailure(AppError error) : Exception(error.Message)
     {

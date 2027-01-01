@@ -10,6 +10,8 @@ internal sealed class BuildProcessingEvalSetCommandValidator : AbstractValidator
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="request">The validator of the command's body.</param>
-    public BuildProcessingEvalSetCommandValidator(FluentValidation.IValidator<PostEvalSetRequest> request) =>
+    public BuildProcessingEvalSetCommandValidator(FluentValidation.IValidator<PostEvalSetRequest> request)
+    {
         this.RuleForPayload(command => command.Request, request);
+    }
 }

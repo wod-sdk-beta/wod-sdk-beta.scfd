@@ -248,6 +248,9 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
         return value.ValueKind == JsonValueKind.Undefined ? null : value;
     }
 
-    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    private static Result<CaptureReadResult> Refused(ErrorText text)
+    {
+        return Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+    }
 
 }

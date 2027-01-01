@@ -58,7 +58,10 @@ public sealed record SalomUyListingFields(
     /// <summary>Gets the schema exposed by the source capabilities endpoint.</summary>
     public static JsonElement JsonSchema { get; } = BuildSchema();
 
-    internal JsonElement ToEnvelope() => JsonSerializer.SerializeToElement(new NativeEnvelope(Schema, ParserVersion, this), Wire);
+    internal JsonElement ToEnvelope()
+    {
+        return JsonSerializer.SerializeToElement(new NativeEnvelope(Schema, ParserVersion, this), Wire);
+    }
 
     private static JsonElement BuildSchema()
     {

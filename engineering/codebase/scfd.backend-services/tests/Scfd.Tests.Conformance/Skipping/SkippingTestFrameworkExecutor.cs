@@ -15,5 +15,7 @@ public sealed class SkippingTestFrameworkExecutor(
         IEnumerable<IXunitTestCase> testCases,
         IMessageSink executionMessageSink,
         ITestFrameworkExecutionOptions executionOptions)
-        => base.RunTestCases(testCases, new ImageRunSkipSink(executionMessageSink), executionOptions);
+    {
+        base.RunTestCases(testCases, new ImageRunSkipSink(executionMessageSink), executionOptions);
+    }
 }

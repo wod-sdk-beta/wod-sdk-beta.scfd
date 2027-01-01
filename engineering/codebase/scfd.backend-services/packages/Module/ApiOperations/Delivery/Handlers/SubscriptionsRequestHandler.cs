@@ -90,8 +90,10 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery, Modu
     private async Task<SubscriptionModel?> OwnedAsync(
         Guid id,
         CancellationToken ct,
-        Caller? resolvedCaller) =>
-        resolvedCaller is { } caller ? await OwnedAsync(caller, id, ct, resolvedCaller) : null;
+        Caller? resolvedCaller)
+    {
+        return resolvedCaller is { } caller ? await OwnedAsync(caller, id, ct, resolvedCaller) : null;
+    }
 
     private async Task<SubscriptionModel?> OwnedAsync(
         Caller caller,

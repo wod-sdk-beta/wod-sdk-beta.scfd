@@ -16,23 +16,29 @@ internal static class PostListValidationExtensions
     internal static void RuleForObjects<T, TItem>(
         this AbstractValidator<T> validator,
         Expression<Func<T, IEnumerable<TItem>>> list,
-        Action<InlineValidator<TItem>> rules) where TItem : class => validator
-        .RuleFor(list)
-        .MustHaveAtMost(PostCaptureConstants.MaxItems)
-        .DependentRules(() => validator.RuleForEach(list)
-            .Cascade(CascadeMode.Continue)
-            .NotNull()
-            .ChildRules(rules));
+        Action<InlineValidator<TItem>> rules) where TItem : class
+    {
+        validator
+            .RuleFor(list)
+            .MustHaveAtMost(PostCaptureConstants.MaxItems)
+            .DependentRules(() => validator.RuleForEach(list)
+                .Cascade(CascadeMode.Continue)
+                .NotNull()
+                .ChildRules(rules));
+    }
 
     /// <summary>Limits a list of texts and the length of each; a null list passes.</summary>
     /// <typeparam name="T">The type being validated.</typeparam>
     /// <param name="validator">The validator of the type that holds the list.</param>
     /// <param name="list">The member that holds the list.</param>
-    internal static void RuleForTexts<T>(this AbstractValidator<T> validator, Expression<Func<T, IEnumerable<string>>> list) => validator
-        .RuleFor(list)
-        .MustHaveAtMost(PostCaptureConstants.MaxItems)
-        .DependentRules(() => validator.RuleForEach(list)
-            .Cascade(CascadeMode.Continue)
-            .NotNull()
-            .MaximumLength(PostCaptureConstants.MaxTextLength));
+    internal static void RuleForTexts<T>(this AbstractValidator<T> validator, Expression<Func<T, IEnumerable<string>>> list)
+    {
+        validator
+            .RuleFor(list)
+            .MustHaveAtMost(PostCaptureConstants.MaxItems)
+            .DependentRules(() => validator.RuleForEach(list)
+                .Cascade(CascadeMode.Continue)
+                .NotNull()
+                .MaximumLength(PostCaptureConstants.MaxTextLength));
+    }
 }

@@ -92,8 +92,10 @@ public sealed class ValidationRuleTests
 
     private static readonly WoD.Sdk.Beta.Be.Foundation.Validation.IValidator<Order> Validator = new FluentValidationAdapter<Order>([new OrderValidator()]);
 
-    private static IEnumerable<string> Codes(Order order) =>
-        Validator.Check(order)?.Failures.Select(failure => $"{failure.Property} {failure.Code}") ?? [];
+    private static IEnumerable<string> Codes(Order order)
+    {
+        return Validator.Check(order)?.Failures.Select(failure => $"{failure.Property} {failure.Code}") ?? [];
+    }
 
     private sealed record Order(string? Name, IReadOnlyList<string> Kinds);
 
@@ -103,7 +105,10 @@ public sealed class ValidationRuleTests
 
     private sealed class TeaValidator : AbstractValidator<Tea>
     {
-        public TeaValidator() => RuleFor(tea => tea.Name).MaximumLength(3).WithText(NameLength);
+        public TeaValidator()
+        {
+            RuleFor(tea => tea.Name).MaximumLength(3).WithText(NameLength);
+        }
     }
 
     private sealed class OrderValidator : AbstractValidator<Order>
@@ -123,6 +128,9 @@ public sealed class ValidationRuleTests
 
     private sealed class CommandValidator : AbstractValidator<Command>
     {
-        public CommandValidator() => this.RuleForPayload(command => command.Order, new OrderValidator());
+        public CommandValidator()
+        {
+            this.RuleForPayload(command => command.Order, new OrderValidator());
+        }
     }
 }

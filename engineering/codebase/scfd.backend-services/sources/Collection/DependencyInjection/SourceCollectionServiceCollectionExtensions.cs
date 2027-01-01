@@ -90,7 +90,9 @@ public static class SourceCollectionServiceCollectionExtensions
     /// <remarks>A detector only classifies a response; nothing solves or routes around what it finds.</remarks>
     public static IServiceCollection AddChallengeDetector<TDetector>(this IServiceCollection services)
         where TDetector : class, IChallengeDetector
-        => services.AddChallengeDetector(typeof(TDetector));
+    {
+        return services.AddChallengeDetector(typeof(TDetector));
+    }
 
     /// <summary>Adds a registry's challenge detector behind the generic one, for a type known at run time.</summary>
     /// <param name="services">The host's service collection, before or after <c>AddSourceCollection</c>.</param>

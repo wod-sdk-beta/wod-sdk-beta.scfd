@@ -34,8 +34,10 @@ internal sealed class RobotsTxtService(
         string origin,
         RobotsAnswer? answer,
         TimeSpan gap,
-        DateTimeOffset now) =>
-        answer is null || answer.CachedAt + Lifetime(answer, gap) <= now ? new Uri(origin + "/robots.txt") : answer.RedirectsTo;
+        DateTimeOffset now)
+    {
+        return answer is null || answer.CachedAt + Lifetime(answer, gap) <= now ? new Uri(origin + "/robots.txt") : answer.RedirectsTo;
+    }
 
     /// <summary>Judges a page by the origin's kept answer; a server error pauses the host.</summary>
     /// <returns>The refusal that ends the fetch, or null when the rules allow the page.</returns>
@@ -130,8 +132,11 @@ internal sealed class RobotsTxtService(
     }
 
     /// <summary>Gets how long a robots answer is kept: an error or a refusal briefly, rules for the cache time.</summary>
-    private TimeSpan Lifetime(RobotsAnswer answer, TimeSpan gap) => answer.Status >= 500 ? TimeSpan.FromMinutes(5)
-        : answer.Status is 401 or 403 ? options.RefusalBackoff
-        // A delay as long as the cache would give every start to robots.txt and none to a page.
-        : options.RobotsCacheDuration + gap;
+    private TimeSpan Lifetime(RobotsAnswer answer, TimeSpan gap)
+    {
+        return answer.Status >= 500 ? TimeSpan.FromMinutes(5)
+            : answer.Status is 401 or 403 ? options.RefusalBackoff
+            // A delay as long as the cache would give every start to robots.txt and none to a page.
+            : options.RobotsCacheDuration + gap;
+    }
 }

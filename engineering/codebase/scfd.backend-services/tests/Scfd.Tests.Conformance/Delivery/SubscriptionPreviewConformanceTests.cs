@@ -26,11 +26,19 @@ public sealed class ModuleSubscriptionPreviewConformanceTests : SubscriptionPrev
     protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override ISubscriptionPreviewBroker Preview => _scope.ServiceProvider.GetRequiredService<ISubscriptionPreviewBroker>();
     protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
+
     protected override Task<Guid> AddRunAsync(
         Guid contentSourceId,
         Guid pipelineId,
-        WorkType type) => PostStoreSteps.AddRunAsync(_fixture.ConnectionString, pipelineId, type, Clock);
-    public void Dispose() => _scope.Dispose();
+        WorkType type)
+    {
+        return PostStoreSteps.AddRunAsync(_fixture.ConnectionString, pipelineId, type, Clock);
+    }
+
+    public void Dispose()
+    {
+        _scope.Dispose();
+    }
 }
 
 /// <summary>Runs the same rules through the HTTP client and operator-authorized service routes.</summary>
@@ -41,10 +49,14 @@ public sealed class ClientSubscriptionPreviewConformanceTests(PostClientFixture 
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override ISubscriptionPreviewBroker Preview => fixture.Services.GetRequiredService<ISubscriptionPreviewBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
+
     protected override Task<Guid> AddRunAsync(
         Guid contentSourceId,
         Guid pipelineId,
-        WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
+        WorkType type)
+    {
+        return PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
+    }
 }
 
 /// <summary>Runs the same rules over the test kit's in-memory consumer fakes.</summary>

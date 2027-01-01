@@ -15,12 +15,15 @@ public static class CollectionValidationExtensions
     /// <param name="maxCount">The most items.</param>
     public static IRuleBuilderOptions<T, IEnumerable<TItem>?> MustHaveAtMost<T, TItem>(
         this IRuleBuilder<T, IEnumerable<TItem>?> rule,
-        int maxCount) => rule
-        .Must((_, items, context) =>
-        {
-            context.MessageFormatter.AppendArgument("MaxCount", maxCount);
-            return items is null || items.Take(maxCount + 1).Count() <= maxCount;
-        })
-        .WithErrorCode(MaximumCountCode)
-        .WithMessage("Send {MaxCount} items or fewer.");
+        int maxCount)
+    {
+        return rule
+            .Must((_, items, context) =>
+            {
+                context.MessageFormatter.AppendArgument("MaxCount", maxCount);
+                return items is null || items.Take(maxCount + 1).Count() <= maxCount;
+            })
+            .WithErrorCode(MaximumCountCode)
+            .WithMessage("Send {MaxCount} items or fewer.");
+    }
 }

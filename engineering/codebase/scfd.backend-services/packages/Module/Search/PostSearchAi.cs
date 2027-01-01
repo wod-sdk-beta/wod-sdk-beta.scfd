@@ -160,23 +160,29 @@ internal sealed class PostSearchAi(
             reservation.Settle(run.CostMicroUsd);
     }
 
-    private IPromptsBroker? ConfiguredPrompts() => options.Value.AnswersEnabled && services.GetService<IAiRunner>() is not null
-        ? services.GetService<IPromptsBroker>() : null;
+    private IPromptsBroker? ConfiguredPrompts()
+    {
+        return options.Value.AnswersEnabled && services.GetService<IAiRunner>() is not null
+            ? services.GetService<IPromptsBroker>() : null;
+    }
 
     private static AiRunRequest Request(
         PostSearchCriteria query,
         string useCase,
         IReadOnlyList<PostSearchHit> hits,
-        PostSearchModel? model) => new()
+        PostSearchModel? model)
     {
-        UseCase = useCase,
-        Scope = "scfd",
-        Version = model?.PromptVersion,
-        Models = model is null ? null : [$"{model.Provider}/{model.Model}"],
-        Variables = new Dictionary<string, string?>
+        return new()
         {
-            ["question"] = PhoneScrub.Apply(query.SearchText),
-            ["evidence"] = PostSearchPrompt.Evidence(hits, compact: useCase == PostSearchPrompt.RankUseCase),
-        },
-    };
+            UseCase = useCase,
+            Scope = "scfd",
+            Version = model?.PromptVersion,
+            Models = model is null ? null : [$"{model.Provider}/{model.Model}"],
+            Variables = new Dictionary<string, string?>
+            {
+                ["question"] = PhoneScrub.Apply(query.SearchText),
+                ["evidence"] = PostSearchPrompt.Evidence(hits, compact: useCase == PostSearchPrompt.RankUseCase),
+            },
+        };
+    }
 }

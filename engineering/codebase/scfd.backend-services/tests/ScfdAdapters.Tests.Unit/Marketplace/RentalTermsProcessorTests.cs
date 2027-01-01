@@ -50,8 +50,10 @@ public sealed class RentalTermsProcessorTests
         public Task<T> RunOperationAsync<T>(
             string key,
             Func<Task<T>> execute,
-            Func<T, StepOperationResult>? describe = null) =>
-            execute();
+            Func<T, StepOperationResult>? describe = null)
+        {
+            return execute();
+        }
     }
 
     private sealed class RecordingChat : IChatClient
@@ -71,9 +73,15 @@ public sealed class RentalTermsProcessorTests
         public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages,
             ChatOptions? options = null,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
 
-        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+        public object? GetService(Type serviceType, object? serviceKey = null)
+        {
+            return null;
+        }
 
         public void Dispose() { }
     }

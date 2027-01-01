@@ -75,11 +75,16 @@ internal sealed class CaptureValidator : AbstractValidator<Capture>
         this.RuleForTexts(capture => capture.Warnings);
     }
 
-    private void RuleForUrl(Expression<Func<Capture, string>> url) => RuleFor(url)
-        .MaximumLength(PostCaptureConstants.MaxTextLength)
-        .Must(IsWebUrl)
-        .WithText(PostErrorTexts.UrlNotWeb);
+    private void RuleForUrl(Expression<Func<Capture, string>> url)
+    {
+        RuleFor(url)
+            .MaximumLength(PostCaptureConstants.MaxTextLength)
+            .Must(IsWebUrl)
+            .WithText(PostErrorTexts.UrlNotWeb);
+    }
 
-    private static bool IsWebUrl(string? value) =>
-        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
+    private static bool IsWebUrl(string? value)
+    {
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
+    }
 }

@@ -68,8 +68,11 @@ internal static partial class AnonsEventProjector
         return JsonSerializer.SerializeToElement(node);
     }
 
-    private static string? Field(IReadOnlyDictionary<string, string> fields, params string[] labels) => fields
-        .FirstOrDefault(pair => labels.Any(label => pair.Key.StartsWith(label, StringComparison.OrdinalIgnoreCase))).Value;
+    private static string? Field(IReadOnlyDictionary<string, string> fields, params string[] labels)
+    {
+        return fields
+            .FirstOrDefault(pair => labels.Any(label => pair.Key.StartsWith(label, StringComparison.OrdinalIgnoreCase))).Value;
+    }
 
     private static object? Price(string? raw, bool free)
     {
@@ -107,23 +110,39 @@ internal static partial class AnonsEventProjector
         return offer;
     }
 
-    private static string? Amount(string raw) => decimal.TryParse(raw.Replace(" ", string.Empty, StringComparison.Ordinal)
-        .Replace("\u00a0", string.Empty, StringComparison.Ordinal).Replace(',', '.'), NumberStyles.Number,
-        CultureInfo.InvariantCulture, out decimal amount) ? amount.ToString(CultureInfo.InvariantCulture) : null;
+    private static string? Amount(string raw)
+    {
+        return decimal.TryParse(raw.Replace(" ", string.Empty, StringComparison.Ordinal)
+            .Replace("\u00a0", string.Empty, StringComparison.Ordinal).Replace(',', '.'), NumberStyles.Number,
+            CultureInfo.InvariantCulture, out decimal amount) ? amount.ToString(CultureInfo.InvariantCulture) : null;
+    }
 
     /// <summary>Uzbekistan keeps UTC+05:00 all year, with no daylight saving.</summary>
     private static readonly TimeSpan Tashkent = TimeSpan.FromHours(5);
 
-    private static DateTimeOffset? Local(string? value) => value is { Length: > 10 }
-        && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset time)
-        ? time.ToOffset(Tashkent) : null;
+    private static DateTimeOffset? Local(string? value)
+    {
+        return value is { Length: > 10 }
+            && DateTimeOffset.TryParse(
+                value,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateTimeOffset time)
+            ? time.ToOffset(Tashkent) : null;
+    }
 
-    private static string Day(DateTimeOffset value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static string Day(DateTimeOffset value)
+    {
+        return value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
 
     /// <summary>Reads the start of a printed time such as <c>16:00–18:00</c> or <c>10:00 - 23:00</c>.</summary>
-    private static TimeOnly? PrintedStart(string? raw) => raw is not null && PrintedTime().Match(raw) is { Success: true } time
-        && TimeOnly.TryParseExact(time.Groups[1].Value.PadLeft(2, '0') + ":" + time.Groups[2].Value, "HH:mm",
-            CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly value) ? value : null;
+    private static TimeOnly? PrintedStart(string? raw)
+    {
+        return raw is not null && PrintedTime().Match(raw) is { Success: true } time
+            && TimeOnly.TryParseExact(time.Groups[1].Value.PadLeft(2, '0') + ":" + time.Groups[2].Value, "HH:mm",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly value) ? value : null;
+    }
 
     private static string? ValidDate(string? raw)
     {

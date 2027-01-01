@@ -327,27 +327,33 @@ public sealed class PostExtractionVerbTests
         (await RunAsync(host.Services, ["backfill", "--source", Guid.NewGuid().ToString()])).Exit.Should().Be(2);
     }
 
-    private static string EventAnswer() => JsonSerializer.Serialize(new
+    private static string EventAnswer()
     {
-        name = new { en = "Tashkent Fashion Week", original = "Toshkent moda haftaligi" },
-        editionLabel = (string?)null,
-        occurrences = new[]
+        return JsonSerializer.Serialize(new
         {
-            new { starts = "2026-12-12", ends = (string?)"2026-12-14", precisionLevel = "day", certaintyType = "stated", evidence = "12-14 dekabr" },
-            new { starts = "2027-01-20", ends = (string?)null, precisionLevel = "day", certaintyType = "stated", evidence = "20 yanvar" },
-        },
-        place = new { venue = (string?)null, city = "Tashkent", country = "Uzbekistan" },
-        organizer = (string?)null,
-        formatType = "runway",
-        accessType = "ticketed",
-        prices = new[] { new { amount = 50_000m, currency = "UZS", label = "entry", evidence = "Kirish 50 000 so'm" } },
-        registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
-        participation = new[] { "visitor" },
-        status = "scheduled",
-        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
-        fashion = (object?)null,
-        flags = Array.Empty<object>(),
-    });
+            name = new { en = "Tashkent Fashion Week", original = "Toshkent moda haftaligi" },
+            editionLabel = (string?)null,
+            occurrences = new[]
+            {
+                new { starts = "2026-12-12", ends = (string?)"2026-12-14", precisionLevel = "day", certaintyType = "stated", evidence = "12-14 dekabr" },
+                new { starts = "2027-01-20", ends = (string?)null, precisionLevel = "day", certaintyType = "stated", evidence = "20 yanvar" },
+            },
+            place = new { venue = (string?)null, city = "Tashkent", country = "Uzbekistan" },
+            organizer = (string?)null,
+            formatType = "runway",
+            accessType = "ticketed",
+            prices = new[]
+            {
+                new { amount = 50_000m, currency = "UZS", label = "entry", evidence = "Kirish 50 000 so'm" }
+            },
+            registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
+            participation = new[] { "visitor" },
+            status = "scheduled",
+            relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+            fashion = (object?)null,
+            flags = Array.Empty<object>(),
+        });
+    }
 
     private static async Task<Guid> SeedPostAsync(IServiceProvider services)
     {
@@ -373,14 +379,16 @@ public sealed class PostExtractionVerbTests
             .ValueOrThrow().Post.Id;
     }
 
-    private static MemoryStream Draft(string useCase, string? user = null) =>
-        new(JsonSerializer.SerializeToUtf8Bytes(new PromptDraft
+    private static MemoryStream Draft(string useCase, string? user = null)
+    {
+        return new(JsonSerializer.SerializeToUtf8Bytes(new PromptDraft
         {
             UseCase = useCase,
             SystemTemplate = PrivateTemplate,
             UserTemplate = user ?? "{{title}}\n{{text}}\n{{dates}}\n{{prices}}\n{{subjectType}}\n{{domains}}\n{{postedAt}}",
             By = "draft-author",
         }));
+    }
 
     private static int Version((int Exit, string Output, string Error) run)
     {
@@ -401,6 +409,8 @@ public sealed class PostExtractionVerbTests
     private static Task<(int Exit, string Output, string Error)> RunAsync(
         IServiceProvider services,
         string[] args,
-        Stream? input = null) =>
-        VerbOutput.CaptureAsync((output, error) => PostExtractionVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None));
+        Stream? input = null)
+    {
+        return VerbOutput.CaptureAsync((output, error) => PostExtractionVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None));
+    }
 }

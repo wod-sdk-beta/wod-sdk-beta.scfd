@@ -66,8 +66,11 @@ public sealed class ContentSourceRegistrationChecksTests
             .Should().ContainSingle();
     }
 
-    private static ContentSourceRegistration Declared() => new()
+    private static ContentSourceRegistration Declared()
     {
-        Spec = ContentSourceSpecs.Web("olx.uz", ContentSourceReadMethod.Sitemap),
-    };
+        return new()
+        {
+            Spec = ContentSourceSpecs.Web("olx.uz", ContentSourceReadMethod.Sitemap),
+        };
+    }
 }

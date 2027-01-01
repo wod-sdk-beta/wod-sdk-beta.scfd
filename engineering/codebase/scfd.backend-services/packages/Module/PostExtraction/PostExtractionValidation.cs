@@ -48,14 +48,19 @@ internal static partial class PostExtractionValidation
     }
 
     /// <summary>Whether a text holds a contact: a phone, an email, a handle or a messenger link.</summary>
-    internal static bool HasContact(string value) =>
-        ContactScrub.ApplyToNames(value) != value
-        || Phone().Matches(value).Any(match => match.Value.Count(char.IsAsciiDigit) >= 9);
+    internal static bool HasContact(string value)
+    {
+        return ContactScrub.ApplyToNames(value) != value
+            || Phone().Matches(value).Any(match => match.Value.Count(char.IsAsciiDigit) >= 9);
+    }
 
     /// <summary>Replaces each <see cref="HasContact"/> contact of <paramref name="value"/> with <c>…</c>.</summary>
     /// <remarks>For a text a person reads whole, where <c>Text</c> drops the whole value instead.</remarks>
-    internal static string Scrub(string value) => Phone().Replace(ContactScrub.ApplyToNames(value),
-        match => match.Value.Count(char.IsAsciiDigit) >= 9 ? ContactScrub.Removed : match.Value);
+    internal static string Scrub(string value)
+    {
+        return Phone().Replace(ContactScrub.ApplyToNames(value),
+            match => match.Value.Count(char.IsAsciiDigit) >= 9 ? ContactScrub.Removed : match.Value);
+    }
 
     private static List<PostTagsFlag> ModelFlags(IReadOnlyList<PostTagsFlag>? flags)
     {
@@ -102,11 +107,13 @@ internal static partial class PostExtractionValidation
         string value,
         string? end,
         DatePrecisionLevel precision,
-        ExtractionCorpus corpus) =>
-        RentalTermEvidence.HasStatedDate(quote, value, precision)
-        || (end is not null && RentalTermEvidence.HasStatedDate(quote, end, precision))
-        || (corpus.Dates is { } dates && (RentalTermEvidence.IsQuoted(value, dates, dates.Length)
-            || (end is not null && RentalTermEvidence.IsQuoted(end, dates, dates.Length))));
+        ExtractionCorpus corpus)
+    {
+        return RentalTermEvidence.HasStatedDate(quote, value, precision)
+            || (end is not null && RentalTermEvidence.HasStatedDate(quote, end, precision))
+            || (corpus.Dates is { } dates && (RentalTermEvidence.IsQuoted(value, dates, dates.Length)
+                || (end is not null && RentalTermEvidence.IsQuoted(end, dates, dates.Length))));
+    }
 
     private static string? Price(
         decimal? amount,
@@ -162,12 +169,20 @@ internal static partial class PostExtractionValidation
         return null;
     }
 
-    private static bool IsUnder(string? node, string key) => node is not null && PostExtractionDemand.IsAtOrUnder(node, key);
+    private static bool IsUnder(string? node, string key)
+    {
+        return node is not null && PostExtractionDemand.IsAtOrUnder(node, key);
+    }
 
-    private static string Name(SubjectRoleType role) => role.ToString().ToLowerInvariant();
+    private static string Name(SubjectRoleType role)
+    {
+        return role.ToString().ToLowerInvariant();
+    }
 
-    private static string? Clip(string? value, int max) =>
-        value is null ? null : TextExtensions.Cut(value, max);
+    private static string? Clip(string? value, int max)
+    {
+        return value is null ? null : TextExtensions.Cut(value, max);
+    }
 
     [GeneratedRegex(@"[+\d][\d\s\-().]{7,}\d", RegexOptions.CultureInvariant)]
     private static partial Regex Phone();

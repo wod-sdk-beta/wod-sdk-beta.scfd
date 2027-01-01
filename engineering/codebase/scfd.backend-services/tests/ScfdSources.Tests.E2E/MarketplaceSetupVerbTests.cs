@@ -234,7 +234,10 @@ public sealed class MarketplaceSetupVerbTests
             .Should().BeEquivalentTo(new[] { "birbir_uz_website", "domtut_uz_website" });
     }
 
-    private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();
+    private static JsonElement Last(string output)
+    {
+        return JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();
+    }
 
     private static async Task<WebApplication> StartAsync()
     {
@@ -247,6 +250,8 @@ public sealed class MarketplaceSetupVerbTests
         return host;
     }
 
-    private static Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, string[] arguments) =>
-        VerbOutput.CaptureAsync((output, error) => MarketplaceSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
+    private static Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, string[] arguments)
+    {
+        return VerbOutput.CaptureAsync((output, error) => MarketplaceSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
+    }
 }

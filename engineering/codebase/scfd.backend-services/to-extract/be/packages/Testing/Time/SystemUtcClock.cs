@@ -15,9 +15,15 @@ public static class SystemUtcClock
         public DateTimeOffset UtcNow => TimeProvider.System.GetUtcNow().ToMicroseconds();
 
         /// <inheritdoc />
-        public long GetTimestamp() => TimeProvider.System.GetTimestamp();
+        public long GetTimestamp()
+        {
+            return TimeProvider.System.GetTimestamp();
+        }
 
         /// <inheritdoc />
-        public TimeSpan GetElapsedTime(long startingTimestamp) => TimeProvider.System.GetElapsedTime(startingTimestamp);
+        public TimeSpan GetElapsedTime(long startingTimestamp)
+        {
+            return TimeProvider.System.GetElapsedTime(startingTimestamp);
+        }
     }
 }

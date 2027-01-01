@@ -314,27 +314,34 @@ public sealed class ContentPackageSyncFailureTests
         TV,
     }
 
-    private static ContentPackageDeclaration Rolled(string name, string categorySetKey) => PackageSamples.Package(
-        [PackageSamples.Publisher("rolled", name)],
-        [PackageSamples.Source("rolled_site", "rolled") with { Name = name }],
-        [ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new("rolled_site"), categorySetKey)]);
-
-    private static ContentPackageDeclaration Broken(string breakage) => breakage switch
+    private static ContentPackageDeclaration Rolled(string name, string categorySetKey)
     {
-        "a second claim of the publisher" => OlxContentPackage.Declaration with { },
-        "a declaration without a publisher" => PackageSamples.Package([], []),
-        "a source of a foreign publisher" => PackageSamples.Package(
-            [PackageSamples.Publisher("other_publisher", "Other")], [PackageSamples.Source("other_site", OlxConstants.OrganizationKey)]),
-        "a binding of a foreign source" => PackageSamples.Package(
-            [PackageSamples.Publisher("other_publisher", "Other")], [],
-            [ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey), "olx_uz_categories")]),
-        "an enum bound twice with two set keys" => PackageSamples.Package(
-            [PackageSamples.Publisher("other_publisher", "Other")], [PackageSamples.Source("other_site", "other_publisher")],
-            [
-                ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new ContentSourceKey("other_site"), "first_categories"),
-                ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new ContentSourceKey("other_site"), "second_categories"),
-            ]),
-        "a null binding" => PackageSamples.Package([PackageSamples.Publisher("other_publisher", "Other")], [], [null!]),
-        _ => throw new ArgumentOutOfRangeException(nameof(breakage)),
-    };
+        return PackageSamples.Package(
+            [PackageSamples.Publisher("rolled", name)],
+            [PackageSamples.Source("rolled_site", "rolled") with { Name = name }],
+            [ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new("rolled_site"), categorySetKey)]);
+    }
+
+    private static ContentPackageDeclaration Broken(string breakage)
+    {
+        return breakage switch
+        {
+            "a second claim of the publisher" => OlxContentPackage.Declaration with { },
+            "a declaration without a publisher" => PackageSamples.Package([], []),
+            "a source of a foreign publisher" => PackageSamples.Package(
+                [PackageSamples.Publisher("other_publisher", "Other")], [PackageSamples.Source("other_site", OlxConstants.OrganizationKey)]),
+            "a binding of a foreign source" => PackageSamples.Package(
+                [PackageSamples.Publisher("other_publisher", "Other")], [],
+                [ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey), "olx_uz_categories")]),
+            "an enum bound twice with two set keys" => PackageSamples.Package(
+                [PackageSamples.Publisher("other_publisher", "Other")], [PackageSamples.Source("other_site", "other_publisher")],
+                [
+                    ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new ContentSourceKey("other_site"), "first_categories"),
+                    ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new ContentSourceKey("other_site"), "second_categories"),
+                ]),
+            "a null binding" =>
+                PackageSamples.Package([PackageSamples.Publisher("other_publisher", "Other")], [], [null!]),
+            _ => throw new ArgumentOutOfRangeException(nameof(breakage)),
+        };
+    }
 }

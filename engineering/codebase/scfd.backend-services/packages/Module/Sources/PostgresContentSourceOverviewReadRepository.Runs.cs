@@ -21,11 +21,16 @@ internal static partial class PostgresContentSourceOverviewReadRepository
 {
     private const string RunColumns = "r.id,r.pipeline_id,r.type,r.status,COALESCE(r.finished_at,r.queued_at),r.completion_reason_type,coalesce(r.new_posts,r.captured),r.discovered,r.trigger_type";
 
-    private static RunReadProjection ReadRun(NpgsqlDataReader reader, int offset) => new(
-        reader.GetGuid(offset), reader.GetGuid(offset + 1), SnakeCaseEnum<WorkType>.Parse(reader.GetString(offset + 2)),
-        SnakeCaseEnum<RunStatus>.Parse(reader.GetString(offset + 3)), reader.GetFieldValue<DateTimeOffset>(offset + 4),
-        reader.IsDBNull(offset + 5) ? null : SnakeCaseEnum<RunReasonType>.Parse(reader.GetString(offset + 5)), reader.GetInt32(offset + 6), reader.GetInt32(offset + 7),
-        SnakeCaseEnum<RunTriggerType>.Parse(reader.GetString(offset + 8)));
+    private static RunReadProjection ReadRun(NpgsqlDataReader reader, int offset)
+    {
+        return new(
+            reader.GetGuid(offset), reader.GetGuid(offset + 1),
+            SnakeCaseEnum<WorkType>.Parse(reader.GetString(offset + 2)),
+            SnakeCaseEnum<RunStatus>.Parse(reader.GetString(offset + 3)),
+            reader.GetFieldValue<DateTimeOffset>(offset + 4),
+            reader.IsDBNull(offset + 5) ? null : SnakeCaseEnum<RunReasonType>.Parse(reader.GetString(offset + 5)), reader.GetInt32(offset + 6), reader.GetInt32(offset + 7),
+            SnakeCaseEnum<RunTriggerType>.Parse(reader.GetString(offset + 8)));
+    }
 
     /// <summary>Reads each pipeline's newest run of any kind.</summary>
     internal static async Task<Dictionary<Guid, ContentSourceSectionRunModel>> ReadLastRunsAsync(NpgsqlConnection connection, CancellationToken ct)
@@ -207,12 +212,17 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         })];
     }
 
-    private static ContentSourcePostFollowUpCaptureModel ToPostFollowUpCapture(RunReadProjection run) => new()
+    private static ContentSourcePostFollowUpCaptureModel ToPostFollowUpCapture(RunReadProjection run)
     {
-        RunId = run.Id, PipelineId = run.PipelineId, Type = run.Type, TriggerType = run.TriggerType, At = run.At, Status = run.Status,
-        ReasonType = run.ReasonType, NewPosts = run.Captured, Found = run.Discovered,
-    };
+        return new()
+        {
+            RunId = run.Id, PipelineId = run.PipelineId, Type = run.Type, TriggerType = run.TriggerType, At = run.At, Status = run.Status,
+            ReasonType = run.ReasonType, NewPosts = run.Captured, Found = run.Discovered,
+        };
+    }
 
-    private static string BuildStatusLiteralsSql(IEnumerable<RunStatus> statuses) =>
-        string.Join(",", statuses.Select(status => $"'{SnakeCaseEnum<RunStatus>.ToText(status)}'"));
+    private static string BuildStatusLiteralsSql(IEnumerable<RunStatus> statuses)
+    {
+        return string.Join(",", statuses.Select(status => $"'{SnakeCaseEnum<RunStatus>.ToText(status)}'"));
+    }
 }

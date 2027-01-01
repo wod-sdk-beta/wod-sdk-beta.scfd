@@ -21,12 +21,16 @@ using RangeResult = Result<
 public sealed class ContentSourceCategoryRepositoryTests
 {
     [Fact]
-    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope() =>
-        WithRowsAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope()
+    {
+        return WithRowsAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    }
 
     [Fact]
-    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion() =>
-        WithRowsAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion()
+    {
+        return WithRowsAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    }
 
     private static async Task WithRowsAsync(
         Func<IContentSourceCategoryRepository, ContentSourceCategoryEntity, ContentSourceCategoryEntity, Task> check)
@@ -194,6 +198,8 @@ public sealed class ContentSourceCategoryRepositoryTests
         stored.CategorySetKey.Should().Be(longest.CategorySetKey);
     }
 
-    private static Task<RangeResult> Upsert(RepositoryHost host, IReadOnlyList<ContentSourceCategoryEntity> range) =>
-        host.UpsertAsync<IContentSourceCategoryRepository, ContentSourceCategoryEntity>(range);
+    private static Task<RangeResult> Upsert(RepositoryHost host, IReadOnlyList<ContentSourceCategoryEntity> range)
+    {
+        return host.UpsertAsync<IContentSourceCategoryRepository, ContentSourceCategoryEntity>(range);
+    }
 }

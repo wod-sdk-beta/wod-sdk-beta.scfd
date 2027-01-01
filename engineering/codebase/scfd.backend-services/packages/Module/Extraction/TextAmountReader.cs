@@ -95,15 +95,18 @@ internal static partial class TextAmountReader
     }
 
     /// <summary>Returns the multiplier of a lowercase scale word (<c>тыс</c>, <c>mln</c>); 1 for none.</summary>
-    internal static decimal ScaleOf(string word) => word switch
+    internal static decimal ScaleOf(string word)
     {
-        "" => 1m,
-        "mlrd" or "milliard" or "billion" or "млрд" => 1_000_000_000m,
-        "m" or "mln" or "million" or "млн" => 1_000_000m,
-        _ when word.StartsWith("миллиард", StringComparison.Ordinal) => 1_000_000_000m,
-        _ when word.StartsWith("миллион", StringComparison.Ordinal) => 1_000_000m,
-        _ => 1_000m,
-    };
+        return word switch
+        {
+            "" => 1m,
+            "mlrd" or "milliard" or "billion" or "млрд" => 1_000_000_000m,
+            "m" or "mln" or "million" or "млн" => 1_000_000m,
+            _ when word.StartsWith("миллиард", StringComparison.Ordinal) => 1_000_000_000m,
+            _ when word.StartsWith("миллион", StringComparison.Ordinal) => 1_000_000m,
+            _ => 1_000m,
+        };
+    }
 
     /// <summary>Adds what <paramref name="match"/> states and returns where the next reading starts.</summary>
     private static int Add(
@@ -245,10 +248,16 @@ internal static partial class TextAmountReader
         })];
     }
 
-    private static decimal? Sum(Term[] terms) => terms.Any(term => term.Value is null) ? null : terms.Sum(term => term.Value);
+    private static decimal? Sum(Term[] terms)
+    {
+        return terms.Any(term => term.Value is null) ? null : terms.Sum(term => term.Value);
+    }
 
-    private static string? CurrencyOf(Match match, string side) => match.Groups["usd" + side].Success ? "USD"
-        : match.Groups["eur" + side].Success ? "EUR" : match.Groups["uzs" + side].Success ? "UZS" : null;
+    private static string? CurrencyOf(Match match, string side)
+    {
+        return match.Groups["usd" + side].Success ? "USD"
+            : match.Groups["eur" + side].Success ? "EUR" : match.Groups["uzs" + side].Success ? "UZS" : null;
+    }
 
     /// <summary>Reads a number as people write it, times its scale word; null when the number is unclear.</summary>
     private static decimal? Scaled(string raw, string scale)

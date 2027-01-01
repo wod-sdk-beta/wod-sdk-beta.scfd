@@ -146,28 +146,36 @@ public sealed class RetryAfterTests
         FetchTestHost host,
         string path,
         HttpStatusCode status,
-        TimeSpan wait) => host.Transport.SendOverride = (request, _) =>
+        TimeSpan wait)
     {
-        bool isNamed = request.RequestUri!.AbsolutePath == path;
-        var reply = FetchTestHost.Response(isNamed ? status : HttpStatusCode.OK, "User-agent: *\nAllow: /", "text/plain");
-        if (isNamed)
-            reply.Headers.RetryAfter = new(wait);
-        if (isNamed && (int)status is 301 or 302)
-            reply.Headers.Location = new Uri("/moved", UriKind.Relative);
+        host.Transport.SendOverride = (request, _) =>
+        {
+            bool isNamed = request.RequestUri!.AbsolutePath == path;
+            var reply = FetchTestHost.Response(isNamed ? status : HttpStatusCode.OK, "User-agent: *\nAllow: /", "text/plain");
+            if (isNamed)
+                reply.Headers.RetryAfter = new(wait);
+            if (isNamed && (int)status is 301 or 302)
+                reply.Headers.Location = new Uri("/moved", UriKind.Relative);
 
-        return Task.FromResult(reply);
-    };
+            return Task.FromResult(reply);
+        };
+    }
 
-    private static FetchRequest Request(bool paced, bool robots) => new()
+    private static FetchRequest Request(bool paced, bool robots)
     {
-        Uri = new Uri("https://example.com/event"), Pace = paced ? new RequestPace() : null,
-        RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore,
-    };
+        return new()
+        {
+            Uri = new Uri("https://example.com/event"), Pace = paced ? new RequestPace() : null,
+            RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore,
+        };
+    }
 
     /// <summary>A body whose connection is reset on the first read.</summary>
     private sealed class ResetStream : MemoryStream
     {
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
             throw new IOException("Connection reset.");
+        }
     }
 }

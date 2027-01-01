@@ -109,12 +109,15 @@ public abstract partial class EventIdTestBase
         return allocations;
     }
 
-    private static IEnumerable<IdRange> ReadRanges(string cell) => IdOrRange().Matches(cell).Select(match =>
+    private static IEnumerable<IdRange> ReadRanges(string cell)
     {
-        int first = int.Parse(match.Groups["first"].Value, CultureInfo.InvariantCulture);
+        return IdOrRange().Matches(cell).Select(match =>
+        {
+            int first = int.Parse(match.Groups["first"].Value, CultureInfo.InvariantCulture);
 
-        return new IdRange(first, match.Groups["last"] is { Success: true } last ? int.Parse(last.Value, CultureInfo.InvariantCulture) : first);
-    });
+            return new IdRange(first, match.Groups["last"] is { Success: true } last ? int.Parse(last.Value, CultureInfo.InvariantCulture) : first);
+        });
+    }
 
     [GeneratedRegex(@"^\d+(\s*-\s*\d+)?$")]
     private static partial Regex RangeCell();
@@ -124,6 +127,9 @@ public abstract partial class EventIdTestBase
 
     private readonly record struct IdRange(int First, int Last)
     {
-        internal bool Contains(int id) => id >= First && id <= Last;
+        internal bool Contains(int id)
+        {
+            return id >= First && id <= Last;
+        }
     }
 }

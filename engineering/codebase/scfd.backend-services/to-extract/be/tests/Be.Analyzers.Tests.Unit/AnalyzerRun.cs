@@ -12,29 +12,37 @@ internal static class AnalyzerRun
     internal static Task<ImmutableArray<Diagnostic>> OfAsync(
         DiagnosticAnalyzer analyzer,
         string code,
-        params (string Key, string Value)[] options) =>
-        WithFilesAsync(analyzer, code, [], options);
+        params (string Key, string Value)[] options)
+    {
+        return WithFilesAsync(analyzer, code, [], options);
+    }
 
     /// <summary>Runs the analyzer with extra files; named apart, so a file list never reads as options.</summary>
     internal static Task<ImmutableArray<Diagnostic>> WithFilesAsync(
         DiagnosticAnalyzer analyzer,
         string code,
         (string Path, string Text)[] files,
-        params (string Key, string Value)[] options) =>
-        RunAsync(analyzer, code, DocumentationMode.Diagnose, files, options);
+        params (string Key, string Value)[] options)
+    {
+        return RunAsync(analyzer, code, DocumentationMode.Diagnose, files, options);
+    }
 
     /// <summary>Runs the analyzer as a project without a documentation file: <c>///</c> is a plain comment.</summary>
     internal static Task<ImmutableArray<Diagnostic>> WithoutDocumentationAsync(
         DiagnosticAnalyzer analyzer,
-        string code) =>
-        RunAsync(analyzer, code, DocumentationMode.None, [], []);
+        string code)
+    {
+        return RunAsync(analyzer, code, DocumentationMode.None, [], []);
+    }
 
     /// <summary>Runs the analyzer over a snippet that references a second one as a built assembly.</summary>
     internal static Task<ImmutableArray<Diagnostic>> WithReferenceAsync(
         DiagnosticAnalyzer analyzer,
         string code,
-        string referenced) =>
-        RunAsync(analyzer, code, DocumentationMode.Diagnose, [], [], BuildReference(referenced));
+        string referenced)
+    {
+        return RunAsync(analyzer, code, DocumentationMode.Diagnose, [], [], BuildReference(referenced));
+    }
 
     private static Task<ImmutableArray<Diagnostic>> RunAsync(
         DiagnosticAnalyzer analyzer,
@@ -73,16 +81,25 @@ internal static class AnalyzerRun
     {
         public override string Path => path;
 
-        public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(text);
+        public override SourceText GetText(CancellationToken cancellationToken = default)
+        {
+            return SourceText.From(text);
+        }
     }
 
     private sealed class Provider(AnalyzerConfigOptions options) : AnalyzerConfigOptionsProvider
     {
         public override AnalyzerConfigOptions GlobalOptions => options;
 
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => options;
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree)
+        {
+            return options;
+        }
 
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => options;
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile)
+        {
+            return options;
+        }
     }
 
     private sealed class Options(IReadOnlyDictionary<string, string> values) : AnalyzerConfigOptions

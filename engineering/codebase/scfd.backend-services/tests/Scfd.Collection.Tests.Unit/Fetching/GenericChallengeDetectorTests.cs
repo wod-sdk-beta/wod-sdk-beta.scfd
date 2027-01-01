@@ -217,9 +217,12 @@ public sealed class GenericChallengeDetectorTests
         wait.Should().Be(seconds is { } stated ? TimeSpan.FromSeconds(stated) : null);
     }
 
-    private static ChallengeProbe Probe(int status, string body) => new()
+    private static ChallengeProbe Probe(int status, string body)
     {
-        RequestUri = new Uri("https://example.com/event"), FinalUri = new Uri("https://example.com/event"),
-        StatusCode = status, ContentType = "text/html", Body = body
-    };
+        return new()
+        {
+            RequestUri = new Uri("https://example.com/event"), FinalUri = new Uri("https://example.com/event"),
+            StatusCode = status, ContentType = "text/html", Body = body
+        };
+    }
 }

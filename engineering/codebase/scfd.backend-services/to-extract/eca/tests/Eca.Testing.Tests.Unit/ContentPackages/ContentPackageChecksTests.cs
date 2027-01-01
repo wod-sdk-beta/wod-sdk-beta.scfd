@@ -305,11 +305,15 @@ public sealed class ContentPackageChecksTests
         ContentPackageChecks.SpecsValid([broken]).Should().ContainSingle().Which.Should().StartWith("alpha: Logo.Content: ");
     }
 
-    private static ContentPackageDeclaration Bound(ContentPackageDeclaration package, params ContentSourceCategoryBinding[] bindings) =>
-        package with { CategoryBindings = bindings };
+    private static ContentPackageDeclaration Bound(ContentPackageDeclaration package, params ContentSourceCategoryBinding[] bindings)
+    {
+        return package with { CategoryBindings = bindings };
+    }
 
-    private static ContentSourceCategoryBinding Binding<TExternal>(string source) where TExternal : struct, Enum =>
-        ContentSourceCategoryBinding.Of<TExternal>(new ContentSourceKey(source), "sample_categories");
+    private static ContentSourceCategoryBinding Binding<TExternal>(string source) where TExternal : struct, Enum
+    {
+        return ContentSourceCategoryBinding.Of<TExternal>(new ContentSourceKey(source), "sample_categories");
+    }
 
     [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
     private enum OtherExternalCategoryType

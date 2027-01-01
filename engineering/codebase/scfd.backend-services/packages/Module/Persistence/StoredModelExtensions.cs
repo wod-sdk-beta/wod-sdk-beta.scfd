@@ -7,13 +7,16 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 internal static class StoredModelExtensions
 {
     /// <summary>Removes the character from every text a capture's row stores.</summary>
-    internal static Capture WithoutNul(this Capture capture) => capture with
+    internal static Capture WithoutNul(this Capture capture)
     {
-        ExternalKey = StoredText.Clean(capture.ExternalKey), Url = StoredText.Clean(capture.Url),
-        RequestUrl = StoredText.Clean(capture.RequestUrl), FinalUrl = StoredText.Clean(capture.FinalUrl),
-        OriginKey = StoredText.Clean(capture.OriginKey), Locale = StoredText.Clean(capture.Locale),
-        ContentType = StoredText.Clean(capture.ContentType), Warnings = [.. capture.Warnings.Select(warning => StoredText.Clean(warning))],
-    };
+        return capture with
+        {
+            ExternalKey = StoredText.Clean(capture.ExternalKey), Url = StoredText.Clean(capture.Url),
+            RequestUrl = StoredText.Clean(capture.RequestUrl), FinalUrl = StoredText.Clean(capture.FinalUrl),
+            OriginKey = StoredText.Clean(capture.OriginKey), Locale = StoredText.Clean(capture.Locale),
+            ContentType = StoredText.Clean(capture.ContentType), Warnings = [.. capture.Warnings.Select(warning => StoredText.Clean(warning))],
+        };
+    }
 
     /// <summary>Removes the character from every text of an envelope, nested fields included.</summary>
     internal static PostEnvelope WithoutNul(this PostEnvelope envelope)

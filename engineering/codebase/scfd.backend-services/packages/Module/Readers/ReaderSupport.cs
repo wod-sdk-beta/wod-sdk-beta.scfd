@@ -17,7 +17,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 internal static partial class ReaderSupport
 {
     // A legacy charset such as windows-1251 needs the code-page provider, registered before the first decode.
-    static ReaderSupport() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    static ReaderSupport()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    }
 
     internal static string Decode(FetchedDocument document)
     {
@@ -31,7 +34,10 @@ internal static partial class ReaderSupport
         return encoding.GetString(document.Body.Span).TrimStart('\uFEFF');
     }
 
-    internal static IDocument Html(string html) => new HtmlParser().ParseDocument(html);
+    internal static IDocument Html(string html)
+    {
+        return new HtmlParser().ParseDocument(html);
+    }
 
     internal static XDocument Xml(string text)
     {
@@ -45,7 +51,10 @@ internal static partial class ReaderSupport
         return XDocument.Load(reader);
     }
 
-    internal static string Text(string? text) => Whitespace().Replace(text ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
+    internal static string Text(string? text)
+    {
+        return Whitespace().Replace(text ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
+    }
 
     internal static string HtmlText(string? html)
     {
@@ -56,7 +65,10 @@ internal static partial class ReaderSupport
         return ElementText(document.QuerySelector("article,main") ?? document.Body);
     }
 
-    internal static string ElementText(INode? node) => node is null ? string.Empty : Text(string.Join(' ', TextNodes(node)));
+    internal static string ElementText(INode? node)
+    {
+        return node is null ? string.Empty : Text(string.Join(' ', TextNodes(node)));
+    }
 
     private static IEnumerable<string> TextNodes(INode node)
     {
@@ -121,9 +133,15 @@ internal static partial class ReaderSupport
         return builder.Uri.AbsoluteUri;
     }
 
-    internal static DateTimeOffset? Timestamp(string? text) =>
-        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var value)
+    internal static DateTimeOffset? Timestamp(string? text)
+    {
+        return DateTimeOffset.TryParse(
+            text,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal,
+            out var value)
             ? value.ToUniversalTime() : null;
+    }
 
     internal static Capture Capture(
         FetchedDocument document,
@@ -136,38 +154,49 @@ internal static partial class ReaderSupport
         DateTimeOffset? published = null,
         IReadOnlyList<CaptureMedia>? media = null,
         IReadOnlyList<CaptureLink>? links = null,
-        IReadOnlyList<string>? warnings = null) => new()
+        IReadOnlyList<string>? warnings = null)
     {
-        ExternalKey = externalKey,
-        Url = url,
-        RequestUrl = document.RequestUrl.AbsoluteUri,
-        FinalUrl = document.FinalUrl.AbsoluteUri,
-        HttpStatus = document.StatusCode,
-        CapturedAtUtc = document.FetchedAtUtc,
-        ContentType = document.ContentType,
-        Body = document.Body,
-        ContentProjection = projection,
-        Structured = structured ?? [],
-        OriginKey = origin,
-        Locale = locale,
-        PublishedAtUtc = published,
-        Media = media ?? [],
-        Links = links ?? [],
-        Warnings = warnings ?? [],
-    };
+        return new()
+        {
+            ExternalKey = externalKey,
+            Url = url,
+            RequestUrl = document.RequestUrl.AbsoluteUri,
+            FinalUrl = document.FinalUrl.AbsoluteUri,
+            HttpStatus = document.StatusCode,
+            CapturedAtUtc = document.FetchedAtUtc,
+            ContentType = document.ContentType,
+            Body = document.Body,
+            ContentProjection = projection,
+            Structured = structured ?? [],
+            OriginKey = origin,
+            Locale = locale,
+            PublishedAtUtc = published,
+            Media = media ?? [],
+            Links = links ?? [],
+            Warnings = warnings ?? [],
+        };
+    }
 
-    internal static Result<CaptureReadResult> NotValid(string format) =>
-        Result<CaptureReadResult>.Fail(ReadingTexts.DocumentInvalid.ToError(AppErrorType.SerializationFailed, [("format", format)]));
-
-    internal static string? String(JsonElement node, string key) => node.ValueKind == JsonValueKind.Object
-        && node.TryGetProperty(key, out var value) ? Scalar(value) : null;
-
-    internal static string? Scalar(JsonElement value) => value.ValueKind switch
+    internal static Result<CaptureReadResult> NotValid(string format)
     {
-        JsonValueKind.String => value.GetString(),
-        JsonValueKind.Number => value.GetRawText(),
-        _ => null,
-    };
+        return Result<CaptureReadResult>.Fail(ReadingTexts.DocumentInvalid.ToError(AppErrorType.SerializationFailed, [("format", format)]));
+    }
+
+    internal static string? String(JsonElement node, string key)
+    {
+        return node.ValueKind == JsonValueKind.Object
+            && node.TryGetProperty(key, out var value) ? Scalar(value) : null;
+    }
+
+    internal static string? Scalar(JsonElement value)
+    {
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number => value.GetRawText(),
+            _ => null,
+        };
+    }
 
     internal static bool IsEvent(JsonElement node)
     {

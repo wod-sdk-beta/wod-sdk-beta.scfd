@@ -240,7 +240,10 @@ public sealed class SourceFetchHandlerTests
         result.ResourceUsage.Bytes.Should().Be(wire.Length);
     }
 
-    private static FetchRequest Request() => new() { Uri = Page, RobotsPolicyType = RobotsPolicyType.Ignore };
+    private static FetchRequest Request()
+    {
+        return new() { Uri = Page, RobotsPolicyType = RobotsPolicyType.Ignore };
+    }
 
     private static HttpRequestMessage Unobeyed(HttpMethod method)
     {
@@ -266,8 +269,11 @@ public sealed class SourceFetchHandlerTests
         public ValueTask<IFetchTransportLease> AcquireAsync(
             Uri destination,
             CookieContainer? runCookies = null,
-            CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(transport, disposeHandler: false)));
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult<IFetchTransportLease>(
+                new Lease(new HttpClient(transport, disposeHandler: false)));
+        }
 
         private sealed class Lease(HttpClient client) : IFetchTransportLease
         {
@@ -275,7 +281,11 @@ public sealed class SourceFetchHandlerTests
             public CookieContainer? Cookies => null;
             public bool IsPrivate => false;
             public string RouteKey => "open";
-            public bool IsAllowed(Uri destination) => true;
+
+            public bool IsAllowed(Uri destination)
+            {
+                return true;
+            }
 
             public ValueTask DisposeAsync()
             {

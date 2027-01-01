@@ -527,31 +527,47 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
 
     // --- Helpers ---
 
-    private UpsertOutcomeModel<TStored> Outcome(UpsertActionType action) =>
-        new() { ActionType = action, StoredValue = NewStored() };
+    private UpsertOutcomeModel<TStored> Outcome(UpsertActionType action)
+    {
+        return new() { ActionType = action, StoredValue = NewStored() };
+    }
 
-    private static IndexedRangeWriteFailureModel Validation(int index) =>
-        RangeWriteFailureModel.Validation(index, AppErrorFactory.Validation());
+    private static IndexedRangeWriteFailureModel Validation(int index)
+    {
+        return RangeWriteFailureModel.Validation(index, AppErrorFactory.Validation());
+    }
 
     private static IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>> Slots(
         Result<IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
-            IReadOnlyList<RangeWriteFailureModel>> result) =>
-        result.Match(slots => slots, _ => throw new InvalidOperationException("The range failed."));
+            IReadOnlyList<RangeWriteFailureModel>> result)
+    {
+        return result.Match(slots => slots, _ => throw new InvalidOperationException("The range failed."));
+    }
 
     private static IReadOnlyList<RangeWriteFailureModel> Causes(
         Result<IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
-            IReadOnlyList<RangeWriteFailureModel>> result) =>
-        result.Match(_ => throw new InvalidOperationException("The range completed."), causes => causes);
+            IReadOnlyList<RangeWriteFailureModel>> result)
+    {
+        return result.Match(_ => throw new InvalidOperationException("The range completed."), causes => causes);
+    }
 
     private static UpsertOutcomeModel<TStored> OutcomeAt(
         IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>> slots,
-        int index) =>
-        slots[index].Match(outcome => outcome, _ => throw new InvalidOperationException($"Slot {index} failed."));
+        int index)
+    {
+        return slots[index].Match(
+            outcome => outcome,
+            _ => throw new InvalidOperationException($"Slot {index} failed."));
+    }
 
     private static IndexedRangeWriteFailureModel FailureAt(
         IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>> slots,
-        int index) =>
-        slots[index].Match(_ => throw new InvalidOperationException($"Slot {index} succeeded."), failure => failure);
+        int index)
+    {
+        return slots[index].Match(
+            _ => throw new InvalidOperationException($"Slot {index} succeeded."),
+            failure => failure);
+    }
 
     private static void ShouldBeSame<T>(IReadOnlyList<T> actual, params T[] expected) where T : class
     {
@@ -603,7 +619,9 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
         object target,
         Type owner,
         string property,
-        object? value) =>
+        object? value)
+    {
         owner.GetField($"<{property}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(target, value);
+    }
 }

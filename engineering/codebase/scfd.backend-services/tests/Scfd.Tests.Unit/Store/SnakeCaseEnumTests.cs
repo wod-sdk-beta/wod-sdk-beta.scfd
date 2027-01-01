@@ -15,8 +15,10 @@ public sealed class SnakeCaseEnumTests
 {
     // A native column's labels come from core's translator, so a digit splits there as in a text column.
     [Fact]
-    public void NativeColumnLabel_ShouldSplitADigit_AsTheStoredTextDoes() =>
+    public void NativeColumnLabel_ShouldSplitADigit_AsTheStoredTextDoes()
+    {
         new CaseStyleNameTranslator(CaseStyle.Snake).TranslateMemberName("Utf8Text").Should().Be(SnakeCaseNames.Of("Utf8Text")).And.Be("utf_8_text");
+    }
 
     [Theory]
     [InlineData(typeof(PlatformInstanceType))]
@@ -67,8 +69,10 @@ public sealed class SnakeCaseEnumTests
     [InlineData("RateLimited", FetchOutcomeType.RateLimited)]
     [InlineData("response_too_large", FetchOutcomeType.ResponseTooLarge)]
     [InlineData("Challenge", FetchOutcomeType.Challenge)]
-    public void ReadStored_ShouldReadTheSnakeCaseText_AndTheMemberNameAnOlderWriterLeft(string stored, FetchOutcomeType expected) =>
+    public void ReadStored_ShouldReadTheSnakeCaseText_AndTheMemberNameAnOlderWriterLeft(string stored, FetchOutcomeType expected)
+    {
         SnakeCaseEnum<FetchOutcomeType>.ReadStored(stored).Should().Be(expected);
+    }
 
     [Theory]
     [InlineData(null)]
@@ -76,6 +80,8 @@ public sealed class SnakeCaseEnumTests
     [InlineData("captcha")]
     [InlineData("3")]
     [InlineData("Challenge,RateLimited")]
-    public void ReadStored_ShouldReadNoValue_WhenTheTextNamesNone(string? stored) =>
+    public void ReadStored_ShouldReadNoValue_WhenTheTextNamesNone(string? stored)
+    {
         SnakeCaseEnum<FetchOutcomeType>.ReadStored(stored).Should().BeNull();
+    }
 }

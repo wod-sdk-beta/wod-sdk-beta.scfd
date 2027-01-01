@@ -85,8 +85,10 @@ public sealed class CreateRangeValidatorTests
 
     private static ValidationError? Validate(
         IReadOnlyList<SampleEntity> rows,
-        Func<SampleEntity, ValidationError?>? rowErrorOf = null) =>
-        CreateRangeValidator.Validate<SampleEntity, Guid>(rows, rowErrorOf ?? (static _ => null));
+        Func<SampleEntity, ValidationError?>? rowErrorOf = null)
+    {
+        return CreateRangeValidator.Validate<SampleEntity, Guid>(rows, rowErrorOf ?? (static _ => null));
+    }
 
     private static string Describe(ValidationError? error)
     {

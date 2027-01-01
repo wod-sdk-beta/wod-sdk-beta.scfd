@@ -6,5 +6,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 internal sealed class FakeDeliveryCapabilities(IReadOnlyDictionary<string, IDeliveryPostFilter> filters) : IDeliveryCapabilities
 {
     /// <inheritdoc />
-    public bool HasFilter(string filterKey) => filters.ContainsKey(filterKey) || DeliveryTagFilter.IsValid(filterKey);
+    public bool HasFilter(string filterKey)
+    {
+        return filters.ContainsKey(filterKey) || DeliveryTagFilter.IsValid(filterKey);
+    }
 }

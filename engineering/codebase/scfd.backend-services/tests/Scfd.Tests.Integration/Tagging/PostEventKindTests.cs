@@ -131,8 +131,10 @@ public sealed class PostEventKindTests
     }
 
     /// <summary>Checks the stored and delivered envelope carries no relevance verdict.</summary>
-    private static void NoVerdict(PostEnvelope envelope) =>
+    private static void NoVerdict(PostEnvelope envelope)
+    {
         JsonSerializer.SerializeToElement(envelope, JsonOptionsConstants.Default).TryGetProperty("classification", out _).Should().BeFalse();
+    }
 
     /// <summary>Saves a capture whose envelope states <paramref name="start"/>; a new date is a new capture.</summary>
     private static async Task<CaptureSaveResult> SaveDatedAsync(
@@ -158,7 +160,10 @@ public sealed class PostEventKindTests
     }
 
     /// <summary>Lists a subscription's events in append order: event ids share the fixed clock's millisecond.</summary>
-    private static Task<string> EventsAsync(TagsHost host, Guid subscription) => host.ScalarAsync<string>("""
-        SELECT string_agg(type || ':' || revision, ',' ORDER BY id) FROM scfd.subscription_event WHERE subscription_id=@subscription
-        """, ("subscription", subscription));
+    private static Task<string> EventsAsync(TagsHost host, Guid subscription)
+    {
+        return host.ScalarAsync<string>("""
+            SELECT string_agg(type || ':' || revision, ',' ORDER BY id) FROM scfd.subscription_event WHERE subscription_id=@subscription
+            """, ("subscription", subscription));
+    }
 }

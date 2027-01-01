@@ -18,9 +18,15 @@ public sealed class HostTimeZoneTests : IDisposable
 
     private readonly string? _zone = Environment.GetEnvironmentVariable("TZ");
 
-    public HostTimeZoneTests() => Enter("Pacific/Auckland");
+    public HostTimeZoneTests()
+    {
+        Enter("Pacific/Auckland");
+    }
 
-    public void Dispose() => Enter(_zone);
+    public void Dispose()
+    {
+        Enter(_zone);
+    }
 
     [Fact]
     public async Task Afisha_ShouldReadTashkentTime_WhenTheTimestampNamesNoOffset()

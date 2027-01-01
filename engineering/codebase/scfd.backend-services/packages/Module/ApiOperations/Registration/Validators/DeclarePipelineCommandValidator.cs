@@ -10,6 +10,8 @@ internal sealed class DeclarePipelineCommandValidator : AbstractValidator<Declar
 {
     /// <summary>Creates the validator.</summary>
     /// <param name="declaration">The validator of the command's body.</param>
-    public DeclarePipelineCommandValidator(FluentValidation.IValidator<PipelineDeclaration> declaration) =>
+    public DeclarePipelineCommandValidator(FluentValidation.IValidator<PipelineDeclaration> declaration)
+    {
         this.RuleForPayload(command => command.Declaration, declaration);
+    }
 }

@@ -20,9 +20,11 @@ internal static partial class AfishaUrls
             || host.Equals("www.afisha.uz", StringComparison.OrdinalIgnoreCase);
     }
 
-    internal static bool IsRussianPath(Uri uri) =>
-        uri.AbsolutePath == "/" + CollectedLocale
-        || uri.AbsolutePath.StartsWith("/" + CollectedLocale + "/", StringComparison.Ordinal);
+    internal static bool IsRussianPath(Uri uri)
+    {
+        return uri.AbsolutePath == "/" + CollectedLocale
+            || uri.AbsolutePath.StartsWith("/" + CollectedLocale + "/", StringComparison.Ordinal);
+    }
 
     internal static Uri? Resolve(Uri basis, string? value)
     {
@@ -39,7 +41,10 @@ internal static partial class AfishaUrls
         return IsHost(uri.IdnHost) && ArticlePath().IsMatch(uri.AbsolutePath);
     }
 
-    internal static bool IsCategory(Uri uri) => Section(uri) is not null;
+    internal static bool IsCategory(Uri uri)
+    {
+        return Section(uri) is not null;
+    }
 
     /// <summary>Names the collected section a category listing URL belongs to, or null for any other URL.</summary>
     internal static string? Section(Uri uri)

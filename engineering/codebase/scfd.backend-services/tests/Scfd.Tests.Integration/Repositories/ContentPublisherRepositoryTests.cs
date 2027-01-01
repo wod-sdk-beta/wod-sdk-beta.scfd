@@ -20,12 +20,16 @@ using RangeResult = Result<
 public sealed class ContentPublisherRepositoryTests
 {
     [Fact]
-    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope() =>
-        WithRowsAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope()
+    {
+        return WithRowsAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+    }
 
     [Fact]
-    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion() =>
-        WithRowsAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion()
+    {
+        return WithRowsAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+    }
 
     private static async Task WithRowsAsync(
         Func<IContentPublisherRepository, ContentPublisherEntity, ContentPublisherEntity, Task> check)

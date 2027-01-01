@@ -111,16 +111,21 @@ public sealed class ListingSchemaMapperTests
             .Should().Contain(["schema", "property", "unit", "mapping"]);
     }
 
-    private static ListingProjection Map(string schema, object fields) =>
-        ListingProjection.Read(ListingSchemaMapper.Map(Envelope(schema, fields), SiteListingMaps.All)!.Value)!;
-
-    private static PostEnvelope Envelope(string schema, object fields) => new()
+    private static ListingProjection Map(string schema, object fields)
     {
-        Type = PostType.Listing,
-        Extras = new Dictionary<string, JsonElement>
+        return ListingProjection.Read(ListingSchemaMapper.Map(Envelope(schema, fields), SiteListingMaps.All)!.Value)!;
+    }
+
+    private static PostEnvelope Envelope(string schema, object fields)
+    {
+        return new()
         {
-            ["source"] = JsonSerializer.SerializeToElement(new { schema, parserVersion = "test@1", fields }),
-        },
-        Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@4" },
-    };
+            Type = PostType.Listing,
+            Extras = new Dictionary<string, JsonElement>
+            {
+                ["source"] = JsonSerializer.SerializeToElement(new { schema, parserVersion = "test@1", fields }),
+            },
+            Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@4" },
+        };
+    }
 }

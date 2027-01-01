@@ -381,6 +381,8 @@ internal sealed class SubjectResolver(
         };
     }
 
-    private static string? Primary(IReadOnlyList<PostTagsDomain> domains) =>
-        domains.FirstOrDefault(domain => domain.Primary)?.Node ?? domains.FirstOrDefault()?.Node;
+    private static string? Primary(IReadOnlyList<PostTagsDomain> domains)
+    {
+        return domains.FirstOrDefault(domain => domain.Primary)?.Node ?? domains.FirstOrDefault()?.Node;
+    }
 }

@@ -44,14 +44,16 @@ internal static class PostgresLinkRepository
         DateTimeOffset now,
         LinkObservation observation,
         Guid? runId,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.link_check_log(id,link_id,checked_at,method,outcome,http_status,run_id,evidence)
             VALUES(@id,@link,@now,'direct_fetch',@outcome,@status,@run,jsonb_build_object('reason',CAST(@reason AS text)))
             ON CONFLICT(link_id,run_id) WHERE run_id IS NOT NULL DO NOTHING
             """, ct, ("id", Guid.CreateVersion7(now)), ("link", linkId),
             ("now", now), ("outcome", observation.SignalType.ToString()), ("status", observation.HttpStatus is { } status ? (short)status : null),
             ("run", runId), ("reason", observation.Reason));
+    }
 
     /// <summary>Records a check on the link's schedule and returns its consecutive missing count.</summary>
     internal static async Task<int> RecordCheckAsync(
@@ -60,14 +62,16 @@ internal static class PostgresLinkRepository
         Guid linkId,
         DateTimeOffset now,
         LinkSignalType signal,
-        CancellationToken ct) =>
-        Convert.ToInt32(await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return Convert.ToInt32(await connection.ScalarAsync(transaction, """
             UPDATE scfd.link_schedule SET last_checked_at=@now,check_count=check_count+1,
                 consecutive_missing=CASE WHEN @present THEN 0 ELSE consecutive_missing+1 END,last_outcome=@outcome,
                 last_seen_at=CASE WHEN @present THEN @now ELSE last_seen_at END,fail_count=0,next_check_at=@next,is_due=true
             WHERE link_id=@link RETURNING consecutive_missing
             """, ct, ("now", now), ("present", signal == LinkSignalType.Present),
             ("outcome", signal.ToString()), ("next", now + CheckInterval), ("link", linkId)));
+    }
 
     /// <summary>Moves the next check of a link that could not be read on, longer for each failure in a row.</summary>
     internal static Task<int> RecordFailedCheckAsync(
@@ -75,11 +79,13 @@ internal static class PostgresLinkRepository
         NpgsqlTransaction transaction,
         Guid linkId,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             UPDATE scfd.link_schedule SET fail_count=fail_count+1,
                 next_check_at=@now+LEAST(@most,@first*power(2::double precision,LEAST(fail_count,10))) WHERE link_id=@link
             """, ct, ("now", now), ("first", CheckInterval), ("most", MaxFailedCheckWait), ("link", linkId));
+    }
 
     /// <summary>Moves the link to a state and writes the state event.</summary>
     internal static Task<int> SetStateAsync(
@@ -91,8 +97,9 @@ internal static class PostgresLinkRepository
         string reason,
         Guid? runId,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             UPDATE scfd.post_links SET status=@state,state_since=@now,last_updated_at=@now,
                 gone_at=CASE WHEN @state='gone' THEN @now ELSE NULL END,
                 relist_count=relist_count+CASE WHEN @state='relisted' THEN 1 ELSE 0 END WHERE id=@link;
@@ -101,6 +108,7 @@ internal static class PostgresLinkRepository
             """, ct, ("state", next.ToString().ToLowerInvariant()), ("now", now), ("link", linkId),
             ("id", Guid.CreateVersion7(now)), ("from", from.ToString().ToLowerInvariant()),
             ("reason", reason), ("run", runId));
+    }
 
     /// <summary>Refreshes source warnings and expiring media references within the current content revision.</summary>
     internal static Task<int> RefreshEvidenceAsync(
@@ -110,51 +118,54 @@ internal static class PostgresLinkRepository
         Guid linkId,
         PostEnvelope envelope,
         DateTimeOffset now,
-        CancellationToken ct) => connection.ExecuteAsync(transaction, """
-            WITH fresh_warnings AS (
-                SELECT r.link_id,
-                    CAST(@warnings AS jsonb) || (
-                        SELECT COALESCE(jsonb_agg(f.flag ORDER BY f.position), '[]'::jsonb)
-                        FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(r.fields->'flags')='array'
-                            THEN r.fields->'flags' ELSE '[]'::jsonb END) WITH ORDINALITY f(flag,position)
-                        WHERE f.flag NOT LIKE 'source_warning:%') AS flags
-                FROM scfd.link_readings r WHERE r.link_id=@link
-            )
-            UPDATE scfd.link_readings r
-            SET fields=jsonb_set(r.fields,'{flags}',fresh.flags),updated_at=@now
-            FROM fresh_warnings fresh
-            WHERE r.link_id=fresh.link_id AND COALESCE(r.fields->'flags','[]'::jsonb) IS DISTINCT FROM fresh.flags;
-
-            WITH refreshed AS (
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
+                WITH fresh_warnings AS (
+                    SELECT r.link_id,
+                        CAST(@warnings AS jsonb) || (
+                            SELECT COALESCE(jsonb_agg(f.flag ORDER BY f.position), '[]'::jsonb)
+                            FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(r.fields->'flags')='array'
+                                THEN r.fields->'flags' ELSE '[]'::jsonb END) WITH ORDINALITY f(flag,position)
+                            WHERE f.flag NOT LIKE 'source_warning:%') AS flags
+                    FROM scfd.link_readings r WHERE r.link_id=@link
+                )
                 UPDATE scfd.link_readings r
-                SET fields=jsonb_set(r.fields,'{media}',CAST(@media AS jsonb)),updated_at=@now
-                WHERE @has_media AND r.link_id=@link
-                    AND r.fields->'media' IS DISTINCT FROM CAST(@media AS jsonb)
-                RETURNING r.link_id
-            )
-            UPDATE scfd.posts p SET base=jsonb_set(p.base,'{media}',CAST(@media AS jsonb))
-            FROM refreshed r WHERE p.id=@post
-                AND p.field_prov->>'media'=r.link_id::text;
+                SET fields=jsonb_set(r.fields,'{flags}',fresh.flags),updated_at=@now
+                FROM fresh_warnings fresh
+                WHERE r.link_id=fresh.link_id AND COALESCE(r.fields->'flags','[]'::jsonb) IS DISTINCT FROM fresh.flags;
 
-            WITH candidate AS (
-                SELECT l.id,r.fields->'media' AS media
-                FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
-                JOIN scfd.link_readings r ON r.link_id=l.id
-                WHERE @has_media AND l.post_id=@post AND l.retired_at IS NULL
-                    AND jsonb_typeof(r.fields->'media')='array' AND r.fields->'media'<>'[]'::jsonb
-                ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,
-                    r.captured_at DESC,l.id
-                LIMIT 1
-            )
-            UPDATE scfd.posts p
-            SET base=jsonb_set(p.base,'{media}',c.media),
-                field_prov=jsonb_set(p.field_prov,'{media}',to_jsonb(c.id::text))
-            FROM candidate c WHERE p.id=@post
-                AND NOT (p.field_prov ? 'media')
-                AND (p.base->'media' IS NULL OR p.base->'media'='[]'::jsonb)
-            """, ct, ("post", postId), ("link", linkId),
-            ("warnings", StoreJson.Write(envelope.Flags.Where(flag => flag.StartsWith("source_warning:", StringComparison.Ordinal)).ToArray())),
-            ("has_media", envelope.Media.Count > 0), ("media", StoreJson.Write(envelope.Media)), ("now", now));
+                WITH refreshed AS (
+                    UPDATE scfd.link_readings r
+                    SET fields=jsonb_set(r.fields,'{media}',CAST(@media AS jsonb)),updated_at=@now
+                    WHERE @has_media AND r.link_id=@link
+                        AND r.fields->'media' IS DISTINCT FROM CAST(@media AS jsonb)
+                    RETURNING r.link_id
+                )
+                UPDATE scfd.posts p SET base=jsonb_set(p.base,'{media}',CAST(@media AS jsonb))
+                FROM refreshed r WHERE p.id=@post
+                    AND p.field_prov->>'media'=r.link_id::text;
+
+                WITH candidate AS (
+                    SELECT l.id,r.fields->'media' AS media
+                    FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
+                    JOIN scfd.link_readings r ON r.link_id=l.id
+                    WHERE @has_media AND l.post_id=@post AND l.retired_at IS NULL
+                        AND jsonb_typeof(r.fields->'media')='array' AND r.fields->'media'<>'[]'::jsonb
+                    ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,
+                        r.captured_at DESC,l.id
+                    LIMIT 1
+                )
+                UPDATE scfd.posts p
+                SET base=jsonb_set(p.base,'{media}',c.media),
+                    field_prov=jsonb_set(p.field_prov,'{media}',to_jsonb(c.id::text))
+                FROM candidate c WHERE p.id=@post
+                    AND NOT (p.field_prov ? 'media')
+                    AND (p.base->'media' IS NULL OR p.base->'media'='[]'::jsonb)
+                """, ct, ("post", postId), ("link", linkId),
+                ("warnings", StoreJson.Write(envelope.Flags.Where(flag => flag.StartsWith("source_warning:", StringComparison.Ordinal)).ToArray())),
+                ("has_media", envelope.Media.Count > 0), ("media", StoreJson.Write(envelope.Media)), ("now", now));
+    }
 
     /// <summary>Reads the link of a source by its source-local key, or null when the source has not seen it.</summary>
     internal static async Task<CapturedLinkModel?> ReadByExternalKeyAsync(
@@ -196,8 +207,9 @@ internal static class PostgresLinkRepository
         byte[] urlKey,
         bool canCheck,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,origin_key,role_type,locale,state_since,first_seen_at,last_updated_at,check_capability)
             SELECT @id,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
                 CASE WHEN @can_check AND EXISTS (SELECT 1 FROM scfd.pipelines p JOIN scfd.schedules sc ON sc.pipeline_id=p.id
@@ -207,6 +219,7 @@ internal static class PostgresLinkRepository
             ("post", postId), ("external", capture.ExternalKey), ("url", capture.Url),
             ("key", urlKey), ("can_check", canCheck),
             ("origin", capture.OriginKey), ("role", capture.RoleType.ToString().ToLowerInvariant()), ("locale", capture.Locale), ("now", now));
+    }
 
     /// <summary>Starts the link's schedule at its first capture: read and seen then, first check six hours on.</summary>
     internal static Task<int> InsertScheduleAsync(
@@ -214,10 +227,12 @@ internal static class PostgresLinkRepository
         NpgsqlTransaction transaction,
         Guid linkId,
         DateTimeOffset capturedAtUtc,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction,
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction,
             "INSERT INTO scfd.link_schedule(link_id,next_check_at,last_seen_at,last_read_at) VALUES(@id,@next,@now,@now)", ct,
             ("id", linkId), ("next", capturedAtUtc.AddHours(6)), ("now", capturedAtUtc));
+    }
 
     /// <summary>Inserts an immutable capture of the link, with the retention its source's class gives.</summary>
     internal static Task<int> InsertCaptureAsync(
@@ -229,8 +244,9 @@ internal static class PostgresLinkRepository
         Guid? runId,
         Capture capture,
         byte[] contentHash,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.captures(id,content_source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,
                 raw_hash,content_hash,body_inline,body_bytes,content_type,retention_class,expires_at,warnings)
             SELECT @id,@source,@link,@run,@at,@request,@final,@status,'static',
@@ -242,6 +258,7 @@ internal static class PostgresLinkRepository
             ("status", capture.HttpStatus is { } status ? (short)status : null), ("raw", SHA256.HashData(capture.Body.Span)),
             ("hash", contentHash), ("body", capture.Body.ToArray()), ("bytes", capture.Body.Length), ("type", capture.ContentType),
             ("warnings", StoreJson.Write(capture.Warnings)));
+    }
 
     /// <summary>Points the link at its newest capture and writes the reading the capture's envelope gives.</summary>
     internal static Task<int> WriteReadingAsync(
@@ -254,8 +271,9 @@ internal static class PostgresLinkRepository
         byte[] contentHash,
         PostEnvelope envelope,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             UPDATE scfd.post_links SET latest_capture_id=@capture,latest_captured_at=@at,latest_content_hash=@hash,url=@url,url_key=@urlKey,
                 origin_key=@origin,locale=@locale,last_updated_at=@now WHERE id=@link;
             INSERT INTO scfd.link_readings(link_id,capture_id,captured_at,extractor_version,locale,title,body,fields,tier_map,contacts,updated_at)
@@ -267,6 +285,7 @@ internal static class PostgresLinkRepository
             ("url", capture.Url), ("urlKey", urlKey), ("origin", capture.OriginKey), ("locale", capture.Locale), ("now", now), ("link", linkId),
             ("version", envelope.Extraction!.RulesVersion), ("title", envelope.Title), ("text", envelope.Text),
             ("fields", StoreJson.Write(envelope)), ("tiers", StoreJson.Write(envelope.FieldSources)), ("contacts", StoreJson.Write(envelope.Contacts)));
+    }
 
     /// <summary>Records when the link's newest saved text was read, whether it had changed or not.</summary>
     internal static Task<int> RecordReadingAsync(
@@ -274,10 +293,12 @@ internal static class PostgresLinkRepository
         NpgsqlTransaction transaction,
         Guid linkId,
         DateTimeOffset readAtUtc,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction,
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction,
             "UPDATE scfd.link_schedule SET last_read_at=@at,last_seen_at=GREATEST(last_seen_at,@at) WHERE link_id=@id", ct,
             ("at", readAtUtc), ("id", linkId));
+    }
 
     /// <summary>Records a reading that also sighted the link: counters reset, next check six hours on.</summary>
     internal static Task<int> TouchScheduleAsync(
@@ -285,11 +306,13 @@ internal static class PostgresLinkRepository
         NpgsqlTransaction transaction,
         Guid linkId,
         DateTimeOffset capturedAtUtc,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             UPDATE scfd.link_schedule SET last_read_at=@at,last_seen_at=GREATEST(last_seen_at,@at),
                 consecutive_missing=0,fail_count=0,next_check_at=GREATEST(next_check_at,@next),is_due=true WHERE link_id=@id
             """, ct, ("at", capturedAtUtc), ("next", capturedAtUtc.AddHours(6)), ("id", linkId));
+    }
 
     /// <summary>Reads one page of a source's links a check or refresh run may take, the longest due first.</summary>
     /// <remarks>A refresh takes links whatever their next check, a check only those due now.</remarks>
@@ -377,14 +400,16 @@ internal static class PostgresLinkRepository
         Guid contentSourceId,
         string key,
         Guid? discoveryId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, """
             SELECT external_key FROM scfd.post_links
             WHERE content_source_id=@source
               AND (external_key=@key OR id=(SELECT link_id FROM scfd.discoveries WHERE id=@discovery::uuid))
             ORDER BY external_key=@key LIMIT 1
             """, ct, ("source", contentSourceId), ("key", StoredText.Clean(key)),
             ("discovery", discoveryId)) as string;
+    }
 
     /// <summary>Reads whether the link was checked after the work item was created.</summary>
     internal static async Task<bool> IsCheckedSinceQueuedAsync(
@@ -392,20 +417,24 @@ internal static class PostgresLinkRepository
         NpgsqlTransaction transaction,
         Guid linkId,
         Guid workItemId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, """
+        CancellationToken ct)
+    {
+        return await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.link_schedule s JOIN scfd.work_item w ON w.id=@item
             WHERE s.link_id=@link AND s.last_checked_at>w.created_at
             """, ct, ("item", workItemId), ("link", linkId)) is not null;
+    }
 
     /// <summary>Gives the source's unchecked links the full capability, in the context's transaction.</summary>
     internal static Task<int> EnableChecksRangeAsync(
         ScfdDbContext db,
         Guid contentSourceId,
-        CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync(
+        CancellationToken ct)
+    {
+        return db.Database.ExecuteSqlAsync(
             $"UPDATE scfd.post_links SET check_capability='full' WHERE content_source_id={contentSourceId} AND check_capability='none'",
             ct);
+    }
 
     /// <summary>Reads the source and section address of the pipeline that made each link's newest capture.</summary>
     internal static async Task<List<(Guid ContentSourceId, string? Address)>> ReadCaptureSectionsAsync(

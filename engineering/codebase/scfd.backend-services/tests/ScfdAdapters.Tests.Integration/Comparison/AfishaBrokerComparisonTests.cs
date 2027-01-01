@@ -88,7 +88,10 @@ public sealed class AfishaBrokerComparisonTests(AfishaReadings readings) : IClas
     [Fact]
     public async Task WithdrawnArticle_ShouldPassAsRead_WhenTheEngineBrokerMeetsItInACaptureRun()
     {
-        static RecordedOrigin Origin() => AfishaPages.Origin().Page(AfishaPages.Listing, AfishaSection.ListingPage(AfishaPages.Withdrawn));
+        static RecordedOrigin Origin()
+        {
+            return AfishaPages.Origin().Page(AfishaPages.Listing, AfishaSection.ListingPage(AfishaPages.Withdrawn));
+        }
 
         var (engine, typed) = await ComparedSection.PlayAsync(BrokerPair.Afisha, Origin, async section =>
         {
@@ -105,7 +108,10 @@ public sealed class AfishaBrokerComparisonTests(AfishaReadings readings) : IClas
     [Fact]
     public async Task GoneArticle_ShouldTurnItsStoredLinkSuspect_OnlyWithTheEngineBroker()
     {
-        static RecordedOrigin Origin() => AfishaPages.Origin().Page(AfishaPages.Listing, AfishaSection.ListingPage(AfishaPages.Readable));
+        static RecordedOrigin Origin()
+        {
+            return AfishaPages.Origin().Page(AfishaPages.Listing, AfishaSection.ListingPage(AfishaPages.Readable));
+        }
 
         var (engine, typed) = await ComparedSection.PlayAsync(BrokerPair.Afisha, Origin, async section =>
         {
@@ -144,5 +150,8 @@ public sealed class AfishaBrokerComparisonTests(AfishaReadings readings) : IClas
         read.Should().BeOfType<Result<SourceCollectionPage>.Success>().Which.Value.Next.Should().Be("0|" + home + "/fashion");
     }
 
-    private static bool IsNotWithdrawn(string attempt) => !attempt.Contains(AfishaPages.Withdrawn, StringComparison.Ordinal);
+    private static bool IsNotWithdrawn(string attempt)
+    {
+        return !attempt.Contains(AfishaPages.Withdrawn, StringComparison.Ordinal);
+    }
 }

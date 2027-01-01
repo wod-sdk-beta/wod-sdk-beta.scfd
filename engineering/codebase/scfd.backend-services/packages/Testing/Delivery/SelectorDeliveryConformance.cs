@@ -543,8 +543,10 @@ public abstract class SelectorDeliveryConformance
         string key,
         LinkSignalType signal,
         string reason,
-        PostStatus expected) =>
+        PostStatus expected)
+    {
         (await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation { ExternalKey = key, SignalType = signal, Reason = reason })).ValueOrThrow().Status.Should().Be(expected);
+    }
 
     private async Task<Context> ContextAsync()
     {
@@ -648,20 +650,29 @@ public abstract class SelectorDeliveryConformance
     private static SubscriptionDeclaration Declaration(
         Context context,
         SubscriptionSelector selector,
-        string? name = SubscriptionName) => new()
+        string? name = SubscriptionName)
     {
-        TenantId = context.Tenant, Name = name, Selector = selector,
-        Context = new Dictionary<string, string> { ["catalog"] = "events-fashion" },
-    };
+        return new()
+        {
+            TenantId = context.Tenant, Name = name, Selector = selector,
+            Context = new Dictionary<string, string> { ["catalog"] = "events-fashion" },
+        };
+    }
 
     private static string Item(
         Guid postId,
         int revision,
         DeliveryEventType type,
-        string suffix = "") =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
+        string suffix = "")
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
+    }
 
-    private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
+    private static AppError Error<T>(Result<T> result) where T : notnull
+    {
+        return result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
+    }
+
     private sealed record Context(
         string Unique,
         Guid Tenant,

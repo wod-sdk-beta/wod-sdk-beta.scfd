@@ -136,16 +136,22 @@ public sealed partial class ErrorTextTests
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
-    private static IEnumerable<(string Path, string Code)> Sources() => AllSources().Where(file =>
-        !ExemptFolders.Any(exempt => file.Path.StartsWith(exempt.Folder, StringComparison.Ordinal))
-        && !Exempt.Any(exempt => file.Path.EndsWith(exempt.PathEnd, StringComparison.Ordinal)));
+    private static IEnumerable<(string Path, string Code)> Sources()
+    {
+        return AllSources().Where(file =>
+            !ExemptFolders.Any(exempt => file.Path.StartsWith(exempt.Folder, StringComparison.Ordinal))
+            && !Exempt.Any(exempt => file.Path.EndsWith(exempt.PathEnd, StringComparison.Ordinal)));
+    }
 
-    private static IEnumerable<(string Path, string Code)> AllSources() =>
-        from folder in ScannedFolders
-        from file in Directory.EnumerateFiles(Path.Combine(Root, folder), "*.cs", SearchOption.AllDirectories)
-        let path = Path.GetRelativePath(Root, file).Replace('\\', '/')
-        where !path.Contains("/obj/", StringComparison.Ordinal) && !path.Contains("/bin/", StringComparison.Ordinal)
-        select (path, Comments().Replace(File.ReadAllText(file), string.Empty));
+    private static IEnumerable<(string Path, string Code)> AllSources()
+    {
+        return from folder in ScannedFolders
+               from file in Directory.EnumerateFiles(Path.Combine(Root, folder), "*.cs", SearchOption.AllDirectories)
+               let path = Path.GetRelativePath(Root, file).Replace('\\', '/')
+               where !path.Contains("/obj/", StringComparison.Ordinal)
+                   && !path.Contains("/bin/", StringComparison.Ordinal)
+               select (path, Comments().Replace(File.ReadAllText(file), string.Empty));
+    }
 
     /// <summary>Matches an error or a rule with its own message, built directly or through a file's short helper.</summary>
     [GeneratedRegex(@"\b(?:AppErrorFactory\.\w+|AppError\.(?:Of|FromException)|WithMessage|(?:Invalid|Missing|Conflict)(?:<[^()]+>)?)\(\s*(?!string )[^\s)]")]

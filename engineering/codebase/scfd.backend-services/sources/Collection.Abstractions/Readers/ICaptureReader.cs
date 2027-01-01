@@ -23,5 +23,8 @@ public interface ICaptureReader
     /// <summary>Names the fields the capture's source always has that this capture misses.</summary>
     /// <param name="capture">A capture this reader read.</param>
     /// <returns>The missing field names; empty when the capture misses none.</returns>
-    IReadOnlyList<string> MissingFields(Capture capture) => [];
+    IReadOnlyList<string> MissingFields(Capture capture)
+    {
+        return [];
+    }
 }

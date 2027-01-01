@@ -81,23 +81,28 @@ internal static partial class PostExtractionContent
         string? sourceCategory,
         ExtractionTags tags,
         int maxTextChars,
-        DateTimeOffset? firstSeen = null) => new()
+        DateTimeOffset? firstSeen = null)
     {
-        ["title"] = PostTagsContent.Title(envelope),
-        ["text"] = PostTagsContent.Text(envelope, maxTextChars),
-        ["sourceCategory"] = string.IsNullOrWhiteSpace(sourceCategory) ? "unknown" : sourceCategory.Trim(),
-        ["language"] = envelope.Language?.Code ?? "und",
-        ["dates"] = PostTagsContent.Dates(envelope.Dates),
-        ["place"] = PostTagsContent.Place(envelope.Location),
-        ["prices"] = Prices(envelope.Prices),
-        ["postedAt"] = PostTagsContent.PostedAt(envelope.PostedAt, firstSeen),
-        ["subjectType"] = tags.SubjectType,
-        ["domains"] = tags.Domains.Count == 0 ? "none"
-            : string.Join(", ", tags.Domains.OrderByDescending(domain => domain.Primary).Select(domain => domain.Node)),
-        ["about"] = string.IsNullOrWhiteSpace(tags.About) ? "unknown" : tags.About,
-        ["timeframe"] = tags.Timeframe ?? "unknown",
-        ["titleEn"] = string.IsNullOrWhiteSpace(tags.TitleEn) ? "unknown" : tags.TitleEn,
-    };
+        return new()
+        {
+            ["title"] = PostTagsContent.Title(envelope),
+            ["text"] = PostTagsContent.Text(envelope, maxTextChars),
+            ["sourceCategory"] = string.IsNullOrWhiteSpace(sourceCategory) ? "unknown" : sourceCategory.Trim(),
+            ["language"] = envelope.Language?.Code ?? "und",
+            ["dates"] = PostTagsContent.Dates(envelope.Dates),
+            ["place"] = PostTagsContent.Place(envelope.Location),
+            ["prices"] = Prices(envelope.Prices),
+            ["postedAt"] = PostTagsContent.PostedAt(envelope.PostedAt, firstSeen),
+            ["subjectType"] = tags.SubjectType,
+            ["domains"] = tags.Domains.Count == 0 ? "none"
+                : string.Join(
+                    ", ",
+                    tags.Domains.OrderByDescending(domain => domain.Primary).Select(domain => domain.Node)),
+            ["about"] = string.IsNullOrWhiteSpace(tags.About) ? "unknown" : tags.About,
+            ["timeframe"] = tags.Timeframe ?? "unknown",
+            ["titleEn"] = string.IsNullOrWhiteSpace(tags.TitleEn) ? "unknown" : tags.TitleEn,
+        };
+    }
 
     /// <summary>Builds one use case's prompt variables, exactly as an eval subject resolves them.</summary>
     /// <param name="useCase"><c>extract-event</c> or <c>extract-listing</c>.</param>
@@ -156,32 +161,49 @@ internal static partial class PostExtractionContent
     }
 
     /// <summary>Reads the seller's account type through the site's map; empty for a source with no map.</summary>
-    internal static string Seller(PostEnvelope envelope, ListingFieldMaps maps) =>
-        maps.Find(envelope) is { } found ? found.Map.Seller(found.Fields) : "";
+    internal static string Seller(PostEnvelope envelope, ListingFieldMaps maps)
+    {
+        return maps.Find(envelope) is { } found ? found.Map.Seller(found.Fields) : "";
+    }
 
     /// <summary>Renders the Post FollowUp Capture section the post came from, or empty when none is known.</summary>
-    internal static string Section(string? section) => Line(section);
+    internal static string Section(string? section)
+    {
+        return Line(section);
+    }
 
-    private static string Line(string? text) => text is null ? ""
-        : PostTagsContent.Cut(Whitespace().Replace(text, " ").Trim(), MaxLine);
+    private static string Line(string? text)
+    {
+        return text is null ? ""
+            : PostTagsContent.Cut(Whitespace().Replace(text, " ").Trim(), MaxLine);
+    }
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Whitespace();
 
     /// <summary>Renders the prices, each <c>role: amount[–max] currency[/per]</c>, or <c>none</c>.</summary>
-    internal static string Prices(IReadOnlyList<PostPrice> prices) => prices.Count == 0 ? "none"
-        : string.Join("; ", prices.Take(MaxPrices).Select(price =>
-        {
-            string amount = price.Free ? "free"
-                : price.Amount is { } value ? Number(value)
-                : price.Min is { } min ? $"{Number(min)}–{(price.Max is { } max ? Number(max) : "")}"
-                : price.Raw?.Trim() ?? "unknown";
-            string currency = string.IsNullOrWhiteSpace(price.Currency) ? "" : " " + price.Currency.Trim();
-            string per = string.IsNullOrWhiteSpace(price.Per) ? "" : "/" + price.Per.Trim();
-            return $"{price.RoleType.ToString().ToLowerInvariant()}: {amount}{currency}{per}";
-        }));
+    internal static string Prices(IReadOnlyList<PostPrice> prices)
+    {
+        return prices.Count == 0 ? "none"
+            : string.Join("; ", prices.Take(MaxPrices).Select(price =>
+            {
+                string amount = price.Free ? "free"
+                    : price.Amount is { } value ? Number(value)
+                    : price.Min is { } min ? $"{Number(min)}–{(price.Max is { } max ? Number(max) : "")}"
+                    : price.Raw?.Trim() ?? "unknown";
+                string currency = string.IsNullOrWhiteSpace(price.Currency) ? "" : " " + price.Currency.Trim();
+                string per = string.IsNullOrWhiteSpace(price.Per) ? "" : "/" + price.Per.Trim();
+                return $"{price.RoleType.ToString().ToLowerInvariant()}: {amount}{currency}{per}";
+            }));
+    }
 
-    private static string? Render(string render, string absent) => render == absent ? null : render;
+    private static string? Render(string render, string absent)
+    {
+        return render == absent ? null : render;
+    }
 
-    private static string Number(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    private static string Number(decimal value)
+    {
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
+    }
 }

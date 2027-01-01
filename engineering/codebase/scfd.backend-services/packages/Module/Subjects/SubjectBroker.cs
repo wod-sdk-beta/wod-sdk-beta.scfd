@@ -239,8 +239,10 @@ internal sealed partial class SubjectBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<SubjectReportModel>> ReportAsync(CancellationToken cancellationToken = default) =>
-        Result<SubjectReportModel>.Ok(await PostgresSubjectRepository.CountAsync(dataSource, cancellationToken));
+    public async Task<Result<SubjectReportModel>> ReportAsync(CancellationToken cancellationToken = default)
+    {
+        return Result<SubjectReportModel>.Ok(await PostgresSubjectRepository.CountAsync(dataSource, cancellationToken));
+    }
 
     /// <inheritdoc />
     public async Task<int> ProcessDueAsync(CancellationToken cancellationToken = default)
@@ -416,22 +418,31 @@ internal sealed partial class SubjectBroker(
         changes.Change(into);
     }
 
-    private static SubjectModel Model(SubjectEntity subject) => new()
+    private static SubjectModel Model(SubjectEntity subject)
     {
-        Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, NameKey = subject.NameKey,
-        Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain, Facts = Element(subject.Facts)!.Value, Status = subject.Status,
-        Cadence = subject.Cadence, CadenceConfidence = subject.CadenceConfidence, FirstSeenAtUtc = subject.FirstSeenAt,
-        LastSeenAtUtc = subject.LastSeenAt, MergedInto = subject.MergedInto,
-    };
+        return new()
+        {
+            Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, NameKey = subject.NameKey,
+            Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain, Facts = Element(subject.Facts)!.Value, Status = subject.Status,
+            Cadence = subject.Cadence, CadenceConfidence = subject.CadenceConfidence,
+            FirstSeenAtUtc = subject.FirstSeenAt,
+            LastSeenAtUtc = subject.LastSeenAt, MergedInto = subject.MergedInto,
+        };
+    }
 
-    private static SubjectOccurrenceModel Model(OccurrenceEntity row) => new()
+    private static SubjectOccurrenceModel Model(OccurrenceEntity row)
     {
-        Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = row.Precision, Certainty = row.Certainty,
-        IsPredicted = row.IsPredicted, Status = row.Status, Place = Element(row.Place), History = Element(row.History)!.Value,
-    };
+        return new()
+        {
+            Id = row.Id, Label = row.Label, Starts = row.Starts, Ends = row.Ends, Precision = row.Precision, Certainty = row.Certainty,
+            IsPredicted = row.IsPredicted, Status = row.Status, Place = Element(row.Place), History = Element(row.History)!.Value,
+        };
+    }
 
-    private static JsonElement? Element(JsonNode? node) =>
-        node is null ? null : JsonDocument.Parse(node.ToJsonString()).RootElement.Clone();
+    private static JsonElement? Element(JsonNode? node)
+    {
+        return node is null ? null : JsonDocument.Parse(node.ToJsonString()).RootElement.Clone();
+    }
 
     [LoggerMessage(EventId = 1605, Level = LogLevel.Debug, Message = "Subject resolution of post {PostId} dropped: {ErrorType}")]
     private partial void LogResolutionDropped(Guid postId, AppErrorType errorType);

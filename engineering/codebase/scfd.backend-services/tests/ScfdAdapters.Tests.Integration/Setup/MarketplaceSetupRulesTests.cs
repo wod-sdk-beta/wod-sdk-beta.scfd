@@ -111,7 +111,10 @@ public sealed class MarketplaceSetupRulesTests
         SetupHost.AddUnrelatedPackage(services);
     }
 
-    private static void Provisioned(IServiceCollection services) => services.AddScfdListingContentSources();
+    private static void Provisioned(IServiceCollection services)
+    {
+        services.AddScfdListingContentSources();
+    }
 
     private static void NotLoaded(IServiceCollection services)
     {

@@ -163,7 +163,10 @@ internal sealed class EventRoles(EventRuns runs)
     }
 
     /// <summary>Whether a post may make a run of these days: a repeat makes none for days that have passed.</summary>
-    private bool CanAdd(EventSpan span, EventStatements said) => !said.IsRepeat || runs.IsAhead(span.Last);
+    private bool CanAdd(EventSpan span, EventStatements said)
+    {
+        return !said.IsRepeat || runs.IsAhead(span.Last);
+    }
 
     /// <summary>Returns the runs still ahead that this post stated and that no live post states any more.</summary>
     private List<OccurrenceEntity> Outdated(List<OccurrenceEntity> rows, EventStatements said)
@@ -218,8 +221,10 @@ internal sealed class EventRoles(EventRuns runs)
     }
 
     /// <summary>Whether the post is a postponement with no run ahead of it, so about the run that just passed.</summary>
-    private bool IsLate(EventStatements said, IEnumerable<OccurrenceEntity> rows) =>
-        said.Current.Status == OccurrenceStatus.Postponed && !said.IsRepeat && !rows.Any(row => !row.IsPredicted && runs.IsAhead(row));
+    private bool IsLate(EventStatements said, IEnumerable<OccurrenceEntity> rows)
+    {
+        return said.Current.Status == OccurrenceStatus.Postponed && !said.IsRepeat && !rows.Any(row => !row.IsPredicted && runs.IsAhead(row));
+    }
 
     /// <summary>Whether the post's dates replace a run's: as news, as later days, or when no live post states them.</summary>
     private bool CanRestate(

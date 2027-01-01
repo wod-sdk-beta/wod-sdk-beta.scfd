@@ -9,9 +9,11 @@ internal static class AppErrorFieldExtensions
     /// <summary>Returns the keyed error as the error of one field, as the input rules answer.</summary>
     /// <param name="error">An error built from a declared text without arguments.</param>
     /// <param name="property">The member path, as a validator names it.</param>
-    internal static ValidationError AtField(this AppError error, string property) =>
-        ValidationError.From([new FieldError { Property = property, Code = error.MessageKey()!, Message = error.Message }])
+    internal static ValidationError AtField(this AppError error, string property)
+    {
+        return ValidationError.From([new FieldError { Property = property, Code = error.MessageKey()!, Message = error.Message }])
             with { Message = error.Message };
+    }
 
     /// <summary>Returns the keyed error as the error of each named field; its key and operands stay on the error.</summary>
     /// <param name="error">An error built from a declared text.</param>

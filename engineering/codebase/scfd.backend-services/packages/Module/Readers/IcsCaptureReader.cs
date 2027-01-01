@@ -12,7 +12,10 @@ public sealed class IcsCaptureReader : ICaptureReader
     public string Key => "ics";
 
     /// <inheritdoc />
-    public bool CanRead(FetchedDocument document) => ReaderSupport.Decode(document).TrimStart().StartsWith("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase);
+    public bool CanRead(FetchedDocument document)
+    {
+        return ReaderSupport.Decode(document).TrimStart().StartsWith("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <inheritdoc />
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
@@ -53,7 +56,10 @@ public sealed class IcsCaptureReader : ICaptureReader
 
     private static Capture? ReadEvent(FetchedDocument document, Dictionary<string, (string Value, string? Zone)> fields)
     {
-        string? Value(string key) => fields.GetValueOrDefault(key).Value;
+        string? Value(string key)
+        {
+            return fields.GetValueOrDefault(key).Value;
+        }
 
         if (Value("UID") is not { Length: > 0 } uid) return null;
 
@@ -103,6 +109,9 @@ public sealed class IcsCaptureReader : ICaptureReader
             ? date.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture) + (utc ? "Z" : string.Empty) : null;
     }
 
-    private static string Unescape(string value) => value.Replace("\\n", "\n", StringComparison.OrdinalIgnoreCase)
-        .Replace("\\,", ",", StringComparison.Ordinal).Replace("\\;", ";", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal);
+    private static string Unescape(string value)
+    {
+        return value.Replace("\\n", "\n", StringComparison.OrdinalIgnoreCase)
+            .Replace("\\,", ",", StringComparison.Ordinal).Replace("\\;", ";", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal);
+    }
 }

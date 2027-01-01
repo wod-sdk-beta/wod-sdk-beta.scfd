@@ -235,8 +235,13 @@ public sealed class RealtingCaptureReaderTests
         fields.GetProperty("properties").GetProperty("attributes").GetProperty("maxProperties").GetInt32().Should().Be(60);
     }
 
-    private static string? Text(JsonElement node, string name) => node.GetProperty(name).GetString();
+    private static string? Text(JsonElement node, string name)
+    {
+        return node.GetProperty(name).GetString();
+    }
 
-    private static Dictionary<string, string> Map(JsonElement node) =>
-        node.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.GetString()!);
+    private static Dictionary<string, string> Map(JsonElement node)
+    {
+        return node.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.GetString()!);
+    }
 }

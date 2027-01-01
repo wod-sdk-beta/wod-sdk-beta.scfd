@@ -80,15 +80,21 @@ internal static partial class PhoneScrub
     }
 
     /// <summary>Whether the digits are a 9-digit Uzbek mobile or city number that is not a round price.</summary>
-    private static bool IsUzbekMobile(string digits) => digits.Length == 9 && OperatorCode().IsMatch(digits) && !PriceLike().IsMatch(digits);
-
-    private static bool IsBarePhone(string digits) => digits.Length switch
+    private static bool IsUzbekMobile(string digits)
     {
-        9 => IsUzbekMobile(digits),
-        11 => digits[0] is '7' or '8' && !PriceLike().IsMatch(digits),
-        12 => digits.StartsWith("998", StringComparison.Ordinal),
-        _ => false,
-    };
+        return digits.Length == 9 && OperatorCode().IsMatch(digits) && !PriceLike().IsMatch(digits);
+    }
+
+    private static bool IsBarePhone(string digits)
+    {
+        return digits.Length switch
+        {
+            9 => IsUzbekMobile(digits),
+            11 => digits[0] is '7' or '8' && !PriceLike().IsMatch(digits),
+            12 => digits.StartsWith("998", StringComparison.Ordinal),
+            _ => false,
+        };
+    }
 
     private static bool IsAfterCue(string input, int index)
     {
@@ -97,10 +103,15 @@ internal static partial class PhoneScrub
     }
 
     /// <summary>Whether a currency or unit word or symbol follows within 3 characters of the number.</summary>
-    private static bool HasFollowingQuantity(string input, int end) =>
-        Quantity().IsMatch(input.AsSpan(end, Math.Min(QuantityWindow, input.Length - end)));
+    private static bool HasFollowingQuantity(string input, int end)
+    {
+        return Quantity().IsMatch(input.AsSpan(end, Math.Min(QuantityWindow, input.Length - end)));
+    }
 
-    private static bool IsThousandGrouped(string value) => ThousandShape().IsMatch(value.Replace("(", "").Replace(")", "").Trim());
+    private static bool IsThousandGrouped(string value)
+    {
+        return ThousandShape().IsMatch(value.Replace("(", "").Replace(")", "").Trim());
+    }
 
     /// <summary>Splits off lone trailing digits (<c>90 123 45 67 2</c>) while 9 digits or more remain.</summary>
     private static (string Core, string Tail) TrimTail(string value)
@@ -122,11 +133,20 @@ internal static partial class PhoneScrub
         return value;
     }
 
-    private static string[] Groups(string value) => NonDigits().Split(value).Where(group => group.Length > 0).ToArray();
+    private static string[] Groups(string value)
+    {
+        return NonDigits().Split(value).Where(group => group.Length > 0).ToArray();
+    }
 
-    private static string DigitsOf(string value) => new(value.Where(char.IsAsciiDigit).ToArray());
+    private static string DigitsOf(string value)
+    {
+        return new(value.Where(char.IsAsciiDigit).ToArray());
+    }
 
-    private static int Digits(string value) => value.Count(char.IsAsciiDigit);
+    private static int Digits(string value)
+    {
+        return value.Count(char.IsAsciiDigit);
+    }
 
     [GeneratedRegex(@"(?<![\w+])\+[ \t ]*\(?\d[\d \t \-.()]{5,20}\d", RegexOptions.CultureInvariant)]
     private static partial Regex Plus();

@@ -53,18 +53,22 @@ internal static partial class PostgresPipelineRepository
         NpgsqlTransaction transaction,
         Guid scheduleId,
         DateTimeOffset next,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             "UPDATE scfd.schedules SET next_due_at=@next WHERE id=@id", ct, ("id", scheduleId), ("next", next));
+    }
 
     /// <summary>Turns a schedule off.</summary>
     internal static async Task DisableScheduleAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid scheduleId,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             "UPDATE scfd.schedules SET is_enabled=false WHERE id=@id", ct, ("id", scheduleId));
+    }
 
     /// <summary>Moves a schedule past its slot, stamping it as queued when the slot inserted a run.</summary>
     internal static async Task PassSlotAsync(
@@ -74,10 +78,12 @@ internal static partial class PostgresPipelineRepository
         DateTimeOffset? next,
         bool isQueued,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             "UPDATE scfd.schedules SET next_due_at=@next,last_queued_at=CASE WHEN @ran THEN @now ELSE last_queued_at END WHERE id=@id",
             ct, ("id", scheduleId), ("next", next), ("ran", isQueued), ("now", now));
+    }
 
     /// <summary>Turns off a pipeline's live collecting schedules and returns their stored kinds.</summary>
     internal static async Task<List<string>> TurnOffCollectingAsync(
@@ -155,8 +161,9 @@ internal static partial class PostgresPipelineRepository
         ScheduleDeclaration schedule,
         bool seedOnly,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        await connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.schedules(id,pipeline_id,type,mode_type,every_interval,max_interval,cron,
                 time_zone,window_start,window_end,is_enabled,turned_off_at,created_at,stage_options)
             VALUES(@id,@pipeline,@kind,@mode,@every,@max,@cron,@zone,@start,@end,@enabled,@off,@now,@stage::jsonb)
@@ -185,6 +192,7 @@ internal static partial class PostgresPipelineRepository
             ("start", schedule.Window?.Start), ("end", schedule.Window?.End), ("enabled", schedule.IsEnabled), ("now", now),
             ("off", schedule.IsEnabled || seedOnly ? null : now),
             ("stage", StoreJson.Write(schedule.Stage)), ("seed", seedOnly));
+    }
 
     /// <summary>Reads whether the scheduler would run the row: enabled, not manual, not stage-disabled.</summary>
     internal static async Task<bool> IsScheduleLiveAsync(

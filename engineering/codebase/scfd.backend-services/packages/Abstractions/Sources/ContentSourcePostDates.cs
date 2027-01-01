@@ -16,10 +16,12 @@ public static class ContentSourcePostDates
     public static EventTimingType? Timing(
         ContentSourcePostModel post,
         DateTimeOffset asOf,
-        TimeZoneInfo? timeZone = null) =>
-        post.Type == PostType.Event
+        TimeZoneInfo? timeZone = null)
+    {
+        return post.Type == PostType.Event
             ? Timing(Boundary(post.StartsAt, timeZone), Boundary(post.EndsAt, timeZone, end: true), asOf)
             : null;
+    }
 
     /// <summary>Reads a source's timestamp as a UTC instant; one that names no offset is Tashkent time.</summary>
     public static DateTimeOffset? Instant(string? value)

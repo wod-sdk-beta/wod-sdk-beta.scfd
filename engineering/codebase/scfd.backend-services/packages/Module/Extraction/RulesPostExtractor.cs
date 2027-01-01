@@ -215,8 +215,15 @@ public sealed class RulesPostExtractor : IPostExtractor
         }
     }
 
-    private static FieldSource Deterministic(string? parser) => new() { TierLevel = ExtractionTierLevel.Deterministic, Rule = parser };
-    private static FieldSource Rules(string rule) => new() { TierLevel = ExtractionTierLevel.Rules, Rule = rule };
+    private static FieldSource Deterministic(string? parser)
+    {
+        return new() { TierLevel = ExtractionTierLevel.Deterministic, Rule = parser };
+    }
+
+    private static FieldSource Rules(string rule)
+    {
+        return new() { TierLevel = ExtractionTierLevel.Rules, Rule = rule };
+    }
 
     private static PostLocation? Location(JsonElement value)
     {

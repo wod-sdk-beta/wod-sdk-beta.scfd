@@ -24,7 +24,12 @@ public sealed class CallerResolverTests
         var user = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ApiKeyAuthenticationDefaults.KeyIdClaim, Guid.NewGuid().ToString())], ApiKeyAuthenticationDefaults.Scheme));
         using var services = new ServiceCollection().AddSingleton(broker).BuildServiceProvider();
-        CallerResolver Request() => new(services, Options.Create(new ScfdServiceAccessOptions()), Options.Create(new ScfdConsoleOptions()));
+
+        CallerResolver Request()
+        {
+            return new(services, Options.Create(new ScfdServiceAccessOptions()), Options.Create(new ScfdConsoleOptions()));
+        }
+
         var request = Request();
 
         await request.ResolveAsync(user, CancellationToken.None);

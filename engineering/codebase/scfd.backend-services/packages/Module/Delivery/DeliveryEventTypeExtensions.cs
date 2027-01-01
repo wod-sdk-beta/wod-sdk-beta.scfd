@@ -7,8 +7,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 internal static class DeliveryEventTypeExtensions
 {
     /// <summary>Returns the stored text of a type: its wire string, which the item hash also takes.</summary>
-    internal static string ToText(this DeliveryEventType type) => EnumWireMap<DeliveryEventType>.ToText(type);
+    internal static string ToText(this DeliveryEventType type)
+    {
+        return EnumWireMap<DeliveryEventType>.ToText(type);
+    }
 
     /// <summary>Returns the type of a stored text; the column's CHECK allows no other.</summary>
-    internal static DeliveryEventType Parse(string text) => EnumWireMap<DeliveryEventType>.Parse(text);
+    internal static DeliveryEventType Parse(string text)
+    {
+        return EnumWireMap<DeliveryEventType>.Parse(text);
+    }
 }

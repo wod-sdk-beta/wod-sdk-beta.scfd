@@ -35,19 +35,25 @@ public static class PostExtractionConstants
 
     /// <summary>Returns the use case that serves a subject type, or null for any other.</summary>
     /// <param name="subjectType">The subject type, as <c>post-tags</c> names it.</param>
-    public static string? UseCaseFor(string? subjectType) => subjectType switch
+    public static string? UseCaseFor(string? subjectType)
     {
-        EventType => EventUseCase,
-        ListingType => ListingUseCase,
-        _ => null,
-    };
+        return subjectType switch
+        {
+            EventType => EventUseCase,
+            ListingType => ListingUseCase,
+            _ => null,
+        };
+    }
 
     /// <summary>Returns the use cases that done tags rule out for a post; an event's tags rule out none.</summary>
     /// <param name="subjectType">The subject type, as <c>post-tags</c> names it.</param>
-    internal static string[] RuledOutBy(string subjectType) => UseCaseFor(subjectType) switch
+    internal static string[] RuledOutBy(string subjectType)
     {
-        EventUseCase => [],
-        ListingUseCase => [EventUseCase],
-        _ => [EventUseCase, ListingUseCase],
-    };
+        return UseCaseFor(subjectType) switch
+        {
+            EventUseCase => [],
+            ListingUseCase => [EventUseCase],
+            _ => [EventUseCase, ListingUseCase],
+        };
+    }
 }

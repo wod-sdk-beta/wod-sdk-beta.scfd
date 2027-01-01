@@ -34,12 +34,24 @@ public sealed class ModulePostDeliveryConformanceTests : PostDeliveryBrokerConfo
     protected override IPostBroker Posts => _scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => _scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     protected override IUtcClock Clock => new UtcClock(_fixture.Clock);
+
     protected override Task<Guid> AddRunAsync(
         Guid contentSourceId,
         Guid pipelineId,
-        WorkType type) => PostStoreSteps.AddRunAsync(_fixture.ConnectionString, pipelineId, type, Clock);
-    protected override Task AnswerTagsAsync(Guid postId) => PostStoreSteps.AnswerTagsAsync(_scope.ServiceProvider, postId);
-    public void Dispose() => _scope.Dispose();
+        WorkType type)
+    {
+        return PostStoreSteps.AddRunAsync(_fixture.ConnectionString, pipelineId, type, Clock);
+    }
+
+    protected override Task AnswerTagsAsync(Guid postId)
+    {
+        return PostStoreSteps.AnswerTagsAsync(_scope.ServiceProvider, postId);
+    }
+
+    public void Dispose()
+    {
+        _scope.Dispose();
+    }
 }
 
 /// <summary>Runs the same rules through the HTTP client and operator-authorized service routes.</summary>
@@ -52,10 +64,15 @@ public sealed class ClientPostDeliveryConformanceTests(PostClientFixture fixture
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
+
     protected override Task<Guid> AddRunAsync(
         Guid contentSourceId,
         Guid pipelineId,
-        WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
+        WorkType type)
+    {
+        return PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
+    }
+
     protected override async Task AnswerTagsAsync(Guid postId)
     {
         await using var scope = fixture.HostServices.CreateAsyncScope();

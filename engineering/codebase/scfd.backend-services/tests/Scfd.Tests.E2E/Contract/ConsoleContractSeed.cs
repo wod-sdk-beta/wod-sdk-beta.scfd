@@ -192,68 +192,85 @@ internal sealed class ConsoleContractSeed(
         return new Posts(post, flat, bad, merged, duplicate, gone);
     }
 
-    private static PostMedia Image(string host, string name) => new() { Type = MediaType.Image, Url = $"https://{host}/media/{name}.jpg", Role = "poster", Width = 800, Height = 600 };
+    private static PostMedia Image(string host, string name)
+    {
+        return new() { Type = MediaType.Image, Url = $"https://{host}/media/{name}.jpg", Role = "poster", Width = 800, Height = 600 };
+    }
 
     private static PostEnvelope Plain(
         PostType type,
         string title,
-        string text) => new()
+        string text)
     {
-        Type = type, Title = title, Text = text, Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@1" },
-    };
-
-    private static PostEnvelope Fair(string text) => Plain(PostType.Event, "Autumn craft fair", text) with
-    {
-        Author = new() { Name = "Fixture organiser", Handle = "fixture_organiser", Url = $"https://{EventsHost}/organiser" },
-        PostedAt = new() { Value = "2026-11-01", PrecisionLevel = DatePrecisionLevel.Day, TimeZone = "Asia/Tashkent" },
-        Language = new() { Code = "en", Script = "Latn", Confidence = 0.9 },
-        Media = [Image(EventsHost, "fair-1"), Image(EventsHost, "fair-2")],
-        Links = [new() { Type = PostLinkType.Ticket, Url = $"https://{EventsHost}/tickets", Text = "Tickets" }],
-        Location = new()
+        return new()
         {
-            Mentions = [new() { Type = LocationType.Venue, Text = "Expo hall" }, new() { Type = LocationType.City, Text = "Fixture city" }],
-            Geo = new() { Latitude = 41.3, Longitude = 69.2 },
-        },
-        Prices = [new() { Amount = 10, Currency = "UZS", Raw = "10 UZS", RoleType = PriceRoleType.Ticket }],
-        Dates =
-        [
-            new()
+            Type = type, Title = title, Text = text, Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@1" },
+        };
+    }
+
+    private static PostEnvelope Fair(string text)
+    {
+        return Plain(PostType.Event, "Autumn craft fair", text) with
+        {
+            Author = new() { Name = "Fixture organiser", Handle = "fixture_organiser", Url = $"https://{EventsHost}/organiser" },
+            PostedAt = new()
             {
-                RoleType = DateRoleType.Start, Value = "2026-12-05", End = "2026-12-06", PrecisionLevel = DatePrecisionLevel.Day,
-                Raw = "5-6 December",
+                Value = "2026-11-01",
+                PrecisionLevel = DatePrecisionLevel.Day,
+                TimeZone = "Asia/Tashkent"
             },
-        ],
-        Contacts = [new() { Type = ContactType.Handle, Value = "@fixture", Raw = "@fixture" }],
-        Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@1", Ai = new() { Model = "fixture/model", PromptVersion = "1", AtUtc = DateTimeOffset.UnixEpoch } },
-        SourceTags = ["fair"],
-        Tags = [new() { Tag = "fair", TierLevel = ExtractionTierLevel.Rules, Version = "1" }],
-        Flags = ["source_warning:photos_not_extracted", "source_warning:photos_incomplete", "source_warning:phone_reveal_required"],
-        Extras = new Dictionary<string, JsonElement> { ["source"] = JsonSerializer.SerializeToElement(new { category = "fairs" }) },
-    };
-
-    private static PostEnvelope Flat() => Plain(PostType.Listing, "Two rooms by the park", "Two rooms, 500 a month, deposit 500.") with
-    {
-        Language = new() { Code = "en" },
-        Media = [Image(ConsoleFixtureAdapter.Host, "flat-1")],
-        Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@1", Ai = new() { Model = "fixture/model", PromptVersion = "1", AtUtc = DateTimeOffset.UnixEpoch } },
-        Extras = new Dictionary<string, JsonElement>
-        {
-            ["listing"] = new ListingProjection
+            Language = new() { Code = "en", Script = "Latn", Confidence = 0.9 },
+            Media = [Image(EventsHost, "fair-1"), Image(EventsHost, "fair-2")],
+            Links = [new() { Type = PostLinkType.Ticket, Url = $"https://{EventsHost}/tickets", Text = "Tickets" }],
+            Location = new()
             {
-                Property = new(ListingPropertyType.Apartment, ListingMarketSegmentType.Resale, ListingConstructionType.Brick,
-                    new(2018, 2020, ListingBuildYearRoleType.Built), ListingFinishingType.Finished, ListingRenovationType.Euro),
-                Unit = new(2, 3, 5, 50, 30, 10, 100, 3, ListingBathroomArrangementType.Combined, 1, ListingFurnishingType.Furnished,
-                    ListingLayoutType.Studio, ListingRoomConnectivityType.Separate),
-                Offers = [new(ListingTransactionType.Rent, ListingPeriodType.Month, new(500, "USD", "500", 450, 550), new(600, "USD"), true, false)],
-                Place = new("Fixture city", "Fixture district", "1 Fixture street", 41.3m, 69.2m),
-                Features = [new("balcony", ListingFeatureScopeType.Unit, true)],
-                Publisher = new(ListingAccountClassType.Business, true),
-                Mapping = new("fixture.listing", "fixture", "1"),
-                UnknownValues = [new("unit.layout", "layout", "other", "unmapped")],
-                QualityFlags = ["price-unstated"],
-            }.ToJson(),
-        },
-    };
+                Mentions = [new() { Type = LocationType.Venue, Text = "Expo hall" }, new() { Type = LocationType.City, Text = "Fixture city" }],
+                Geo = new() { Latitude = 41.3, Longitude = 69.2 },
+            },
+            Prices = [new() { Amount = 10, Currency = "UZS", Raw = "10 UZS", RoleType = PriceRoleType.Ticket }],
+            Dates =
+            [
+                new()
+                {
+                    RoleType = DateRoleType.Start, Value = "2026-12-05", End = "2026-12-06", PrecisionLevel = DatePrecisionLevel.Day,
+                    Raw = "5-6 December",
+                },
+            ],
+            Contacts = [new() { Type = ContactType.Handle, Value = "@fixture", Raw = "@fixture" }],
+            Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@1", Ai = new() { Model = "fixture/model", PromptVersion = "1", AtUtc = DateTimeOffset.UnixEpoch } },
+            SourceTags = ["fair"],
+            Tags = [new() { Tag = "fair", TierLevel = ExtractionTierLevel.Rules, Version = "1" }],
+            Flags = ["source_warning:photos_not_extracted", "source_warning:photos_incomplete", "source_warning:phone_reveal_required"],
+            Extras = new Dictionary<string, JsonElement> { ["source"] = JsonSerializer.SerializeToElement(new { category = "fairs" }) },
+        };
+    }
+
+    private static PostEnvelope Flat()
+    {
+        return Plain(PostType.Listing, "Two rooms by the park", "Two rooms, 500 a month, deposit 500.") with
+        {
+            Language = new() { Code = "en" },
+            Media = [Image(ConsoleFixtureAdapter.Host, "flat-1")],
+            Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@1", Ai = new() { Model = "fixture/model", PromptVersion = "1", AtUtc = DateTimeOffset.UnixEpoch } },
+            Extras = new Dictionary<string, JsonElement>
+            {
+                ["listing"] = new ListingProjection
+                {
+                    Property = new(ListingPropertyType.Apartment, ListingMarketSegmentType.Resale, ListingConstructionType.Brick,
+                        new(2018, 2020, ListingBuildYearRoleType.Built), ListingFinishingType.Finished, ListingRenovationType.Euro),
+                    Unit = new(2, 3, 5, 50, 30, 10, 100, 3, ListingBathroomArrangementType.Combined, 1, ListingFurnishingType.Furnished,
+                        ListingLayoutType.Studio, ListingRoomConnectivityType.Separate),
+                    Offers = [new(ListingTransactionType.Rent, ListingPeriodType.Month, new(500, "USD", "500", 450, 550), new(600, "USD"), true, false)],
+                    Place = new("Fixture city", "Fixture district", "1 Fixture street", 41.3m, 69.2m),
+                    Features = [new("balcony", ListingFeatureScopeType.Unit, true)],
+                    Publisher = new(ListingAccountClassType.Business, true),
+                    Mapping = new("fixture.listing", "fixture", "1"),
+                    UnknownValues = [new("unit.layout", "layout", "other", "unmapped")],
+                    QualityFlags = ["price-unstated"],
+                }.ToJson(),
+            },
+        };
+    }
 
     /// <summary>Runs the real tagging and extraction for their attempts, then writes the answers the pages show.</summary>
     private async Task AnswersAsync(Posts posts)
@@ -448,12 +465,14 @@ internal sealed class ConsoleContractSeed(
         Guid source,
         string name,
         string? url,
-        params object[] schedules) =>
-        await PostAsync("/api/pipelines", new
+        params object[] schedules)
+    {
+        return await PostAsync("/api/pipelines", new
         {
             contentSourceId = source, name, schedules, scope = url is null ? null : new { url, isRestrictedToPath = true },
             limits = new { maxPages = 3, pageSize = 20, maxItems = 100 },
         });
+    }
 
     private async Task<Guid> RunRowAsync(
         Guid pipeline,
@@ -503,9 +522,11 @@ internal sealed class ConsoleContractSeed(
         return json.RootElement.GetProperty("data").GetProperty("id").GetGuid();
     }
 
-    private static StringContent Json(object body) =>
-        new(JsonSerializer.Serialize(body, new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull }),
+    private static StringContent Json(object body)
+    {
+        return new(JsonSerializer.Serialize(body, new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull }),
             Encoding.UTF8, "application/json");
+    }
 
     private async Task RegisterPromptsAsync()
     {
@@ -526,28 +547,34 @@ internal sealed class ConsoleContractSeed(
         }
     }
 
-    private static string TagsAnswer() => JsonSerializer.Serialize(new
+    private static string TagsAnswer()
     {
-        subjectType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
-        about = "a craft fair", timeframeType = "upcoming", items = 1, language = "en", confidence = 0.9, titleEn = "Autumn craft fair",
-        flags = Array.Empty<object>(),
-    });
+        return JsonSerializer.Serialize(new
+        {
+            subjectType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
+            about = "a craft fair", timeframeType = "upcoming", items = 1, language = "en", confidence = 0.9, titleEn = "Autumn craft fair",
+            flags = Array.Empty<object>(),
+        });
+    }
 
-    private static string EventAnswer() => JsonSerializer.Serialize(new
+    private static string EventAnswer()
     {
-        name = new { en = "Autumn craft fair", original = "Autumn craft fair" },
-        editionLabel = (string?)null,
-        occurrences = new[] { new { starts = "2026-12", ends = (string?)null, precisionLevel = "month", certaintyType = "estimated", evidence = "in December" } },
-        place = new { venue = (string?)null, city = "Tashkent", country = "Uzbekistan" },
-        organizer = (string?)null,
-        formatType = "runway",
-        accessType = "unknown",
-        prices = Array.Empty<object>(),
-        registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
-        participation = new[] { "visitor" },
-        status = "scheduled",
-        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
-        fashion = new { segments = new[] { "apparel" }, garmentCategories = Array.Empty<string>(), exhibitorProfile = new[] { "designers" }, audienceType = "mixed" },
-        flags = Array.Empty<object>(),
-    });
+        return JsonSerializer.Serialize(new
+        {
+            name = new { en = "Autumn craft fair", original = "Autumn craft fair" },
+            editionLabel = (string?)null,
+            occurrences = new[] { new { starts = "2026-12", ends = (string?)null, precisionLevel = "month", certaintyType = "estimated", evidence = "in December" } },
+            place = new { venue = (string?)null, city = "Tashkent", country = "Uzbekistan" },
+            organizer = (string?)null,
+            formatType = "runway",
+            accessType = "unknown",
+            prices = Array.Empty<object>(),
+            registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
+            participation = new[] { "visitor" },
+            status = "scheduled",
+            relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
+            fashion = new { segments = new[] { "apparel" }, garmentCategories = Array.Empty<string>(), exhibitorProfile = new[] { "designers" }, audienceType = "mixed" },
+            flags = Array.Empty<object>(),
+        });
+    }
 }

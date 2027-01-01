@@ -224,13 +224,23 @@ public sealed class PacingModelTests
         string[] urls = [.. origins.Keys.Select(origin => origin + "/robots.txt"),
             .. callers.SelectMany(caller => Enumerable.Range(0, caller.Pages).Select(page => $"{caller.Origin}{caller.Path}/{page}"))];
         var troubles = urls.ToDictionary(url => url, _ => Pick(random, Troubles), StringComparer.Ordinal);
-        TroubleType Trouble(Uri uri) => simulation.Transport.Starts.Count(start => start.Uri == uri) == 1 ? troubles[uri.AbsoluteUri] : TroubleType.None;
+
+        TroubleType Trouble(Uri uri)
+        {
+            return simulation.Transport.Starts.Count(start => start.Uri == uri) == 1 ? troubles[uri.AbsoluteUri] : TroubleType.None;
+        }
+
         simulation.Transport.Fault = uri => Trouble(uri) == TroubleType.Failed ? new HttpRequestException("reset") : null;
         simulation.Transport.Reply = uri => uri.AbsolutePath == "/robots.txt"
             ? ("User-agent: *\n" + (origins[uri.GetLeftPart(UriPartial.Authority)] is { } delay ? $"Crawl-delay: {delay}\n" : string.Empty) + "Allow: /",
                 Trouble(uri) == TroubleType.Silent ? Never : TimeSpan.Zero, null)
             : ("content", Trouble(uri) == TroubleType.Silent ? Never : CallerOf(uri)!.Latency, null);
-        Caller? CallerOf(Uri uri) => callers.SingleOrDefault(caller => uri.AbsolutePath.StartsWith(caller.Path + "/", StringComparison.Ordinal));
+
+        Caller? CallerOf(Uri uri)
+        {
+            return callers.SingleOrDefault(caller => uri.AbsolutePath.StartsWith(caller.Path + "/", StringComparison.Ordinal));
+        }
+
         var started = simulation.Clock.GetUtcNow();
         actors.AddRange(callers.Select(caller => simulation.Start(async () =>
         {
@@ -323,9 +333,15 @@ public sealed class PacingModelTests
         throw new InvalidOperationException($"{request.Uri} was asked for 500 times and never read.");
     }
 
-    private static T Pick<T>(Random random, T[] values) => values[random.Next(values.Length)];
+    private static T Pick<T>(Random random, T[] values)
+    {
+        return values[random.Next(values.Length)];
+    }
 
-    private static TimeSpan Longer(TimeSpan left, TimeSpan right) => left > right ? left : right;
+    private static TimeSpan Longer(TimeSpan left, TimeSpan right)
+    {
+        return left > right ? left : right;
+    }
 
     private sealed record Caller(
         string Origin,

@@ -162,8 +162,9 @@ public sealed class OcharoPipelineTests
             string username,
             int pageSize = 25,
             string? after = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new InstagramMediaPage
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new InstagramMediaPage
             {
                 OutcomeType = FetchOutcomeType.Ok, ResourceUsage = new() { Requests = 1, Bytes = 200 },
                 Media = [JsonSerializer.SerializeToElement(new
@@ -172,6 +173,7 @@ public sealed class OcharoPipelineTests
                     timestamp = "2026-10-27T10:00:00+0000", permalink = "https://www.instagram.com/p/Fixture123/", media_type = "IMAGE",
                 })],
             });
+        }
     }
 
     private sealed class FixtureFetcher : IPageFetcher
@@ -197,12 +199,16 @@ public sealed class OcharoPipelineTests
                 },
             });
         }
-        private static string Event(string name, string description) => "<html lang='ru'><article><h1>" + name
-            + "</h1><p>" + description + "</p><a href='https://registration.example.test/apply?edition=2026'>Apply</a></article><script type='application/ld+json'>"
-            + JsonSerializer.Serialize(new Dictionary<string, object>
-            {
-                ["@type"] = "Event", ["name"] = name, ["description"] = description,
-                ["startDate"] = "2026-11-21T17:00:00+05:00",
-            }) + "</script></html>";
+
+        private static string Event(string name, string description)
+        {
+            return "<html lang='ru'><article><h1>" + name
+                + "</h1><p>" + description + "</p><a href='https://registration.example.test/apply?edition=2026'>Apply</a></article><script type='application/ld+json'>"
+                + JsonSerializer.Serialize(new Dictionary<string, object>
+                {
+                    ["@type"] = "Event", ["name"] = name, ["description"] = description,
+                    ["startDate"] = "2026-11-21T17:00:00+05:00",
+                }) + "</script></html>";
+        }
     }
 }

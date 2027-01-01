@@ -18,7 +18,10 @@ internal static class PostgresLinkPipelineRepository
         [WorkType.Capture, WorkType.PostPreviewCapture, WorkType.PostFollowUpCapture, WorkType.Sweep, WorkType.Link, WorkType.Intake];
 
     /// <summary>Tells whether what a run of this type reads counts as found by its pipeline.</summary>
-    internal static bool IsFinding(WorkType type) => FindingRunTypes.Contains(type);
+    internal static bool IsFinding(WorkType type)
+    {
+        return FindingRunTypes.Contains(type);
+    }
 
     /// <summary>Records the pipelines a capture of the link counts for and returns those that are new to it.</summary>
     /// <param name="connection">The connection the write runs on.</param>
@@ -67,8 +70,9 @@ internal static class PostgresLinkPipelineRepository
         Guid contentSourceId,
         Guid pipelineId,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction, """
             WITH unfound AS MATERIALIZED (SELECT l.id FROM scfd.post_links l WHERE l.content_source_id=@source
                 AND NOT EXISTS(SELECT 1 FROM scfd.post_link_pipelines f WHERE f.link_id=l.id AND NOT f.is_imported))
             INSERT INTO scfd.post_link_pipelines(link_id,pipeline_id,first_seen_at,is_imported)
@@ -77,6 +81,7 @@ internal static class PostgresLinkPipelineRepository
                OR NOT EXISTS(SELECT 1 FROM scfd.captures c WHERE c.link_id=u.id AND c.run_id IS NOT NULL)
             ON CONFLICT DO NOTHING
             """, ct, ("source", contentSourceId), ("pipeline", pipelineId), ("now", now));
+    }
 
     /// <summary>Reads the known links a pipeline's listing names that no run of the pipeline has found yet.</summary>
     /// <param name="connection">The connection the read runs on.</param>
@@ -175,5 +180,8 @@ internal static class PostgresLinkPipelineRepository
             .ToDictionary(row => row.PostId, row => row.Count);
     }
 
-    private static LinkPipeline ReadLinkPipeline(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetGuid(1));
+    private static LinkPipeline ReadLinkPipeline(NpgsqlDataReader reader)
+    {
+        return new(reader.GetGuid(0), reader.GetGuid(1));
+    }
 }

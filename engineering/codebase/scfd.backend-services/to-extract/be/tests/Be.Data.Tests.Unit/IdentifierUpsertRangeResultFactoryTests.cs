@@ -4,5 +4,8 @@ namespace Be.Data.Tests.Unit;
 public sealed class IdentifierUpsertRangeResultFactoryTests : UpsertRangeResultFactoryTests<Guid>
 {
     /// <inheritdoc />
-    protected override Guid NewStored() => Guid.NewGuid();
+    protected override Guid NewStored()
+    {
+        return Guid.NewGuid();
+    }
 }

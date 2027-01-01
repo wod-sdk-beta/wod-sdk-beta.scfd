@@ -43,7 +43,12 @@ public sealed class SourceCollectionWalkTests
     {
         var checkpoints = new InMemorySourceCollectionCheckpointRepository();
         const int Capacity = InMemorySourceCollectionCheckpointRepository.MaximumEntries;
-        static SourceCollectionCheckpoint Ad(int number) => new("ads", $"{number}", "seen");
+
+        static SourceCollectionCheckpoint Ad(int number)
+        {
+            return new("ads", $"{number}", "seen");
+        }
+
         for (var number = 0; number < Capacity; number++)
             await checkpoints.SaveAsync(Ad(number));
 
@@ -81,10 +86,15 @@ public sealed class SourceCollectionWalkTests
                 isFirst ? [Ad("1"), Ad("2")] : [Ad("3")], isFirst ? "2" : null, !isFirst, new FetchResourceUsage())));
         }
 
-        public Task<Result<SourceCollectionItem>> GetByIdAsync(SourceGetByIdRequest request, CancellationToken cancellationToken = default) =>
+        public Task<Result<SourceCollectionItem>> GetByIdAsync(SourceGetByIdRequest request, CancellationToken cancellationToken = default)
+        {
             throw new NotSupportedException("The pipeline reads no detail.");
+        }
 
-        private static DiscoveredUrl Ad(string key) => new() { ExternalKey = key, Url = $"https://example.test/ad/{key}" };
+        private static DiscoveredUrl Ad(string key)
+        {
+            return new() { ExternalKey = key, Url = $"https://example.test/ad/{key}" };
+        }
     }
 
     private sealed class RecordingHandler(List<string> handled) : ISourceCollectionHandler

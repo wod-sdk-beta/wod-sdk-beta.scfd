@@ -41,5 +41,8 @@ internal static class AdvisoryLocks
     /// <summary>Returns the lock that lets one worker connect to a host at a time.</summary>
     /// <param name="host">The fetch host.</param>
     /// <returns>The host's lock.</returns>
-    internal static AdvisoryLockKey FetchHost(string host) => AdvisoryLockKey.InClass(FetchHostClass, host);
+    internal static AdvisoryLockKey FetchHost(string host)
+    {
+        return AdvisoryLockKey.InClass(FetchHostClass, host);
+    }
 }

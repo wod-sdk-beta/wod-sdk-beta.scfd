@@ -16,8 +16,9 @@ internal static partial class PostgresPipelineRepository
         Guid pipelineId,
         bool isPaused,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        await connection.ExecuteAsync(null,
+        CancellationToken ct)
+    {
+        return await connection.ExecuteAsync(null,
             $"""
             UPDATE scfd.pipelines p SET status=@state,pause_reason_type=@reason,state_since=@now
             FROM scfd.content_source_settings s WHERE p.id=@id AND s.content_source_id=p.content_source_id
@@ -25,6 +26,7 @@ internal static partial class PostgresPipelineRepository
               AND (@paused OR (s.status='active' AND NOT {CatalogGate.ContentSourceOff}))
             """, ct, ("id", pipelineId), ("paused", isPaused), ("state", isPaused ? "paused" : "active"),
             ("reason", isPaused ? "operator" : null), ("now", now));
+    }
 
     /// <summary>Locks a pipeline's row for a queueing and reads its selection; not active for a missing one.</summary>
     internal static async Task<(bool IsActive, PipelineTargetSelection? Selection)> LockForQueueAsync(
@@ -123,12 +125,14 @@ internal static partial class PostgresPipelineRepository
         int failures,
         string? reason,
         DateTimeOffset now,
-        CancellationToken ct) =>
+        CancellationToken ct)
+    {
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.pipelines SET auto_off_at=@now,auto_off_run_id=@run,auto_off_failures=@failures,auto_off_reason=@reason
             WHERE id=@pipeline
             """, ct, ("now", now), ("run", runId), ("failures", failures), ("reason", reason), ("pipeline", pipelineId));
+    }
 
     /// <summary>Starts the failure count again and clears the turn-off record, in the caller's transaction.</summary>
     /// <remarks>Runs queued before <paramref name="now"/> never count; the caller holds the scheduler lock.</remarks>
@@ -137,21 +141,26 @@ internal static partial class PostgresPipelineRepository
         NpgsqlTransaction transaction,
         Guid pipelineId,
         DateTimeOffset now,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction,
+        CancellationToken ct)
+    {
+        return connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.pipelines SET failures_since=@now,auto_off_at=NULL,auto_off_run_id=NULL,auto_off_failures=NULL,auto_off_reason=NULL
             WHERE id=@pipeline
             """, ct, ("now", now), ("pipeline", pipelineId));
+    }
 
     /// <summary>Sets the pipeline's own threshold; returns the rows changed, zero for an unknown pipeline.</summary>
     internal static async Task<int> SetAutoOffAfterAsync(
         NpgsqlConnection connection,
         Guid pipelineId,
         int? after,
-        CancellationToken ct) =>
-        await connection.ExecuteAsync(null, "UPDATE scfd.pipelines SET auto_off_after=@after WHERE id=@pipeline", ct,
+        CancellationToken ct)
+    {
+        return await connection.ExecuteAsync(null, "UPDATE scfd.pipelines SET auto_off_after=@after WHERE id=@pipeline",
+            ct,
             ("after", after), ("pipeline", pipelineId));
+    }
 
     /// <summary>Locks a pipeline's row and reads it, in the context's transaction; null without the row.</summary>
     /// <remarks>No key lock: a completing item holds a key share of this row until it commits.</remarks>
@@ -172,15 +181,19 @@ internal static partial class PostgresPipelineRepository
     internal static Task<List<PipelineEntity>> GetAllByContentSourceForUpdateAsync(
         ScfdDbContext db,
         Guid contentSourceId,
-        CancellationToken ct) =>
-        RelationalQueryableExtensions.FromSql(db.Pipelines,
+        CancellationToken ct)
+    {
+        return RelationalQueryableExtensions.FromSql(db.Pipelines,
             $"SELECT * FROM scfd.pipelines WHERE content_source_id = {contentSourceId} ORDER BY id FOR NO KEY UPDATE").ToListAsync(ct);
+    }
 
     /// <summary>Gives each pipeline its own id as its scope key, which frees its address for another row.</summary>
     /// <remarks>Rows are saved one by one: each that moves leaves its address first, so the next may take it.</remarks>
     internal static Task<int> ReleaseScopeKeyRangeAsync(
         ScfdDbContext db,
         Guid[] pipelineIds,
-        CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"UPDATE scfd.pipelines SET scope_key = id::text WHERE id = ANY({pipelineIds})", ct);
+        CancellationToken ct)
+    {
+        return db.Database.ExecuteSqlAsync($"UPDATE scfd.pipelines SET scope_key = id::text WHERE id = ANY({pipelineIds})", ct);
+    }
 }

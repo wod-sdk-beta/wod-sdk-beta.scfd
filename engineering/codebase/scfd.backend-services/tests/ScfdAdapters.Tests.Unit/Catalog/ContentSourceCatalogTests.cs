@@ -171,11 +171,15 @@ public sealed class ContentSourceCatalogTests
         return SyncedSources.MarketplaceAsync(registry, MarketplaceDelivery(registry), records);
     }
 
-    private static FakeDeliveryBroker Delivery(FakeRegistrationBroker registry) =>
-        new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
+    private static FakeDeliveryBroker Delivery(FakeRegistrationBroker registry)
+    {
+        return new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
+    }
 
-    private static FakeDeliveryBroker MarketplaceDelivery(FakeRegistrationBroker registry) =>
-        new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new MarketplaceListingFilter()]);
+    private static FakeDeliveryBroker MarketplaceDelivery(FakeRegistrationBroker registry)
+    {
+        return new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new MarketplaceListingFilter()]);
+    }
 
     private sealed class FakeRecords : IContentSourceCatalogRecords
     {
@@ -183,7 +187,10 @@ public sealed class ContentSourceCatalogTests
 
         internal List<(string Key, IReadOnlyCollection<Guid> ContentSources, bool IsOverrideOff)> SetUps { get; } = [];
 
-        public Task<IReadOnlySet<string>> OffKeysAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlySet<string>>(Off);
+        public Task<IReadOnlySet<string>> OffKeysAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlySet<string>>(Off);
+        }
 
         public Task RecordSetUpAsync(
             string entryKey,

@@ -178,16 +178,19 @@ public sealed class GenericStepBroker : IStepBroker
         if (read.Captures.Any(capture => capture.Warnings.Contains("render_required")))
             return new() { OutcomeType = FetchOutcomeType.RenderRequired, ResourceUsage = resourceUsage, Message = ReadingTexts.RendererUnbound.ToText() };
 
-        List<StepTarget> FollowUps() => read.Discovered.Where(target => Uri.TryCreate(target.Url, UriKind.Absolute, out var found)
-                    && found.IdnHost.Equals(uri.IdnHost, StringComparison.OrdinalIgnoreCase))
-                .Select(target => new StepTarget
-                {
-                    StepKey = target.IsListing ? "enumerate" : "detail",
-                    Target = target.Url,
-                    // The detail step proves its page's identity by the same key a check does.
-                    Payload = !target.IsListing && target.ExternalKey is { } key ? JsonSerializer.SerializeToElement(new { externalKey = key }) : null,
-                    Discovery = target.IsListing ? null : target,
-                }).ToList();
+        List<StepTarget> FollowUps()
+        {
+            return read.Discovered.Where(target => Uri.TryCreate(target.Url, UriKind.Absolute, out var found)
+                        && found.IdnHost.Equals(uri.IdnHost, StringComparison.OrdinalIgnoreCase))
+                    .Select(target => new StepTarget
+                    {
+                        StepKey = target.IsListing ? "enumerate" : "detail",
+                        Target = target.Url,
+                        // The detail step proves its page's identity by the same key a check does.
+                        Payload = !target.IsListing && target.ExternalKey is { } key ? JsonSerializer.SerializeToElement(new { externalKey = key }) : null,
+                        Discovery = target.IsListing ? null : target,
+                    }).ToList();
+        }
 
         var next = StepKey == "enumerate"
             ? await context.RunOperationAsync("paginate", () => Task.FromResult(FollowUps()), targets =>
@@ -216,29 +219,42 @@ public sealed class GenericStepBroker : IStepBroker
         string externalKey,
         IStepContext context,
         CancellationToken ct)
-        => context.RunOperationAsync("inspect-link", async () => await availability.ReadAvailabilityAsync(document, externalKey, ct) is { } observation
+    {
+        return context.RunOperationAsync("inspect-link", async () => await availability.ReadAvailabilityAsync(document, externalKey, ct) is { } observation
                 ? observation with { ObservedAtUtc = document.FetchedAtUtc } : null,
             evidence => new(evidence is null ? StepOperationStatus.Failed : StepOperationStatus.Completed,
                 Input: 1, Output: evidence is null ? 0 : 1,
                 Message: evidence is null ? ReadingTexts.AvailabilityMissing.ToText() : null));
+    }
 
-    private static StepResult Redirected(FetchResourceUsage resourceUsage) => new()
+    private static StepResult Redirected(FetchResourceUsage resourceUsage)
     {
-        OutcomeType = FetchOutcomeType.Unrecognized, ResourceUsage = resourceUsage,
-        Message = ReadingTexts.LinkRedirected.ToText(),
-    };
+        return new()
+        {
+            OutcomeType = FetchOutcomeType.Unrecognized, ResourceUsage = resourceUsage,
+            Message = ReadingTexts.LinkRedirected.ToText(),
+        };
+    }
 
     /// <summary>Tells whether a response landed on the page the step asked for, scheme and host aside.</summary>
-    private static bool IsSamePage(Uri target, Uri landed) => PageKey(target) is { } expected && expected == PageKey(landed);
+    private static bool IsSamePage(Uri target, Uri landed)
+    {
+        return PageKey(target) is { } expected && expected == PageKey(landed);
+    }
 
-    private static string? PageKey(Uri address) =>
-        ReaderSupport.Url(address, address.AbsoluteUri) is { } normalized && Uri.TryCreate(normalized, UriKind.Absolute, out var page)
+    private static string? PageKey(Uri address)
+    {
+        return ReaderSupport.Url(address, address.AbsoluteUri) is { } normalized && Uri.TryCreate(normalized, UriKind.Absolute, out var page)
             ? Uri.UnescapeDataString(page.AbsolutePath.TrimEnd('/')) + Uri.UnescapeDataString(page.Query)
             : null;
+    }
 
     private sealed record StepDestinationPolicy(IStepContext Context, IFetchDestinationPolicy? Adapter) : IFetchDestinationPolicy
     {
         /// <inheritdoc />
-        public bool IsAllowed(Uri destination) => Context.IsDestinationAllowed(destination) && (Adapter?.IsAllowed(destination) ?? true);
+        public bool IsAllowed(Uri destination)
+        {
+            return Context.IsDestinationAllowed(destination) && (Adapter?.IsAllowed(destination) ?? true);
+        }
     }
 }

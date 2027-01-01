@@ -31,8 +31,10 @@ internal static partial class RentalTermEvidence
     private static bool VerifyCommission(
         RentalTerm<ListingCommission>? term,
         string description,
-        int visibleLength) =>
-        Verify(term, description, visibleLength, CommissionCue(), IsCommission);
+        int visibleLength)
+    {
+        return Verify(term, description, visibleLength, CommissionCue(), IsCommission);
+    }
 
     private static bool IsCommission(
         ListingCommission value,
@@ -85,7 +87,10 @@ internal static partial class RentalTermEvidence
         return new RentalTerm<TTo>(term.Status, claims);
     }
 
-    private static RentalDeposit ToDeposit(ListingDeposit value) => new(value.Amount, CurrencyName(value.CurrencyType), value.RentMultiple);
+    private static RentalDeposit ToDeposit(ListingDeposit value)
+    {
+        return new(value.Amount, CurrencyName(value.CurrencyType), value.RentMultiple);
+    }
 
     private static RentalAdvance? ToAdvance(ListingAdvance value)
     {
@@ -96,31 +101,40 @@ internal static partial class RentalTermEvidence
             ? new RentalAdvance(value.Amount, CurrencyName(value.CurrencyType), value.RentMultiple, duration) : null;
     }
 
-    private static RentalDuration? ToDuration(ListingDuration value) => value.UnitType switch
+    private static RentalDuration? ToDuration(ListingDuration value)
     {
-        ListingDurationUnitType.Night => new RentalDuration(value.Count, RentalDurationUnitType.Night),
-        ListingDurationUnitType.Day => new RentalDuration(value.Count, RentalDurationUnitType.Day),
-        ListingDurationUnitType.Week => new RentalDuration(value.Count, RentalDurationUnitType.Week),
-        ListingDurationUnitType.Month => new RentalDuration(value.Count, RentalDurationUnitType.Month),
-        ListingDurationUnitType.Year => new RentalDuration(value.Count, RentalDurationUnitType.Year),
-        _ => null,
-    };
+        return value.UnitType switch
+        {
+            ListingDurationUnitType.Night => new RentalDuration(value.Count, RentalDurationUnitType.Night),
+            ListingDurationUnitType.Day => new RentalDuration(value.Count, RentalDurationUnitType.Day),
+            ListingDurationUnitType.Week => new RentalDuration(value.Count, RentalDurationUnitType.Week),
+            ListingDurationUnitType.Month => new RentalDuration(value.Count, RentalDurationUnitType.Month),
+            ListingDurationUnitType.Year => new RentalDuration(value.Count, RentalDurationUnitType.Year),
+            _ => null,
+        };
+    }
 
-    private static RentalUtilities? ToUtilities(ListingUtilities value) => value.BillingType switch
+    private static RentalUtilities? ToUtilities(ListingUtilities value)
     {
-        ListingUtilitiesBillingType.Included => new RentalUtilities(RentalUtilitiesBillingType.Included),
-        ListingUtilitiesBillingType.Separate => new RentalUtilities(RentalUtilitiesBillingType.Separate),
-        ListingUtilitiesBillingType.Partial => new RentalUtilities(RentalUtilitiesBillingType.Partial),
-        _ => null,
-    };
+        return value.BillingType switch
+        {
+            ListingUtilitiesBillingType.Included => new RentalUtilities(RentalUtilitiesBillingType.Included),
+            ListingUtilitiesBillingType.Separate => new RentalUtilities(RentalUtilitiesBillingType.Separate),
+            ListingUtilitiesBillingType.Partial => new RentalUtilities(RentalUtilitiesBillingType.Partial),
+            _ => null,
+        };
+    }
 
     /// <summary>Names a currency as version 2 reads it; <c>unsure</c> and none read as no currency.</summary>
-    private static string? CurrencyName(ListingCurrencyType? currency) => currency switch
+    private static string? CurrencyName(ListingCurrencyType? currency)
     {
-        ListingCurrencyType.Usd => "USD",
-        ListingCurrencyType.Uzs => "UZS",
-        _ => null,
-    };
+        return currency switch
+        {
+            ListingCurrencyType.Usd => "USD",
+            ListingCurrencyType.Uzs => "UZS",
+            _ => null,
+        };
+    }
 
     private const string FeePercentDigitsPattern = @"(?:[0-9](?:[\uFE0E\uFE0F]?\u20E3)?){1,3}";
 

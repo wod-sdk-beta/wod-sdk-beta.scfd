@@ -52,14 +52,17 @@ internal static class PipelineScheduleVerbService
     }
 
     /// <summary>Spells a row's cadence for the report line, such as <c>runs every 1h</c>.</summary>
-    private static string Cadence(ScheduleModel schedule) => schedule switch
+    private static string Cadence(ScheduleModel schedule)
     {
-        { ModeType: ScheduleModeType.Cron } => $"runs on cron '{schedule.Cron}' in {schedule.TimeZone}",
-        { ModeType: ScheduleModeType.Adaptive, Every: { } least, MaxEvery: { } most } =>
-            $"runs every {PipelineDurationFormatter.Format(least)} to {PipelineDurationFormatter.Format(most)}",
-        { ModeType: not ScheduleModeType.Manual, Every: { } every } => $"runs every {PipelineDurationFormatter.Format(every)}",
-        _ => "runs only when queued",
-    };
+        return schedule switch
+        {
+            { ModeType: ScheduleModeType.Cron } => $"runs on cron '{schedule.Cron}' in {schedule.TimeZone}",
+            { ModeType: ScheduleModeType.Adaptive, Every: { } least, MaxEvery: { } most } =>
+                $"runs every {PipelineDurationFormatter.Format(least)} to {PipelineDurationFormatter.Format(most)}",
+            { ModeType: not ScheduleModeType.Manual, Every: { } every } => $"runs every {PipelineDurationFormatter.Format(every)}",
+            _ => "runs only when queued",
+        };
+    }
 
     /// <summary>Applies the request's cadence and switch to a schedule row.</summary>
     private static ScheduleDeclaration Apply(ScheduleDeclaration row, PipelinesRequest request)
@@ -106,11 +109,14 @@ internal static class PipelineScheduleVerbService
     }
 
     /// <summary>Gives a stage with no stored row the batch a run of it would use.</summary>
-    private static PipelineStageOptions DefaultStage(PipelineModel pipeline, WorkType kind) => new()
+    private static PipelineStageOptions DefaultStage(PipelineModel pipeline, WorkType kind)
     {
-        BatchSize = kind == WorkType.PostFollowUpCapture
-            ? Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxPostFollowUpCaptureBatch) : pipeline.Limits.MaxPages ?? 10,
-    };
+        return new()
+        {
+            BatchSize = kind == WorkType.PostFollowUpCapture
+                ? Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxPostFollowUpCaptureBatch) : pipeline.Limits.MaxPages ?? 10,
+        };
+    }
 
     /// <summary>Spells a stage's tuning for the report line.</summary>
     private static string Settings(WorkType kind, PipelineStageOptions stage)
@@ -137,30 +143,39 @@ internal static class PipelineScheduleVerbService
         return new { pipelineId, autoOff = DescribeAutoOff(state) };
     }
 
-    internal static object DescribeAutoOff(PipelineAutoOffState state) => new
+    internal static object DescribeAutoOff(PipelineAutoOffState state)
     {
-        after = state.After, isFromDefault = state.IsFromDefault, failures = state.Failures,
-        off = state.Off is { } off
-            ? new
-            {
-                atUtc = off.AtUtc, runId = off.RunId, failures = off.Failures,
-                reasonType = off.ReasonType is { } outcome ? EnumNameMapper<FetchOutcomeType>.ToLabel(outcome, CaseStyle.Camel) : null,
-            }
-            : null,
-    };
+        return new
+        {
+            after = state.After, isFromDefault = state.IsFromDefault, failures = state.Failures,
+            off = state.Off is { } off
+                ? new
+                {
+                    atUtc = off.AtUtc, runId = off.RunId, failures = off.Failures,
+                    reasonType = off.ReasonType is { } outcome ? EnumNameMapper<FetchOutcomeType>.ToLabel(outcome, CaseStyle.Camel) : null,
+                }
+                : null,
+        };
+    }
 
-    internal static object Describe(ScheduleModel schedule) => new
+    internal static object Describe(ScheduleModel schedule)
     {
-        type = SnakeCaseEnum<WorkType>.ToText(schedule.Type), modeType = SnakeCaseEnum<ScheduleModeType>.ToText(schedule.ModeType),
-        every = schedule.Every is { } every ? PipelineDurationFormatter.Format(every) : null,
-        cron = schedule.Cron, timeZone = schedule.TimeZone, isEnabled = schedule.IsEnabled, nextDueAtUtc = schedule.NextDueAtUtc,
-        stage = schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? DescribeStage(schedule.Stage) : null,
-    };
+        return new
+        {
+            type = SnakeCaseEnum<WorkType>.ToText(schedule.Type), modeType = SnakeCaseEnum<ScheduleModeType>.ToText(schedule.ModeType),
+            every = schedule.Every is { } every ? PipelineDurationFormatter.Format(every) : null,
+            cron = schedule.Cron, timeZone = schedule.TimeZone, isEnabled = schedule.IsEnabled, nextDueAtUtc = schedule.NextDueAtUtc,
+            stage = schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? DescribeStage(schedule.Stage) : null,
+        };
+    }
 
     /// <summary>Reads a stage row's tuning for the report.</summary>
-    private static object DescribeStage(PipelineStageOptions? stage) => new
+    private static object DescribeStage(PipelineStageOptions? stage)
     {
-        batch = stage?.BatchSize, walkType = SnakeCaseEnum<DiscoveryWalkType>.ToText(stage?.WalkType ?? DiscoveryWalkType.Resume),
-        gapMs = stage?.GapMs is { } gap ? (object)gap : "host", parallel = stage?.Parallel ?? 1, isDisabled = stage?.IsDisabled is true,
-    };
+        return new
+        {
+            batch = stage?.BatchSize, walkType = SnakeCaseEnum<DiscoveryWalkType>.ToText(stage?.WalkType ?? DiscoveryWalkType.Resume),
+            gapMs = stage?.GapMs is { } gap ? (object)gap : "host", parallel = stage?.Parallel ?? 1, isDisabled = stage?.IsDisabled is true,
+        };
+    }
 }

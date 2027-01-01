@@ -194,8 +194,9 @@ public sealed class RentalTermsPromptVerbTests
         missing.Error.Should().Contain("{{description}}").And.NotContain(PrivateTemplate);
     }
 
-    private static byte[] Draft(string systemTemplate, string userTemplate = "{{ description }}") =>
-        JsonSerializer.SerializeToUtf8Bytes(new PromptDraft
+    private static byte[] Draft(string systemTemplate, string userTemplate = "{{ description }}")
+    {
+        return JsonSerializer.SerializeToUtf8Bytes(new PromptDraft
         {
             UseCase = RentalTermsDefinition.UseCase,
             SystemTemplate = systemTemplate,
@@ -203,6 +204,7 @@ public sealed class RentalTermsPromptVerbTests
             By = "draft-author",
             Parameters = new() { MaxOutputTokens = 512, Temperature = 0.2, Effort = "low" },
         });
+    }
 
     private static int VersionOf((int Exit, string Output, string Error) run)
     {
@@ -224,6 +226,8 @@ public sealed class RentalTermsPromptVerbTests
     private static Task<(int Exit, string Output, string Error)> RunAsync(
         IServiceProvider services,
         string[] args,
-        Stream? input = null) =>
-        VerbOutput.CaptureAsync((output, error) => RentalTermsPromptVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None));
+        Stream? input = null)
+    {
+        return VerbOutput.CaptureAsync((output, error) => RentalTermsPromptVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None));
+    }
 }
