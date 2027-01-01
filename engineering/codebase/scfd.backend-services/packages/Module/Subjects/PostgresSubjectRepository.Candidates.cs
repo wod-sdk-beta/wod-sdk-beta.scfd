@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Finds the stored subjects a post may be about.</summary>
+/// <summary>Accesses the stored subjects a post may be about.</summary>
 internal static partial class PostgresSubjectRepository
 {
     /// <summary>Reads open event subjects similar to a key by <paramref name="floor"/> or more, best first.</summary>

@@ -30,7 +30,7 @@ internal sealed record SubjectCounts(
     long ContentSources,
     DateTimeOffset? GoneAt);
 
-/// <summary>Reads what the product and the operator see of the stored subjects, and the change feed.</summary>
+/// <summary>Accesses what the product and the operator see of the subjects, and the change feed.</summary>
 internal static partial class PostgresSubjectRepository
 {
     /// <summary>Joins a relation <c>r</c> to its surviving post <c>p</c>.</summary>
@@ -297,7 +297,10 @@ internal static partial class PostgresSubjectRepository
 
     /// <summary>Reads committed change events below the snapshot horizon after a position, in log order.</summary>
     /// <returns>Up to <paramref name="limit"/> events with positions, and the last position below the horizon.</returns>
-    internal static async Task<(List<(ulong TransactionId, long RowId, SubjectEvent Event)> Events, (ulong TransactionId, long RowId)? Last)> ReadFeedAsync(
+    internal static async Task<(
+        List<(ulong TransactionId, long RowId, SubjectEvent Event)> Events,
+        (ulong TransactionId, long RowId)? Last
+    )> ReadFeedAsync(
         NpgsqlConnection connection,
         ulong afterTransaction,
         long afterRow,

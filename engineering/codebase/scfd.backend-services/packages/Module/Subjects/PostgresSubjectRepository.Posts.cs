@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Reads what resolution needs of a post and what an event's posts tell, and queues posts to resolve.</summary>
+/// <summary>Accesses what resolution needs of a post, what an event's posts tell and the posts to resolve.</summary>
 internal static partial class PostgresSubjectRepository
 {
     /// <summary>Joins as <c>told</c> when a post told a text, as <c>earlier</c> the answer of its text before it.</summary>

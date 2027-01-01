@@ -3,7 +3,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-/// <summary>Serializes a host's fetches and keeps the host state the politeness policy reads and writes.</summary>
+/// <summary>Accesses the state the politeness policy keeps per host, one fetch at a time.</summary>
 /// <remarks>Register your own before <c>AddSourceCollection</c> for restart-proof or shared state.</remarks>
 public interface IFetchHostRepository
 {

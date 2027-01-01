@@ -131,7 +131,10 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     }
 
     /// <summary>Counts the posts per source and per section at once: each count reads every link.</summary>
-    private async Task<(Dictionary<Guid, (int Posts, int Processed)> ContentSources, Dictionary<Guid, int> Sections)> CountPostsAsync(
+    private async Task<(
+        Dictionary<Guid, (int Posts, int Processed)> ContentSources,
+        Dictionary<Guid, int> Sections
+    )> CountPostsAsync(
         NpgsqlConnection connection,
         CancellationToken cancellationToken)
     {

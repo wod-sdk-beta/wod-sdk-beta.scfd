@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Holds the SQL over <c>scfd.host_lane</c> and its host's pause and pace in <c>scfd.host_state</c>.</summary>
+/// <summary>Accesses host lanes, with their host's pause and pace.</summary>
 internal static class PostgresHostRepository
 {
     /// <summary>Holds the read of the host lanes; a count reads one open state, never the finished work.</summary>
@@ -201,7 +201,11 @@ internal static class PostgresHostRepository
     }
 
     /// <summary>Locks a host's row and reads its pause, Retry-After and reason; null without the row.</summary>
-    internal static async Task<(DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)?> LockPauseAsync(
+    internal static async Task<(
+        DateTimeOffset? PausedUntil,
+        DateTimeOffset? RetryAfterUntil,
+        string? Reason
+    )?> LockPauseAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         string hostKey,

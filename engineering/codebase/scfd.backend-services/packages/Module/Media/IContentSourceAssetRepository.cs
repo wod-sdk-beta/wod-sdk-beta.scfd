@@ -1,6 +1,6 @@
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
-/// <summary>Persists the source image queue and its private file references.</summary>
+/// <summary>Accesses the source image queue and its private file references.</summary>
 internal interface IContentSourceAssetRepository
 {
     /// <summary>Queues a favicon job per web source and an image job per new post image of the eligible sources.</summary>

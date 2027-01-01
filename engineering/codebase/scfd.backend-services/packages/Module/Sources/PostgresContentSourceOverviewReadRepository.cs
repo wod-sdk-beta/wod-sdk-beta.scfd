@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Holds the SQL of the Sources overview read model; the broker keeps the rules and the mapping.</summary>
+/// <summary>Accesses the sources overview; its broker keeps the rules and the mapping.</summary>
 internal static partial class PostgresContentSourceOverviewReadRepository
 {
     /// <summary>Scans the source's posts from their first links; only a search the title misses opens a document.</summary>

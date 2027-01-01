@@ -17,7 +17,7 @@ internal interface IStoreHostLease
     NpgsqlConnection? Connection { get; }
 }
 
-/// <summary>Uses a session advisory lock so only one worker connects to a host at a time.</summary>
+/// <summary>Accesses host state for fetches, one worker per host at a time.</summary>
 internal sealed class PostgresFetchHostRepository(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IUtcClock clock) : IFetchHostRepository

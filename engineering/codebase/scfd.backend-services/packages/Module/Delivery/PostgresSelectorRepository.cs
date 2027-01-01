@@ -47,7 +47,7 @@ internal sealed record StoredMatch(
     IReadOnlyList<string> Clauses,
     IReadOnlyDictionary<string, string> Context);
 
-/// <summary>Reads and writes what selector subscriptions need of the store, inside the caller's transaction.</summary>
+/// <summary>Accesses what selector subscriptions need, inside the caller's transaction.</summary>
 internal static class PostgresSelectorRepository
 {
     /// <summary>Reads the active selector subscriptions with what each log holds of one post.</summary>

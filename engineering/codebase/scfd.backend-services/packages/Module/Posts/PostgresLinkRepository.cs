@@ -9,7 +9,7 @@ using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Holds the SQL of a post link: its observation, its evidence, its captures and their partitions.</summary>
+/// <summary>Accesses post links: their observations, evidence, captures and capture partitions.</summary>
 internal static class PostgresLinkRepository
 {
     /// <summary>Holds the wait before a link is checked again, and the first wait after a failed check.</summary>

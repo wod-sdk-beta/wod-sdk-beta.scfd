@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Holds the SQL over a pipeline's rows in <c>scfd.pipelines</c> and <c>scfd.schedules</c>.</summary>
+/// <summary>Accesses pipelines and their schedules.</summary>
 internal static partial class PostgresPipelineRepository
 {
     /// <summary>Pauses or resumes a pipeline for the operator; returns the rows changed, zero when refused.</summary>

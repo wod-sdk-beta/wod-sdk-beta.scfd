@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 namespace Scfd.Api.Pipelines;
 
-/// <summary>Holds the read SQL of the <c>pipelines</c> verb's reports.</summary>
+/// <summary>Accesses what the <c>pipelines</c> verb reports.</summary>
 internal static class PostgresPipelineReportRepository
 {
     private const string ActiveSql = """
@@ -57,8 +57,11 @@ internal static class PostgresPipelineReportRepository
     /// <param name="now">The time a running item's lease is judged against.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>Each host's pause and, per lane, its own pause and whether the host's pause reaches its work.</returns>
-    internal static async Task<(Dictionary<string, HostStateModel> States, Dictionary<(string Host, string Lane), DateTimeOffset> LanePauses,
-        Dictionary<(string Host, string Lane), bool> HeldByLane)> ReadHostsAsync(
+    internal static async Task<(
+        Dictionary<string, HostStateModel> States,
+        Dictionary<(string Host, string Lane), DateTimeOffset> LanePauses,
+        Dictionary<(string Host, string Lane), bool> HeldByLane
+    )> ReadHostsAsync(
             NpgsqlDataSource dataSource,
             string[] hostKeys,
             DateTimeOffset now,

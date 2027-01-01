@@ -18,8 +18,10 @@ public static class UpsertRangeResultFactory
     /// <exception cref="ArgumentOutOfRangeException">A count, index, kind or policy is out of range or undefined.</exception>
     /// <exception cref="ArgumentNullException">A list, outcome, stored value, failure or error is null.</exception>
     /// <exception cref="ArgumentException">An index repeats or descends, a slot is missing, or a failure is atomic.</exception>
-    public static Result<IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
-        IReadOnlyList<RangeWriteFailureModel>> Complete<TStored>(
+    public static Result<
+        IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
+        IReadOnlyList<RangeWriteFailureModel>
+    > Complete<TStored>(
         int inputCount,
         IReadOnlyList<(int InputIndex, UpsertOutcomeModel<TStored> Outcome)> outcomes,
         IReadOnlyList<IndexedRangeWriteFailureModel> failures,
@@ -80,8 +82,10 @@ public static class UpsertRangeResultFactory
     /// <exception cref="ArgumentOutOfRangeException">A count or index is out of range, or a kind is undefined.</exception>
     /// <exception cref="ArgumentNullException">The list, a failure or an error is null.</exception>
     /// <exception cref="ArgumentException">The list is empty or its indexes are repeated or out of order.</exception>
-    public static Result<IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
-        IReadOnlyList<RangeWriteFailureModel>> Fail<TStored>(
+    public static Result<
+        IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
+        IReadOnlyList<RangeWriteFailureModel>
+    > Fail<TStored>(
         int inputCount,
         IReadOnlyList<RangeWriteFailureModel> failures)
         where TStored : notnull

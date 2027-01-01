@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Holds the SQL of the post duplicate group: copies and references, merges and keep-apart pairs.</summary>
+/// <summary>Accesses duplicate posts: copies, references, merges and pairs kept apart.</summary>
 internal static class PostgresPostDuplicateRepository
 {
     /// <summary>Deletes the link's duplicate rows, as a copy or a reference; returns the copies deleted.</summary>

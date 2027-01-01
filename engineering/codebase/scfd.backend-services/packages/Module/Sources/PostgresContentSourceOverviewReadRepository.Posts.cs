@@ -12,7 +12,7 @@ using static WoD.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Holds the reads of a source's post list: the newest-first list and the scan-and-hydrate page.</summary>
+/// <summary>Accesses a source's posts: the newest first, or a filtered page.</summary>
 internal static partial class PostgresContentSourceOverviewReadRepository
 {
     /// <summary>The column of <see cref="PostsSql"/> that holds the source of the duplicate reference link.</summary>

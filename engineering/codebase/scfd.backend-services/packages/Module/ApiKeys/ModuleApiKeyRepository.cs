@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiKeys;
 
-/// <summary>Answers core's API key scheme from the module's key table and the configured operator key.</summary>
+/// <summary>Accesses API keys in the module's key table, and the configured operator key.</summary>
 /// <remarks>A tenant key is live while unrevoked, unexpired and active; the operator key holds every scope.</remarks>
 internal sealed class ModuleApiKeyRepository(
     IServiceProvider services,

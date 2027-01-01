@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
-/// <summary>Stores the instance policy for collected post images in SCFD's database.</summary>
+/// <summary>Accesses the instance's policy for collected post images.</summary>
 internal sealed class PostgresContentSourceImagePolicyRepository(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IUtcClock clock) : IContentSourceImagePolicyRepository

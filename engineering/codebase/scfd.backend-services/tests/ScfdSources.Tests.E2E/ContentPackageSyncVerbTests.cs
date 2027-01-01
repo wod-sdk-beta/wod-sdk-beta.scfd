@@ -336,7 +336,14 @@ public sealed class ContentPackageSyncVerbTests
             (await SyncGateHost.ScalarAsync<long>(host, $"SELECT count(*) FROM scfd.{table}")).Should().Be(0, $"a failed sync provisions no {table}");
     }
 
-    private static Func<IServiceProvider, IReadOnlyList<string>, TextWriter, TextWriter, CancellationToken, Task<int>> VerbOf(string verb) => verb switch
+    private static Func<
+        IServiceProvider,
+        IReadOnlyList<string>,
+        TextWriter,
+        TextWriter,
+        CancellationToken,
+        Task<int>
+    > VerbOf(string verb) => verb switch
     {
         "marketplace" => MarketplaceSetupVerb.RunAsync,
         "ocharo" => OcharoSetupVerb.RunAsync,

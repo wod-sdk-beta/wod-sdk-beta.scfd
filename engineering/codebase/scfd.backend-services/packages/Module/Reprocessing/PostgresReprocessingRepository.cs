@@ -37,7 +37,7 @@ internal sealed record SampledPost(
     int Revision,
     string? Current);
 
-/// <summary>Holds the SQL of re-runs and eval-set samples over <c>scfd.processing_runs</c> and the queue.</summary>
+/// <summary>Accesses re-runs and eval samples of processed posts.</summary>
 internal static class PostgresReprocessingRepository
 {
     /// <summary>Counts each kind's parked rows at the end of <c>ix_post_work_due</c>, where they sit.</summary>
@@ -196,9 +196,15 @@ internal static class PostgresReprocessingRepository
     }
 
     /// <summary>Reads a run's record: scope, filters, who asked, when and its counts; null when unknown.</summary>
-    internal static async Task<(string Scope, string[] UseCases, DateTimeOffset? Since, int? PromptBefore, string? By, DateTimeOffset At,
-        SortedDictionary<string, PostRerunCounts> Counts)?>
-        ReadRunAsync(
+    internal static async Task<(
+        string Scope,
+        string[] UseCases,
+        DateTimeOffset? Since,
+        int? PromptBefore,
+        string? By,
+        DateTimeOffset At,
+        SortedDictionary<string, PostRerunCounts> Counts
+    )?> ReadRunAsync(
             NpgsqlDataSource dataSource,
             Guid runId,
             CancellationToken ct)

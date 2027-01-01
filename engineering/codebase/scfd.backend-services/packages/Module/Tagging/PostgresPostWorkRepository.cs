@@ -23,7 +23,7 @@ internal sealed record MissingPostWork(
     string Kind,
     byte[] ContentHash);
 
-/// <summary>Holds the claim, lease and settle SQL of <c>scfd.post_work</c> for every kind.</summary>
+/// <summary>Accesses the post work queue of every kind: claims, leases and settled items.</summary>
 /// <remarks>A re-queue of a claimed row must move <c>queued_at</c> on, or its claim's settle removes it.</remarks>
 internal static class PostgresPostWorkRepository
 {

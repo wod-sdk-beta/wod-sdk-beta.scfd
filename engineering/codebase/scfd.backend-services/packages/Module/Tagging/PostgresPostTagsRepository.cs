@@ -32,7 +32,7 @@ internal sealed record PostTagsSubject(
     internal bool IsAllowed(bool explicitRow) => explicitRow ? IsExplicit : IsAutomatic;
 }
 
-/// <summary>Holds the pass's SQL over <c>post_work</c>, <c>post_tags</c> and <c>taxonomy_nodes</c>.</summary>
+/// <summary>Accesses post tags, the tagging work and the taxonomy's nodes.</summary>
 internal static class PostgresPostTagsRepository
 {
     /// <summary>The condition, over alias <c>p</c>, that every source of the title and text is <c>auto</c>.</summary>

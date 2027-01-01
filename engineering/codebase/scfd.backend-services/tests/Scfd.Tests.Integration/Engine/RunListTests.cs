@@ -71,7 +71,10 @@ public sealed class RunListTests(ITestOutputHelper output)
     }
 
     /// <summary>Runs the module's statement and returns every plan node, its rows per loop and the execution time.</summary>
-    private static async Task<(IReadOnlyList<(string Type, string? Relation, string? Index, double Rows)> Nodes, double Milliseconds)> PlanAsync(
+    private static async Task<(
+        IReadOnlyList<(string Type, string? Relation, string? Index, double Rows)> Nodes,
+        double Milliseconds
+    )> PlanAsync(
         string connectionString,
         Guid[] pipelineIds)
     {

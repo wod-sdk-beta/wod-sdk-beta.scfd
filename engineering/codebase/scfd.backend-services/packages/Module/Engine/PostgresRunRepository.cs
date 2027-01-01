@@ -8,7 +8,7 @@ using WorkClaim = WoD.Sdk.Beta.Be.Scfd.Module.Engine.ScfdEngine.WorkClaim;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Holds the SQL over <c>scfd.runs</c>, <c>scfd.resource_usage</c> and the ending of a run.</summary>
+/// <summary>Accesses runs, their resource usage and their endings.</summary>
 internal static class PostgresRunRepository
 {
     /// <summary>Holds one keyset page of a source's runs: <c>@take</c> rows plus one that marks a next page.</summary>

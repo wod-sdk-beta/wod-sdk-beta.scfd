@@ -83,7 +83,10 @@ public sealed class LinkSightingTests
         (await PulledAsync(host, first.SubscriptionId, 3)).Should().HaveCount(3);
     }
 
-    private static async Task<((Guid TenantId, Guid PipelineId, Guid SubscriptionId) First, (Guid TenantId, Guid PipelineId, Guid SubscriptionId) Second)> TwoAsync(
+    private static async Task<(
+        (Guid TenantId, Guid PipelineId, Guid SubscriptionId) First,
+        (Guid TenantId, Guid PipelineId, Guid SubscriptionId) Second
+    )> TwoAsync(
         EngineHost host,
         PipelineLimits? limits = null)
     {

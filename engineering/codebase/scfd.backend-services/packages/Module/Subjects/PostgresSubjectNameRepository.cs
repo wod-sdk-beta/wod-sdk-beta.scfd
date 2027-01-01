@@ -3,7 +3,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Holds the SQL that finds subjects by name over <c>scfd.subject_names</c>, which the store fills.</summary>
+/// <summary>Accesses subjects by name.</summary>
 /// <remarks>Described in <c>packages/Module/Subjects/subjects.md</c> § Finding a subject by name.</remarks>
 internal static class PostgresSubjectNameRepository
 {

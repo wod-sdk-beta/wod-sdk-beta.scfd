@@ -256,7 +256,12 @@ internal sealed class SubscriptionOperationsBroker(
         items.OrderBy(item => item.PostId.ToString("N"), StringComparer.Ordinal);
 
     /// <summary>Reads the envelope's Layer 1 tags: subject type, most specific domains, topics and timeframe.</summary>
-    private static (string? SubjectType, IReadOnlyList<string> Domains, IReadOnlyList<string> Topics, string? Timeframe) Describe(PostEnvelope envelope)
+    private static (
+        string? SubjectType,
+        IReadOnlyList<string> Domains,
+        IReadOnlyList<string> Topics,
+        string? Timeframe
+    ) Describe(PostEnvelope envelope)
     {
         var small = envelope.Tags.Where(SelectorRules.IsAnswerTag).Select(tag => tag.Tag).ToList();
         return (Values(small, PostTagsConstants.TypeTagPrefix).FirstOrDefault(), SelectorRules.MostSpecific(Values(small, PostTagsConstants.DomainTagPrefix)),

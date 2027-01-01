@@ -1,6 +1,6 @@
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
-/// <summary>Keeps the newest <see cref="MaximumEntries"/> checkpoints in memory; the oldest go first.</summary>
+/// <summary>Accesses the newest <see cref="MaximumEntries"/> checkpoints in memory; the oldest go first.</summary>
 public sealed class InMemorySourceCollectionCheckpointRepository : ISourceCollectionCheckpointRepository
 {
     /// <summary>Holds the maximum number of retained checkpoints.</summary>

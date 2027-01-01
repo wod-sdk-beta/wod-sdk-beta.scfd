@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Holds the read SQL of the event match lookup: cited post text and near event subjects.</summary>
+/// <summary>Accesses what an event match compares: the cited post text and nearby event subjects.</summary>
 internal static class PostgresEventMatchRepository
 {
     /// <summary>Holds the longest allowed evidence text length, in characters.</summary>

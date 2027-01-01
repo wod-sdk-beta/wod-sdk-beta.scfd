@@ -5,7 +5,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Holds the SQL over the session's table of the backfill events a subscribe prepares.</summary>
+/// <summary>Accesses the backfill events a new subscription prepares.</summary>
 /// <remarks>They are read and rendered before the posts lock, so under it one statement copies them to the log.</remarks>
 internal static class PostgresBackfillRepository
 {

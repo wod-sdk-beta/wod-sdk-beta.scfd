@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Reads and writes subjects with their occurrences, relations, kept-apart pairs and flags.</summary>
+/// <summary>Accesses subjects with their occurrences, relations, pairs kept apart and flags.</summary>
 internal static partial class PostgresSubjectRepository
 {
     private const string SubjectColumns = """

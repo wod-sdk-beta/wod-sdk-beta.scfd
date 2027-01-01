@@ -9,7 +9,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Holds the SQL over <c>scfd.processing_results</c> and the saved readings still due a result.</summary>
+/// <summary>Accesses processing results and the saved readings still due one.</summary>
 internal static class PostgresProcessingRepository
 {
     internal const string Step = "process";

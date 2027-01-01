@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Holds the counts per source and section: posts, new links by day, backlog and subscriptions.</summary>
+/// <summary>Accesses the counts per source and section: posts, new links by day, backlog, subscriptions.</summary>
 internal static partial class PostgresContentSourceOverviewReadRepository
 {
     /// <summary>Counts each source's links first seen per UTC day of the overview's window.</summary>

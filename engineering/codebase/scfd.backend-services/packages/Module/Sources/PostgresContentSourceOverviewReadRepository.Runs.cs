@@ -16,7 +16,7 @@ internal sealed record SummaryRuns(
     int NeedingAttention,
     DateTimeOffset? LastNeedingAttentionAt);
 
-/// <summary>Holds the reads of the sources' runs: the newest of each kind, the active ones and a source's days.</summary>
+/// <summary>Accesses the sources' runs: the newest of each kind, the active ones and a source's days.</summary>
 internal static partial class PostgresContentSourceOverviewReadRepository
 {
     private const string RunColumns = "r.id,r.pipeline_id,r.type,r.status,COALESCE(r.finished_at,r.queued_at),r.completion_reason_type,coalesce(r.new_posts,r.captured),r.discovered,r.trigger_type";
@@ -106,7 +106,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     private static readonly string[] StageKindsText = [.. PipelineStageKinds.All.Select(SnakeCaseEnum<WorkType>.ToText)];
 
     /// <summary>Reads each section stage's newest finished run and its active run, in one query.</summary>
-    internal static async Task<Dictionary<(Guid Pipeline, WorkType Stage, bool IsActive), ContentSourcePostFollowUpCaptureModel>> StageRunsAsync(
+    internal static async Task<Dictionary<
+        (Guid Pipeline, WorkType Stage, bool IsActive),
+        ContentSourcePostFollowUpCaptureModel
+    >> StageRunsAsync(
         NpgsqlConnection connection,
         Guid[] pipelines,
         CancellationToken ct)

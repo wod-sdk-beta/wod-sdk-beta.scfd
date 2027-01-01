@@ -11,7 +11,12 @@ internal static partial class PostgresPipelineRepository
     private const string Kinds = "'capture','check','refresh','post_preview_capture','post_follow_up_capture'";
 
     /// <summary>Locks up to 100 due schedules of the eligible sources, the longest due first, and reads them.</summary>
-    internal static async Task<List<(Guid Id, Guid PipelineId, DateTimeOffset? Due, string Kind)>> LockDueSchedulesAsync(
+    internal static async Task<List<(
+        Guid Id,
+        Guid PipelineId,
+        DateTimeOffset? Due,
+        string Kind
+    )>> LockDueSchedulesAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid[] eligible,

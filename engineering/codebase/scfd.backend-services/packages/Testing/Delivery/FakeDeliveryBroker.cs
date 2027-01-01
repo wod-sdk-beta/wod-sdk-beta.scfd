@@ -597,7 +597,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
     /// <summary>Reads the publisher of each source and the links of the posts each referenced pipeline found.</summary>
     /// <remarks>Runs under the post store's lock, where nothing can await.</remarks>
-    internal static (IReadOnlyDictionary<Guid, Guid> ContentPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
+    internal static (
+        IReadOnlyDictionary<Guid, Guid> ContentPublishers,
+        IReadOnlyDictionary<Guid, SelectorSection> Sections
+    ) ReadScope(
         IRegistrationBroker registry,
         FakePostBroker posts,
         IEnumerable<SubscriptionSelector> selectors,

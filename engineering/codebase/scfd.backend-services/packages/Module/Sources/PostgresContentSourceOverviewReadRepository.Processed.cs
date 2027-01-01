@@ -16,7 +16,7 @@ using static WoD.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Holds the SQL and the read of a source's processed posts into the processed models.</summary>
+/// <summary>Accesses a source's processed posts.</summary>
 internal static partial class PostgresContentSourceOverviewReadRepository
 {
     /// <summary>Selects the filter set's fields for the posts <see cref="ProcessedSql"/> selects.</summary>
@@ -126,7 +126,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="search">The search text, or empty.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>The posts to show with the counts, and those posts in full.</returns>
-    internal static async Task<(ContentSourceQueryResult Selected, List<ProcessedPostModel> Shown)> ReadProcessedPageAsync(
+    internal static async Task<(
+        ContentSourceQueryResult Selected,
+        List<ProcessedPostModel> Shown
+    )> ReadProcessedPageAsync(
         NpgsqlDataSource dataSource,
         Guid contentSourceId,
         ContentSourceQuerySelection selection,

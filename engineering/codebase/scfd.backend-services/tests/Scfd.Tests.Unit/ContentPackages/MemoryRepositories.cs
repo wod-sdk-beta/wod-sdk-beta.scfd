@@ -22,7 +22,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Validators;
 
 namespace Scfd.Tests.Unit.ContentPackages;
 
-/// <summary>Holds rows in a list, records each upsert's range and counts the writes.</summary>
+/// <summary>Accesses rows held in a list, records each upsert's range and counts the writes.</summary>
 internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateRepository<T>, IUpsertRangeRepository<T, Guid>
     where T : class, IEntityWithId<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
@@ -251,7 +251,7 @@ internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<C
         stored with { Route = proposed.Route, CategorySetKey = proposed.CategorySetKey ?? stored.CategorySetKey };
 }
 
-/// <summary>Keeps publishers' texts in memory, as the store's replace does.</summary>
+/// <summary>Accesses publishers' texts held in memory, as the store's replace does.</summary>
 internal sealed class MemoryContentPublisherTextRepository : IContentPublisherTextRepository
 {
     /// <summary>Gets the stored texts.</summary>

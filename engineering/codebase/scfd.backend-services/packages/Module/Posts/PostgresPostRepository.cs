@@ -12,7 +12,7 @@ using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Holds the SQL of the post group: posts, their text and revisions, the read model, pre-write reads.</summary>
+/// <summary>Accesses posts with their text, revisions and read model.</summary>
 internal static class PostgresPostRepository
 {
     /// <summary>Reads the posts and their links in two reads, in the order of <paramref name="ids"/>.</summary>

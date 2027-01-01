@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 
 namespace Scfd.Api.Media;
 
-/// <summary>Holds the read SQL of the assets report: image copies, their bytes and posts with a contact.</summary>
+/// <summary>Accesses what the assets report counts: image copies, their bytes and posts with a contact.</summary>
 internal static class PostgresAssetsReportRepository
 {
     private const string ContentSourcesSql = """

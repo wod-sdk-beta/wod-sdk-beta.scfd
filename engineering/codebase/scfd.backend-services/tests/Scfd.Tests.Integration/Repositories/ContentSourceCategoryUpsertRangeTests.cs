@@ -248,7 +248,8 @@ public sealed class ContentSourceCategoryUpsertRangeTests
     private static async Task<(
         ContentSourceEntity Source,
         ContentSourceCategoryEntity Concerts,
-        ContentSourceCategoryEntity Theatre)> StoreTwoAsync(RepositoryHost host)
+        ContentSourceCategoryEntity Theatre
+    )> StoreTwoAsync(RepositoryHost host)
     {
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
         ContentSourceCategoryEntity concerts = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts);

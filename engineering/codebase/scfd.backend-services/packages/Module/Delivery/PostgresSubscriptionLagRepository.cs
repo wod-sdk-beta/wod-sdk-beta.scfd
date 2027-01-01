@@ -15,7 +15,7 @@ internal sealed record SubscriptionReader(
     ulong TransactionId,
     long RowId);
 
-/// <summary>Holds the SQL that marks how far a subscription's log was read and counts what waits.</summary>
+/// <summary>Accesses how far a subscription's log was read and how much waits.</summary>
 internal static class PostgresSubscriptionLagRepository
 {
     /// <summary>The seconds a mark may take before the pull goes on without it.</summary>

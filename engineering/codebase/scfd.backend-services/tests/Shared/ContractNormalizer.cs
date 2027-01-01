@@ -86,7 +86,10 @@ public sealed partial class ContractNormalizer(JsonSerializerOptions wire, bool 
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{post:N}:{revision}:{type}" + (selectorVersion is { } version ? $":s{version}" : string.Empty)))).ToLowerInvariant();
 
-    private (HashSet<string> Cursors, Dictionary<string, (Guid Post, int Revision, string Type, int? SelectorVersion)> Items) Facts(byte[] served)
+    private (
+        HashSet<string> Cursors,
+        Dictionary<string, (Guid Post, int Revision, string Type, int? SelectorVersion)> Items
+    ) Facts(byte[] served)
     {
         var cursors = new HashSet<string>(StringComparer.Ordinal);
         var items = new Dictionary<string, (Guid Post, int Revision, string Type, int? SelectorVersion)>(StringComparer.Ordinal);

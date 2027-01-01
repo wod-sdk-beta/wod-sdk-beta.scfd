@@ -17,7 +17,7 @@ public sealed record CatalogRecord(
     DateTimeOffset UpdatedAtUtc,
     string UpdatedBy);
 
-/// <summary>Reads and writes <c>scfd.catalog_sources</c> and <c>scfd.content_source_settings.catalog_key</c>.</summary>
+/// <summary>Accesses the source catalog's entries and the sources linked to them.</summary>
 /// <remarks>A switch takes the scheduler's advisory lock, so it cannot race a queued run.</remarks>
 /// <param name="dataSource">The module's keyed data source.</param>
 /// <param name="clock">The clock the records are stamped with.</param>

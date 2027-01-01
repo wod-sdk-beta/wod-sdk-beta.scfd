@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Holds the read of a post's processor evidence, which spans the posts, processing and run groups.</summary>
+/// <summary>Accesses a post's processor evidence across its posts, results and runs.</summary>
 internal static class PostgresPostProcessingReadRepository
 {
     /// <summary>Reads a post's processor evidence in one read-only snapshot, taking no posts or row lock.</summary>

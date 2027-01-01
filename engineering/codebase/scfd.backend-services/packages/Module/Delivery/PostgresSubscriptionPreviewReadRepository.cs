@@ -11,7 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Holds the reads a selector's preview and diff make over the pool; no table group owns them.</summary>
+/// <summary>Accesses the posts a selector's preview and diff compare.</summary>
 internal static class PostgresSubscriptionPreviewReadRepository
 {
     /// <summary>Reads each source's publisher and display name.</summary>

@@ -12,7 +12,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
-/// <summary>Maintains durable, source-scoped media jobs and their private Files references.</summary>
+/// <summary>Accesses each source's durable image jobs and their private Files references.</summary>
 /// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>
 internal sealed class PostgresContentSourceAssetRepository(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,

@@ -10,7 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Stores catalog checkpoints and listing identities beyond the lifetime of a run.</summary>
+/// <summary>Accesses catalog checkpoints and listing identities that outlive a run.</summary>
 internal static class PostgresDiscoveryRepository
 {
     /// <summary>Holds the consecutive detail fetch failure count that parks a discovery.</summary>
@@ -381,7 +381,11 @@ internal static class PostgresDiscoveryRepository
 
     /// <summary>Reads one keyset page of a section's discoveries, the newest found first.</summary>
     /// <returns>The rows, when the last of them was first seen in the section, and whether another page waits.</returns>
-    internal static async Task<(List<PipelineDiscoveryModel> Rows, DateTimeOffset? LastFirstSeenAt, bool HasMore)> ReadPageAsync(
+    internal static async Task<(
+        List<PipelineDiscoveryModel> Rows,
+        DateTimeOffset? LastFirstSeenAt,
+        bool HasMore
+    )> ReadPageAsync(
         NpgsqlConnection connection,
         Guid pipelineId,
         string? state,

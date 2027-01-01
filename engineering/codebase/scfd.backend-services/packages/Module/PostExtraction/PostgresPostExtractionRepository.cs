@@ -41,7 +41,7 @@ internal sealed record PostContentUpdate(
     internal bool IsRepriced => IsTextRestored ? IsAnswerOutpriced == true : IsPriceUpdated;
 }
 
-/// <summary>Holds the extraction's SQL over <c>scfd.post_extractions</c>, its work kinds and the done tags.</summary>
+/// <summary>Accesses post extractions, their work kinds and their done tags.</summary>
 internal static class PostgresPostExtractionRepository
 {
     /// <summary>Reads the done tags for a post's content, or null when that content has none.</summary>

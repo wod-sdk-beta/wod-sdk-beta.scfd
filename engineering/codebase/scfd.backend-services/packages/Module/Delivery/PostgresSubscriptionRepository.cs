@@ -35,7 +35,7 @@ internal sealed record ChannelSubscription(
     PipelineScope Scope,
     string? Received);
 
-/// <summary>Holds the SQL over <c>scfd.subscriptions</c>, their selector versions, event log and tenant.</summary>
+/// <summary>Accesses subscriptions with their selector versions, event log and tenant.</summary>
 internal static class PostgresSubscriptionRepository
 {
     /// <summary>The event types that carry a post's content, quoted for an <c>IN</c> list.</summary>
@@ -370,7 +370,12 @@ internal static class PostgresSubscriptionRepository
     }
 
     /// <summary>Reads the active subscriptions whose log holds the post and last matched it, oldest first.</summary>
-    internal static async Task<List<(Guid Id, string? FilterKey, Guid ContentSourceId, PipelineScope Scope)>> ReadPostHoldersAsync(
+    internal static async Task<List<(
+        Guid Id,
+        string? FilterKey,
+        Guid ContentSourceId,
+        PipelineScope Scope
+    )>> ReadPostHoldersAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid postId,

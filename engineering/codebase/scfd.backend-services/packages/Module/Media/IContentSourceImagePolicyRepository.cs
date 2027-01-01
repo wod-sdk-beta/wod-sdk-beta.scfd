@@ -1,6 +1,6 @@
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
-/// <summary>Persists the image presets used by source capture and the time images are collected from.</summary>
+/// <summary>Accesses the image presets of source capture and the time images are collected from.</summary>
 internal interface IContentSourceImagePolicyRepository
 {
     /// <summary>Reads the image presets the instance collects for posts.</summary>
