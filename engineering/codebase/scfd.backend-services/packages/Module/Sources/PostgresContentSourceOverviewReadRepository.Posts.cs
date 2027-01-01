@@ -19,10 +19,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     private const int ReferenceContentSourceColumn = 24;
 
     /// <summary>Selects what the filter set reads of every post of a source, or of the exact one.</summary>
-    internal static readonly string PostsScanSql = ScanSql("p.kind", "", "AND (CAST(@post_id AS uuid) IS NULL OR p.id=@post_id)");
+    internal static readonly string PostsScanSql = BuildScanSql("p.kind", "", "AND (CAST(@post_id AS uuid) IS NULL OR p.id=@post_id)");
 
     /// <summary>Opens the command that reads the named posts of a source in full.</summary>
-    private static NpgsqlCommand ReadPosts(
+    private static NpgsqlCommand BuildPostsCommand(
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         Guid contentSourceId,
@@ -114,12 +114,12 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         CancellationToken ct)
     {
         // The page's ids come first, so the hydrate reads the captures of these posts alone, in one pass.
-        var ids = await NewestPostIdsAsync(connection, source.Id, limit, ct);
+        var ids = await ReadNewestPostIdsAsync(connection, source.Id, limit, ct);
 
         if (ids.Length == 0)
             return [];
 
-        await using var command = ReadPosts(connection, null, source.Id, ids, isExact: false);
+        await using var command = BuildPostsCommand(connection, null, source.Id, ids, isExact: false);
         await using var reader = await command.ExecuteReaderAsync(ct);
         var posts = new List<ContentSourcePostModel>();
         while (await reader.ReadAsync(ct))
@@ -129,7 +129,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Reads the ids of a source's newest posts, in the order of the post list.</summary>
-    private static async Task<Guid[]> NewestPostIdsAsync(
+    private static async Task<Guid[]> ReadNewestPostIdsAsync(
         NpgsqlConnection connection,
         Guid contentSourceId,
         int limit,
@@ -159,7 +159,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="listingMaps">The field maps that read a listing summary from a stored listing.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>The page.</returns>
-    internal static async Task<ContentSourcePostPage> QueryPostsAsync(
+    internal static async Task<ContentSourcePostPage> ReadPostPageAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         ContentSourceModel source,
@@ -168,17 +168,17 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         ListingFieldMaps listingMaps,
         CancellationToken ct)
     {
-        await WithoutJitAsync(connection, transaction, ct);
+        await DisableJitAsync(connection, transaction, ct);
         await using (var scan = connection.Command(transaction, PostsScanSql,
             ("source", source.Id), ("post_id", query.PostId), ("search", query.Search?.Trim() ?? "")))
-            await ScanAsync(scan, selection.Core, type => StoredKind(type).ToString(), ct);
+            await ReadScanRowsAsync(scan, selection.Core, type => StoredKind(type).ToString(), ct);
 
         var selected = selection.Core.Complete();
         var posts = new Dictionary<Guid, ContentSourcePostModel>(selected.Shown.Count);
 
         if (selected.Shown.Count > 0)
         {
-            await using var hydrate = ReadPosts(connection, transaction, source.Id, [.. selected.Shown.Select(post => post.PostId)],
+            await using var hydrate = BuildPostsCommand(connection, transaction, source.Id, [.. selected.Shown.Select(post => post.PostId)],
                 isExact: query.PostId is not null);
             await using var reader = await hydrate.ExecuteReaderAsync(ct);
 
@@ -197,7 +197,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="selection">The selection that counts the rows.</param>
     /// <param name="typeOf">Names the member a stored type stands for.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    private static async Task ScanAsync(
+    private static async Task ReadScanRowsAsync(
         NpgsqlCommand scan,
         ContentSourceQuerySelection selection,
         Func<string, string> typeOf,
@@ -242,7 +242,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             ImageUrl = images.FirstOrDefault(),
             ImageUrls = images,
             Language = reader.IsDBNull(13) ? null : reader.GetString(13),
-            Listing = reader.IsDBNull(14) ? null : ListingSummary(StoreJson.Deserialize<PostEnvelope>(reader, 14, JsonOptionsConstants.Default), url, listingMaps),
+            Listing = reader.IsDBNull(14) ? null : ToListingSummary(StoreJson.Deserialize<PostEnvelope>(reader, 14, JsonOptionsConstants.Default), url, listingMaps),
             Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 15) is { } duplicate
                 ? duplicate with { ReferenceContentSourceId = reader.GetGuid(ReferenceContentSourceColumn) } : null,
             CaptureFlags = reader.GetFieldValue<string[]>(20),
@@ -252,7 +252,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         };
     }
 
-    private static ContentSourceListingSummary? ListingSummary(
+    private static ContentSourceListingSummary? ToListingSummary(
         PostEnvelope? source,
         string url,
         ListingFieldMaps listingMaps)
@@ -265,7 +265,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Reads whether the post exists.</summary>
-    internal static async Task<bool> PostExistsAsync(
+    internal static async Task<bool> IsPostPresentAsync(
         NpgsqlConnection connection,
         Guid postId,
         CancellationToken ct) =>

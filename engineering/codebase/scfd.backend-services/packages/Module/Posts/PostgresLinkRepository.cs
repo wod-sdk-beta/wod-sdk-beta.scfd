@@ -157,7 +157,7 @@ internal static class PostgresLinkRepository
             ("has_media", envelope.Media.Count > 0), ("media", StoreJson.Write(envelope.Media)), ("now", now));
 
     /// <summary>Reads the link of a source by its source-local key, or null when the source has not seen it.</summary>
-    internal static async Task<CapturedLinkModel?> FindByExternalKeyAsync(
+    internal static async Task<CapturedLinkModel?> ReadByExternalKeyAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid contentSourceId,

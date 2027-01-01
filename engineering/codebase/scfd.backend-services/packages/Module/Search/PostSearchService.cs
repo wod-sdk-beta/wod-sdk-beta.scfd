@@ -64,7 +64,7 @@ internal sealed class PostSearchService(
             ? null : PostSearchRequestHash.Create(criteria, tenantId, pageSize, aiConfiguration);
         PostSearchResult? page = null;
 
-        if (requestHash is not null && await repository.FindReusableSnapshotAsync(
+        if (requestHash is not null && await repository.ReadReusableSnapshotAsync(
                 requestHash, tenantId, clock.UtcNow, cancellationToken) is { } saved)
         {
             var cachedPage = await PageAsync(saved, query.Pagination, cancellationToken);

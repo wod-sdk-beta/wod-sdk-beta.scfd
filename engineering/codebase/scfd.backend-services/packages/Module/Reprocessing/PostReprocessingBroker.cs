@@ -62,7 +62,7 @@ internal sealed class PostReprocessingBroker(
             await PostgresReprocessingRepository.InsertRunAsync(connection, transaction, runId, useCases, scope, by, now, cancellationToken);
             var found = new Dictionary<string, IReadOnlyList<ScopedPost>>(StringComparer.Ordinal);
             foreach (var useCase in useCases)
-                found[useCase] = await PostgresReprocessingRepository.FindAsync(connection, transaction, scope, useCase, wanted, cancellationToken);
+                found[useCase] = await PostgresReprocessingRepository.ReadScopedPostsAsync(connection, transaction, scope, useCase, wanted, cancellationToken);
             // Taken after the reading, which takes seconds on a big pool: every post write waits for this lock.
             await connection.LockPostsAsync(transaction, cancellationToken);
             // Tags first: an extraction of the same run leaves out the posts queued for tags, whose extraction follows them.
@@ -101,7 +101,7 @@ internal sealed class PostReprocessingBroker(
         if (await PostgresReprocessingRepository.ReadRunAsync(dataSource, runId, cancellationToken) is not { } run)
             return Result<PostRerunStatusModel>.Fail(ReprocessingErrorTexts.RerunNotFound.ToError(AppErrorType.NotFound));
 
-        var remaining = await PostgresReprocessingRepository.ProgressAsync(dataSource, runId, clock.UtcNow, cancellationToken);
+        var remaining = await PostgresReprocessingRepository.ReadProgressAsync(dataSource, runId, clock.UtcNow, cancellationToken);
 
         return Result<PostRerunStatusModel>.Ok(new PostRerunStatusModel
         {
@@ -114,7 +114,7 @@ internal sealed class PostReprocessingBroker(
 
     /// <inheritdoc />
     public async Task<PostProcessingStatusModel> GetStatusAsync(CancellationToken cancellationToken = default) =>
-        new() { Parked = await PostgresReprocessingRepository.ParkedAsync(dataSource, cancellationToken) };
+        new() { Parked = await PostgresReprocessingRepository.ReadParkedCountsAsync(dataSource, cancellationToken) };
 
     /// <inheritdoc />
     public async Task<Result<PostEvalSetModel>> BuildEvalSetAsync(PostEvalSetRequest request, CancellationToken cancellationToken = default)
@@ -148,7 +148,7 @@ internal sealed class PostReprocessingBroker(
         }
 
         bool current = request.Expected == PostReprocessingConstants.ExpectedCurrent;
-        var sampled = await PostgresReprocessingRepository.SampleAsync(dataSource, request.UseCase, [.. request.ContentSourceIds.Distinct()],
+        var sampled = await PostgresReprocessingRepository.ReadSampleAsync(dataSource, request.UseCase, [.. request.ContentSourceIds.Distinct()],
             request.SinceUtc?.ToUniversalTime(), request.Sample, request.Seed, current, cancellationToken);
         var present = isCreated ? new HashSet<string>(StringComparer.Ordinal)
             : (await evals.ListItemsAsync(request.Set, cancellationToken)).Match(

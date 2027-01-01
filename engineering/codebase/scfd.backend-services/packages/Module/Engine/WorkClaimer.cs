@@ -163,12 +163,12 @@ internal sealed partial class WorkClaimer(
         WorkType? type,
         CancellationToken ct)
     {
-        if (type == WorkType.Check && PostgresDiscoveryRepository.PayloadId(item, "linkId") is { } link)
+        if (type == WorkType.Check && PostgresDiscoveryRepository.ReadPayloadId(item, "linkId") is { } link)
             return await PostgresLinkRepository.IsCheckedSinceQueuedAsync(connection, transaction, link, item.WorkItemId, ct)
                 ? RunStepTexts.LinkCheckedSince.ToText() : null;
 
         // A follow-up's listing stays its run's until a read releases it or another run takes it.
-        if (type == WorkType.PostFollowUpCapture && PostgresDiscoveryRepository.PayloadId(item, "discoveryId") is { } listing)
+        if (type == WorkType.PostFollowUpCapture && PostgresDiscoveryRepository.ReadPayloadId(item, "discoveryId") is { } listing)
             return await PostgresDiscoveryRepository.HasLostReservationAsync(connection, transaction, listing, item.RunId, ct)
                 ? RunStepTexts.ListingTakenOver.ToText() : null;
 
@@ -217,7 +217,7 @@ internal sealed partial class WorkClaimer(
             await PostgresDiscoveryRepository.CompletePageAsync(connection, transaction, item, now, ct);
         else if (type == WorkType.PostFollowUpCapture)
             await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, item, FetchOutcomeType.UnexpectedContent, null, now, null, ct);
-        else if (type is WorkType.Check or WorkType.Refresh && PostgresDiscoveryRepository.PayloadId(item, "linkId") is { } link)
+        else if (type is WorkType.Check or WorkType.Refresh && PostgresDiscoveryRepository.ReadPayloadId(item, "linkId") is { } link)
             await PostgresLinkRepository.RecordFailedCheckAsync(connection, transaction, link, now, ct);
 
         await transaction.CommitAsync(ct);

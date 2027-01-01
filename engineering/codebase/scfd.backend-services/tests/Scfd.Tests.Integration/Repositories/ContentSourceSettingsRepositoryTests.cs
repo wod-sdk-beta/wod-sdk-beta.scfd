@@ -122,9 +122,13 @@ public sealed class ContentSourceSettingsRepositoryTests
 
         (await repository.CreateRangeAsync([valid, invalid])).Should().BeOfType<Result.Failure>()
             .Which.Error.Should().BeOfType<ValidationError>();
-        (await repository.CreateRangeAsync([valid, valid])).Should().BeOfType<Result.Failure>()
+        var repeated = (await repository.CreateRangeAsync([valid, valid])).Should().BeOfType<Result.Failure>()
+            .Which.Error.Should().BeOfType<ValidationError>().Which.Failures.Should().ContainSingle().Subject;
+        repeated.Property.Should().Be(nameof(ContentSourceSettingsEntity.Id));
+        repeated.Code.Should().Be("DuplicateId");
+        (await repository.CreateRangeAsync([valid, null!])).Should().BeOfType<Result.Failure>()
             .Which.Error.Should().BeOfType<ValidationError>().Which.Failures.Should().ContainSingle()
-            .Which.Property.Should().Be(nameof(ContentSourceSettingsEntity.Id));
+            .Which.Code.Should().Be("MissingItem");
         (await repository.CountAsync()).Should().Be(0);
 
         (await repository.CreateRangeAsync([valid])).Should().BeOfType<Result.Success>();
@@ -163,8 +167,10 @@ public sealed class ContentSourceSettingsRepositoryTests
 
         var created = await repository.CreateRangeAsync([tracked]);
 
-        created.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>()
-            .Which.Failures.Should().ContainSingle().Which.Property.Should().Be(nameof(ContentSourceSettingsEntity.Id));
+        var failure = created.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>()
+            .Which.Failures.Should().ContainSingle().Subject;
+        failure.Property.Should().Be(nameof(ContentSourceSettingsEntity.Id));
+        failure.Code.Should().Be("TrackedRow");
         context.Entry(tracked).State.Should().Be(EntityState.Unchanged, "the caller's tracked row stays as it was");
         (await ReadAsync(host, source.Id)).Should().BeNull();
     }
@@ -246,8 +252,10 @@ public sealed class ContentSourceSettingsRepositoryTests
         var refused = await host.RunAsync<IContentSourceSettingsRepository, Result>(repository =>
             repository.UpdateModelProcessingModeAsync(source.Id, (ModelProcessingModeType)99, host.Clock.GetUtcNow()));
 
-        refused.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>()
-            .Which.Failures.Should().ContainSingle().Which.Property.Should().Be(nameof(ContentSourceSettingsEntity.ModelProcessingModeType));
+        var failure = refused.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>()
+            .Which.Failures.Should().ContainSingle().Subject;
+        failure.Property.Should().Be(nameof(ContentSourceSettingsEntity.ModelProcessingModeType));
+        failure.Code.Should().Be("ModeUndefined");
         (await ReadAsync(host, source.Id))!.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }
 

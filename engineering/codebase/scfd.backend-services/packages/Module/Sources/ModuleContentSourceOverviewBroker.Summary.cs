@@ -32,10 +32,10 @@ internal sealed partial class ModuleContentSourceOverviewBroker
         var now = clock.UtcNow;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var stageRuns = await PostgresContentSourceOverviewReadRepository.StageRunsAsync(connection, ids, cancellationToken);
-        var counts = await PostgresContentSourceOverviewReadRepository.SectionCountsAsync(connection, ids, cancellationToken);
-        var runs = await PostgresContentSourceOverviewReadRepository.SummaryRunsAsync(connection, ids, now, cancellationToken);
-        var days = await PostgresContentSourceOverviewReadRepository.SummaryDaysAsync(connection, source, ids, now, cancellationToken);
+        var stageRuns = await PostgresContentSourceOverviewReadRepository.ReadStageRunsAsync(connection, ids, cancellationToken);
+        var counts = await PostgresContentSourceOverviewReadRepository.ReadSectionCountsAsync(connection, ids, cancellationToken);
+        var runs = await PostgresContentSourceOverviewReadRepository.ReadSummaryRunsAsync(connection, ids, now, cancellationToken);
+        var days = await PostgresContentSourceOverviewReadRepository.ReadSummaryDaysAsync(connection, source, ids, now, cancellationToken);
         var hosts = await PostgresContentSourceOverviewReadRepository.ReadHostsAsync(connection, [address.HostKey], cancellationToken);
         var refusals = await PostgresContentSourceOverviewReadRepository.ReadRefusalsAsync(connection, [source.Id], cancellationToken);
         var health = ContentSourceOverviewRules.Health(address.HostKey, hosts.GetValueOrDefault(address.HostKey), refusals.GetValueOrDefault(source.Id), now);

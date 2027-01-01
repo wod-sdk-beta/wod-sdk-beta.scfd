@@ -90,7 +90,7 @@ internal sealed class WorkCompletion(
 
         // A link that could not be read moves on in the queue, so the links behind it are reached.
         if (!ok && !isNotYet && claim.Frozen.Type is WorkType.Check or WorkType.Refresh
-            && PostgresDiscoveryRepository.PayloadId(claim.Item, "linkId") is { } unread)
+            && PostgresDiscoveryRepository.ReadPayloadId(claim.Item, "linkId") is { } unread)
             await PostgresLinkRepository.RecordFailedCheckAsync(connection, transaction, unread, now, ct);
 
         int discovered = 0;
@@ -263,7 +263,7 @@ internal sealed class WorkCompletion(
             // A page found gone is evidence on the link the store holds for it, and on nothing when it holds none.
             string? key = result.OutcomeType == FetchOutcomeType.Gone
                 ? await PostgresLinkRepository.ReadStoredKeyAsync(connection, transaction, claim.Item.ContentSourceId, observation.ExternalKey,
-                    PostgresDiscoveryRepository.PayloadId(claim.Item, "discoveryId"), ct) : observation.ExternalKey;
+                    PostgresDiscoveryRepository.ReadPayloadId(claim.Item, "discoveryId"), ct) : observation.ExternalKey;
             if (key is null)
                 continue;
 

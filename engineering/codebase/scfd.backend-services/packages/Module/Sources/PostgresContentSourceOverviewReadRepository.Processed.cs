@@ -30,7 +30,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             GROUP BY a.post_id
         )
 
-        """ + ScanSql(
+        """ + BuildScanSql(
         // The answer about the current text, else the newest; only a post with several answers opens its document to tell.
         $"""
         CASE WHEN cardinality(t.types)=1 THEN t.types[1]
@@ -77,8 +77,8 @@ internal static partial class PostgresContentSourceOverviewReadRepository
                 e.use_case,e.status AS e_status,e.error AS e_error,e.role,e.answer::text AS e_answer,e.flags::text AS e_flags,
                 e.model AS e_model,e.prompt_version AS e_prompt,e.inference_id AS e_inference,e.updated_at AS e_at,
                 e.revision AS e_revision,
-                {PostgresPostWorkRepository.FailureColumns("tw", "t")},
-                {PostgresPostWorkRepository.FailureColumns("ew", "e")}
+                {PostgresPostWorkRepository.BuildFailureColumnsSql("tw", "t")},
+                {PostgresPostWorkRepository.BuildFailureColumnsSql("ew", "e")}
             FROM candidates c
             JOIN LATERAL (
                 SELECT * FROM scfd.post_tags t WHERE t.post_id=c.id AND t.status='done'
@@ -101,7 +101,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         """;
 
     /// <summary>Opens the command for the general filter set of a source's processed posts.</summary>
-    internal static NpgsqlCommand ProcessedScan(
+    internal static NpgsqlCommand BuildProcessedScanCommand(
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         Guid contentSourceId,
@@ -109,7 +109,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         connection.Command(transaction, ProcessedScanSql, ("source", contentSourceId), ("search", search));
 
     /// <summary>Opens the command that reads the named processed posts of a source in full.</summary>
-    internal static NpgsqlCommand ProcessedRows(
+    internal static NpgsqlCommand BuildProcessedRowsCommand(
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         Guid contentSourceId,
@@ -136,9 +136,9 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        await WithoutJitAsync(connection, transaction, ct);
-        await using (var scan = ProcessedScan(connection, transaction, contentSourceId, search))
-            await ScanAsync(scan, selection, type => Stored<PostSubjectType>(type).ToString(), ct);
+        await DisableJitAsync(connection, transaction, ct);
+        await using (var scan = BuildProcessedScanCommand(connection, transaction, contentSourceId, search))
+            await ReadScanRowsAsync(scan, selection, type => Stored<PostSubjectType>(type).ToString(), ct);
 
         var selected = selection.Complete();
 
@@ -160,7 +160,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         Guid[] ids,
         CancellationToken ct)
     {
-        await using var command = ProcessedRows(connection, transaction, contentSourceId, ids);
+        await using var command = BuildProcessedRowsCommand(connection, transaction, contentSourceId, ids);
         var rows = new List<ProcessedPostModel>();
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -189,8 +189,9 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             TimeframeType = StoredOrNone<PostTimeframeType>(Text(12)),
             TitleEn = Text(13),
             Confidence = reader.IsDBNull(14) ? null : reader.GetDecimal(14),
-            Flags = Flags(reader, 15),
-            Answer = Answer(Text(16), Number(17), reader.GetFieldValue<DateTimeOffset>(19)) with { Rule = rule },
+            Flags = ReadFlags(reader, 15),
+            Answer = ToProcessedAnswer(Text(16), Number(17), reader.GetFieldValue<DateTimeOffset>(19))
+                with { Rule = rule },
             IsParked = reader.GetBoolean(40),
             FailureCount = reader.GetInt32(41),
         };
@@ -204,10 +205,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
                 Status = Stored<ExtractionStatus>(reader.GetString(22)),
                 ErrorType = StoredOrNone<AiFailureReasonType>(Text(23)),
                 RoleType = StoredOrNone<SubjectRoleType>(Text(24)),
-                Event = answer is not null && useCase == "extract-event" ? EventSummary(answer) : null,
-                Listing = answer is not null && useCase == "extract-listing" ? ListingSummary(answer) : null,
-                Flags = Flags(reader, 26),
-                Answer = Answer(Text(27), Number(28), reader.GetFieldValue<DateTimeOffset>(30)),
+                Event = answer is not null && useCase == "extract-event" ? ToProcessedEventSummary(answer) : null,
+                Listing = answer is not null && useCase == "extract-listing" ? ToProcessedListingSummary(answer) : null,
+                Flags = ReadFlags(reader, 26),
+                Answer = ToProcessedAnswer(Text(27), Number(28), reader.GetFieldValue<DateTimeOffset>(30)),
                 IsParked = reader.GetBoolean(42),
                 FailureCount = reader.GetInt32(43),
             };
@@ -232,13 +233,13 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         return new ProcessedPostModel
         {
             Post = post,
-            TagsInference = Attempt(post.PostId, Number(20), Id(18)),
-            ExtractionInference = Attempt(post.PostId, Number(31), Id(29)),
+            TagsInference = ToAttemptKey(post.PostId, Number(20), Id(18)),
+            ExtractionInference = ToAttemptKey(post.PostId, Number(31), Id(29)),
             ExtractionAnswer = Text(25),
         };
     }
 
-    private static AttemptKeyModel? Attempt(
+    private static AttemptKeyModel? ToAttemptKey(
         Guid postId,
         int? revision,
         Guid? inferenceId) =>
@@ -247,7 +248,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             : null;
 
     /// <summary>Splits the stored <c>{provider}/{model}</c> route into its provider and model.</summary>
-    private static ProcessedAnswerModel Answer(
+    private static ProcessedAnswerModel ToProcessedAnswer(
         string? route,
         int? promptVersion,
         DateTimeOffset at)
@@ -262,14 +263,14 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         };
     }
 
-    private static IReadOnlyList<ProcessedFlagModel> Flags(NpgsqlDataReader reader, int ordinal)
+    private static IReadOnlyList<ProcessedFlagModel> ReadFlags(NpgsqlDataReader reader, int ordinal)
     {
         var flags = StoreJson.Deserialize<JsonElement>(reader, ordinal, JsonSerializerOptions.Default);
         return [.. flags.EnumerateArray().Where(flag => flag.ValueKind == JsonValueKind.Object)
             .Select(flag => new ProcessedFlagModel(Str(flag, "field") ?? "", Str(flag, "reason") ?? "", Str(flag, "proposed")))];
     }
 
-    private static ProcessedEventSummary EventSummary(string json)
+    private static ProcessedEventSummary ToProcessedEventSummary(string json)
     {
         using var document = JsonDocument.Parse(json);
         var answer = document.RootElement;
@@ -293,7 +294,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         };
     }
 
-    private static ProcessedListingSummary ListingSummary(string json)
+    private static ProcessedListingSummary ToProcessedListingSummary(string json)
     {
         using var document = JsonDocument.Parse(json);
         var answer = document.RootElement;
@@ -308,7 +309,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             Space = space.ValueKind == JsonValueKind.Object
                 ? new ProcessedListingSpace(Str(space, "useType"), Str(space, "level"), Str(space, "commercialType")) : null,
             Price = price.ValueKind == JsonValueKind.Object
-                ? new ProcessedPriceModel(Dec(price, "amount"), Currency(Str(price, "currencyType")), Period(Str(price, "periodType")))
+                ? new ProcessedPriceModel(Dec(price, "amount"), ToCurrency(Str(price, "currencyType")), ToPeriod(Str(price, "periodType")))
                 {
                     BasisType = Str(price, "basisType"),
                 }
@@ -323,7 +324,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Names a listing price's currency as the card shows it: capitals, none when unsure.</summary>
-    private static string? Currency(string? currency) => currency is null or "unsure" ? null : currency.ToUpperInvariant();
+    private static string? ToCurrency(string? currency) => currency is null or "unsure" ? null : currency.ToUpperInvariant();
 
-    private static string? Period(string? period) => period == "unsure" ? null : period;
+    private static string? ToPeriod(string? period) => period == "unsure" ? null : period;
 }

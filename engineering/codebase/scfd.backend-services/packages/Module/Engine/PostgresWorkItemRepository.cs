@@ -152,7 +152,7 @@ internal static partial class PostgresWorkItemRepository
             ("retry", result.RetryAfter is { } retry ? now + retry : null), ("http", write.HttpStatus is { } status ? (short)status : null),
             ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Type != WorkType.PostContentProcessing),
             ("attempt", claim.Item.Attempt+1), ("operations", write.Operations),
-            ("failed", write.Failed), ("requests", PostgresRunRepository.RequestsOf(result.ResourceUsage)),
+            ("failed", write.Failed), ("requests", PostgresRunRepository.ToRequestCount(result.ResourceUsage)),
             ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("ok", write.IsOk),
             ("notyet", write.IsNotYet), ("observed", StoredText.Clean(write.CategoryPath)));
 
@@ -225,7 +225,7 @@ internal static partial class PostgresWorkItemRepository
         var rows = new List<RunAttemptModel>();
         while (await reader.ReadAsync(ct))
         {
-            var finished = Date(reader, 5);
+            var finished = ReadOptionalTime(reader, 5);
             var operations = StoreJson.Read<RunOperationModel[]>(reader, 11, []);
             if (finished is { } end)
                 for (int i = 0; i < operations.Length; i++)
@@ -239,11 +239,11 @@ internal static partial class PostgresWorkItemRepository
                         };
                 }
             rows.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3),
-                reader.GetFieldValue<DateTimeOffset>(4), finished, String(reader, 6) is { } outcome ? SnakeCaseEnum<RunAttemptOutcomeType>.Parse(outcome) : null, String(reader, 7), Date(reader, 8),
+                reader.GetFieldValue<DateTimeOffset>(4), finished, ReadOptionalString(reader, 6) is { } outcome ? SnakeCaseEnum<RunAttemptOutcomeType>.Parse(outcome) : null, ReadOptionalString(reader, 7), ReadOptionalTime(reader, 8),
                 reader.IsDBNull(9) ? null : reader.GetInt16(9), reader.GetInt32(10))
             {
-                Operations = operations, SectionUrl = String(reader, 12), CategoryId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
-                ObservedCategoryPath = String(reader, 14),
+                Operations = operations, SectionUrl = ReadOptionalString(reader, 12), CategoryId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
+                ObservedCategoryPath = ReadOptionalString(reader, 14),
             });
         }
 
@@ -289,15 +289,15 @@ internal static partial class PostgresWorkItemRepository
         Guid runId,
         CancellationToken ct) =>
         connection.ReadAllAsync(null, StepsSql, reader => new RunStepModel(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2),
-            reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5), Sum(reader, 6), Sum(reader, 7),
-            reader.GetFieldValue<TimeSpan>(8), reader.GetFieldValue<DateTimeOffset>(9), Date(reader, 10)), ct, ("run", runId));
+            reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5),
+            ReadOptionalLong(reader, 6), ReadOptionalLong(reader, 7), reader.GetFieldValue<TimeSpan>(8), reader.GetFieldValue<DateTimeOffset>(9), ReadOptionalTime(reader, 10)), ct, ("run", runId));
 
-    private static long? Sum(NpgsqlDataReader reader, int index) => reader.IsDBNull(index) ? null : reader.GetInt64(index);
+    private static long? ReadOptionalLong(NpgsqlDataReader reader, int index) => reader.IsDBNull(index) ? null : reader.GetInt64(index);
 
-    private static DateTimeOffset? Date(NpgsqlDataReader reader, int index) => reader.IsDBNull(index)
+    private static DateTimeOffset? ReadOptionalTime(NpgsqlDataReader reader, int index) => reader.IsDBNull(index)
         ? null : reader.GetFieldValue<DateTimeOffset>(index);
 
-    private static string? String(NpgsqlDataReader reader, int index) => reader.IsDBNull(index) ? null : reader.GetString(index);
+    private static string? ReadOptionalString(NpgsqlDataReader reader, int index) => reader.IsDBNull(index) ? null : reader.GetString(index);
 
     /// <summary>Represents one work item a queueing is about to write.</summary>
     /// <param name="Id">The item's new id.</param>

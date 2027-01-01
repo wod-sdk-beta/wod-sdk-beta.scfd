@@ -26,7 +26,7 @@ internal static class PostgresDiscoveryRepository
     internal static readonly TimeSpan GoneDetailRetry = TimeSpan.FromHours(24);
 
     // The waits after failures 1 to DetailAttemptLimit - 1, by stored attempt count + 1; declared after its waits.
-    private static readonly TimeSpan[] DetailRetries = [.. Enumerable.Range(1, DetailAttemptLimit - 1).Select(DetailRetryAfter)];
+    private static readonly TimeSpan[] DetailRetries = [.. Enumerable.Range(1, DetailAttemptLimit - 1).Select(ToDetailRetryDelay)];
 
     // A catalog observation that changes a saved listing's fingerprint; read in UpsertRangeAsync's ON CONFLICT update.
     private const string ListingChanged = "(saved.url<>excluded.url"
@@ -46,7 +46,7 @@ internal static class PostgresDiscoveryRepository
         """;
 
     /// <summary>Returns the wait after a discovery's <paramref name="attempt"/>th failed detail fetch.</summary>
-    internal static TimeSpan DetailRetryAfter(int attempt)
+    internal static TimeSpan ToDetailRetryDelay(int attempt)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(attempt, 1);
         var wait = FirstDetailRetry;
@@ -78,7 +78,7 @@ internal static class PostgresDiscoveryRepository
             SELECT @pipeline,@key,@entry,@entry,@now WHERE NOT EXISTS (
                 SELECT 1 FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL)
             ON CONFLICT DO NOTHING
-            """, ct, ("pipeline", frozen.Pipeline.Id), ("key", Key(entry)), ("entry", entry), ("now", now));
+            """, ct, ("pipeline", frozen.Pipeline.Id), ("key", ToAddressKey(entry)), ("entry", entry), ("now", now));
 
         var pages = new List<StepTarget>();
         await using (var command = connection.Command(transaction, """
@@ -111,7 +111,7 @@ internal static class PostgresDiscoveryRepository
         var ids = new List<Guid>();
         bool hasNew = false;
         // A statement writes a row once: a listing the page names again goes into the next statement, over the first.
-        foreach (var listings in Admitted(frozen, next, StepRoleType.Detail).Select(target => (Target: target, Key: ExternalKeyOf(target)))
+        foreach (var listings in ToAdmittedTargets(frozen, next, StepRoleType.Detail).Select(target => (Target: target, Key: ToExternalKey(target)))
             .OrderBy(listing => listing.Key, StringComparer.Ordinal).GroupBy(listing => listing.Key).SelectMany(same => same.Index())
             .GroupBy(listing => listing.Index, listing => listing.Item))
             foreach (var (id, isNew) in await UpsertRangeAsync(connection, transaction, item, [.. listings], now, ct))
@@ -149,13 +149,13 @@ internal static class PostgresDiscoveryRepository
             return false;
 
         bool isPageLimit = false;
-        foreach (var target in Admitted(frozen, next, StepRoleType.Enumerate))
+        foreach (var target in ToAdmittedTargets(frozen, next, StepRoleType.Enumerate))
         {
-            string address = Address(target.Target);
+            string address = ToAddress(target.Target);
             int added = await connection.ExecuteAsync(transaction, """
                 INSERT INTO scfd.catalog_pages(pipeline_id,target_key,target,payload,entry_url,queued_at)
                 VALUES(@pipeline,@key,@target,@payload::jsonb,@entry,@now) ON CONFLICT DO NOTHING
-                """, ct, ("pipeline", item.PipelineId), ("key", Key(address)), ("target", address),
+                """, ct, ("pipeline", item.PipelineId), ("key", ToAddressKey(address)), ("target", address),
                 ("payload", StoredText.CleanJson(target.Payload)), ("entry", frozen.CatalogEntry), ("now", now));
             if (added > 0)
                 isPageLimit |= await RunPlanner.EnqueueAsync(connection, transaction, frozen, item.RunId,
@@ -166,16 +166,16 @@ internal static class PostgresDiscoveryRepository
     }
 
     /// <summary>Lists a page's targets of one role that a run could queue; any other would stay due for ever.</summary>
-    private static IEnumerable<StepTarget> Admitted(
+    private static IEnumerable<StepTarget> ToAdmittedTargets(
         FrozenRun frozen,
         IReadOnlyList<StepTarget> next,
         StepRoleType role) =>
         next.Where(target => frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType == role
             && RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)
-            && Address(target.Target).Length <= RunPlanner.MaxAddressLength);
+            && ToAddress(target.Target).Length <= RunPlanner.MaxAddressLength);
 
-    private static string ExternalKeyOf(StepTarget target) =>
-        StoredText.Clean(target.Discovery?.ExternalKey) is { Length: > 0 and <= 500 } id ? id : "url:" + Key(Address(target.Target));
+    private static string ToExternalKey(StepTarget target) =>
+        StoredText.Clean(target.Discovery?.ExternalKey) is { Length: > 0 and <= 500 } id ? id : "url:" + ToAddressKey(ToAddress(target.Target));
 
     /// <summary>Marks a catalog page as read; the next run starts at the entry page when none is left.</summary>
     internal static Task<int> CompletePageAsync(
@@ -186,7 +186,7 @@ internal static class PostgresDiscoveryRepository
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
-            """, ct, ("pipeline", item.PipelineId), ("key", Key(item.Target)), ("now", now));
+            """, ct, ("pipeline", item.PipelineId), ("key", ToAddressKey(item.Target)), ("now", now));
 
     /// <summary>Saves listings of different keys; tells each one's id and whether it is new or pending again.</summary>
     private static Task<List<(Guid Id, bool IsNew)>> UpsertRangeAsync(
@@ -227,7 +227,7 @@ internal static class PostgresDiscoveryRepository
             SELECT id,detail_state='pending' AND external_key NOT IN (SELECT external_key FROM pending) FROM recorded
             """, reader => (reader.GetGuid(0), reader.GetBoolean(1)), ct, ("source", item.ContentSourceId), ("now", now),
             ("ids", listings.Select(_ => Guid.CreateVersion7(now)).ToArray()), ("externals", listings.Select(listing => listing.Key).ToArray()),
-            ("urls", listings.Select(listing => Address(listing.Target.Target)).ToArray()),
+            ("urls", listings.Select(listing => ToAddress(listing.Target.Target)).ToArray()),
             ("titles", listings.Select(listing => StoredText.Clean(listing.Target.Discovery?.Title)).ToArray()),
             ("published", listings.Select(listing => listing.Target.Discovery?.PublishedAtUtc?.ToUniversalTime()).ToArray()),
             ("modified", listings.Select(listing => listing.Target.Discovery?.LastModifiedUtc?.ToUniversalTime()).ToArray()),
@@ -304,7 +304,7 @@ internal static class PostgresDiscoveryRepository
         DateTimeOffset? retry,
         CancellationToken ct)
     {
-        if (PayloadId(item, "discoveryId") is not { } id)
+        if (ReadPayloadId(item, "discoveryId") is not { } id)
             return;
 
         long revision = item.Payload!.Value.GetProperty("revision").GetInt64();
@@ -349,13 +349,13 @@ internal static class PostgresDiscoveryRepository
             """, ct, ("id", id), ("host", item.HostKey), ("lane", item.Lane)) is not null;
 
     /// <summary>Reads an identifier the planner put into an item's payload, or null when it holds none.</summary>
-    internal static Guid? PayloadId(StepItem item, string name) =>
+    internal static Guid? ReadPayloadId(StepItem item, string name) =>
         item.Payload is { ValueKind: JsonValueKind.Object } payload && payload.TryGetProperty(name, out var value) && value.TryGetGuid(out var id)
             ? id : null;
 
     /// <summary>Returns the SQL counting a section's items waiting for a details capture: pending and failed.</summary>
     /// <param name="pipeline">The SQL expression naming the section's pipeline.</param>
-    internal static string PostFollowUpCaptureBacklog(string pipeline) => $"""
+    internal static string BuildPostFollowUpCaptureBacklogSql(string pipeline) => $"""
         (SELECT count(*) FILTER (WHERE d.detail_state='pending') AS pending,
                 count(*) FILTER (WHERE d.detail_state='failed') AS failed
          FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
@@ -371,7 +371,7 @@ internal static class PostgresDiscoveryRepository
         await using var command = connection.Command(null, $"""
             SELECT (SELECT count(*) FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL),
                    backlog.pending,backlog.failed
-            FROM {PostFollowUpCaptureBacklog("@pipeline")} backlog
+            FROM {BuildPostFollowUpCaptureBacklogSql("@pipeline")} backlog
             """, ("pipeline", pipelineId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
@@ -444,8 +444,9 @@ internal static class PostgresDiscoveryRepository
     /// <param name="HasNew">Whether one of them is new or went back to pending.</param>
     internal readonly record struct StoredListings(IReadOnlyList<Guid> Ids, bool HasNew);
 
-    internal static string Address(string url) =>
+    internal static string ToAddress(string url) =>
         new Uri(url).GetComponents(UriComponents.AbsoluteUri & ~UriComponents.Fragment, UriFormat.UriEscaped);
 
-    internal static string Key(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    internal static string ToAddressKey(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }

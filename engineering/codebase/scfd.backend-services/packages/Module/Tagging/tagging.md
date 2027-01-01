@@ -92,7 +92,7 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   `unsure` with a flag, an unknown property is removed with a flag, a wrong JSON type still fails the answer.
 - Outcomes: `done` stores the answer and resolves the post again; `failed` (refused, schemaInvalid, provider errors)
   and `unavailable` (no runner, use case or prompt; a provider without key; a spent budget) store the status, write no tags
-  and retry after `RetryDelay` × attempts, capped at a day (`PostgresPostWorkRepository.RetryDelayAfter`). From its 12th
+  and retry after `RetryDelay` × attempts, capped at a day (`PostgresPostWorkRepository.ToRetryDelay`). From its 12th
   attempt a row that fails in a way that may have been charged is parked until the text changes or a re-run or backfill
   queues it again; a host that cannot ask keeps retrying and counts six attempts at most. The AI runner
   answers a repeated input from its log, so an answer from there that the parse refuses (`answerInvalid`) is asked for anew

@@ -146,7 +146,8 @@ internal sealed partial class ModulePostBroker
 
         var wanted = await extraction.WantedAsync(ct);
         bool demanded = PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains) == useCase;
-        var (asked, isNamed) = await PostgresReprocessingRepository.AskedAsync(connection, transaction, runId, ct);
+        var (asked, isNamed) = await PostgresReprocessingRepository.ReadAskedUseCasesAsync(
+            connection, transaction, runId, ct);
         if (asked.Contains(useCase) && (isNamed || demanded) || changed && demanded)
             await PostgresPostExtractionRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, useCase, now, ct,
                 runId, record.IsExplicit, force: true);

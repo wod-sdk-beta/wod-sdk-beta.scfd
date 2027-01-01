@@ -39,7 +39,7 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 
     public Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Detached(Rows.SingleOrDefault(row => row.Id == id)));
+        Task.FromResult(CopyForRead(Rows.SingleOrDefault(row => row.Id == id)));
 
     public Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<T>>([.. Rows.Select(Copy)]);
@@ -96,7 +96,7 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
         {
             var proposed = entities[index];
             var position = next.FindIndex(stored => HasSameKey(stored, proposed));
-            if (position >= 0 && IdentityError(next[position], proposed) is { } error)
+            if (position >= 0 && ValidateIdentity(next[position], proposed) is { } error)
             {
                 conflicts.Add(RangeWriteFailureModel.Write(error, index));
                 continue;
@@ -135,7 +135,7 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
     }
 
     /// <summary>Copies a stored row for a read, so a caller's edit never reaches the store.</summary>
-    protected T? Detached(T? row) => row is null ? null : Copy(row);
+    protected T? CopyForRead(T? row) => row is null ? null : Copy(row);
 
     /// <summary>Validates the range with the rules the store applies.</summary>
     protected abstract RangeValidationModel Validate(
@@ -147,7 +147,7 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
     protected abstract bool HasSameKey(T stored, T proposed);
 
     /// <summary>Returns the conflict of a proposed row that changes a stored identity, or null.</summary>
-    protected abstract AppError? IdentityError(T stored, T proposed);
+    protected abstract AppError? ValidateIdentity(T stored, T proposed);
 
     /// <summary>Copies a row, so neither the input nor the stored one is shared.</summary>
     protected abstract T Copy(T proposed);
@@ -159,7 +159,7 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
 internal sealed class MemoryContentPublisherRepository : MemoryRepository<ContentPublisherEntity>, IContentPublisherRepository
 {
     public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Detached(Rows.SingleOrDefault(row => row.Key == key)));
+        Task.FromResult(CopyForRead(Rows.SingleOrDefault(row => row.Key == key)));
 
     protected override RangeValidationModel Validate(
         IReadOnlyList<ContentPublisherEntity> entities,
@@ -171,7 +171,9 @@ internal sealed class MemoryContentPublisherRepository : MemoryRepository<Conten
 
     protected override bool HasSameKey(ContentPublisherEntity stored, ContentPublisherEntity proposed) => stored.Key == proposed.Key;
 
-    protected override AppError? IdentityError(ContentPublisherEntity stored, ContentPublisherEntity proposed) => null;
+    protected override AppError? ValidateIdentity(
+        ContentPublisherEntity stored,
+        ContentPublisherEntity proposed) => null;
 
     protected override ContentPublisherEntity Copy(ContentPublisherEntity proposed) => proposed with { };
 
@@ -195,7 +197,7 @@ internal sealed class MemoryContentSourceRepository : MemoryRepository<ContentSo
 
     protected override bool HasSameKey(ContentSourceEntity stored, ContentSourceEntity proposed) => stored.Key == proposed.Key;
 
-    protected override AppError? IdentityError(ContentSourceEntity stored, ContentSourceEntity proposed)
+    protected override AppError? ValidateIdentity(ContentSourceEntity stored, ContentSourceEntity proposed)
     {
         List<string> changed = [];
         if (stored.ContentPublisherId != proposed.ContentPublisherId)
@@ -239,7 +241,7 @@ internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<C
     protected override bool HasSameKey(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed) =>
         stored.ContentSourceKey == proposed.ContentSourceKey && stored.ExternalKey == proposed.ExternalKey;
 
-    protected override AppError? IdentityError(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed) =>
+    protected override AppError? ValidateIdentity(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed) =>
         stored.ContentSourceId == proposed.ContentSourceId
             ? null
             : ContentSourceCategoryErrors.SourceNotStored(proposed.ExternalKey, proposed.ContentSourceKey.Value);

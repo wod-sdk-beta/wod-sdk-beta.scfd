@@ -52,7 +52,7 @@ internal sealed partial class ModulePostBroker
         if (observationValidator.Check(observation) is { } problem)
             return Result<Guid>.Fail(problem);
 
-        var link = await PostgresLinkRepository.FindByExternalKeyAsync(connection, transaction, contentSourceId, StoredText.Clean(observation.ExternalKey), cancellationToken);
+        var link = await PostgresLinkRepository.ReadByExternalKeyAsync(connection, transaction, contentSourceId, StoredText.Clean(observation.ExternalKey), cancellationToken);
 
         if (link is null) return Result<Guid>.Fail(PostErrors.LinkNotFound());
         if (runId is { } run && !await PostgresRunRepository.IsRunOfContentSourceAsync(connection, transaction, run, contentSourceId, cancellationToken))

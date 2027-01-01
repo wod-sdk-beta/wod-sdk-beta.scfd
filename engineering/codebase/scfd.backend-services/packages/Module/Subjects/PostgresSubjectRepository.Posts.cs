@@ -13,7 +13,7 @@ internal static partial class PostgresSubjectRepository
 {
     /// <summary>Joins as <c>told</c> when a post told a text, as <c>earlier</c> the answer of its text before it.</summary>
     /// <remarks>Its columns are <see cref="ToldColumns"/>; a revision older than the text hashes counts for no text.</remarks>
-    private static string ToldJoin(string postId, string contentHash) => $"""
+    private static string BuildToldJoinSql(string postId, string contentHash) => $"""
         -- A page tells a text when it changes to it. A post of several pages, or one that was ever merged, also changes its text when
         -- another page takes its turn: that repeats old words, so its text is told when it, or a post merged into it, first showed it.
         LEFT JOIN LATERAL (
@@ -61,7 +61,7 @@ internal static partial class PostgresSubjectRepository
                 ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,l.first_seen_at,l.id
                 LIMIT 1) l ON true
             LEFT JOIN scfd.content_sources s ON s.id=l.content_source_id
-            {ToldJoin("p.id", PostTagsContent.SqlHash("p.base"))}
+            {BuildToldJoinSql("p.id", PostTagsContent.SqlHash("p.base"))}
             WHERE p.id=@post
             """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -74,11 +74,11 @@ internal static partial class PostgresSubjectRepository
         return new SubjectPost(postId, reader.GetFieldValue<byte[]>(1), reader.GetBoolean(0),
             reader.GetFieldValue<DateTimeOffset>(2), reader.GetFieldValue<DateTimeOffset>(3), reader.IsDBNull(4) ? null : reader.GetString(4),
             ReadTelling(reader, 10), source, reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7),
-            reader.IsDBNull(8) ? null : reader.GetString(8), source is { } id && author is not null ? AuthorKey(id, author) : null);
+            reader.IsDBNull(8) ? null : reader.GetString(8), source is { } id && author is not null ? ToAuthorKey(id, author) : null);
     }
 
     /// <summary>Hashes an author's url, handle or name on a source, so authors compare without being stored.</summary>
-    internal static string AuthorKey(Guid contentSourceId, string author) =>
+    internal static string ToAuthorKey(Guid contentSourceId, string author) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{contentSourceId:D}\u001f{author.Trim().ToLowerInvariant()}")))[..32];
 
     /// <summary>Reads the done extraction answers for a post's content, event first.</summary>
@@ -133,7 +133,7 @@ internal static partial class PostgresSubjectRepository
             FROM scfd.subject_relations r
             JOIN scfd.posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL
             LEFT JOIN scfd.post_extractions x ON x.post_id=r.post_id AND x.content_hash=r.content_hash AND x.use_case=r.use_case AND x.status='done'
-            {ToldJoin("r.post_id", "r.content_hash")}
+            {BuildToldJoinSql("r.post_id", "r.content_hash")}
             WHERE r.subject_id=@subject AND r.post_id IS DISTINCT FROM CAST(@except AS uuid)
             ORDER BY r.created_at,r.post_id
             """, ("subject", subjectId), ("except", exceptPostId));

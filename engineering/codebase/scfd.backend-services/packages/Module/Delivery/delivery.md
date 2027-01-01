@@ -171,7 +171,7 @@ selectors.
   `scfd.subscription_event.matched`; a pending post (no tags yet) writes nothing until the tags' own `post.changed`.
 - Subscribe: a declaration with `selector` needs a free `name` (unique per tenant among non-archived subscriptions) and
   refuses `pipelineId` and `filterKey`; `SubscriptionDeclarationValidator` (`Scfd.Validation`) judges the request, then
-  `PostgresSelectorRepository.FindUnknownReferenceAsync` the normalized selector (every domain, `except` and
+  `PostgresSelectorRepository.ValidateReferencesAsync` the normalized selector (every domain, `except` and
   `excludeDomains` key an active taxonomy node, every ref a stored publisher, source or pipeline). Backfill `Live` or
   `Since` appends `post.new` (`backfill`) for each live or suspect match, judged before the posts lock, and version 1
   enters `scfd.subscription_selectors`.

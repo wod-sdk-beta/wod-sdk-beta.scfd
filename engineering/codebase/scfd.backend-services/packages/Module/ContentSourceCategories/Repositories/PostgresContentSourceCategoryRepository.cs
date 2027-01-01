@@ -95,7 +95,7 @@ internal sealed class PostgresContentSourceCategoryRepository(
     }
 
     /// <inheritdoc />
-    protected override FieldError? RowError(ContentSourceCategoryEntity row)
+    protected override FieldError? ValidateRow(ContentSourceCategoryEntity row)
     {
         return _sources.TryGetValue(row.GetType(), out var source) && source == row.ContentSourceKey
             ? null
@@ -103,17 +103,17 @@ internal sealed class PostgresContentSourceCategoryRepository(
     }
 
     /// <inheritdoc />
-    protected override NpgsqlBatchCommand ConflictCheckCommand(IReadOnlyList<ContentSourceCategoryEntity> rows)
+    protected override NpgsqlBatchCommand BuildConflictCheckCommand(IReadOnlyList<ContentSourceCategoryEntity> rows)
     {
-        return Command(
+        return BuildCommand(
             ConflictCheckSql,
-            Column(rows, static row => row.ContentSourceId),
-            Column(rows, static row => row.ContentSourceKey.Value),
-            Column(rows, static row => row.CategorySetKey));
+            BuildColumnParameter(rows, static row => row.ContentSourceId),
+            BuildColumnParameter(rows, static row => row.ContentSourceKey.Value),
+            BuildColumnParameter(rows, static row => row.CategorySetKey));
     }
 
     /// <inheritdoc />
-    protected override AppError? ConflictCheckError(ContentSourceCategoryEntity row, NpgsqlDataReader reader)
+    protected override AppError? ValidateConflict(ContentSourceCategoryEntity row, NpgsqlDataReader reader)
     {
         if (!reader.GetBoolean(0))
             return ContentSourceCategoryErrors.SourceNotStored(row.ExternalKey, row.ContentSourceKey.Value);
@@ -124,30 +124,30 @@ internal sealed class PostgresContentSourceCategoryRepository(
     }
 
     /// <inheritdoc />
-    protected override NpgsqlBatchCommand UpsertCommand(
+    protected override NpgsqlBatchCommand BuildUpsertCommand(
         IReadOnlyList<ContentSourceCategoryEntity> rows,
         DateTimeOffset now)
     {
-        return Command(
+        return BuildCommand(
             UpsertSql,
-            Column(rows, static row => row.Id),
-            Column(rows, static row => row.ContentSourceId),
-            Column(rows, static row => row.ContentSourceKey.Value),
-            Column(rows, static row => row.ExternalKey),
-            Column(rows, static row => row.Route),
-            Column(rows, static row => row.CategorySetKey),
+            BuildColumnParameter(rows, static row => row.Id),
+            BuildColumnParameter(rows, static row => row.ContentSourceId),
+            BuildColumnParameter(rows, static row => row.ContentSourceKey.Value),
+            BuildColumnParameter(rows, static row => row.ExternalKey),
+            BuildColumnParameter(rows, static row => row.Route),
+            BuildColumnParameter(rows, static row => row.CategorySetKey),
             new NpgsqlParameter<DateTimeOffset> { TypedValue = now });
     }
 
     /// <inheritdoc />
-    protected override NpgsqlBatchCommand ReadbackCommand(IReadOnlyList<ContentSourceCategoryEntity> rows)
+    protected override NpgsqlBatchCommand BuildReadbackCommand(IReadOnlyList<ContentSourceCategoryEntity> rows)
     {
-        return Command(
+        return BuildCommand(
             ReadbackSql,
-            Column(rows, static row => row.ContentSourceId),
-            Column(rows, static row => row.ContentSourceKey.Value),
-            Column(rows, static row => row.ExternalKey),
-            Column(rows, static row => row.Route),
-            Column(rows, static row => row.CategorySetKey));
+            BuildColumnParameter(rows, static row => row.ContentSourceId),
+            BuildColumnParameter(rows, static row => row.ContentSourceKey.Value),
+            BuildColumnParameter(rows, static row => row.ExternalKey),
+            BuildColumnParameter(rows, static row => row.Route),
+            BuildColumnParameter(rows, static row => row.CategorySetKey));
     }
 }

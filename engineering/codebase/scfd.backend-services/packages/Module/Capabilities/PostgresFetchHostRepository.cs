@@ -63,7 +63,7 @@ internal sealed class PostgresFetchHostRepository(
                 CrawlDelaySeconds = reader.IsDBNull(7) ? null : reader.GetInt32(7),
                 Robots = StoreJson.Deserialize<Dictionary<string, RobotsAnswer>>(reader, 8, JsonOptionsConstants.Default) ?? [],
             };
-            return new Lease(connection, held, clock, host, state, Stored(state));
+            return new Lease(connection, held, clock, host, state, ToStoredRobots(state));
         }
         catch
         {
@@ -79,7 +79,7 @@ internal sealed class PostgresFetchHostRepository(
     }
 
     /// <summary>Returns the robots answers as the row stores them, so a save tells whether they changed.</summary>
-    private static string Stored(FetchHostState state) => JsonSerializer.Serialize(state.Robots, JsonOptionsConstants.Default);
+    private static string ToStoredRobots(FetchHostState state) => JsonSerializer.Serialize(state.Robots, JsonOptionsConstants.Default);
 
     private sealed class Lease(
         NpgsqlConnection connection,
@@ -102,7 +102,7 @@ internal sealed class PostgresFetchHostRepository(
         public async Task SaveAsync(CancellationToken cancellationToken)
         {
             // The robots answers are written only when they changed: most saves move the next start alone.
-            string current = Stored(State);
+            string current = ToStoredRobots(State);
             await using var command = new NpgsqlCommand(
                 """
                 UPDATE scfd.host_state SET next_allowed_at=$2, retry_after_until=$3, paused_until=$4, pause_reason=$5,

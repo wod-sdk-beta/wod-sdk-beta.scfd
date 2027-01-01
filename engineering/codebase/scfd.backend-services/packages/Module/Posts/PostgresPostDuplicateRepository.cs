@@ -102,7 +102,7 @@ internal static class PostgresPostDuplicateRepository
             LIMIT @limit
             """, reader => new DuplicateCandidateModel
             {
-                LinkId = reader.GetGuid(0), Envelope = StoreJson.Read(reader, 1, PostgresPostRepository.EmptyEnvelope()),
+                LinkId = reader.GetGuid(0), Envelope = StoreJson.Read(reader, 1, PostgresPostRepository.GetEmptyEnvelope()),
                 IsExactProjection = reader.GetBoolean(2),
             }, ct, ("link", linkId), ("given", givenLinkIds), ("text", textPrefix), ("searched", isTextSearched), ("floor", similarityFloor), ("limit", limit));
 

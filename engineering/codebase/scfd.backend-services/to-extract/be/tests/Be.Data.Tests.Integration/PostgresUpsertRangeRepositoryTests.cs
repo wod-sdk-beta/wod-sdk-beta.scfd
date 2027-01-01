@@ -95,31 +95,31 @@ public sealed class PostgresUpsertRangeRepositoryTests(PostgresDatabase database
             new UtcClock(TimeProvider.System),
             NullLogger.Instance)
     {
-        protected override NpgsqlBatchCommand ConflictCheckCommand(IReadOnlyList<CrateEntity> rows) =>
-            Command("SELECT 1 FROM unnest($1)", Column(rows, static row => row.Key));
+        protected override NpgsqlBatchCommand BuildConflictCheckCommand(IReadOnlyList<CrateEntity> rows) =>
+            BuildCommand("SELECT 1 FROM unnest($1)", BuildColumnParameter(rows, static row => row.Key));
 
-        protected override AppError? ConflictCheckError(CrateEntity row, NpgsqlDataReader reader) => null;
+        protected override AppError? ValidateConflict(CrateEntity row, NpgsqlDataReader reader) => null;
 
-        protected override NpgsqlBatchCommand UpsertCommand(IReadOnlyList<CrateEntity> rows, DateTimeOffset now) => Command(
+        protected override NpgsqlBatchCommand BuildUpsertCommand(IReadOnlyList<CrateEntity> rows, DateTimeOffset now) => BuildCommand(
             """
             INSERT INTO crates AS stored (id, key, label)
             SELECT * FROM unnest($1, $2, $3)
             ON CONFLICT (key) DO UPDATE SET label = EXCLUDED.label WHERE stored.label <> EXCLUDED.label
             RETURNING stored.id, OLD.id IS NULL
             """,
-            Column(rows, static row => row.Id),
-            Column(rows, static row => row.Key),
-            Column(rows, static row => row.Label));
+            BuildColumnParameter(rows, static row => row.Id),
+            BuildColumnParameter(rows, static row => row.Key),
+            BuildColumnParameter(rows, static row => row.Label));
 
-        protected override NpgsqlBatchCommand ReadbackCommand(IReadOnlyList<CrateEntity> rows) => Command(
+        protected override NpgsqlBatchCommand BuildReadbackCommand(IReadOnlyList<CrateEntity> rows) => BuildCommand(
             """
             SELECT i.position - 1, s.id, s.label = i.label
             FROM unnest($1, $2) WITH ORDINALITY AS i (key, label, position)
             LEFT JOIN crates s ON s.key = i.key
             ORDER BY i.position
             """,
-            Column(rows, static row => row.Key),
-            Column(rows, static row => row.Label));
+            BuildColumnParameter(rows, static row => row.Key),
+            BuildColumnParameter(rows, static row => row.Label));
     }
 
     private sealed class CrateContext(NpgsqlDataSource dataSource) : DbContext

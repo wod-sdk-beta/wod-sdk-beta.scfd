@@ -54,7 +54,7 @@ internal static class PostgresSubscriptionLagRepository
         while (await reader.ReadAsync(ct))
         {
             long pending = reader.GetInt64(15);
-            found.Add(PostgresSubscriptionRepository.Map(reader) with
+            found.Add(PostgresSubscriptionRepository.ReadSubscription(reader) with
             {
                 LastReadAtUtc = reader.IsDBNull(14) ? null : reader.GetFieldValue<DateTimeOffset>(14),
                 Pending = (int)Math.Min(pending, DeliveryConstants.MaxPendingCount), HasMorePending = pending > DeliveryConstants.MaxPendingCount,
@@ -75,7 +75,8 @@ internal static class PostgresSubscriptionLagRepository
             $"SELECT {PostgresSubscriptionRepository.Columns},last_read_at,last_read_tx::text,last_read_id FROM scfd.subscriptions WHERE id=@id", ("id", id));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
-        return !await reader.ReadAsync(ct) ? null : new SubscriptionReader(PostgresSubscriptionRepository.Map(reader),
+        return !await reader.ReadAsync(ct) ? null : new SubscriptionReader(
+            PostgresSubscriptionRepository.ReadSubscription(reader),
             reader.IsDBNull(14) ? null : reader.GetFieldValue<DateTimeOffset>(14),
             ulong.Parse(reader.GetString(15), CultureInfo.InvariantCulture), reader.GetInt64(16));
     }

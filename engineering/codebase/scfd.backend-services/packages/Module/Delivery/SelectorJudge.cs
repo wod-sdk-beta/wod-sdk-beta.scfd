@@ -32,7 +32,7 @@ internal sealed class SelectorJudge(
     bool isPreparing)
 {
     private readonly Dictionary<Guid, (int Revision, int Found, SelectorEvaluation Evaluation)> _judged = [];
-    private readonly Guid[] _pipelines = [.. PostgresSelectorRepository.Pipelines(selector).Distinct()];
+    private readonly Guid[] _pipelines = [.. PostgresSelectorRepository.ToPipelineIds(selector).Distinct()];
 
     /// <summary>Judges every candidate without a verdict on its current revision and finders.</summary>
     internal async Task JudgeAsync(
@@ -52,10 +52,10 @@ internal sealed class SelectorJudge(
             var sections = await PostgresSelectorRepository.ReadSectionsAsync(connection, transaction, [selector], posts.SelectMany(post => post.Links).Select(link => link.Id), ct);
             foreach (var post in posts)
                 _judged[post.Id] = (post.Revision, sections.Values.Sum(section => post.Links.Count(link => section.LinkIds.Contains(link.Id))),
-                    SubscriptionSelectorMatcher.Evaluate(selector, PostgresSelectorRepository.Facts(post, publishers), sections, schema, context));
+                    SubscriptionSelectorMatcher.Evaluate(selector, PostgresSelectorRepository.ToSelectorFacts(post, publishers), sections, schema, context));
             if (isPreparing)
                 await PostgresBackfillRepository.SetRangeAsync(connection, transaction, [.. posts.Where(post => Find(post.Id) == SelectorVerdictType.Match)
-                    .Select(post => new DeliveryBackfillEvent(post, DeliveryEventType.PostNew, "backfill", PostgresSelectorRepository.Matched(1, _judged[post.Id].Evaluation), null))], ct);
+                    .Select(post => new DeliveryBackfillEvent(post, DeliveryEventType.PostNew, "backfill", PostgresSelectorRepository.ToMatchedJson(1, _judged[post.Id].Evaluation), null))], ct);
         }
     }
 
@@ -83,7 +83,8 @@ internal sealed class SelectorJudge(
             var byPost = chunk.ToDictionary(outcome => outcome.PostId);
             var posts = await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, [.. chunk.Select(outcome => outcome.PostId)], ct);
             var events = posts.Select(post => new DeliveryBackfillEvent(post, byPost[post.Id].Type, byPost[post.Id].Reason,
-                PostgresSelectorRepository.Matched(version, _judged[post.Id].Evaluation), $":s{version}")).ToList();
+                PostgresSelectorRepository.ToMatchedJson(version, _judged[post.Id].Evaluation),
+                $":s{version}")).ToList();
             foreach (var (type, count) in await PostgresSubscriptionRepository.AppendEventRangeAsync(connection, transaction, subscriptionId, events, at, ct))
                 written[type] = written.GetValueOrDefault(type) + count;
         }

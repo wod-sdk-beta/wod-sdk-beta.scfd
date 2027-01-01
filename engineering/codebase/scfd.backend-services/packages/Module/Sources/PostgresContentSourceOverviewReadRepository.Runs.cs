@@ -28,7 +28,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         SnakeCaseEnum<RunTriggerType>.Parse(reader.GetString(offset + 8)));
 
     /// <summary>Reads each pipeline's newest run of any kind.</summary>
-    internal static async Task<Dictionary<Guid, ContentSourceSectionRunModel>> LastRunsAsync(NpgsqlConnection connection, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, ContentSourceSectionRunModel>> ReadLastRunsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         var runs = new Dictionary<Guid, ContentSourceSectionRunModel>();
         await using var command = connection.Command(null, $"""
@@ -51,7 +51,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Reads each source's newest run of the kinds, or its newest successful one when asked.</summary>
-    internal static async Task<Dictionary<Guid, ContentSourcePostFollowUpCaptureModel>> LastPostFollowUpCapturesAsync(
+    internal static async Task<Dictionary<
+        Guid,
+        ContentSourcePostFollowUpCaptureModel
+    >> ReadLastPostFollowUpCapturesAsync(
         NpgsqlConnection connection,
         IEnumerable<WorkType> kinds,
         bool successful,
@@ -82,7 +85,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Reads the sources with a queued, running or temporarily paused run.</summary>
-    internal static async Task<HashSet<Guid>> ActiveContentSourcesAsync(NpgsqlConnection connection, CancellationToken ct)
+    internal static async Task<HashSet<Guid>> ReadActiveContentSourceIdsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         var sources = new HashSet<Guid>();
         await using var command = connection.Command(null, """
@@ -97,10 +100,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Holds the finished statuses as SQL literals, in the index's terms.</summary>
-    private static readonly string FinishedSql = Literals(ContentSourceSummaryRules.Finished);
+    private static readonly string FinishedSql = BuildStatusLiteralsSql(ContentSourceSummaryRules.Finished);
 
     /// <summary>Holds the active statuses as SQL literals, the predicate of <c>ux_runs_active</c>.</summary>
-    private static readonly string ActiveSql = Literals(ContentSourceSummaryRules.Active);
+    private static readonly string ActiveSql = BuildStatusLiteralsSql(ContentSourceSummaryRules.Active);
 
     /// <summary>Holds the stages' work kinds as the store names them.</summary>
     private static readonly string[] StageKindsText = [.. PipelineStageKinds.All.Select(SnakeCaseEnum<WorkType>.ToText)];
@@ -109,7 +112,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     internal static async Task<Dictionary<
         (Guid Pipeline, WorkType Stage, bool IsActive),
         ContentSourcePostFollowUpCaptureModel
-    >> StageRunsAsync(
+    >> ReadStageRunsAsync(
         NpgsqlConnection connection,
         Guid[] pipelines,
         CancellationToken ct)
@@ -131,14 +134,14 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         {
             var run = ReadRun(reader, 1);
             if (PipelineStageKinds.StageOf(run.Type) is { } stage)
-                runs[(run.PipelineId, stage, reader.GetBoolean(0))] = PostFollowUpCaptureOf(run);
+                runs[(run.PipelineId, stage, reader.GetBoolean(0))] = ToPostFollowUpCapture(run);
         }
 
         return runs;
     }
 
     /// <summary>Reads the source's runs needing attention in the window and its last successful details run.</summary>
-    internal static async Task<SummaryRuns> SummaryRunsAsync(
+    internal static async Task<SummaryRuns> ReadSummaryRunsAsync(
         NpgsqlConnection connection,
         Guid[] pipelines,
         DateTimeOffset now,
@@ -158,12 +161,12 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         await using var reader = await command.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
 
-        return new SummaryRuns(reader.IsDBNull(2) ? null : PostFollowUpCaptureOf(ReadRun(reader, 2)), reader.GetInt32(0),
+        return new SummaryRuns(reader.IsDBNull(2) ? null : ToPostFollowUpCapture(ReadRun(reader, 2)), reader.GetInt32(0),
             reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1));
     }
 
     /// <summary>Reads the source's stage runs and links by UTC day over the grid's window.</summary>
-    internal static async Task<IReadOnlyList<ContentSourceDayActivityModel>> SummaryDaysAsync(
+    internal static async Task<IReadOnlyList<ContentSourceDayActivityModel>> ReadSummaryDaysAsync(
         NpgsqlConnection connection,
         ContentSourceModel source,
         Guid[] pipelines,
@@ -204,12 +207,12 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         })];
     }
 
-    private static ContentSourcePostFollowUpCaptureModel PostFollowUpCaptureOf(RunReadProjection run) => new()
+    private static ContentSourcePostFollowUpCaptureModel ToPostFollowUpCapture(RunReadProjection run) => new()
     {
         RunId = run.Id, PipelineId = run.PipelineId, Type = run.Type, TriggerType = run.TriggerType, At = run.At, Status = run.Status,
         ReasonType = run.ReasonType, NewPosts = run.Captured, Found = run.Discovered,
     };
 
-    private static string Literals(IEnumerable<RunStatus> statuses) =>
+    private static string BuildStatusLiteralsSql(IEnumerable<RunStatus> statuses) =>
         string.Join(",", statuses.Select(status => $"'{SnakeCaseEnum<RunStatus>.ToText(status)}'"));
 }

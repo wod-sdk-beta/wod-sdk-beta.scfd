@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.ChangeTracking;
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
@@ -40,6 +41,32 @@ public sealed class ChangeTrackerExtensionsTests
         context.Attach(new CrateEntity { Id = 1, Key = "north" });
 
         context.ChangeTracker.RequireUntracked<CrateEntity, string>([new() { Id = 1, Key = "south" }]);
+    }
+
+    [Fact]
+    public void ValidateUntracked_ShouldRefuseATrackedRow_AndLeaveItTracked()
+    {
+        using var context = new CrateContext();
+        var crate = new CrateEntity { Id = 1, Key = "north" };
+        context.Attach(crate);
+
+        var error = context.ChangeTracker.ValidateUntracked(crate);
+
+        var field = error!.Failures.Should().ContainSingle().Which;
+        field.Property.Should().Be(nameof(crate.Id));
+        field.Code.Should().Be("TrackedRow");
+        field.Message.Should().Be("Supply a detached row.");
+        context.Entry(crate).State.Should().Be(EntityState.Unchanged);
+    }
+
+    [Fact]
+    public void ValidateUntracked_ShouldAcceptARowTheTrackerDoesNotTrack()
+    {
+        using var context = new CrateContext();
+
+        context.ChangeTracker.ValidateUntracked(new CrateEntity { Id = 1, Key = "north" }).Should().BeNull();
+
+        context.ChangeTracker.Entries().Should().BeEmpty();
     }
 
     private sealed class CrateContext : DbContext

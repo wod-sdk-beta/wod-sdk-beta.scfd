@@ -32,40 +32,40 @@ internal static partial class PostgresWorkItemRepository
 
     // The pools' own rules: what a run r may still claim, and whether its lane h is free for it.
     private static readonly string SharedRun = $"""
-        {ParallelFetches("r")}<=1
+        {BuildParallelFetchesSql("r")}<=1
           AND NOT EXISTS(SELECT 1 FROM scfd.work_item busy WHERE busy.run_id=r.id AND busy.state='running' AND busy.lease_until>@now)
         """;
 
     private static readonly string SharedLane = $"""
         NOT EXISTS(SELECT 1 FROM scfd.work_item busy JOIN scfd.runs busy_run ON busy_run.id=busy.run_id
             WHERE busy.host_key=h.host_key AND busy.lane=h.lane AND busy.state='running' AND busy.lease_until>@now
-            AND {ParallelFetches("busy_run")}<=1)
+            AND {BuildParallelFetchesSql("busy_run")}<=1)
         """;
 
     private static readonly string SharedRule = $"{SharedRun} AND {SharedLane}";
 
     // Each running item is about to spend a request, so the last of a run's budget is not claimed twice; one may always run.
     private static readonly string ParallelRun = $"""
-        {ParallelFetches("r")}>1
+        {BuildParallelFetchesSql("r")}>1
           AND (SELECT count(*) FROM scfd.work_item busy WHERE busy.run_id=r.id
-            AND busy.state='running' AND busy.lease_until>@now)<LEAST({ParallelFetches("r")},GREATEST(1,{MaxRequests}-r.requests))
+            AND busy.state='running' AND busy.lease_until>@now)<LEAST({BuildParallelFetchesSql("r")},GREATEST(1,{MaxRequests}-r.requests))
         """;
 
     /// <summary>Holds the shared pool's claim.</summary>
-    internal static readonly string SharedClaimSql = ClaimSql(SharedRule);
+    internal static readonly string SharedClaimSql = BuildClaimSql(SharedRule);
 
     /// <summary>Holds the parallel pool's claim.</summary>
-    internal static readonly string ParallelClaimSql = ClaimSql(ParallelRun);
+    internal static readonly string ParallelClaimSql = BuildClaimSql(ParallelRun);
 
     // The request budget a run r froze, or the host's when it froze none.
     private const string MaxRequests =
         "CASE WHEN r.frozen->'pipeline'->'limits'->>'maxRequests' ~ '^[0-9]{1,9}$' THEN (r.frozen->'pipeline'->'limits'->>'maxRequests')::int ELSE @requests END";
 
     // A value that is no small whole number counts as one: a failed cast would stop every claim, not fail one item.
-    private static string ParallelFetches(string run) =>
+    private static string BuildParallelFetchesSql(string run) =>
         $"CASE WHEN {run}.frozen->'stage'->>'parallel' ~ '^[0-9]{{1,4}}$' THEN ({run}.frozen->'stage'->>'parallel')::int ELSE 1 END";
 
-    private static string ClaimSql(string poolRule) => $"""
+    private static string BuildClaimSql(string poolRule) => $"""
         SELECT w.id,w.run_id,w.pipeline_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen,
           (SELECT count(*)::int FROM scfd.step_attempts ga
            WHERE ga.work_item_id=w.id AND (ga.outcome='rate_limited' AND ga.http_status IS NULL OR ga.outcome IN ('fetch_timeout','capability_unavailable'))),

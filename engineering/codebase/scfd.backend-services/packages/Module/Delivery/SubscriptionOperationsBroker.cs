@@ -88,7 +88,7 @@ internal sealed class SubscriptionOperationsBroker(
                 continue;
             }
 
-            var envelope = StoreJson.Deserialize<PostEnvelope>(storedBase, JsonOptionsConstants.Default) ?? PostgresPostRepository.EmptyEnvelope();
+            var envelope = StoreJson.Deserialize<PostEnvelope>(storedBase, JsonOptionsConstants.Default) ?? PostgresPostRepository.GetEmptyEnvelope();
             var provenance = StoreJson.Deserialize<Dictionary<string, Guid>>(storedProvenance, JsonOptionsConstants.Default) ?? [];
             Guid? primary = provenance.TryGetValue("title", out var titleLink) ? titleLink : null;
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector,
@@ -147,7 +147,7 @@ internal sealed class SubscriptionOperationsBroker(
         var publishers = await PostgresSelectorRepository.ReadContentPublishersAsync(connection, transaction, cancellationToken);
         var sections = await PostgresSelectorRepository.ReadSectionsAsync(connection, transaction, [selector], post.Links.Select(link => link.Id), cancellationToken);
         var evaluation = SubscriptionSelectorMatcher.Evaluate(
-            selector, PostgresSelectorRepository.Facts(post, publishers), sections, subscription.Schema, subscription.Context);
+            selector, PostgresSelectorRepository.ToSelectorFacts(post, publishers), sections, subscription.Schema, subscription.Context);
         var newest = await PostgresSubscriptionRepository.ReadNewestContentTypeAsync(connection, transaction, subscriptionId, postId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

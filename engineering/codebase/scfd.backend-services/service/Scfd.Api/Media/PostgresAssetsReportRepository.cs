@@ -95,9 +95,10 @@ internal static class PostgresAssetsReportRepository
 
         var images = new Dictionary<Guid, ImageReadProjection>();
         ImageReadProjection allImages = NoImages;
-        await foreach (var (id, row) in RowsAsync(connection, transaction, ImagesSql, ids, now, reader => new ImageReadProjection(
+        await foreach (var (id, row) in ReadRowsAsync(connection, transaction, ImagesSql, ids, now, reader => new ImageReadProjection(
             reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5), reader.GetInt64(6),
-            OptionalLong(reader, 7), OptionalLong(reader, 8), OptionalLong(reader, 9), OptionalLong(reader, 10),
+            ReadOptionalLong(reader, 7), ReadOptionalLong(reader, 8),
+            ReadOptionalLong(reader, 9), ReadOptionalLong(reader, 10),
             reader.IsDBNull(11) ? null : reader.GetBoolean(11)), ct))
         {
             if (id is { } contentSourceId)
@@ -108,7 +109,7 @@ internal static class PostgresAssetsReportRepository
 
         var outcomes = new Dictionary<Guid, SortedDictionary<string, long>>();
         var allOutcomes = new SortedDictionary<string, long>(StringComparer.Ordinal);
-        await foreach (var (id, row) in RowsAsync(connection, transaction, OutcomesSql, ids, now, reader => (Outcome: reader.GetString(1), Count: reader.GetInt64(2)), ct))
+        await foreach (var (id, row) in ReadRowsAsync(connection, transaction, OutcomesSql, ids, now, reader => (Outcome: reader.GetString(1), Count: reader.GetInt64(2)), ct))
         {
             if (id is { } contentSourceId)
             {
@@ -122,7 +123,7 @@ internal static class PostgresAssetsReportRepository
 
         var posts = new Dictionary<Guid, PostReadProjection>();
         PostReadProjection allPosts = NoPosts;
-        await foreach (var (id, row) in RowsAsync(connection, transaction, PostsSql, ids, now,
+        await foreach (var (id, row) in ReadRowsAsync(connection, transaction, PostsSql, ids, now,
             reader => new PostReadProjection(reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)), ct))
         {
             if (id is { } contentSourceId)
@@ -136,13 +137,13 @@ internal static class PostgresAssetsReportRepository
             ContentSourceId = source.Id,
             Key = source.Key,
             Type = source.Type,
-            Assets = AssetsOf(images.GetValueOrDefault(source.Id, NoImages), outcomes.GetValueOrDefault(source.Id) ?? new(StringComparer.Ordinal),
+            Assets = ToAssets(images.GetValueOrDefault(source.Id, NoImages), outcomes.GetValueOrDefault(source.Id) ?? new(StringComparer.Ordinal),
                 posts.GetValueOrDefault(source.Id, NoPosts)),
         }).ToArray();
-        return new AssetsReportModel { ReadAt = now, Sources = sources, All = AssetsOf(allImages, allOutcomes, allPosts) };
+        return new AssetsReportModel { ReadAt = now, Sources = sources, All = ToAssets(allImages, allOutcomes, allPosts) };
     }
 
-    private static AssetsModel AssetsOf(
+    private static AssetsModel ToAssets(
         ImageReadProjection image,
         SortedDictionary<string, long> byOutcome,
         PostReadProjection post) => new()
@@ -166,7 +167,7 @@ internal static class PostgresAssetsReportRepository
     };
 
     /// <summary>Reads a grouped statement: the source id (<c>null</c> for all listed sources) and its row.</summary>
-    private static async IAsyncEnumerable<(Guid? ContentSourceId, T Row)> RowsAsync<T>(
+    private static async IAsyncEnumerable<(Guid? ContentSourceId, T Row)> ReadRowsAsync<T>(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         string sql,
@@ -183,7 +184,7 @@ internal static class PostgresAssetsReportRepository
             yield return (reader.IsDBNull(0) ? null : reader.GetGuid(0), read(reader));
     }
 
-    private static long? OptionalLong(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetInt64(ordinal);
+    private static long? ReadOptionalLong(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetInt64(ordinal);
 
     private sealed record ContentSource(
         Guid Id,

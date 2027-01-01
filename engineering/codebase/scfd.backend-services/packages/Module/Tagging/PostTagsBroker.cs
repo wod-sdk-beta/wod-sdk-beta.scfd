@@ -172,7 +172,7 @@ internal sealed partial class PostTagsBroker(
                 // The type and SQLSTATE only: a store error's own text may quote the post.
                 LogTaggingFailed(claim.PostId, ExceptionNames.NameOf(error));
                 await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
-                    clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
+                    clock.UtcNow + PostgresPostWorkRepository.ToRetryDelay(claim.Attempts, settings.RetryDelay), error.GetType().Name,
                     cancellationToken);
             }
         }
@@ -220,7 +220,7 @@ internal sealed partial class PostTagsBroker(
             Model = call.Run is { Attempts.Count: > 0 } run ? $"{run.Final.Provider}/{run.Final.Model}" : null,
             PromptVersion = call.Run is { Attempts.Count: > 0 } versioned ? versioned.Final.PromptVersion : null,
             IsFromCache = call.Run?.FromCache ?? false, CostMicroUsd = call.CostMicroUsd,
-            Answer = call.Tags is null ? null : PostgresPostTagsRepository.Element(call.Tags),
+            Answer = call.Tags is null ? null : PostgresPostTagsRepository.ToJsonElement(call.Tags),
         };
 
         if (dryRun || call.IsRowLost)
@@ -228,7 +228,7 @@ internal sealed partial class PostTagsBroker(
 
         bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await OpenRoutesAsync(subject, claim, ct) is null;
         var retry = isLast ? (DateTimeOffset?)null
-            : clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(claim?.Attempts ?? 1, options.Value.RetryDelay);
+            : clock.UtcNow + PostgresPostWorkRepository.ToRetryDelay(claim?.Attempts ?? 1, options.Value.RetryDelay);
         var write = await posts.WriteTagsAsync(new PostTagsRecord(post.Id, hash, post.Revision, call.Status, call.Reason,
             model.PromptVersion, call.Run is { Attempts.Count: > 0 } hashed ? hashed.Final.PromptHash : null, model.InferenceId, model.Model,
             call.Tags, retry, claim), ct);

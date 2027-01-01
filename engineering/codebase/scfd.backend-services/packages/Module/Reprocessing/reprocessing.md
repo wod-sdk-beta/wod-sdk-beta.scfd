@@ -9,7 +9,7 @@ sets from stored posts, so a prompt can change and its answers be re-run and re-
 | `IPostReprocessingBroker` (re-run, run status, parked counts, eval set) | the Tagging and PostExtraction lanes' queue, gates, options and SQL (`PostgresPostTagsRepository.ModeSql`, `AutoSql`); the shared AI contract's inference log (`IInferencesBroker`) and eval bench (`IEvalsBroker`) |
 
 - Owns: `scfd.processing_runs`, and the `run_id` and `is_explicit` columns of `scfd.post_work` (017).
-- Re-run: one transaction records the run and its counts. It finds each use case's posts (`PostgresReprocessingRepository.FindAsync`),
+- Re-run: one transaction records the run and its counts. It finds each use case's posts (`PostgresReprocessingRepository.ReadScopedPostsAsync`),
   then takes the posts lock and queues them (`QueueAsync`), tags first; a post whose text changed in between is tagged by
   its new one, and its extraction, which waits for those tags, counts as in flight. The scope is the current posts with a
   title or text, the since and prompt-version filters, and for extraction the use case's subject type (and, outside named

@@ -195,7 +195,7 @@ internal sealed partial class ModuleDeliveryBroker(
 
         var selector = SelectorRules.Normalize(update.Selector);
 
-        if (await PostgresSelectorRepository.FindUnknownReferenceAsync(connection, null, selector, cancellationToken) is { } unknown)
+        if (await PostgresSelectorRepository.ValidateReferencesAsync(connection, null, selector, cancellationToken) is { } unknown)
             return Result<SelectorUpdateModel>.Fail(unknown);
 
         var json = StoreJson.Write(selector);
@@ -367,7 +367,7 @@ internal sealed partial class ModuleDeliveryBroker(
         if (await PostgresSubscriptionRepository.IsNameTakenAsync(connection, transaction, declaration.TenantId, declaration.Name, cancellationToken))
             return Result<SubscriptionModel>.Fail(SubscriptionErrors.NameTaken(declaration.Name!));
 
-        return await PostgresSelectorRepository.FindUnknownReferenceAsync(connection, transaction, selector, cancellationToken) is { } unknown
+        return await PostgresSelectorRepository.ValidateReferencesAsync(connection, transaction, selector, cancellationToken) is { } unknown
             ? Result<SubscriptionModel>.Fail(unknown) : null;
     }
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.ChangeTracking;
 using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Repositories;
 using WoD.Sdk.Beta.Be.Data.Postgres.Repositories;
 using WoD.Sdk.Beta.Be.Data.Ranges;
@@ -6,6 +7,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -32,31 +34,32 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
     {
         ArgumentNullException.ThrowIfNull(contentSourceIds);
 
-        Guid[] ids = [.. contentSourceIds];
-        if (ids.Length == 0)
+        if (contentSourceIds.Count == 0)
             return [];
 
-        var withSettings = await Rows.Where(settings => ids.Contains(settings.ContentSourceId))
+        var withSettings = await Rows.Where(settings => contentSourceIds.Contains(settings.ContentSourceId))
             .Select(settings => settings.ContentSourceId).ToListAsync(cancellationToken);
 
-        return [.. ids.Except(withSettings)];
+        return [.. contentSourceIds.Except(withSettings)];
     }
 
     /// <inheritdoc />
-    public async Task<Result> CreateRangeAsync(IEnumerable<ContentSourceSettingsEntity> entities, CancellationToken cancellationToken = default)
+    public async Task<Result> CreateRangeAsync(
+        IReadOnlyList<ContentSourceSettingsEntity> entities,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entities);
-        var batch = entities as IReadOnlyList<ContentSourceSettingsEntity> ?? [.. entities];
-        if (BatchError(batch) is { } error)
+        if (CreateRangeValidator.Validate<ContentSourceSettingsEntity, Guid>(
+                entities, _context.ChangeTracker.ValidateUntracked) is { } error)
             return Result.Fail(error);
 
         try
         {
-            return await _writer.CreateRangeAsync(batch, cancellationToken);
+            return await _writer.CreateRangeAsync(entities, cancellationToken);
         }
         finally
         {
-            foreach (var row in batch)
+            foreach (var row in entities)
                 _context.Entry(row).State = EntityState.Detached;
         }
     }
@@ -69,7 +72,7 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
         CancellationToken cancellationToken = default)
     {
         if (!Enum.IsDefined(modelProcessingModeType))
-            return Result.Fail(Invalid(nameof(ContentSourceSettingsEntity.ModelProcessingModeType), "Supply a defined mode."));
+            return Result.Fail(ContentSourceSettingsErrors.ModeUndefined());
 
         // One statement over the operator's columns: writing a read row back would undo a concurrent catalog stamp.
         var written = await Rows.Where(settings => settings.ContentSourceId == contentSourceId).ExecuteUpdateAsync(setters => setters
@@ -78,27 +81,4 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
 
         return written == 0 ? Result.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId)) : Result.Ok();
     }
-
-    private ValidationError? BatchError(IReadOnlyList<ContentSourceSettingsEntity> batch)
-    {
-        var repeated = batch.Index().Where(static item => item.Item is not null)
-            .Select(static item => (item.Index, item.Item.Id)).RepeatedIndices();
-        for (var index = 0; index < batch.Count; index++)
-        {
-            var row = batch[index];
-            ArgumentNullException.ThrowIfNull(row);
-            if (repeated.Contains(index))
-                return Invalid(nameof(row.Id), "Supply each content row once.");
-            if (DetachedError(row) is { } error)
-                return error;
-        }
-
-        return null;
-    }
-
-    private ValidationError? DetachedError(ContentSourceSettingsEntity row) =>
-        _context.Entry(row).State == EntityState.Detached ? null : Invalid(nameof(row.Id), "Supply a detached content row.");
-
-    private static ValidationError Invalid(string property, string message) =>
-        ValidationError.From([new FieldError { Property = property, Code = "ContentRow", Message = message }]);
 }

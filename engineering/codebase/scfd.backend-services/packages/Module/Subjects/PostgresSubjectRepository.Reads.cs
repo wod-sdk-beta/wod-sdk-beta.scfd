@@ -70,7 +70,7 @@ internal static partial class PostgresSubjectRepository
     private const string DomainFilter =
         "(CAST(@domain AS text) IS NULL OR {0}=@domain OR left({0},length(@domain)+1)=@domain || '/')";
 
-    /// <summary>Holds the columns <see cref="Occurrence"/> reads, for an occurrence aliased <c>o</c>.</summary>
+    /// <summary>Holds the columns <see cref="ReadOccurrence"/> reads, for an occurrence aliased <c>o</c>.</summary>
     private const string ShownOccurrenceColumns = "o.id,o.label,o.starts,o.ends,o.precision_level,o.certainty_type,o.is_predicted,o.status,o.place::text";
 
     /// <summary>Reads a subject, following merges to the one that stays; null when there is no such subject.</summary>
@@ -102,15 +102,15 @@ internal static partial class PostgresSubjectRepository
     {
         // Under a filter many close names can still leave the page short, and the search would pay for them twice.
         if (text is not null && year is null && subjectType is null && domain is null
-            && await HitsAsync(connection, keys, text, null, null, null, limit, null, default, PostgresSubjectNameRepository.CloseFloor, ct) is var close
+            && await ReadHitsAsync(connection, keys, text, null, null, null, limit, null, default, PostgresSubjectNameRepository.CloseFloor, ct) is var close
             && close.Count == limit)
             return close;
 
-        return await HitsAsync(connection, keys, text, year, subjectType, domain, limit, afterSeen, afterSubject, PostgresSubjectNameRepository.SearchFloor, ct);
+        return await ReadHitsAsync(connection, keys, text, year, subjectType, domain, limit, afterSeen, afterSubject, PostgresSubjectNameRepository.SearchFloor, ct);
     }
 
     /// <summary>Reads the best subjects that score <paramref name="floor"/> or more, or the newest without a text.</summary>
-    private static async Task<List<SubjectHit>> HitsAsync(
+    private static async Task<List<SubjectHit>> ReadHitsAsync(
         NpgsqlConnection connection,
         IReadOnlyList<string> keys,
         string? text,
@@ -252,9 +252,9 @@ internal static partial class PostgresSubjectRepository
             {
                 PostId = reader.GetGuid(0), RoleType = SubjectJson.Read<SubjectRoleType>(reader.GetString(1)),
                 Updates = [.. reader.GetFieldValue<string[]>(2).Select(SubjectJson.Read<SubjectPostUpdateType>)],
-                OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Year = reader.GetInt32(4), Title = Text(reader, 5),
-                Link = Text(reader, 6), ContentSourceId = reader.IsDBNull(7) ? null : reader.GetGuid(7), ContentSource = Text(reader, 8),
-                PostedAt = Text(reader, 9), FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(10), BoundAtUtc = reader.GetFieldValue<DateTimeOffset>(11),
+                OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Year = reader.GetInt32(4), Title = ReadOptionalString(reader, 5),
+                Link = ReadOptionalString(reader, 6), ContentSourceId = reader.IsDBNull(7) ? null : reader.GetGuid(7), ContentSource = ReadOptionalString(reader, 8),
+                PostedAt = ReadOptionalString(reader, 9), FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(10), BoundAtUtc = reader.GetFieldValue<DateTimeOffset>(11),
             }, reader.GetString(12)));
 
         return posts;
@@ -287,8 +287,8 @@ internal static partial class PostgresSubjectRepository
         while (await reader.ReadAsync(ct))
             entries.Add(new SubjectCalendarEntryModel
             {
-                Occurrence = Occurrence(reader), SubjectId = reader.GetGuid(9), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(10)), Name = reader.GetString(11),
-                PrimaryDomain = Text(reader, 12), CadenceType = SubjectJson.Read<CadenceType>(reader.GetString(13)), Posts = reader.GetInt64(14),
+                Occurrence = ReadOccurrence(reader), SubjectId = reader.GetGuid(9), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(10)), Name = reader.GetString(11),
+                PrimaryDomain = ReadOptionalString(reader, 12), CadenceType = SubjectJson.Read<CadenceType>(reader.GetString(13)), Posts = reader.GetInt64(14),
             });
 
         return entries;
@@ -340,7 +340,7 @@ internal static partial class PostgresSubjectRepository
             events.Add((ulong.Parse(reader.GetString(3), CultureInfo.InvariantCulture), reader.GetInt64(4), new SubjectEvent
             {
                 EventId = reader.GetGuid(5), Type = SubjectJson.Read<SubjectEventType>(reader.GetString(6)), OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(7),
-                SubjectId = reader.GetGuid(8), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(9)), PrimaryDomain = Text(reader, 10),
+                SubjectId = reader.GetGuid(8), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(9)), PrimaryDomain = ReadOptionalString(reader, 10),
                 OccurrenceId = reader.IsDBNull(11) ? null : reader.GetGuid(11), PostId = reader.IsDBNull(12) ? null : reader.GetGuid(12),
                 Name = payload.Name ?? "", Status = payload.Status ?? SubjectStatus.Active, CadenceType = payload.CadenceType ?? CadenceType.Unknown, Occurrence = payload.Occurrence,
                 Previous = payload.Previous, Updates = payload.Updates ?? [], RelatedSubjectId = payload.RelatedSubjectId,
@@ -352,14 +352,14 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads an occurrence from <see cref="ShownOccurrenceColumns"/>.</summary>
-    private static OccurrenceModel Occurrence(NpgsqlDataReader reader) => new()
+    private static OccurrenceModel ReadOccurrence(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetGuid(0), Label = reader.GetString(1), Starts = reader.GetFieldValue<DateOnly>(2),
         Ends = reader.IsDBNull(3) ? null : reader.GetFieldValue<DateOnly>(3), PrecisionLevel = SubjectJson.Read<DatePrecisionLevel>(reader.GetString(4)), CertaintyType = SubjectJson.Read<DateCertaintyType>(reader.GetString(5)),
         IsPredicted = reader.GetBoolean(6), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(7)), Place = reader.IsDBNull(8) ? null : SubjectEventLog.Place(SubjectJson.Object(reader, 8)),
     };
 
-    private static string? Text(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+    private static string? ReadOptionalString(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
 
     /// <summary>Reads the labels of taxonomy nodes by key.</summary>
     internal static async Task<Dictionary<string, string>> ReadDomainLabelsAsync(

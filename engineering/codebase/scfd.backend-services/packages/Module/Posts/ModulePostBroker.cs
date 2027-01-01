@@ -134,7 +134,7 @@ internal sealed partial class ModulePostBroker(
         var now = clock.UtcNow;
         capture = capture with { CapturedAtUtc = capture.CapturedAtUtc.ToMicroseconds() };
         var contentHash = SHA256.HashData(Encoding.UTF8.GetBytes(capture.ContentProjection));
-        var link = await PostgresLinkRepository.FindByExternalKeyAsync(connection, transaction, contentSourceId, capture.ExternalKey, cancellationToken);
+        var link = await PostgresLinkRepository.ReadByExternalKeyAsync(connection, transaction, contentSourceId, capture.ExternalKey, cancellationToken);
         var isNewPost = false;
         var newLink = link is null;
         if (link is null)

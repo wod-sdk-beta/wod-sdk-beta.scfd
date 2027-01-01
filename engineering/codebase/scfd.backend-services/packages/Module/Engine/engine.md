@@ -417,7 +417,7 @@ write, takes the locks in order and commits.
 - a section counts its Post FollowUp Capture items as `Pending` (the queued ones) and `Failed` (the failed ones, the parked included)
 - a section is resolved by its source key and section url; a startup seed never touches a pipeline whose schedules were turned off
   automatically, and a row turned back on starts the failed-run count again and clears the turn-off record
-- a processing result is stored under the key the processor, model route and prompt version make; `FindReusableAsync` returns a done
+- a processing result is stored under the key the processor, model route and prompt version make; `ReadReusableResultAsync` returns a done
   result of another capture of the same link under that key with the same `descriptionHash`, none on a host without the store
 - a reading is due when it is the current one of an in-scope link (the pipeline's scope and the stage's filters) with no result under
   the stage's key, or a retryable attempt whose wait is over, and no queued, running or paused run of an active pipeline holds it

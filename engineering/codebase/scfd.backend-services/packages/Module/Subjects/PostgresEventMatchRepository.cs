@@ -27,7 +27,7 @@ internal static class PostgresEventMatchRepository
         NpgsqlConnection connection,
         Guid postId,
         CancellationToken ct) =>
-        PostgresPostTagsRepository.ParseMode(await connection.ScalarAsync(null,
+        PostgresPostTagsRepository.ToProcessingMode(await connection.ScalarAsync(null,
             $"SELECT {PostgresPostTagsRepository.ModeSql} FROM scfd.posts p WHERE p.id=@post", ct, ("post", postId)) as string ?? "off");
 
     /// <summary>Reads the start of a post's text, the length of two evidence texts.</summary>
@@ -50,7 +50,7 @@ internal static class PostgresEventMatchRepository
     /// <param name="today">The day a candidate's nearest run is counted from when the evidence names no date.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>At most three subjects; none without a name key or if a source of one is not <c>auto</c>.</returns>
-    internal static async Task<EventMatchModel[]> FindAsync(
+    internal static async Task<EventMatchModel[]> ReadMatchesAsync(
         NpgsqlConnection connection,
         Guid postId,
         EventMatchEvidence evidence,
@@ -64,8 +64,8 @@ internal static class PostgresEventMatchRepository
         if (keys.Length == 0)
             return [];
 
-        DateOnly? start = SubjectDates.Parse(evidence.StartsOn, Precision(evidence.StartsOn));
-        DateOnly? end = SubjectDates.Parse(evidence.EndsOn, Precision(evidence.EndsOn)) ?? start;
+        DateOnly? start = SubjectDates.Parse(evidence.StartsOn, ToPrecision(evidence.StartsOn));
+        DateOnly? end = SubjectDates.Parse(evidence.EndsOn, ToPrecision(evidence.EndsOn)) ?? start;
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await PostgresSubjectNameRepository.SetFloorAsync(connection, transaction, NameFloor, ct);
         await using var command = connection.Command(transaction, $"""
@@ -128,10 +128,11 @@ internal static class PostgresEventMatchRepository
             if (!reader.GetBoolean(12))
                 return [];
 
-            var candidate = new EventMatchCandidate(reader.GetGuid(0), Clip(reader.GetString(1))!,
-                [.. reader.GetFieldValue<string[]>(2).Take(2).Select(alias => Clip(alias)!)],
-                Optional(reader, 3), Optional(reader, 4), Optional(reader, 5), Optional(reader, 6),
-                Optional(reader, 7), Optional(reader, 8), PostTagsContent.Cut(PhoneScrub.Apply(Optional(reader, 11)), EvidenceLimit));
+            var candidate = new EventMatchCandidate(reader.GetGuid(0), ToClippedText(reader.GetString(1))!,
+                [.. reader.GetFieldValue<string[]>(2).Take(2).Select(alias => ToClippedText(alias)!)],
+                ReadOptionalString(reader, 3), ReadOptionalString(reader, 4), ReadOptionalString(reader, 5),
+                ReadOptionalString(reader, 6), ReadOptionalString(reader, 7), ReadOptionalString(reader, 8),
+                PostTagsContent.Cut(PhoneScrub.Apply(ReadOptionalString(reader, 11)), EvidenceLimit));
             results.Add(new EventMatchModel { Candidate = candidate, UpdatedAt = reader.GetFieldValue<DateTimeOffset>(9), NameScore = reader.GetFloat(10) });
         }
 
@@ -141,10 +142,10 @@ internal static class PostgresEventMatchRepository
     /// <summary>Trims a text and cuts it to the longest a name or alias may be in an advice.</summary>
     /// <param name="value">The text, or null.</param>
     /// <returns>The clipped text, or null.</returns>
-    internal static string? Clip(string? value) => SubjectJson.Clip(value?.Trim(), 160);
+    internal static string? ToClippedText(string? value) => SubjectJson.Clip(value?.Trim(), 160);
 
-    private static string? Optional(NpgsqlDataReader reader, int ordinal) =>
+    private static string? ReadOptionalString(NpgsqlDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
 
-    private static string Precision(string? date) => date?.Length switch { 4 => "year", 7 => "month", _ => "day" };
+    private static string ToPrecision(string? date) => date?.Length switch { 4 => "year", 7 => "month", _ => "day" };
 }

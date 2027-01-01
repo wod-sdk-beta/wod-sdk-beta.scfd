@@ -97,7 +97,7 @@ internal static partial class PostgresSubjectRepository
             """, ct, ("left", left), ("right", right), ("now", now));
 
     /// <summary>Reads the lower of two subject ids, the one a kept-apart pair stores first.</summary>
-    internal static async Task<Guid> LowerOfAsync(
+    internal static async Task<Guid> ReadLowerIdAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid left,

@@ -31,7 +31,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
         if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, request.TenantId, cancellationToken))
             return Result<SubscriptionPreviewModel>.Fail(SubscriptionErrors.TenantInactive());
-        if (await PostgresSelectorRepository.FindUnknownReferenceAsync(connection, transaction, selector, cancellationToken) is { } unknown)
+        if (await PostgresSelectorRepository.ValidateReferencesAsync(connection, transaction, selector, cancellationToken) is { } unknown)
             return Result<SubscriptionPreviewModel>.Fail(unknown);
 
         var sources = await PostgresSubscriptionPreviewReadRepository.ReadContentSourcesAsync(connection, transaction, cancellationToken);

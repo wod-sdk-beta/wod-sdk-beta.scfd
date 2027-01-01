@@ -25,7 +25,6 @@ public sealed partial class ErrorTextTests
     [
         ("/ListingFieldInput.cs", "its conflicts are field codes of a listing, not errors"),
         ("/OlxSourceCollectionBroker.cs", "the collection library runs in a caller's process, without a host"),
-        ("/PostgresContentSourceSettingsRepository.cs", "the content sync at start logs it"),
         ("/ContentPublisherErrors.cs", "the content sync at start logs it"),
         ("/ContentPublisherSyncService.cs", "the content sync at start logs it"),
         ("/ContentSourceCategoryErrors.cs", "the content sync at start logs it"),

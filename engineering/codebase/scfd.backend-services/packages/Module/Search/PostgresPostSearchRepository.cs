@@ -73,16 +73,16 @@ internal sealed partial class PostgresPostSearchRepository(
         ) content
         """;
 
-    private static readonly string WithEvidence = EvidenceSql(savedLinks: false, content: false);
-    private static readonly string WithContentEvidence = EvidenceSql(savedLinks: false, content: true);
+    private static readonly string WithEvidence = BuildEvidenceSql(savedLinks: false, content: false);
+    private static readonly string WithContentEvidence = BuildEvidenceSql(savedLinks: false, content: true);
     // A saved page always reads t, so it always needs the content hash.
-    private static readonly string WithSavedEvidence = EvidenceSql(savedLinks: true, content: true);
+    private static readonly string WithSavedEvidence = BuildEvidenceSql(savedLinks: true, content: true);
 
     // A real-estate match reads the content hash once in PostContent; any other match skips it.
-    private static string Evidence(bool realEstate) => realEstate ? WithContentEvidence : WithEvidence;
-    private static string EligibleFor(bool realEstate) => realEstate ? Eligible : EligibleWithoutContent;
+    private static string BuildMatchEvidenceSql(bool realEstate) => realEstate ? WithContentEvidence : WithEvidence;
+    private static string BuildMatchEligibleSql(bool realEstate) => realEstate ? Eligible : EligibleWithoutContent;
 
-    private static string EvidenceSql(bool savedLinks, bool content) => $"""
+    private static string BuildEvidenceSql(bool savedLinks, bool content) => $"""
         FROM scfd.posts p
         JOIN scfd.post_search_terms doc ON doc.post_id = p.id
         {(savedLinks ? "JOIN refs saved ON p.id = saved.post_id AND p.revision = saved.revision" : "")}
@@ -99,10 +99,10 @@ internal sealed partial class PostgresPostSearchRepository(
         """;
 
     // Every contributor to a returned field passes the citation's visibility and processing rules.
-    private static readonly string Eligible = EligibleSql(content: true);
-    private static readonly string EligibleWithoutContent = EligibleSql(content: false);
+    private static readonly string Eligible = BuildEligibleSql(content: true);
+    private static readonly string EligibleWithoutContent = BuildEligibleSql(content: false);
 
-    private static string EligibleSql(bool content) => $"""
+    private static string BuildEligibleSql(bool content) => $"""
         p.status = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
         AND (NOT @modelOnly OR {PostgresPostTagsRepository.ModeSql} IN ('auto', CASE WHEN @allowManual THEN 'manual' ELSE 'auto' END))
         AND NOT EXISTS (
@@ -133,19 +133,19 @@ internal sealed partial class PostgresPostSearchRepository(
         LEFT JOIN scfd.post_duplicates d ON d.link_id = link.id
         """;
 
-    private static string MatchFields(PostSearchSortType sort) => $"""
+    private static string BuildMatchFieldsSql(PostSearchSortType sort) => $"""
         p.id AS post_id, link.id AS link_id, p.revision,
-        coalesce(d.reference_link_id, link.id) AS duplicate_group, p.published_at, {SortDate(sort)} AS sort_date
+        coalesce(d.reference_link_id, link.id) AS duplicate_group, p.published_at, {BuildSortDateSql(sort)} AS sort_date
         """;
     private const string RelevanceOrder = "closeness DESC, published_at DESC NULLS LAST, post_id";
-    private static string RankedMatches(PostSearchSortType sort) => $"""
+    private static string BuildRankedMatchesSql(PostSearchSortType sort) => $"""
         SELECT post_id, link_id, revision, duplicate_group, closeness, sort_date, pooled
         FROM (SELECT count(*) AS pooled FROM pool) pool_size
         LEFT JOIN (
             SELECT DISTINCT ON (duplicate_group) * FROM ranked
-            ORDER BY duplicate_group, {DateOrder(sort)}{RelevanceOrder}
+            ORDER BY duplicate_group, {BuildDateOrderSql(sort)}{RelevanceOrder}
         ) unique_matches ON true
-        ORDER BY {DateOrder(sort)}{RelevanceOrder}
+        ORDER BY {BuildDateOrderSql(sort)}{RelevanceOrder}
         LIMIT @limit
         """;
 
@@ -168,7 +168,7 @@ internal sealed partial class PostgresPostSearchRepository(
     /// <summary>Returns the SQL of a post's closeness to the search, over alias <c>doc</c>.</summary>
     /// <param name="wordCount">How many words the search has.</param>
     /// <param name="weight">The SQL of the weight of the words found, from 0 to 1.</param>
-    private static string Closeness(int wordCount, string weight) => $"""
+    private static string BuildClosenessSql(int wordCount, string weight) => $"""
         CASE WHEN doc.title = lower(@query) THEN 1.0
              ELSE 0.50::double precision * ({string.Join(" + ", Enumerable.Range(1, wordCount).Select(word => $"(doc.terms @@ (@words)[{word}]::tsquery)::integer"))}) / {wordCount}
                 + CASE WHEN doc.terms @@ @phrase::tsquery THEN 0.30 ELSE 0 END
@@ -178,45 +178,47 @@ internal sealed partial class PostgresPostSearchRepository(
 
     /// <summary>Selects the posts to rank: the first of the search's order, or every one when the pool has no size.</summary>
     /// <remarks>Described in <c>search.md</c> § Query shape.</remarks>
-    private static string PoolSql(
+    private static string BuildPoolSql(
         PostSearchSortType sort,
         bool realEstate,
         int wordCount,
         bool hasSourceFilter)
     {
         bool hasPostDate = sort is PostSearchSortType.PostDate or PostSearchSortType.CollectedDate;
-        string dateOrder = hasPostDate ? $"{SortDate(sort)} DESC NULLS LAST, " : "";
-        string wordOrder = wordCount > 0 ? $"{Closeness(wordCount, "words.weight / (words.weight + 1)")} DESC, " : "";
+        string dateOrder = hasPostDate ? $"{BuildSortDateSql(sort)} DESC NULLS LAST, " : "";
+        string wordOrder = wordCount > 0
+            ? $"{BuildClosenessSql(wordCount, "words.weight / (words.weight + 1)")} DESC, "
+            : "";
         return $"""
             SELECT p.id
             FROM scfd.posts p JOIN scfd.post_search_terms doc ON doc.post_id = p.id
             CROSS JOIN LATERAL (SELECT {(wordCount > 0 ? $"ts_rank(doc.terms, @anyTerm::tsquery) * {wordCount} * pi() * pi() / 6" : "0")} AS weight) words
             WHERE p.status = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
                 {(wordCount > 0 ? "AND doc.terms @@ @anyTerm::tsquery" : "")} {(realEstate ? $"AND {StatedListingAllowed}" : "")}
-                {(hasPostDate ? DateFilter(sort) : "")} {(hasSourceFilter ? $"AND EXISTS ({AllowedLink})" : "")}
+                {(hasPostDate ? BuildDateFilterSql(sort) : "")} {(hasSourceFilter ? $"AND EXISTS ({AllowedLink})" : "")}
             ORDER BY {dateOrder}{wordOrder}p.published_at DESC NULLS LAST, p.id
             LIMIT @pool
             """;
     }
 
-    private static string MatchSql(
+    private static string BuildMatchSql(
         PostSearchSortType sort,
         bool realEstate,
         int wordCount,
         bool hasSourceFilter) => $"""
         WITH pool AS MATERIALIZED (
-            {PoolSql(sort, realEstate, wordCount, hasSourceFilter)}
+            {BuildPoolSql(sort, realEstate, wordCount, hasSourceFilter)}
         ), ranked AS (
-            SELECT {MatchFields(sort)},
-                {(wordCount > 0 ? Closeness(wordCount, "ts_rank_cd(doc.terms, @anyTerm::tsquery, 32)") : "0::double precision")} AS closeness
-            {Evidence(realEstate)}
+            SELECT {BuildMatchFieldsSql(sort)},
+                {(wordCount > 0 ? BuildClosenessSql(wordCount, "ts_rank_cd(doc.terms, @anyTerm::tsquery, 32)") : "0::double precision")} AS closeness
+            {BuildMatchEvidenceSql(realEstate)}
             {Duplicates}
             JOIN pool ON pool.id = p.id
             {(realEstate ? RealEstateJoin : "")}
-            {DateJoin(sort)}
-            WHERE {EligibleFor(realEstate)} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
+            {BuildDateJoinSql(sort)}
+            WHERE {BuildMatchEligibleSql(realEstate)} {BuildDateFilterSql(sort)} {(realEstate ? RealEstateMatch : "")}
         )
-        {RankedMatches(sort)}
+        {BuildRankedMatchesSql(sort)}
         """;
 
     internal async Task<IReadOnlyList<SearchMatch>> SearchKeywordsAsync(
@@ -235,12 +237,12 @@ internal sealed partial class PostgresPostSearchRepository(
 
         bool hasSourceFilter = query.IncludeContentSourceIds.Count + query.ExcludeContentSourceIds.Count
             + query.IncludeContentPublisherIds.Count + query.ExcludeContentPublisherIds.Count > 0;
-        string sql = MatchSql(sort, query.RealEstate is not null, terms.Words.Length, hasSourceFilter);
+        string sql = BuildMatchSql(sort, query.RealEstate is not null, terms.Words.Length, hasSourceFilter);
         // The day of an event is known only once its post is read, so a search by it ranks every match.
         long? pool = limit is null || sort == PostSearchSortType.EventDate ? null : PoolSize;
         while (true)
         {
-            await using var command = CreateCommand(sql, query, modelOnly, allowManual, limit);
+            await using var command = BuildCommand(sql, query, modelOnly, allowManual, limit);
             command.Parameters.AddWithValue("query", query.SearchText);
             command.Parameters.AddWithValue("words", terms.Words);
             command.Parameters.AddWithValue("phrase", terms.Phrase);
@@ -341,7 +343,7 @@ internal sealed partial class PostgresPostSearchRepository(
         }
     }
 
-    private NpgsqlCommand CreateCommand(
+    private NpgsqlCommand BuildCommand(
         string sql,
         PostSearchCriteria query,
         bool modelOnly,

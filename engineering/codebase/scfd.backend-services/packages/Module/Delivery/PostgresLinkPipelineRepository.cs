@@ -105,7 +105,7 @@ internal static class PostgresLinkPipelineRepository
             SELECT l.id,@pipeline FROM listed JOIN scfd.post_links l ON l.id=listed.id
             WHERE l.retired_at IS NULL
               AND NOT EXISTS(SELECT 1 FROM scfd.post_link_pipelines f WHERE f.link_id=l.id AND f.pipeline_id=@pipeline AND NOT f.is_imported)
-            """, Pair, ct, ("source", contentSourceId), ("pipeline", pipelineId), ("keys", externalKeys), ("urls", urlKeys), ("discoveries", discoveryKeys));
+            """, ReadLinkPipeline, ct, ("source", contentSourceId), ("pipeline", pipelineId), ("keys", externalKeys), ("urls", urlKeys), ("discoveries", discoveryKeys));
     }
 
     /// <summary>Reads the pipelines that listed a captured discovery and whose runs have not found its page's links.</summary>
@@ -121,7 +121,7 @@ internal static class PostgresLinkPipelineRepository
             JOIN scfd.post_links l ON l.content_source_id=captured.content_source_id AND l.url_key=captured.url_key
             WHERE d.id=@discovery AND l.retired_at IS NULL
               AND NOT EXISTS(SELECT 1 FROM scfd.post_link_pipelines f WHERE f.link_id=l.id AND f.pipeline_id=s.pipeline_id AND NOT f.is_imported)
-            """, Pair, ct, ("discovery", discoveryId));
+            """, ReadLinkPipeline, ct, ("discovery", discoveryId));
     }
 
     /// <summary>Records that runs found links and returns the pairs that are new, with the post of each link.</summary>
@@ -156,7 +156,7 @@ internal static class PostgresLinkPipelineRepository
     {
         return await connection.ReadAllAsync(transaction, """
             SELECT link_id,pipeline_id FROM scfd.post_link_pipelines WHERE link_id=ANY(@links) AND pipeline_id=ANY(@pipelines)
-            """, Pair, ct, ("links", linkIds), ("pipelines", pipelineIds));
+            """, ReadLinkPipeline, ct, ("links", linkIds), ("pipelines", pipelineIds));
     }
 
     /// <summary>Counts, for each post, the pairs of a live link and one of the pipelines that found it.</summary>
@@ -175,5 +175,5 @@ internal static class PostgresLinkPipelineRepository
             .ToDictionary(row => row.PostId, row => row.Count);
     }
 
-    private static LinkPipeline Pair(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetGuid(1));
+    private static LinkPipeline ReadLinkPipeline(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetGuid(1));
 }

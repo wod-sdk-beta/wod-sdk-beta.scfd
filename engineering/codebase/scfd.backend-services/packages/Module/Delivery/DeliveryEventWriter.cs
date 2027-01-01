@@ -77,7 +77,7 @@ internal static class DeliveryEventWriter
         foreach (var (selector, evaluation, _) in await JudgeSelectorsAsync(connection, transaction, post, null, null, ct))
             if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, selector.WasSeen, selector.IsUnmatched, selector.State != state, StatusOf(post), isReturning) is { } delivered)
                 await PostgresSubscriptionRepository.AppendEventAsync(connection, transaction, selector.Id, post, delivered, runId, linkId, "ingest", at,
-                    PostgresSelectorRepository.Matched(selector.Version, evaluation), null, ct);
+                    PostgresSelectorRepository.ToMatchedJson(selector.Version, evaluation), null, ct);
     }
 
     /// <summary>Judges a post once more, as a content change, after a lifecycle write that changed its content.</summary>
@@ -197,7 +197,7 @@ internal static class DeliveryEventWriter
                     StatusOf(post), isReturning: false) is not { } delivered)
                 continue;
 
-            string matched = PostgresSelectorRepository.Matched(selector.Version, evaluation);
+            string matched = PostgresSelectorRepository.ToMatchedJson(selector.Version, evaluation);
             var missing = delivered != DeliveryEventType.PostExtracted ? delivered : selector.IsUnmatched ? DeliveryEventType.PostChanged : (DeliveryEventType?)null;
             // An item of its own: a write, or the same answer sent before, may have sent this type at this revision.
             if (missing is { } plain)
@@ -251,15 +251,15 @@ internal static class DeliveryEventWriter
         CancellationToken ct)
     {
         var selectors = (await PostgresSelectorRepository.ReadSelectorsAsync(connection, transaction, post.Id, ct))
-            .Where(selector => foundBy is null || PostgresSelectorRepository.Pipelines(selector.Selector).Any(foundBy.Contains)).ToList();
+            .Where(selector => foundBy is null || PostgresSelectorRepository.ToPipelineIds(selector.Selector).Any(foundBy.Contains)).ToList();
 
         if (selectors.Count == 0) return [];
 
         var publishers = await PostgresSelectorRepository.ReadContentPublishersAsync(connection, transaction, ct);
         var sections = await PostgresSelectorRepository.ReadSectionsAsync(connection, transaction, selectors.Select(selector => selector.Selector),
             post.Links.Concat(before?.Links ?? []).Select(link => link.Id), ct);
-        var facts = PostgresSelectorRepository.Facts(post, publishers);
-        var factsBefore = before is null ? null : PostgresSelectorRepository.Facts(before, publishers);
+        var facts = PostgresSelectorRepository.ToSelectorFacts(post, publishers);
+        var factsBefore = before is null ? null : PostgresSelectorRepository.ToSelectorFacts(before, publishers);
         SelectorEvaluation Evaluate(SelectorSubscription selector, SelectorPostFacts judged) =>
             SubscriptionSelectorMatcher.Evaluate(selector.Selector, judged, sections, selector.Schema, selector.Context);
 
@@ -284,12 +284,12 @@ internal static class DeliveryEventWriter
         foreach (var (selector, evaluation, wasPassing) in await JudgeSelectorsAsync(connection, transaction, post, before, foundBy, ct))
         {
             // A pipeline the selector only excludes takes posts away, so a post that passes after its find passed before it.
-            bool isKnown = wasPassing || foundBy is not null && !PostgresSelectorRepository.Pipelines(selector.Selector.ContentSources.Include).Any(foundBy.Contains);
+            bool isKnown = wasPassing || foundBy is not null && !PostgresSelectorRepository.ToPipelineIds(selector.Selector.ContentSources.Include).Any(foundBy.Contains);
             if (ChannelDeliveryRules.IsVerdictNew(SubscriptionSelectorMatcher.IsPassing(evaluation.VerdictType), selector.WasSeen, selector.IsUnmatched, isKnown)
                 && SubscriptionSelectorMatcher.Choose(DeliveryEventType.PostChanged, evaluation.VerdictType, selector.WasSeen, selector.IsUnmatched, isStateUpdated: false,
                     StatusOf(post), isReturning: false) is { } delivered)
                 await PostgresSubscriptionRepository.AppendEventAsync(connection, transaction, selector.Id, post, delivered, runId, linkId, "ingest", at,
-                    PostgresSelectorRepository.Matched(selector.Version, evaluation), delivered == DeliveryEventType.PostNew ? null : itemSuffix, ct);
+                    PostgresSelectorRepository.ToMatchedJson(selector.Version, evaluation), delivered == DeliveryEventType.PostNew ? null : itemSuffix, ct);
         }
     }
 

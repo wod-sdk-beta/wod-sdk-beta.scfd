@@ -79,7 +79,8 @@ internal static class RunPlanner
                 automatic: scheduleId is not null) is { } processingError)
             return Result<Guid>.Fail(processingError);
 
-        if (await PostgresRunRepository.FindActiveAsync(connection, transaction, pipeline.Id, kind, ct) is { } existing)
+        if (await PostgresRunRepository.ReadActiveIdAsync(
+                connection, transaction, pipeline.Id, kind, ct) is { } existing)
             return Result<Guid>.Ok(existing);
 
         ISourceAdapter? adapter = readers.Of(source);
@@ -153,9 +154,9 @@ internal static class RunPlanner
         var frozen = new FrozenRun(pipeline with { Limits = limits }, source, adapter?.Key ?? "unavailable", descriptor)
         {
             Type = kind, Stage = stage,
-            CatalogEntry = kind == WorkType.PostPreviewCapture && initialTarget is not null ? PostgresDiscoveryRepository.Address(initialTarget) : null,
+            CatalogEntry = kind == WorkType.PostPreviewCapture && initialTarget is not null ? PostgresDiscoveryRepository.ToAddress(initialTarget) : null,
             Selection = selection,
-            SectionUrl = section is null ? null : PostgresDiscoveryRepository.Address(section),
+            SectionUrl = section is null ? null : PostgresDiscoveryRepository.ToAddress(section),
         };
         Guid runId = Guid.CreateVersion7(now);
         string? refusal = available ? null : kind == WorkType.PostPreviewCapture && catalog is null
@@ -224,7 +225,7 @@ internal static class RunPlanner
             read = page.Count;
             foreach (var link in page)
                 if (links.Count < limit && IsInScope(link.Url, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)
-                    && PostgresDiscoveryRepository.Address(link.Url).Length <= MaxAddressLength)
+                    && PostgresDiscoveryRepository.ToAddress(link.Url).Length <= MaxAddressLength)
                     links.Add(link);
         }
 
@@ -370,7 +371,7 @@ internal static class RunPlanner
         if (step.IsOptional && change?.IsEnabled != true)
             return null;
 
-        string address = frozen.Type == WorkType.PostContentProcessing ? target.Target : PostgresDiscoveryRepository.Address(target.Target);
+        string address = frozen.Type == WorkType.PostContentProcessing ? target.Target : PostgresDiscoveryRepository.ToAddress(target.Target);
 
         if (address.Length > MaxAddressLength)
             return null;
@@ -473,7 +474,7 @@ internal static class RunPlanner
     }
 
     private static string? TryAddress(string target) =>
-        Uri.TryCreate(target, UriKind.Absolute, out _) ? PostgresDiscoveryRepository.Address(target) : null;
+        Uri.TryCreate(target, UriKind.Absolute, out _) ? PostgresDiscoveryRepository.ToAddress(target) : null;
 
     internal enum EnqueueResultType { Skipped, Enqueued, PageLimit }
 

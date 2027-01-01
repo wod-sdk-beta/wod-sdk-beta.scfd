@@ -136,7 +136,7 @@ public sealed class SubjectNameLookupTests
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
 
-        var matches = await PostgresEventMatchRepository.FindAsync(connection, post,
+        var matches = await PostgresEventMatchRepository.ReadMatchesAsync(connection, post,
             new EventMatchEvidence(name, null, null, venue, null, null, null, registration, "report", starts, null, ""), null,
             DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime), CancellationToken.None);
 

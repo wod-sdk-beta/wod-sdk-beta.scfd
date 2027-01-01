@@ -75,16 +75,16 @@ internal sealed class PostgresContentPublisherRepository(
         Rows.SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
 
     /// <inheritdoc />
-    protected override NpgsqlBatchCommand ConflictCheckCommand(IReadOnlyList<ContentPublisherEntity> rows)
+    protected override NpgsqlBatchCommand BuildConflictCheckCommand(IReadOnlyList<ContentPublisherEntity> rows)
     {
-        return Command(
+        return BuildCommand(
             ConflictCheckSql,
-            Column(rows, static row => row.Key.Value),
-            Column(rows, static row => row.Name));
+            BuildColumnParameter(rows, static row => row.Key.Value),
+            BuildColumnParameter(rows, static row => row.Name));
     }
 
     /// <inheritdoc />
-    protected override AppError? ConflictCheckError(ContentPublisherEntity row, NpgsqlDataReader reader)
+    protected override AppError? ValidateConflict(ContentPublisherEntity row, NpgsqlDataReader reader)
     {
         if (!reader.IsDBNull(0))
             return RegistrationErrors.ContentPublisherNameTaken(row.Name, reader.GetString(0), row.Key.Value);
@@ -93,28 +93,28 @@ internal sealed class PostgresContentPublisherRepository(
     }
 
     /// <inheritdoc />
-    protected override NpgsqlBatchCommand UpsertCommand(
+    protected override NpgsqlBatchCommand BuildUpsertCommand(
         IReadOnlyList<ContentPublisherEntity> rows,
         DateTimeOffset now)
     {
-        return Command(
+        return BuildCommand(
             UpsertSql,
-            Column(rows, static row => row.Id),
-            Column(rows, static row => row.Key.Value),
-            Column(rows, static row => row.Name),
-            Column(rows, static row => row.Description),
-            Column(rows, static row => row.LogoFileId),
+            BuildColumnParameter(rows, static row => row.Id),
+            BuildColumnParameter(rows, static row => row.Key.Value),
+            BuildColumnParameter(rows, static row => row.Name),
+            BuildColumnParameter(rows, static row => row.Description),
+            BuildColumnParameter(rows, static row => row.LogoFileId),
             new NpgsqlParameter<DateTimeOffset> { TypedValue = now });
     }
 
     /// <inheritdoc />
-    protected override NpgsqlBatchCommand ReadbackCommand(IReadOnlyList<ContentPublisherEntity> rows)
+    protected override NpgsqlBatchCommand BuildReadbackCommand(IReadOnlyList<ContentPublisherEntity> rows)
     {
-        return Command(
+        return BuildCommand(
             ReadbackSql,
-            Column(rows, static row => row.Key.Value),
-            Column(rows, static row => row.Name),
-            Column(rows, static row => row.Description),
-            Column(rows, static row => row.LogoFileId));
+            BuildColumnParameter(rows, static row => row.Key.Value),
+            BuildColumnParameter(rows, static row => row.Name),
+            BuildColumnParameter(rows, static row => row.Description),
+            BuildColumnParameter(rows, static row => row.LogoFileId));
     }
 }

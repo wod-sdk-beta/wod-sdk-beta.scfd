@@ -8,7 +8,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 internal static partial class PostgresContentSourceOverviewReadRepository
 {
     /// <summary>Counts each source's links first seen per UTC day of the overview's window.</summary>
-    internal static async Task<Dictionary<Guid, Dictionary<DateOnly, int>>> DailyAsync(
+    internal static async Task<Dictionary<Guid, Dictionary<DateOnly, int>>> ReadDailyCountsAsync(
         NpgsqlConnection connection,
         DateTimeOffset now,
         CancellationToken ct)
@@ -74,7 +74,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         """;
 
     /// <summary>Counts each source's posts, and those of them with a finished tags answer.</summary>
-    internal static async Task<Dictionary<Guid, (int Posts, int Processed)>> PostCountsAsync(NpgsqlConnection connection, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, (int Posts, int Processed)>> ReadPostCountsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         await using var command = connection.Command(null, PostCountsSql);
         var counts = new Dictionary<Guid, (int, int)>();
@@ -86,25 +86,25 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Counts each section's posts, by the pipeline that found them first.</summary>
-    internal static async Task<Dictionary<Guid, int>> SectionPostsAsync(NpgsqlConnection connection, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, int>> ReadSectionPostCountsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         await using var command = connection.Command(null, SectionPostsSql);
 
-        return await CountsAsync(command, ct);
+        return await ReadCountsAsync(command, ct);
     }
 
     /// <summary>Counts each pipeline's active subscriptions.</summary>
-    internal static async Task<Dictionary<Guid, int>> SubscribersAsync(NpgsqlConnection connection, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, int>> ReadSubscriberCountsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         await using var command = connection.Command(null, """
             SELECT pipeline_id,count(*)::int FROM scfd.subscriptions
             WHERE status='active' AND pipeline_id IS NOT NULL GROUP BY pipeline_id
             """);
 
-        return await CountsAsync(command, ct);
+        return await ReadCountsAsync(command, ct);
     }
 
-    private static async Task<Dictionary<Guid, int>> CountsAsync(NpgsqlCommand command, CancellationToken ct)
+    private static async Task<Dictionary<Guid, int>> ReadCountsAsync(NpgsqlCommand command, CancellationToken ct)
     {
         var counts = new Dictionary<Guid, int>();
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -115,7 +115,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Reads each section's Post FollowUp Capture backlog and its active subscriptions.</summary>
-    internal static async Task<Dictionary<Guid, (long Pending, long Failed, int Subscribers)>> SectionCountsAsync(
+    internal static async Task<Dictionary<Guid, (long Pending, long Failed, int Subscribers)>> ReadSectionCountsAsync(
         NpgsqlConnection connection,
         Guid[] pipelines,
         CancellationToken ct)
@@ -124,7 +124,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         await using var command = connection.Command(null, $"""
             SELECT p.id,backlog.pending,backlog.failed,
                 (SELECT count(*)::int FROM scfd.subscriptions sub WHERE sub.pipeline_id=p.id AND sub.status='active')
-            FROM unnest(@pipelines) p(id) CROSS JOIN LATERAL {PostgresDiscoveryRepository.PostFollowUpCaptureBacklog("p.id")} backlog
+            FROM unnest(@pipelines) p(id) CROSS JOIN LATERAL {PostgresDiscoveryRepository.BuildPostFollowUpCaptureBacklogSql("p.id")} backlog
             """, ("pipelines", pipelines));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))

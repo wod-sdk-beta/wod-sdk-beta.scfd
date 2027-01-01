@@ -34,9 +34,9 @@ source discovery and full post reads.
 - A match is found and ordered by its row in `scfd.post_search_terms` (migration `014-post-search`): the text vector, the title and the
   listing facts the post states, built once per write, never per search. A trigger on `scfd.posts` keeps the row for every
   writer, and only for a live, unmerged and unpurged post, so a post without a row is one no search returns.
-- `PoolSql` takes the first matches from those rows with a cheap order (`ts_rank`), and `MatchSql` opens the posts of that pool
+- `BuildPoolSql` takes the first matches from those rows with a cheap order (`ts_rank`), and `BuildMatchSql` opens the posts of that pool
   alone: links, provenance, tags, duplicates and the exact closeness (`ts_rank_cd`, too slow to run for every match of a common
-  word). `SearchKeywordsAsync` asks for a larger pool while the filters `PoolSql` leaves out keep too few.
+  word). `SearchKeywordsAsync` asks for a larger pool while the filters `BuildPoolSql` leaves out keep too few.
 - The words reach the statement as values the planner sees, so it knows a common word from a rare one; `TermsSql` splits the text
   in a call of its own.
 - `PostgresPostSearchRepository` reads the stored `p.base` once per row: every expression over it would fetch and decompress

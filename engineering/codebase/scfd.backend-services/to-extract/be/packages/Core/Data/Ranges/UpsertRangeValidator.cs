@@ -9,16 +9,6 @@ namespace WoD.Sdk.Beta.Be.Data.Ranges;
 /// <remarks>Indices refer to the original input. The store checks persisted identities and constraints.</remarks>
 public static class UpsertRangeValidator
 {
-    private static readonly FieldError MissingItem = new()
-    {
-        Property = string.Empty, Code = "MissingItem", Message = "Supply a row.",
-    };
-
-    private static readonly FieldError DuplicateId = new()
-    {
-        Property = nameof(IEntityWithId<Guid>.Id), Code = "DuplicateId", Message = "Supply each row ID once.",
-    };
-
     private static readonly FieldError DuplicateKey = new()
     {
         Property = nameof(IHasKey<string>.Key), Code = "DuplicateKey", Message = "Supply each key once.",
@@ -57,7 +47,7 @@ public static class UpsertRangeValidator
             cancellationToken.ThrowIfCancellationRequested();
             if (entities[index] is not { } row)
             {
-                errors[index] = ValidationError.From([MissingItem]);
+                errors[index] = ValidationError.From([RangeFieldErrors.MissingItem]);
                 continue;
             }
 
@@ -79,7 +69,7 @@ public static class UpsertRangeValidator
             cancellationToken.ThrowIfCancellationRequested();
             var error = errors[index];
             if (repeatedIds.Contains(index))
-                error = Append(error, DuplicateId);
+                error = Append(error, RangeFieldErrors.DuplicateId);
             if (repeatedKeys.Contains(index))
                 error = Append(error, DuplicateKey);
             if (error is null)

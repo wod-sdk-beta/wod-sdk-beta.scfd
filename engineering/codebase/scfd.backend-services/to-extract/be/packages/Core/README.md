@@ -10,13 +10,16 @@ names, keys and list bounds, with the helpers that report and read field errors:
 
 ## Range validation
 
-`UpsertRangeValidator` and `RepeatedIndices()` belong in Core's `src/Data/Ranges/`, beside `UpsertRangeResultFactory`.
+`UpsertRangeValidator`, `CreateRangeValidator` and `RepeatedIndices()` belong in Core's `src/Data/Ranges/`, beside
+`UpsertRangeResultFactory`.
 
-- `Validate` runs the row validator over a whole range and adds the error only the caller knows about a row. It reports
-  a repeated ID or key at every occurrence, under `Id` or `Key`, and returns the valid positions and the failures in
-  input order as a `RangeValidationModel`. An entity names its key through `IHasKey<TKey>`; a key whose text is blank is
-  never a repeat.
+- `UpsertRangeValidator.Validate` runs the row validator over a whole range and adds the error only the caller knows
+  about a row. It reports a repeated ID or key at every occurrence, under `Id` or `Key`, and returns the valid positions
+  and the failures in input order as a `RangeValidationModel`. An entity names its key through `IHasKey<TKey>`; a key
+  whose text is blank is never a repeat.
 - `RepeatedIndices()` alone serves any range that takes an ID or a key once.
+- `CreateRangeValidator` judges a range create before it writes: no row is missing, no ID repeats, then each row by the
+  caller's check. It returns the first refused row's `ValidationError`, or null.
 
 ## Error texts and field errors
 
@@ -168,6 +171,7 @@ error only it knows, and `mapFailure`.
   refuses a written row of no input, an input without its readback row, a position out of order and a row past the last input.
 - `mapFailure` maps an expected `PostgresException`. Check SQLSTATE and the constraint, and return null to propagate it.
 - `RequireNoPendingChanges` and `RequireUntracked` refuse a context whose tracked work the direct write would miss.
+- `ValidateUntracked` returns the `ValidationError` of a proposed row the context tracks already, or null.
 - A completed range logs event 2101 at `Debug`; its id comes from SCFD's table until the move.
 
 ## PostgreSQL commands

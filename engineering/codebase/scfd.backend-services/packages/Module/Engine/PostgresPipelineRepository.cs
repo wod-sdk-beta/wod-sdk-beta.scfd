@@ -46,7 +46,7 @@ internal static partial class PostgresPipelineRepository
     }
 
     /// <summary>Reads the one pipeline of a source key and section url; null when none or more than one has them.</summary>
-    internal static async Task<Guid?> FindIdBySectionAsync(
+    internal static async Task<Guid?> ReadIdBySectionAsync(
         NpgsqlConnection connection,
         string contentSourceKey,
         string? sectionUrl,

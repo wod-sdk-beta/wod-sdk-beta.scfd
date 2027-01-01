@@ -54,16 +54,19 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
         var now = clock.UtcNow;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var lastRuns = await PostgresContentSourceOverviewReadRepository.LastRunsAsync(connection, cancellationToken);
+        var lastRuns = await PostgresContentSourceOverviewReadRepository.ReadLastRunsAsync(connection,
+            cancellationToken);
         // The state still weighs the newest collection or processing run; the last collects count only the details runs.
-        var lastCollections = await PostgresContentSourceOverviewReadRepository.LastPostFollowUpCapturesAsync(connection, CollectionTypes, successful: false, cancellationToken);
-        var lastPostFollowUpCaptures = await PostgresContentSourceOverviewReadRepository.LastPostFollowUpCapturesAsync(connection, ContentSourceCollectionSelection.DetailsTypes, successful: false, cancellationToken);
-        var lastSuccessfulPostFollowUpCaptures = await PostgresContentSourceOverviewReadRepository.LastPostFollowUpCapturesAsync(connection, ContentSourceCollectionSelection.DetailsTypes, successful: true, cancellationToken);
-        var active = await PostgresContentSourceOverviewReadRepository.ActiveContentSourcesAsync(connection, cancellationToken);
-        var daily = await PostgresContentSourceOverviewReadRepository.DailyAsync(connection, now, cancellationToken);
+        var lastCollections = await PostgresContentSourceOverviewReadRepository.ReadLastPostFollowUpCapturesAsync(connection, CollectionTypes, successful: false, cancellationToken);
+        var lastPostFollowUpCaptures = await PostgresContentSourceOverviewReadRepository.ReadLastPostFollowUpCapturesAsync(connection, ContentSourceCollectionSelection.DetailsTypes, successful: false, cancellationToken);
+        var lastSuccessfulPostFollowUpCaptures = await PostgresContentSourceOverviewReadRepository.ReadLastPostFollowUpCapturesAsync(connection, ContentSourceCollectionSelection.DetailsTypes, successful: true, cancellationToken);
+        var active = await PostgresContentSourceOverviewReadRepository.ReadActiveContentSourceIdsAsync(connection, cancellationToken);
+        var daily = await PostgresContentSourceOverviewReadRepository.ReadDailyCountsAsync(connection,
+            now, cancellationToken);
         var (postCounts, sectionPosts) = await CountPostsAsync(connection, cancellationToken);
-        var subscribers = await PostgresContentSourceOverviewReadRepository.SubscribersAsync(connection, cancellationToken);
-        var favicons = await PostgresContentSourceOverviewReadRepository.FaviconsAsync(connection, cancellationToken);
+        var subscribers = await PostgresContentSourceOverviewReadRepository.ReadSubscriberCountsAsync(connection, cancellationToken);
+        var favicons = await PostgresContentSourceOverviewReadRepository.ReadFaviconsAsync(connection,
+            cancellationToken);
         var addresses = new Dictionary<Guid, ContentSourceAddress>();
         var served = new Dictionary<Guid, ISourceAdapter?>();
         foreach (var source in sources)
@@ -81,7 +84,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
 
         var byContentSource = pipelines.ToLookup(pipeline => pipeline.ContentSourceId);
         // The state weighs each section stage as the summary does: one read of every readable source's stage runs.
-        var stageRuns = await PostgresContentSourceOverviewReadRepository.StageRunsAsync(connection,
+        var stageRuns = await PostgresContentSourceOverviewReadRepository.ReadStageRunsAsync(connection,
             [.. sources.Where(ContentSourceCollectionSelection.CanRead).SelectMany(source => byContentSource[source.Id]).Select(pipeline => pipeline.Id)],
             cancellationToken);
         var overviews = new List<ContentSourceOverviewModel>(sources.Count);
@@ -139,8 +142,10 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
         CancellationToken cancellationToken)
     {
         await using var second = await dataSource.OpenConnectionAsync(cancellationToken);
-        var contentSources = PostgresContentSourceOverviewReadRepository.PostCountsAsync(connection, cancellationToken);
-        var sections = PostgresContentSourceOverviewReadRepository.SectionPostsAsync(second, cancellationToken);
+        var contentSources = PostgresContentSourceOverviewReadRepository.ReadPostCountsAsync(connection,
+            cancellationToken);
+        var sections = PostgresContentSourceOverviewReadRepository.ReadSectionPostCountsAsync(second,
+            cancellationToken);
         await Task.WhenAll(contentSources, sections);
 
         return (await contentSources, await sections);
@@ -185,7 +190,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
         var selection = ((Result<ContentSourcePostQuerySelection>.Success)started).Value;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        var page = await PostgresContentSourceOverviewReadRepository.QueryPostsAsync(connection, transaction, source, query, selection, listingMaps, cancellationToken);
+        var page = await PostgresContentSourceOverviewReadRepository.ReadPostPageAsync(connection, transaction, source, query, selection, listingMaps, cancellationToken);
 
         return Result<ContentSourcePostPage>.Ok(page);
     }
@@ -195,7 +200,8 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        if (!await PostgresContentSourceOverviewReadRepository.PostExistsAsync(connection, postId, cancellationToken))
+        if (!await PostgresContentSourceOverviewReadRepository.IsPostPresentAsync(connection,
+                postId, cancellationToken))
             return Result<IReadOnlyList<PostRevisionModel>>.Fail(PostErrors.NotFound());
 
         var revisions = await PostgresContentSourceOverviewReadRepository.ReadRevisionsAsync(connection, postId, cancellationToken);

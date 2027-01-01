@@ -26,7 +26,7 @@ internal interface IContentSourceSettingsRepository : IReadRepository<ContentSou
     /// <param name="entities">The detached rows to store.</param>
     /// <param name="cancellationToken">The token that cancels the write.</param>
     /// <returns>Success, or the validation failure of a row that is invalid, repeated or tracked.</returns>
-    Task<Result> CreateRangeAsync(IEnumerable<ContentSourceSettingsEntity> entities, CancellationToken cancellationToken = default);
+    Task<Result> CreateRangeAsync(IReadOnlyList<ContentSourceSettingsEntity> entities, CancellationToken cancellationToken = default);
 
     /// <summary>Updates a source's model processing mode and update time, and no other column.</summary>
     /// <param name="contentSourceId">The content source's identifier.</param>

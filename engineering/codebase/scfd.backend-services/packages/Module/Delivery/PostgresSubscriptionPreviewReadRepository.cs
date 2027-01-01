@@ -49,7 +49,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            var envelope = StoreJson.Read(reader, 2, PostgresPostRepository.EmptyEnvelope());
+            var envelope = StoreJson.Read(reader, 2, PostgresPostRepository.GetEmptyEnvelope());
             var provenance = StoreJson.Read(reader, 3, new Dictionary<string, Guid>());
             // The verdict reads the kind, the tags and the title's link only, so the bulky fields are dropped at once.
             var extras = envelope.Extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var postTags)
@@ -111,10 +111,10 @@ internal static class PostgresSubscriptionPreviewReadRepository
         var subjects = new List<(Guid Id, string UseCase, bool IsWanted)>();
         foreach (var (id, tags) in posts)
         {
-            string? type = Values(tags, PostTagsConstants.TypeTagPrefix).FirstOrDefault();
+            string? type = ToTagValues(tags, PostTagsConstants.TypeTagPrefix).FirstOrDefault();
             if (PostExtractionConstants.UseCaseFor(type) is { } useCase)
                 subjects.Add((id, useCase, PostExtractionDemand.Match(wanted, type,
-                    Values(tags, PostTagsConstants.DomainTagPrefix).Select(node => new PostTagsDomain(node, false))) is not null));
+                    ToTagValues(tags, PostTagsConstants.DomainTagPrefix).Select(node => new PostTagsDomain(node, false))) is not null));
         }
 
         if (subjects.Count == 0) return new HashSet<Guid>();
@@ -128,6 +128,6 @@ internal static class PostgresSubscriptionPreviewReadRepository
             ("useCases", subjects.Select(subject => subject.UseCase).ToArray()), ("wanted", subjects.Select(subject => subject.IsWanted).ToArray()))).ToHashSet();
     }
 
-    private static IEnumerable<string> Values(IReadOnlyList<PostTag> tags, string prefix) =>
+    private static IEnumerable<string> ToTagValues(IReadOnlyList<PostTag> tags, string prefix) =>
         tags.Where(tag => SelectorRules.IsAnswerTag(tag) && tag.Tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag.Tag[prefix.Length..]);
 }

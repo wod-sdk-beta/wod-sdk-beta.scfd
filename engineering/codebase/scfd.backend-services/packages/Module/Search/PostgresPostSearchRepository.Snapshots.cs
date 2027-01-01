@@ -89,7 +89,7 @@ internal sealed partial class PostgresPostSearchRepository
         return await ReadScopedSnapshotAsync(command, tenantId, now, ct);
     }
 
-    internal async Task<SearchSnapshot?> FindReusableSnapshotAsync(
+    internal async Task<SearchSnapshot?> ReadReusableSnapshotAsync(
         byte[] requestHash,
         Guid? tenantId,
         DateTimeOffset now,
@@ -132,7 +132,7 @@ internal sealed partial class PostgresPostSearchRepository
         int through,
         CancellationToken ct)
     {
-        await using var command = CreateEvidenceCommand("""
+        await using var command = BuildEvidenceCommand("""
             SELECT post_id, link_id, revision, closeness, position
             FROM scfd.search_matches WHERE search_id = @search AND position > @after AND position <= @through
             """, snapshot.Criteria, through - after);
@@ -151,7 +151,7 @@ internal sealed partial class PostgresPostSearchRepository
         if (candidates.Count == 0)
             return [];
 
-        await using var command = CreateEvidenceCommand("""
+        await using var command = BuildEvidenceCommand("""
             SELECT post_id, link_id, revision, closeness, position::integer AS position
             FROM unnest(@posts, @links, @revisions, @scores) WITH ORDINALITY
                 AS item(post_id, link_id, revision, closeness, position)
@@ -161,21 +161,21 @@ internal sealed partial class PostgresPostSearchRepository
         return await ReadHitsAsync(command, ct);
     }
 
-    private NpgsqlCommand CreateEvidenceCommand(
+    private NpgsqlCommand BuildEvidenceCommand(
         string positions,
         PostSearchCriteria query,
         int limit)
     {
         var sort = PostSearchDates.SortBy(query);
         bool realEstate = query.RealEstate is not null;
-        return CreateCommand($"""
+        return BuildCommand($"""
             WITH refs AS ({positions})
             SELECT {HitFields},
                 {(realEstate ? "listing.kind, listing.property_use, listing.transactions" : "NULL::text, NULL::text, NULL::text[]")}
             {WithSavedEvidence}
             {(realEstate ? RealEstateJoin : "")}
-            {DateJoin(sort)}
-            WHERE {Eligible} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
+            {BuildDateJoinSql(sort)}
+            WHERE {Eligible} {BuildDateFilterSql(sort)} {(realEstate ? RealEstateMatch : "")}
             ORDER BY saved.position
             LIMIT @limit
             """, query, query.ModeType == PostSearchModeType.Ai, IsManualAllowed(query), limit);

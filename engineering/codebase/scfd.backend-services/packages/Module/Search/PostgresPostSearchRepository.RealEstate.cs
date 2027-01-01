@@ -59,12 +59,12 @@ internal sealed partial class PostgresPostSearchRepository
 
     private static void AddRealEstateParameters(NpgsqlCommand command, RealEstateSearchFilter? filter)
     {
-        command.Parameters.AddWithValue("listingType", NpgsqlDbType.Text, (object?)WireName(filter?.Type) ?? DBNull.Value);
-        command.Parameters.AddWithValue("transaction", NpgsqlDbType.Text, (object?)WireName(filter?.TransactionType) ?? DBNull.Value);
-        command.Parameters.AddWithValue("propertyUse", NpgsqlDbType.Text, (object?)WireName(filter?.PropertyUseType) ?? DBNull.Value);
+        command.Parameters.AddWithValue("listingType", NpgsqlDbType.Text, (object?)ToWireName(filter?.Type) ?? DBNull.Value);
+        command.Parameters.AddWithValue("transaction", NpgsqlDbType.Text, (object?)ToWireName(filter?.TransactionType) ?? DBNull.Value);
+        command.Parameters.AddWithValue("propertyUse", NpgsqlDbType.Text, (object?)ToWireName(filter?.PropertyUseType) ?? DBNull.Value);
     }
 
-    private static string? WireName<T>(T? value) where T : struct, Enum =>
+    private static string? ToWireName<T>(T? value) where T : struct, Enum =>
         value is { } present ? JsonNamingPolicy.CamelCase.ConvertName(present.ToString()) : null;
 
     private ListingSearchFacts? ReadListing(

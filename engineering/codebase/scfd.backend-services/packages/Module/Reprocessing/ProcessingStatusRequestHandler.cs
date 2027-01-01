@@ -11,5 +11,5 @@ internal sealed class ProcessingStatusRequestHandler([FromKeyedServices(ScfdModu
 {
     /// <inheritdoc />
     public async ValueTask<AppResult<PostProcessingStatusModel>> HandleAsync(ReadProcessingStatusQuery message, CancellationToken ct) =>
-        AppResult<PostProcessingStatusModel>.Ok(new() { Parked = await PostgresReprocessingRepository.ParkedAsync(dataSource, ct) });
+        AppResult<PostProcessingStatusModel>.Ok(new() { Parked = await PostgresReprocessingRepository.ReadParkedCountsAsync(dataSource, ct) });
 }

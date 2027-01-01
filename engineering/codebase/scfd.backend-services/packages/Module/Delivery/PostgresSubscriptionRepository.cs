@@ -45,7 +45,7 @@ internal static class PostgresSubscriptionRepository
     /// <remarks>A suspect post may still be there, and its payload carries the status.</remarks>
     internal const string Deliverable = "p.merged_into IS NULL AND p.purged_at IS NULL AND p.status IN ('live','suspect')";
 
-    /// <summary>The columns <see cref="Map"/> reads, from ordinal 0 to 13.</summary>
+    /// <summary>The columns <see cref="ReadSubscription"/> reads, from ordinal 0 to 13.</summary>
     internal const string Columns =
         "id,tenant_id,pipeline_id,context::text,schema,backfill_mode_type,status,created_at,filter_key,type,name,selector::text,selector_version,rules::text";
 
@@ -67,7 +67,7 @@ internal static class PostgresSubscriptionRepository
         await using var command = connection.Command(transaction, $"SELECT {Columns} FROM scfd.subscriptions WHERE id=@id", ("id", id));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
-        return !await reader.ReadAsync(ct) ? null : Map(reader);
+        return !await reader.ReadAsync(ct) ? null : ReadSubscription(reader);
     }
 
     /// <summary>Reads whether the tenant exists and is active.</summary>
@@ -161,7 +161,7 @@ internal static class PostgresSubscriptionRepository
             WHERE f.pipeline_id=@pipeline AND {Deliverable}
               AND l.retired_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
             ORDER BY p.id
-            """, Unseen, ct, ("pipeline", pipelineId), ("since", sinceUtc?.ToUniversalTime()));
+            """, ReadUnseenCandidate, ct, ("pipeline", pipelineId), ("since", sinceUtc?.ToUniversalTime()));
     }
 
     /// <summary>Reads the deliverable posts first seen since the lower bound, oldest first.</summary>
@@ -176,10 +176,10 @@ internal static class PostgresSubscriptionRepository
             WHERE {Deliverable}
               AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
             ORDER BY p.first_seen_at,p.id
-            """, Unseen, ct, ("since", since));
+            """, ReadUnseenCandidate, ct, ("since", since));
     }
 
-    private static SelectorCandidate Unseen(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetInt32(1), WasSeen: false, IsUnmatched: false);
+    private static SelectorCandidate ReadUnseenCandidate(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetInt32(1), WasSeen: false, IsUnmatched: false);
 
     /// <summary>Reads a page of a subscription's events past the cursor, below the snapshot horizon.</summary>
     internal static async Task<List<SubscriptionEventModel>> ReadEventsAsync(
@@ -413,7 +413,7 @@ internal static class PostgresSubscriptionRepository
         string? matched,
         string? itemSuffix,
         CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, InsertEventSql, ct, EventValues(subscriptionId, post, type, runId, linkId, reason, at, matched, itemSuffix));
+        connection.ExecuteAsync(transaction, InsertEventSql, ct, BuildEventParameters(subscriptionId, post, type, runId, linkId, reason, at, matched, itemSuffix));
 
     /// <summary>Appends a chunk of events of stored posts to a subscription's log in one round trip, in order.</summary>
     /// <param name="connection">The connection that runs the batch.</param>
@@ -440,7 +440,7 @@ internal static class PostgresSubscriptionRepository
         foreach (var item in events)
         {
             var command = new NpgsqlBatchCommand(InsertEventSql);
-            foreach (var (name, value) in EventValues(subscriptionId, item.Post, item.Type, null, null, item.Reason, at, item.Matched, item.ItemSuffix))
+            foreach (var (name, value) in BuildEventParameters(subscriptionId, item.Post, item.Type, null, null, item.Reason, at, item.Matched, item.ItemSuffix))
                 command.Parameters.AddWithValue(name, value ?? DBNull.Value);
             batch.BatchCommands.Add(command);
         }
@@ -452,13 +452,13 @@ internal static class PostgresSubscriptionRepository
     }
 
     /// <summary>Returns the id a reader knows an event's content by: stable, and one per type and suffix.</summary>
-    internal static string ItemId(
+    internal static string ToItemId(
         PostModel post,
         DeliveryEventType type,
         string? itemSuffix) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type.ToText()}{itemSuffix}"))).ToLowerInvariant();
 
-    private static (string Name, object? Value)[] EventValues(
+    private static (string Name, object? Value)[] BuildEventParameters(
         Guid subscriptionId,
         PostModel post,
         DeliveryEventType type,
@@ -470,13 +470,13 @@ internal static class PostgresSubscriptionRepository
         string? itemSuffix) =>
     [
         ("subscription", subscriptionId), ("event", Guid.CreateVersion7(at)),
-        ("item", ItemId(post, type, itemSuffix)),
+        ("item", ToItemId(post, type, itemSuffix)),
         ("type", type.ToText()), ("post", post.Id), ("key", post.Id.ToString("N")), ("revision", post.Revision), ("link", linkId),
         ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(post)), ("matched", matched),
     ];
 
     /// <summary>Maps the current row of a <see cref="Columns"/> read.</summary>
-    internal static SubscriptionModel Map(NpgsqlDataReader reader) => new()
+    internal static SubscriptionModel ReadSubscription(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetGuid(0), TenantId = reader.GetGuid(1), PipelineId = reader.IsDBNull(2) ? null : reader.GetGuid(2),
         Type = Enum.Parse<SubscriptionType>(reader.GetString(9), true),

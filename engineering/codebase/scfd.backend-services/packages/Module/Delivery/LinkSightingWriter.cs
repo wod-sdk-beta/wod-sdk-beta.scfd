@@ -38,10 +38,10 @@ internal sealed class LinkSightingWriter(
 
         if (listed.Count == 0) return;
 
-        var addresses = listed.Select(target => PostgresDiscoveryRepository.Address(target.Target)).ToList();
+        var addresses = listed.Select(target => PostgresDiscoveryRepository.ToAddress(target.Target)).ToList();
         var keys = listed.Select(target => StoredText.Clean(target.Discovery?.ExternalKey)).OfType<string>().ToList();
         await RecordAsync(connection, transaction, await PostgresLinkPipelineRepository.ReadListedAsync(connection, transaction, item.ContentSourceId,
-            item.PipelineId, [.. keys, .. addresses], [.. addresses.Select(ModulePostBroker.UrlKey)], [.. keys, .. addresses.Select(address => "url:" + PostgresDiscoveryRepository.Key(address))], ct),
+            item.PipelineId, [.. keys, .. addresses], [.. addresses.Select(ModulePostBroker.UrlKey)], [.. keys, .. addresses.Select(address => "url:" + PostgresDiscoveryRepository.ToAddressKey(address))], ct),
             item.RunId, now, ct);
     }
 
@@ -53,7 +53,7 @@ internal sealed class LinkSightingWriter(
         DateTimeOffset now,
         CancellationToken ct)
     {
-        if (PostgresDiscoveryRepository.PayloadId(item, "discoveryId") is not { } id) return;
+        if (PostgresDiscoveryRepository.ReadPayloadId(item, "discoveryId") is not { } id) return;
 
         await RecordAsync(connection, transaction, await PostgresLinkPipelineRepository.ReadDiscoveredAsync(connection, transaction, id, ct),
             item.RunId, now, ct);

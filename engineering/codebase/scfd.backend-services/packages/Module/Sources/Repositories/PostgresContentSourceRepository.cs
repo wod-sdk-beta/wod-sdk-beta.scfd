@@ -90,13 +90,15 @@ internal sealed class PostgresContentSourceRepository(
         """;
 
     /// <inheritdoc />
-    protected override NpgsqlBatchCommand ConflictCheckCommand(IReadOnlyList<ContentSourceEntity> rows)
+    protected override NpgsqlBatchCommand BuildConflictCheckCommand(IReadOnlyList<ContentSourceEntity> rows)
     {
-        return Command(ConflictCheckSql, [Column(rows, static row => row.Key.Value), .. IdentityOf(rows)]);
+        return BuildCommand(
+            ConflictCheckSql,
+            [BuildColumnParameter(rows, static row => row.Key.Value), .. BuildIdentityParameters(rows)]);
     }
 
     /// <inheritdoc />
-    protected override AppError? ConflictCheckError(ContentSourceEntity row, NpgsqlDataReader reader)
+    protected override AppError? ValidateConflict(ContentSourceEntity row, NpgsqlDataReader reader)
     {
         List<string> changed = [];
         if (reader.GetBoolean(0))
@@ -122,40 +124,46 @@ internal sealed class PostgresContentSourceRepository(
     }
 
     /// <inheritdoc />
-    protected override NpgsqlBatchCommand UpsertCommand(IReadOnlyList<ContentSourceEntity> rows, DateTimeOffset now)
+    protected override NpgsqlBatchCommand BuildUpsertCommand(
+        IReadOnlyList<ContentSourceEntity> rows,
+        DateTimeOffset now)
     {
-        return Command(
+        return BuildCommand(
             UpsertSql,
             [
-                Column(rows, static row => row.Id),
-                Column(rows, static row => row.Key.Value),
-                .. IdentityOf(rows),
-                .. MutableValuesOf(rows),
+                BuildColumnParameter(rows, static row => row.Id),
+                BuildColumnParameter(rows, static row => row.Key.Value),
+                .. BuildIdentityParameters(rows),
+                .. BuildMutableValueParameters(rows),
                 new NpgsqlParameter<DateTimeOffset> { TypedValue = now },
             ]);
     }
 
     /// <inheritdoc />
-    protected override NpgsqlBatchCommand ReadbackCommand(IReadOnlyList<ContentSourceEntity> rows)
+    protected override NpgsqlBatchCommand BuildReadbackCommand(IReadOnlyList<ContentSourceEntity> rows)
     {
-        return Command(
+        return BuildCommand(
             ReadbackSql,
-            [Column(rows, static row => row.Key.Value), .. IdentityOf(rows), .. MutableValuesOf(rows)]);
+            [
+                BuildColumnParameter(rows, static row => row.Key.Value),
+                .. BuildIdentityParameters(rows),
+                .. BuildMutableValueParameters(rows),
+            ]);
     }
 
     /// <summary>Binds the columns no upsert may change, in the order every command lists them.</summary>
-    private static NpgsqlParameter[] IdentityOf(IReadOnlyList<ContentSourceEntity> rows) =>
+    private static NpgsqlParameter[] BuildIdentityParameters(IReadOnlyList<ContentSourceEntity> rows) =>
     [
-        Column(rows, static row => row.ContentPublisherId),
-        Column(rows, static row => row.ContentPublisherKey.Value),
-        Column(rows, static row => row.PlatformInstanceType),
-        Column(rows, static row => row.Url.AbsoluteUri),
+        BuildColumnParameter(rows, static row => row.ContentPublisherId),
+        BuildColumnParameter(rows, static row => row.ContentPublisherKey.Value),
+        BuildColumnParameter(rows, static row => row.PlatformInstanceType),
+        BuildColumnParameter(rows, static row => row.Url.AbsoluteUri),
     ];
 
     /// <summary>Binds the columns an upsert writes, in the order every command lists them.</summary>
-    private static NpgsqlParameter[] MutableValuesOf(IReadOnlyList<ContentSourceEntity> rows) =>
+    private static NpgsqlParameter[] BuildMutableValueParameters(IReadOnlyList<ContentSourceEntity> rows) =>
     [
-        Column(rows, static row => row.Name),
-        Column(rows, static row => row.ReadMethod),
+        BuildColumnParameter(rows, static row => row.Name),
+        BuildColumnParameter(rows, static row => row.ReadMethod),
     ];
 }

@@ -11,10 +11,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 internal static class PostgresRunRepository
 {
     /// <summary>Holds one keyset page of a source's runs: <c>@take</c> rows plus one that marks a next page.</summary>
-    internal static readonly string ContentSourceRunPageSql = ContentSourceRunPage(ranged: false);
+    internal static readonly string ContentSourceRunPageSql = BuildContentSourceRunPageSql(ranged: false);
 
     /// <summary>Holds the same page of the runs that finished in <c>[@from, @to)</c>; either end may be null.</summary>
-    internal static readonly string ContentSourceRunRangePageSql = ContentSourceRunPage(ranged: true);
+    internal static readonly string ContentSourceRunRangePageSql = BuildContentSourceRunPageSql(ranged: true);
 
     /// <summary>Holds each pipeline's newest <c>@limit</c> runs; an empty <c>@pipelines</c> names every pipeline.</summary>
     /// <remarks>Each row ends with its pipeline's id; a pipeline without runs answers one row whose run is null.</remarks>
@@ -47,7 +47,7 @@ internal static class PostgresRunRepository
         WHERE p.content_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
         """;
 
-    private static string ContentSourceRunPage(bool ranged) => $"""
+    private static string BuildContentSourceRunPageSql(bool ranged) => $"""
         SELECT r.*
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
@@ -268,7 +268,7 @@ internal static class PostgresRunRepository
             """, ct, ("id", runId), ("now", now), ("message", RunStepTexts.RunCancelled.Text));
 
     /// <summary>Reads the id of the pipeline's unfinished run of a kind, or null.</summary>
-    internal static async Task<Guid?> FindActiveAsync(
+    internal static async Task<Guid?> ReadActiveIdAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid pipelineId,
@@ -465,10 +465,11 @@ internal static class PostgresRunRepository
             WHERE id=@run AND EXISTS(SELECT 1 FROM counted)
             """, ct, ("owner", claim.Owner), ("now", now), ("run", claim.Item.RunId), ("item", claim.Item.WorkItemId),
             ("pipeline", claim.Item.PipelineId), ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("attempt", claim.Item.Attempt+1),
-            ("requests", RequestsOf(usage)), ("bytes", usage.Bytes), ("cost", usage.EstimatedUsd));
+            ("requests", ToRequestCount(usage)), ("bytes", usage.Bytes), ("cost", usage.EstimatedUsd));
 
     /// <summary>Returns a usage's requests as the run's column holds them.</summary>
-    internal static int RequestsOf(FetchResourceUsage usage) => checked((int)Math.Min(usage.Requests, int.MaxValue));
+    internal static int ToRequestCount(FetchResourceUsage usage) =>
+        checked((int)Math.Min(usage.Requests, int.MaxValue));
 
     /// <summary>Blocks a run's queued and running work, closes its open attempts and sets why it ended.</summary>
     internal static async Task EndOpenWorkAsync(

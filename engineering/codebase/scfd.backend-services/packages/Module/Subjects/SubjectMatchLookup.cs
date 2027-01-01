@@ -83,7 +83,8 @@ internal static class SubjectMatchLookup
                 Clip(extract.Place?.City), SubjectJson.AnswerWire(extract.FormatType), Clip(extract.EditionLabel),
                 MatchableUrl(extract.Registration?.Link), answer.Role,
                 date?.Starts, date?.Ends, PostTagsContent.Cut(PhoneScrub.Apply(text), PostgresEventMatchRepository.EvidenceLimit));
-            initial = await PostgresEventMatchRepository.FindAsync(connection, post.PostId, evidence, null, today, ct);
+            initial = await PostgresEventMatchRepository.ReadMatchesAsync(
+                connection, post.PostId, evidence, null, today, ct);
         }
 
         if (initial.Length == 0 || (initial.Length == 1 && initial[0].NameScore >= .9
@@ -111,7 +112,7 @@ internal static class SubjectMatchLookup
                 else
                 {
                     await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-                    returned = await PostgresEventMatchRepository.FindAsync(connection, post.PostId, evidence, Clip(alternateName), today, cancellationToken);
+                    returned = await PostgresEventMatchRepository.ReadMatchesAsync(connection, post.PostId, evidence, Clip(alternateName), today, cancellationToken);
                 }
 
                 return returned.Select(row => row.Candidate).ToArray();
@@ -155,5 +156,5 @@ internal static class SubjectMatchLookup
         && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0 && uri.Query.Length == 0
         && uri.AbsolutePath.Trim('/').Length >= 3 ? value : null;
 
-    private static string? Clip(string? value) => PostgresEventMatchRepository.Clip(value);
+    private static string? Clip(string? value) => PostgresEventMatchRepository.ToClippedText(value);
 }

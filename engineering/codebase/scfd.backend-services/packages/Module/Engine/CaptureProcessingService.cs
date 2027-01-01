@@ -45,9 +45,9 @@ internal static class CaptureProcessingService
         if (CaptureProcessors.Preflight(processor, source, frozen.Stage!, automatic) is { } error)
             return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = error.Message });
 
-        var (capture, link) = PostgresProcessingRepository.InputIds(item);
+        var (capture, link) = PostgresProcessingRepository.ReadInputIds(item);
         var reading = await trace.RunAsync("load-capture",
-            () => PostgresProcessingRepository.LoadReadingAsync(database, frozen, item, capture, link, ct),
+            () => PostgresProcessingRepository.ReadReadingAsync(database, frozen, item, capture, link, ct),
             value => new(value is null ? StepOperationStatus.Skipped : StepOperationStatus.Completed,
                 Input: 1, Output: value is null ? 0 : 1,
                 Message: value is null ? RunStepTexts.CaptureOutdated.ToText() : null));

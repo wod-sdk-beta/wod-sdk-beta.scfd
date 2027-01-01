@@ -54,7 +54,7 @@ internal sealed class PostgresContentSourceAssetRepository(
                     policy.collect_after) AS terms
             FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
             JOIN scfd.source_image_policy policy ON policy.is_singleton
-            CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
+            CROSS JOIN LATERAL (SELECT {BuildHostSql("cs")} AS host) sh
             CROSS JOIN LATERAL (SELECT COALESCE(min(r.max_images),@images) AS max_images,string_agg(r.domain,',' ORDER BY r.domain) AS domains
                 FROM rules r WHERE r.content_source_id=s.content_source_id) declared
             WHERE s.status='active' AND s.content_source_id=ANY(@sources)
@@ -105,7 +105,7 @@ internal sealed class PostgresContentSourceAssetRepository(
             INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
             SELECT uuidv7(),s.content_source_id,'favicon','https://' || sh.host || '/',@now
             FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
-            CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
+            CROSS JOIN LATERAL (SELECT {BuildHostSql("cs")} AS host) sh
             WHERE cs.platform_instance_type='other' AND sh.host IS NOT NULL AND s.status='active'
                 AND s.content_source_id=ANY(@sources)
                 AND NOT {CatalogGate.ContentSourceOff}
@@ -152,7 +152,7 @@ internal sealed class PostgresContentSourceAssetRepository(
                 FROM {(readFrom is null ? "scfd.post_links l" : ChangedLinks)}
                 JOIN sources s ON s.content_source_id=l.content_source_id
                 JOIN scfd.posts p ON p.id=l.post_id
-                CROSS JOIN LATERAL {Images("p")} m(value,position)
+                CROSS JOIN LATERAL {BuildImagesSql("p")} m(value,position)
                 WHERE l.content_source_id=ANY(@sources) AND p.merged_into IS NULL AND p.status<>'gone' AND l.retired_at IS NULL
                     AND l.first_seen_at>=s.collect_after
                     AND m.position<=s.max_images
@@ -217,7 +217,7 @@ internal sealed class PostgresContentSourceAssetRepository(
             ), sources AS MATERIALIZED (
                 SELECT s.content_source_id,s.catalog_key,sh.host,cs.platform_instance_type
                 FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
-                CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
+                CROSS JOIN LATERAL (SELECT {BuildHostSql("cs")} AS host) sh
                 LEFT JOIN scfd.host_state h ON h.host_key=sh.host
                 WHERE s.status='active' AND sh.host IS NOT NULL AND s.content_source_id=ANY(@eligible)
                     AND (h.paused_until IS NULL OR h.paused_until<=@now)
@@ -250,7 +250,7 @@ internal sealed class PostgresContentSourceAssetRepository(
                         SELECT q.* FROM scfd.posts q WHERE q.base->'media' @> jsonb_build_array(jsonb_build_object('url',a.origin_url))
                         OFFSET 0
                     ) p JOIN scfd.post_links l ON l.post_id=p.id
-                    CROSS JOIN LATERAL {Images("p")} m(value,position)
+                    CROSS JOIN LATERAL {BuildImagesSql("p")} m(value,position)
                     WHERE l.content_source_id=a.content_source_id AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.status<>'gone'
                         AND m.value->>'url'=a.origin_url
                         AND m.position<=COALESCE((SELECT lim.max_images FROM limits lim WHERE lim.content_source_id=a.content_source_id),@images)
@@ -285,14 +285,14 @@ internal sealed class PostgresContentSourceAssetRepository(
 
     /// <summary>Returns the SQL of a post's images, to name <c>(value,position)</c>, numbered without other media.</summary>
     /// <param name="alias">The alias of the <c>scfd.posts</c> row.</param>
-    private static string Images(string alias) => $$"""
+    private static string BuildImagesSql(string alias) => $$"""
         jsonb_path_query(CASE WHEN jsonb_typeof({{alias}}.base->'media')='array' THEN {{alias}}.base->'media' ELSE '[]'::jsonb END,
             'strict $[*] ? (@.type == "image")') WITH ORDINALITY
         """;
 
     /// <summary>Returns the SQL reading a source's host from its URL, lower case, without userinfo or port.</summary>
     /// <param name="alias">The alias of the <c>scfd.content_sources</c> row.</param>
-    private static string HostOf(string alias) => $"lower(substring({alias}.url from '^https?://(?:[^/?#@]*@)?([^/?#:]+)'))";
+    private static string BuildHostSql(string alias) => $"lower(substring({alias}.url from '^https?://(?:[^/?#@]*@)?([^/?#:]+)'))";
 
     /// <summary>Passes the declared media rules as parallel arrays, so no SQL is built from them.</summary>
     private static void AddRules(NpgsqlCommand command, IReadOnlyCollection<ContentSourceMediaRule> rules)

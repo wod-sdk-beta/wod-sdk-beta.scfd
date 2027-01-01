@@ -76,7 +76,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
                 _ => new(StepOperationStatus.Skipped, Input: 0, Message: RentalTermsTexts.SavedDescriptionMissing.ToText()));
 
         // A newer capture whose description did not change keeps the answer already checked, so the model is not paid again.
-        if (await PostgresProcessingRepository.FindReusableAsync(services, input, Key, DescriptionHash(input.Text), cancellationToken) is { } stored)
+        if (await PostgresProcessingRepository.ReadReusableResultAsync(services, input, Key, DescriptionHash(input.Text), cancellationToken) is { } stored)
             return await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(Reused(stored)),
                 _ => new(StepOperationStatus.Skipped, Input: 1, Output: 1,
                     Message: RentalTermsTexts.AnswerReused.ToText()));

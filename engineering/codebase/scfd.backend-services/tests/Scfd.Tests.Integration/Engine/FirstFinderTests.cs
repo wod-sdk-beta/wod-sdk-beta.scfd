@@ -35,7 +35,8 @@ public sealed class FirstFinderTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_link_pipelines")).Should().Be(2, "both pipelines found the ad");
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
-        (await PostgresContentSourceOverviewReadRepository.SectionPostsAsync(connection, CancellationToken.None))
+        (await PostgresContentSourceOverviewReadRepository.ReadSectionPostCountsAsync(
+                connection, CancellationToken.None))
             .Should().Equal(new Dictionary<Guid, int> { [reader] = 1 });
     }
 

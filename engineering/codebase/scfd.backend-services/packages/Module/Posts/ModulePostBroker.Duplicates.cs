@@ -63,7 +63,7 @@ internal sealed partial class ModulePostBroker
         if (await PostgresPostDuplicateRepository.ReadReadingAsync(connection, transaction, linkId, ct) is not { } raw)
             return null;
 
-        var incoming = StoreJson.Read(raw, PostgresPostRepository.EmptyEnvelope());
+        var incoming = StoreJson.Read(raw, PostgresPostRepository.GetEmptyEnvelope());
         string normalized = PostDuplicateRules.NormalizeText(incoming);
 
         if (normalized.Length < MinimumDuplicateText && incoming.Media.Count == 0)

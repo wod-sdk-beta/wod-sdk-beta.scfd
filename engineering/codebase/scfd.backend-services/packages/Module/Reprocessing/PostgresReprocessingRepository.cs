@@ -50,7 +50,7 @@ internal static class PostgresReprocessingRepository
         """;
 
     /// <summary>Counts the posts parked in each use case's queue, over every run and none.</summary>
-    internal static async Task<IReadOnlyDictionary<string, long>> ParkedAsync(NpgsqlDataSource dataSource, CancellationToken ct)
+    internal static async Task<IReadOnlyDictionary<string, long>> ReadParkedCountsAsync(NpgsqlDataSource dataSource, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var parked = await connection.ReadAllAsync(null, ParkedSql, reader => (Kind: reader.GetString(0), Count: reader.GetInt64(1)), ct,
@@ -60,7 +60,7 @@ internal static class PostgresReprocessingRepository
     }
 
     /// <summary>Reads the use cases a run asked for and whether it named posts; none for an unknown run.</summary>
-    internal static async Task<(IReadOnlyList<string> UseCases, bool IsNamed)> AskedAsync(
+    internal static async Task<(IReadOnlyList<string> UseCases, bool IsNamed)> ReadAskedUseCasesAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         Guid runId,
@@ -97,10 +97,10 @@ internal static class PostgresReprocessingRepository
         IReadOnlyDictionary<string, PostRerunCounts> counts,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, "UPDATE scfd.processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
-            ("run", runId), ("counts", PostgresPostTagsRepository.Json(counts)));
+            ("run", runId), ("counts", PostgresPostTagsRepository.ToJson(counts)));
 
     /// <summary>Finds the posts a run's scope holds for one use case, whatever their sources' mode; no lock.</summary>
-    internal static async Task<IReadOnlyList<ScopedPost>> FindAsync(
+    internal static async Task<IReadOnlyList<ScopedPost>> ReadScopedPostsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         RerunScope scope,
@@ -155,7 +155,7 @@ internal static class PostgresReprocessingRepository
                    WHERE l.post_id=p.id AND l.content_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
               {demand} {before}
-            """, reader => new ScopedPost(reader.GetGuid(0), reader.GetInt32(1), reader.GetFieldValue<byte[]>(2), PostgresPostTagsRepository.ParseMode(reader.GetString(3))),
+            """, reader => new ScopedPost(reader.GetGuid(0), reader.GetInt32(1), reader.GetFieldValue<byte[]>(2), PostgresPostTagsRepository.ToProcessingMode(reader.GetString(3))),
             ct, [.. parameters]);
     }
 
@@ -224,7 +224,7 @@ internal static class PostgresReprocessingRepository
     }
 
     /// <summary>Counts a run's queued rows by kind: waiting, held by a worker, and retrying with last errors.</summary>
-    internal static async Task<IReadOnlyDictionary<string, PostRerunProgress>> ProgressAsync(
+    internal static async Task<IReadOnlyDictionary<string, PostRerunProgress>> ReadProgressAsync(
         NpgsqlDataSource dataSource,
         Guid runId,
         DateTimeOffset now,
@@ -284,7 +284,7 @@ internal static class PostgresReprocessingRepository
     }
 
     /// <summary>Draws a seeded sample of current posts for an eval set; the same seed draws the same sample.</summary>
-    internal static async Task<IReadOnlyList<SampledPost>> SampleAsync(
+    internal static async Task<IReadOnlyList<SampledPost>> ReadSampleAsync(
         NpgsqlDataSource dataSource,
         string useCase,
         IReadOnlyList<Guid> contentSourceIds,

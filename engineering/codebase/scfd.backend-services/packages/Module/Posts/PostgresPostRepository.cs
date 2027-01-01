@@ -46,7 +46,7 @@ internal static class PostgresPostRepository
             while (await reader.ReadAsync(ct))
                 links[reader.GetGuid(LinkPostColumn)].Add(ReadLinkRow(reader));
 
-        return ids.Where(rows.ContainsKey).Select(id => WithLinks(maps, rows[id], links[id])).ToList();
+        return ids.Where(rows.ContainsKey).Select(id => ToPostWithLinks(maps, rows[id], links[id])).ToList();
     }
 
     /// <summary>Reads a post and its links in two reads, or null when the post does not exist.</summary>
@@ -73,7 +73,7 @@ internal static class PostgresPostRepository
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 links.Add(ReadLinkRow(reader));
-        return WithLinks(maps, post, links);
+        return ToPostWithLinks(maps, post, links);
     }
 
     /// <summary>Selects a post row as <see cref="ReadPostRow"/> reads it; the caller adds the filter.</summary>
@@ -104,7 +104,7 @@ internal static class PostgresPostRepository
     private static PostModel ReadPostRow(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetGuid(0), Status = Enum.Parse<PostStatus>(reader.GetString(1), true), Revision = reader.GetInt32(2),
-        Base = StoreJson.Read(reader, 3, EmptyEnvelope()),
+        Base = StoreJson.Read(reader, 3, GetEmptyEnvelope()),
         FieldSources = StoreJson.Read(reader, 4, new Dictionary<string, Guid>()),
         FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(5), LastUpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6),
         MergedInto = reader.IsDBNull(7) ? null : reader.GetGuid(7),
@@ -128,7 +128,7 @@ internal static class PostgresPostRepository
     };
 
     /// <summary>Attaches a post's links and projects its base from the link its extras came from.</summary>
-    private static PostModel WithLinks(
+    private static PostModel ToPostWithLinks(
         ListingFieldMaps maps,
         PostModel post,
         IReadOnlyList<PostLinkModel> links)
@@ -251,7 +251,7 @@ internal static class PostgresPostRepository
             JOIN scfd.link_readings r ON r.link_id=l.id
             WHERE l.post_id=@post AND l.retired_at IS NULL
             ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,r.captured_at DESC,l.id
-            """, reader => (reader.GetGuid(0), StoreJson.Read(reader, 1, EmptyEnvelope())), ct, ("post", postId));
+            """, reader => (reader.GetGuid(0), StoreJson.Read(reader, 1, GetEmptyEnvelope())), ct, ("post", postId));
     }
 
     /// <summary>Reads whether the post's stored base equals the envelope.</summary>
@@ -365,5 +365,5 @@ internal static class PostgresPostRepository
             ("post", postId), ("revision", previous?.Revision ?? 0));
 
     /// <summary>Gets an envelope with no content, for a stored column that holds none.</summary>
-    internal static PostEnvelope EmptyEnvelope() => new() { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } };
+    internal static PostEnvelope GetEmptyEnvelope() => new() { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } };
 }

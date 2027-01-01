@@ -108,7 +108,7 @@ public sealed class PostgresDiscoveryRepositoryTests
         for (int attempt = 1; attempt < PostgresDiscoveryRepository.DetailAttemptLimit; attempt++)
         {
             await FollowUpAsync(host, registration.PipelineId);
-            var wait = PostgresDiscoveryRepository.DetailRetryAfter(attempt);
+            var wait = PostgresDiscoveryRepository.ToDetailRetryDelay(attempt);
 
             (await AttemptsAsync(host, id)).Should().Be(attempt);
             (await host.ScalarAsync<DateTimeOffset>("SELECT next_detail_at FROM scfd.discoveries WHERE id=@id", ("id", id)))
@@ -247,13 +247,13 @@ public sealed class PostgresDiscoveryRepositoryTests
         host.Fetcher.Set(Detail, (_, _) => Task.FromResult(TimedOut()));
 
         await FollowUpAsync(host, registration.PipelineId);
-        host.Clock.Advance(PostgresDiscoveryRepository.DetailRetryAfter(1));
+        host.Clock.Advance(PostgresDiscoveryRepository.ToDetailRetryDelay(1));
         await FollowUpAsync(host, registration.PipelineId);
 
         (await AttemptsAsync(host, id)).Should().Be(2);
 
         host.Fetcher.Set(Detail, EventPage);
-        host.Clock.Advance(PostgresDiscoveryRepository.DetailRetryAfter(2));
+        host.Clock.Advance(PostgresDiscoveryRepository.ToDetailRetryDelay(2));
         await FollowUpAsync(host, registration.PipelineId);
 
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be("captured");

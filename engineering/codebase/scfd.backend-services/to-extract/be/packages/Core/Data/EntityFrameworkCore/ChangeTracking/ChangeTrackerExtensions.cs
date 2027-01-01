@@ -1,11 +1,19 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 
 namespace WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.ChangeTracking;
 
 /// <summary>Extends change tracking with the checks of a write that bypasses it.</summary>
 public static class ChangeTrackerExtensions
 {
+    private static readonly FieldError TrackedRow = new()
+    {
+        Property = nameof(IEntityWithId<Guid>.Id), Code = "TrackedRow", Message = "Supply a detached row.",
+    };
+
     /// <summary>Requires that no tracked change waits to be saved.</summary>
     /// <param name="tracker">The change tracker of the write's context.</param>
     /// <exception cref="InvalidOperationException">A tracked change is pending.</exception>
@@ -32,4 +40,13 @@ public static class ChangeTrackerExtensions
         if (tracker.Entries<TEntity>().Any(entry => keys.Contains(entry.Entity.Key)))
             throw new InvalidOperationException("Upsert a range from a scope that tracks none of its rows.");
     }
+
+    /// <summary>Validates that the tracker does not track a proposed row already.</summary>
+    /// <typeparam name="TEntity">The row's entity.</typeparam>
+    /// <param name="tracker">The change tracker of the write's context.</param>
+    /// <param name="row">The proposed row.</param>
+    /// <returns>The error, or null when the row is detached.</returns>
+    public static ValidationError? ValidateUntracked<TEntity>(this ChangeTracker tracker, TEntity row)
+        where TEntity : class =>
+        tracker.Context.Entry(row).State == EntityState.Detached ? null : ValidationError.From([TrackedRow]);
 }

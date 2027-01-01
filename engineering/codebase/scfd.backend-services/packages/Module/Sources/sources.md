@@ -42,8 +42,8 @@ registry's (`Registration/`), the reading pace the engine's (`IRunBroker.SetRead
   (host or lane), the last collection or processing run failed, or a section stage needs attention
   (`ContentSourceSummaryRules.IsAttentionNeeded`: its newest finished run failed — the summary's `stageFailed` item; a
   late schedule does not count); else `healthy` when a section collects; else `idle` (`ContentSourceOverviewRules`). The
-  stages come from the summary's own builder (`SectionStages`) over one `StageRunsAsync` read of every listed readable
-  source's pipelines, so the overview stays a fixed number of queries.
+  stages come from the summary's own builder (`SectionStages`) over one `ReadStageRunsAsync` read of every listed
+  readable source's pipelines, so the overview stays a fixed number of queries.
 - A section collects when its source is readable, its pipeline is `active` and a capture, preview, follow-up capture or
   content processing schedule is enabled, not manual and not disabled. `captureEvery` and `checkEvery` are the enabled
   capture and check rows' intervals; `nextDueAt` is the earliest due time of those collection schedules while the section
@@ -94,23 +94,23 @@ registry's (`Registration/`), the reading pace the engine's (`IRunBroker.SetRead
   opens a post that was not merged. A post with several links in one source is the rare case and is counted apart.
   A post saved while they run may count in one and not in the other until the next read.
 - The overview's state and the summary's sections share `SectionStages`, so a failed stage means the same in both;
-  `StageRunsAsync` is one indexed lookup per pipeline, stage and state, in one query, also for a stage that never ran, and
-  `ReadRefusalsAsync` one per pipeline over the runs that kept an outcome; `SectionCountsAsync` counts a
+  `ReadStageRunsAsync` is one indexed lookup per pipeline, stage and state, in one query, also for a stage that never ran, and
+  `ReadRefusalsAsync` one per pipeline over the runs that kept an outcome; `ReadSectionCountsAsync` counts a
   section's backlog (pending and failed) by the stage list's own count.
-- `LastPostFollowUpCapturesAsync` takes each source's newest run of the kinds across its pipelines, with `successful`
-  the newest completed or partial one (`ContentSourceCollectionSelection.IsSuccessful`); `SummaryRunsAsync` reads the runs
-  needing attention in the window by `RunAttention.IsMatch`, as the store repeats it, and the last successful details
-  run, the overview's `lastSuccessfulPostFollowUpCapture`; `RunReadProjection.Captured` prefers the new-post count to
-  the capture count.
+- `ReadLastPostFollowUpCapturesAsync` takes each source's newest run of the kinds across its pipelines, with
+  `successful` the newest completed or partial one (`ContentSourceCollectionSelection.IsSuccessful`);
+  `ReadSummaryRunsAsync` reads the runs needing attention in the window by `RunAttention.IsMatch`, as the store
+  repeats it, and the last successful details run, the overview's `lastSuccessfulPostFollowUpCapture`;
+  `RunReadProjection.Captured` prefers the new-post count to the capture count.
 - `ContentSourceOverviewRules.SeriesStart` is midnight UTC `OverviewDays` − 1 days before today; `DailySeries` drops days
   outside the window and counts a missing day zero; a host's pause that has ended reads as none, its stored pause reason
   reads in snake_case or in the member name an older writer left, and a lane backs off only for a challenge it recorded.
 - Post list reads: a filtered page reads over one repeatable-read snapshot. `PostsScanSql` feeds the selection what it
   filters, sorts and counts by, for every post of the source or the exact one; the selection settles the page, and
   `PostsSql` reads the page's posts in full, with their images, listings and event dates. The newest-first list needs no
-  selection: it reads its page's ids (`NewestPostIdsAsync`), then `PostsSql`. Both statements take a post's first link of
+  selection: it reads its page's ids (`ReadNewestPostIdsAsync`), then `PostsSql`. Both statements take a post's first link of
   the source by `first_seen_at`, then id.
-- Both scans come from `ScanSql` and read columns alone: `posts.title`, `posted_at_text` and `primary_locale` are
+- Both scans come from `BuildScanSql` and read columns alone: `posts.title`, `posted_at_text` and `primary_locale` are
   generated from `base`, since opening a stored document reads some three pages a post. Only a search opens one, for a
   post whose title does not hold the text. The scan starts from the source's links and grows with the source.
 - The selection stays in C#, over the scan's rows. An adapter names a post's section from its address
@@ -119,14 +119,14 @@ registry's (`Registration/`), the reading pace the engine's (`IRunBroker.SetRead
   declares a facet of its own: only the page's posts become models.
 - A post's language is the one its text was read as; the locale of its page counts only for a text that tells none
   (`../Extraction/extraction.md` § Language).
-- A list scan's estimate passes the JIT thresholds, so `WithoutJitAsync` turns JIT off for the transaction.
+- A list scan's estimate passes the JIT thresholds, so `DisableJitAsync` turns JIT off for the transaction.
 - Each post's pipeline is that of its first capture, read by one join over the captures, not one search per post.
 - Processed page reads in two phases over one snapshot: `ProcessedScanSql` gives the general filter set every processed
   post's filter, sort and facet fields, each with the subject type of the tags answer it picks (the done answer about
   the current title and text, else the newest done one). The done answers of the source's posts are read in one pass and
   grouped per post, not looked up post by post; the content hash is worked out only for a post with more than one.
   Then `ProcessedSql` reads the page's posts in full, in the page's order, with the extraction of the tagged type about
-  that answer's content, newest first seen first. `PostCountsAsync` counts the source's non-merged posts with a
+  that answer's content, newest first seen first. `ReadPostCountsAsync` counts the source's non-merged posts with a
   completed `scfd.post_tags` row, the rule the unfiltered total uses.
 - `ProcessedAnswerText.StoredKind` reads text naming no kind, comma-separated names included, as other; a listing
   price's currency shows in capitals, none for an unsure one (an answer of the first version wrote the code itself).

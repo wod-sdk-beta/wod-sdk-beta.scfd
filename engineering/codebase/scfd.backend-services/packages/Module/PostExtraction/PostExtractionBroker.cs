@@ -188,7 +188,7 @@ internal sealed partial class PostExtractionBroker(
                 // The type and SQLSTATE only: a store error's own text may quote the post.
                 LogExtractionFailed(claim.Kind, claim.PostId, ExceptionNames.NameOf(error));
                 await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
-                    clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
+                    clock.UtcNow + PostgresPostWorkRepository.ToRetryDelay(claim.Attempts, settings.RetryDelay), error.GetType().Name,
                     cancellationToken);
             }
         }
@@ -270,7 +270,7 @@ internal sealed partial class PostExtractionBroker(
         int attempts = claim?.Attempts ?? 1;
         bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await OpenRoutesAsync(subject, claim, ct) is null;
         var retry = isLast ? (DateTimeOffset?)null
-            : clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(attempts, options.Value.RetryDelay);
+            : clock.UtcNow + PostgresPostWorkRepository.ToRetryDelay(attempts, options.Value.RetryDelay);
         var (isStored, revised) = await posts.WriteExtractionAsync(new PostExtractionRecord(post.Id, hash, useCase, post.Revision,
             call.Status, call.Reason, model.PromptVersion, final?.PromptHash, model.InferenceId, model.Model, call.Answer, attempts, retry, claim,
             readAt, model.CostMicroUsd), ct);

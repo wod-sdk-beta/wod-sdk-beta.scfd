@@ -177,7 +177,7 @@ internal static class PostgresPostExtractionRepository
             """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("useCase", record.UseCase), ("revision", record.Revision), ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash),
             ("inference", record.InferenceId), ("model", record.Model), ("role", done ? record.Answer!.Role : null),
             ("answer", done ? record.Answer!.Answer.GetRawText() : null),
-            ("flags", PostgresPostTagsRepository.Json(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", SnakeCaseEnum<ExtractionStatus>.ToText(record.Status)),
+            ("flags", PostgresPostTagsRepository.ToJson(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", SnakeCaseEnum<ExtractionStatus>.ToText(record.Status)),
             ("error", record.Error), ("attempts", Math.Max(1, record.Attempts)), ("now", now)) > 0;
         await (record.Claim is { } claim
             ? PostgresPostWorkRepository.SettleAsync(connection, transaction, claim, record.RetryAtUtc, record.Error, ct)
@@ -214,11 +214,11 @@ internal static class PostgresPostExtractionRepository
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
-        return await PostgresPostWorkRepository.QueueMissingAsync(connection, await FindMissingAsync(connection, wanted, since, limit, ct), now, ct);
+        return await PostgresPostWorkRepository.QueueMissingAsync(connection, await ReadMissingAsync(connection, wanted, since, limit, ct), now, ct);
     }
 
     /// <summary>Finds the newest posts whose done tags match a wanted pair and that have no done answer.</summary>
-    private static async Task<IReadOnlyList<MissingPostWork>> FindMissingAsync(
+    private static async Task<IReadOnlyList<MissingPostWork>> ReadMissingAsync(
         NpgsqlConnection connection,
         IReadOnlyList<PostExtractionWant> wanted,
         DateTimeOffset? since,

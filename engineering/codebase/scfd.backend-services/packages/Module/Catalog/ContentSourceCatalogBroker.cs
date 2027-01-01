@@ -20,7 +20,7 @@ public sealed class ContentSourceCatalogBroker(IEnumerable<IContentSourceCatalog
             return [];
 
         var records = await repository.GetAllRecordsAsync(cancellationToken);
-        var stamped = await repository.StampedContentSourcesAsync(cancellationToken);
+        var stamped = await repository.GetStampedContentSourcesAsync(cancellationToken);
 
         return [.. entries.Select(entry => Model(entry, records, stamped))];
     }

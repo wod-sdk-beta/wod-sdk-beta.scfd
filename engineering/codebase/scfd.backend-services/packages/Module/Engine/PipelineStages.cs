@@ -60,7 +60,7 @@ public sealed class PipelineStages(
 
         await using var connection = await database.OpenConnectionAsync(ct);
 
-        return await PostgresPipelineRepository.FindIdBySectionAsync(connection, source, sectionUrl, ct);
+        return await PostgresPipelineRepository.ReadIdBySectionAsync(connection, source, sectionUrl, ct);
     }
 
     /// <summary>Reads the three stages for an already authorized source section.</summary>

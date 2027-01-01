@@ -10,7 +10,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="type">The column the type facet counts.</param>
     /// <param name="join">The join that column needs, or empty.</param>
     /// <param name="filter">One more condition on the post, or empty.</param>
-    private static string ScanSql(
+    private static string BuildScanSql(
         string type,
         string join,
         string filter) => $"""
@@ -37,13 +37,15 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         """;
 
     /// <summary>Turns JIT off for the transaction; compiling a list scan costs more than the scan.</summary>
-    private static Task<int> WithoutJitAsync(
+    private static Task<int> DisableJitAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, "SET LOCAL jit = off", ct);
 
-    internal static async Task<Dictionary<Guid, Guid>> FaviconsAsync(NpgsqlConnection connection, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, Guid>> ReadFaviconsAsync(
+        NpgsqlConnection connection,
+        CancellationToken ct)
     {
         var icons = new Dictionary<Guid, Guid>();
         await using var command = connection.Command(null, """

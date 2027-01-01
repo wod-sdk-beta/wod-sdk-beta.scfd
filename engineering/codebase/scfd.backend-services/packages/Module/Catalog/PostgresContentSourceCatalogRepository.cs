@@ -40,7 +40,10 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
 
     /// <summary>Reads the stored sources that carry an entry key, by key.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    public async Task<IReadOnlyDictionary<string, IReadOnlyList<CatalogContentSourceRef>>> StampedContentSourcesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyDictionary<
+        string,
+        IReadOnlyList<CatalogContentSourceRef>
+    >> GetStampedContentSourcesAsync(CancellationToken cancellationToken = default)
     {
         var stamped = new Dictionary<string, List<CatalogContentSourceRef>>(StringComparer.Ordinal);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);

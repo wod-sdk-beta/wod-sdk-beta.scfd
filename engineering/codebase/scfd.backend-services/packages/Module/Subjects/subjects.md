@@ -97,8 +97,8 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - each `EventStatement` knows when it was told (`ToldAt`) and what its post told before (`Previous`: its latest answer
     about another text, kept only when that was told first); `IsNews` compares the two, so a changed statement overrules
     other posts and a repeated one does not
-  - `ToldJoin` dates a text by the latest revision that brought it; for a post with several pages, or one ever merged,
-    by the first, its own or a merged-in post's (`engineering/development/subjects.md` § How a post binds)
+  - `BuildToldJoinSql` dates a text by the latest revision that brought it; for a post with several pages, or one ever
+    merged, by the first, its own or a merged-in post's (`engineering/development/subjects.md` § How a post binds)
   - an answer no newer than the relation (`IsRepeat`) overrules nothing and stays with its run
   - a post told after every other is applied to the stored runs. Else (`IsOutOfOrder`: a later one was answered first,
     the same text got another answer, or an undone merge gave a post of the event back) `TellAgain` applies every live

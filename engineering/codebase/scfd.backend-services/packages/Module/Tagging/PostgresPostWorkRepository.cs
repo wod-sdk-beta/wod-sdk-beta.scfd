@@ -52,7 +52,7 @@ internal static class PostgresPostWorkRepository
     internal const string ParkedSql = "not_before='infinity'";
 
     /// <summary>Selects <c>{name}_parked</c> and <c>{name}_failures</c> of the joined work row, which may be absent.</summary>
-    internal static string FailureColumns(string row, string name) =>
+    internal static string BuildFailureColumnsSql(string row, string name) =>
         $"COALESCE({row}.{ParkedSql},false) AS {name}_parked,CASE WHEN {row}.last_error IS NULL THEN 0 ELSE {row}.attempts END AS {name}_failures";
 
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromDays(1);
@@ -67,7 +67,7 @@ internal static class PostgresPostWorkRepository
     }.Select(AiFailureReasons.Text)];
 
     /// <summary>Returns the wait after an attempt that failed: the base delay times the attempts, a day at most.</summary>
-    internal static TimeSpan RetryDelayAfter(int attempts, TimeSpan retryDelay) =>
+    internal static TimeSpan ToRetryDelay(int attempts, TimeSpan retryDelay) =>
         retryDelay >= MaxRetryDelay / Math.Max(1, attempts) ? MaxRetryDelay : retryDelay * Math.Max(1, attempts);
 
     /// <summary>Queues what a scan found missing, in chunks, each in a transaction under the posts lock.</summary>

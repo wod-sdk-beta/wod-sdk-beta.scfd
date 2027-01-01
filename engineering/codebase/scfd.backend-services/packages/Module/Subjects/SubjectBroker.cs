@@ -226,7 +226,7 @@ internal sealed partial class SubjectBroker(
 
         var now = clock.UtcNow;
         int created = await PostgresSubjectRepository.KeepApartAsync(connection, transaction, leftId, rightId, now, cancellationToken);
-        var low = await PostgresSubjectRepository.LowerOfAsync(connection, transaction, leftId, rightId, cancellationToken);
+        var low = await PostgresSubjectRepository.ReadLowerIdAsync(connection, transaction, leftId, rightId, cancellationToken);
         if (created > 0)
             await SubjectEventLog.AppendAsync(connection, transaction,
                 [SubjectEventLog.Split(left, right.Id, now), SubjectEventLog.Split(right, left.Id, now)], cancellationToken);
@@ -274,7 +274,7 @@ internal sealed partial class SubjectBroker(
                 // The type and SQLSTATE only: a store error's own text may quote the post.
                 LogResolutionFailed(claim.PostId, ExceptionNames.NameOf(error));
                 await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
-                    clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
+                    clock.UtcNow + PostgresPostWorkRepository.ToRetryDelay(claim.Attempts, settings.RetryDelay), error.GetType().Name,
                     cancellationToken);
             }
         }

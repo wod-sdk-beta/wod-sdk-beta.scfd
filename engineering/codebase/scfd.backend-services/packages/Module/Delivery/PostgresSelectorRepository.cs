@@ -123,7 +123,7 @@ internal static class PostgresSelectorRepository
         IEnumerable<Guid> linkIds,
         CancellationToken ct)
     {
-        var pipelines = selectors.SelectMany(Pipelines).Distinct().ToArray();
+        var pipelines = selectors.SelectMany(ToPipelineIds).Distinct().ToArray();
 
         if (pipelines.Length == 0) return new Dictionary<Guid, SelectorSection>();
 
@@ -132,14 +132,17 @@ internal static class PostgresSelectorRepository
     }
 
     /// <summary>Returns the pipelines a selector's section refs name.</summary>
-    internal static IEnumerable<Guid> Pipelines(SubscriptionSelector selector) => Pipelines(Refs(selector));
+    internal static IEnumerable<Guid> ToPipelineIds(SubscriptionSelector selector) =>
+        ToPipelineIds(ToContentSourceRefs(selector));
 
     /// <summary>Returns the pipelines a list of source refs names.</summary>
-    internal static IEnumerable<Guid> Pipelines(IEnumerable<SelectorContentSourceRef> refs) =>
+    internal static IEnumerable<Guid> ToPipelineIds(IEnumerable<SelectorContentSourceRef> refs) =>
         refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value);
 
     /// <summary>Returns what a selector judges of a revision: its envelope and links with publishers.</summary>
-    internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid> publishers) => new()
+    internal static SelectorPostFacts ToSelectorFacts(
+        PostModel post,
+        IReadOnlyDictionary<Guid, Guid> publishers) => new()
     {
         Envelope = post.Base,
         Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.ContentSourceId, publishers.GetValueOrDefault(link.ContentSourceId), link.Url))],
@@ -147,11 +150,11 @@ internal static class PostgresSelectorRepository
     };
 
     /// <summary>Returns the json an event stores in <c>matched</c>: version, verdict, clauses and context.</summary>
-    internal static string Matched(int version, SelectorEvaluation evaluation) =>
+    internal static string ToMatchedJson(int version, SelectorEvaluation evaluation) =>
         StoreJson.Write(new StoredMatch(version, evaluation.VerdictType, evaluation.Clauses, evaluation.Context));
 
     /// <summary>Returns the error of the first key or ref of a normalized selector that is not stored, or null.</summary>
-    internal static async Task<AppError?> FindUnknownReferenceAsync(
+    internal static async Task<AppError?> ValidateReferencesAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         SubscriptionSelector selector,
@@ -172,7 +175,7 @@ internal static class PostgresSelectorRepository
                 return SubscriptionErrors.TaxonomyNodeInactive(unknown);
         }
 
-        var refs = Refs(selector).ToList();
+        var refs = ToContentSourceRefs(selector).ToList();
         foreach (var (table, unknownRef, ids) in new (string, Func<Guid, AppError>, IEnumerable<Guid>)[]
                  {
                      ("scfd.content_publishers", SubscriptionErrors.ContentPublisherUnknown,
@@ -205,7 +208,7 @@ internal static class PostgresSelectorRepository
     /// <summary>Reads a stored selector.</summary>
     internal static SubscriptionSelector ReadSelector(NpgsqlDataReader reader, int ordinal) => StoreJson.Read(reader, ordinal, new SubscriptionSelector());
 
-    private static IEnumerable<SelectorContentSourceRef> Refs(SubscriptionSelector selector) =>
+    private static IEnumerable<SelectorContentSourceRef> ToContentSourceRefs(SubscriptionSelector selector) =>
         (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
 
     /// <summary>Counts the posts a diff window holds: live or not, merged and purged ones aside.</summary>

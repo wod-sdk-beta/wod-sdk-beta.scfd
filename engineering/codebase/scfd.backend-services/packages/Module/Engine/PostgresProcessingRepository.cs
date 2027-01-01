@@ -50,12 +50,12 @@ internal static class PostgresProcessingRepository
         CancellationToken ct)
     {
         await using var command = connection.Command(transaction, $"SELECT 1 {DueReadings} LIMIT 1",
-            DueParameters(pipeline, source, stage, now));
+            BuildDueParameters(pipeline, source, stage, now));
 
         return await command.ExecuteScalarAsync(ct) is not null;
     }
 
-    private static (string Name, object? Value)[] DueParameters(
+    private static (string Name, object? Value)[] BuildDueParameters(
         PipelineModel pipeline,
         ContentSourceModel source,
         PipelineStageOptions stage,
@@ -80,7 +80,7 @@ internal static class PostgresProcessingRepository
         string processor = CaptureProcessors.ResultKey(frozen.Stage);
         await using (var command = connection.Command(transaction,
             $"SELECT reading.capture_id,link.id,link.url {DueReadings} ORDER BY reading.captured_at,reading.capture_id LIMIT @batch",
-            [.. DueParameters(frozen.Pipeline, frozen.ContentSource, stage, now), ("batch", stage.BatchSize)]))
+            [.. BuildDueParameters(frozen.Pipeline, frozen.ContentSource, stage, now), ("batch", stage.BatchSize)]))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct))
@@ -112,7 +112,7 @@ internal static class PostgresProcessingRepository
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
-    internal static async Task<(Guid PostId, string Fields)?> LoadReadingAsync(
+    internal static async Task<(Guid PostId, string Fields)?> ReadReadingAsync(
         NpgsqlDataSource database,
         FrozenRun frozen,
         StepItem item,
@@ -137,7 +137,7 @@ internal static class PostgresProcessingRepository
 
     /// <summary>Reads a done result of the same link, key and <c>descriptionHash</c>; none without the store.</summary>
     /// <remarks>A processor returns it instead of a model call; the engine saves it under the new capture.</remarks>
-    internal static async Task<JsonElement?> FindReusableAsync(
+    internal static async Task<JsonElement?> ReadReusableResultAsync(
         IServiceProvider services,
         CaptureProcessInput input,
         string processor,
@@ -176,7 +176,7 @@ internal static class PostgresProcessingRepository
         CancellationToken ct,
         bool canRetry)
     {
-        var (capture, link) = InputIds(item);
+        var (capture, link) = ReadInputIds(item);
         // Recheck after the model returns; a purge or retired link must not regain derived text.
         await using (var visibility = connection.Command(transaction, """
             SELECT 1 FROM scfd.post_links link
@@ -196,7 +196,7 @@ internal static class PostgresProcessingRepository
             ("capture", capture), ("processor", CaptureProcessors.ResultKey(frozen.Stage)), ("run", item.RunId));
     }
 
-    internal static (Guid Capture, Guid Link) InputIds(StepItem item)
+    internal static (Guid Capture, Guid Link) ReadInputIds(StepItem item)
     {
         var payload = item.Payload!.Value;
         return (payload.GetProperty("captureId").GetGuid(), payload.GetProperty("linkId").GetGuid());

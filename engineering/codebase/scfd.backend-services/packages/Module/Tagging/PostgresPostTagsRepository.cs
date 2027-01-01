@@ -52,7 +52,7 @@ internal static class PostgresPostTagsRepository
         """;
 
     /// <summary>Reads a mode <see cref="ModeSql"/> returns.</summary>
-    internal static ModelProcessingModeType ParseMode(string mode) => mode switch
+    internal static ModelProcessingModeType ToProcessingMode(string mode) => mode switch
     {
         "auto" => ModelProcessingModeType.Auto,
         "manual" => ModelProcessingModeType.Manual,
@@ -125,7 +125,7 @@ internal static class PostgresPostTagsRepository
                 return null;
 
             current = reader.GetBoolean(0);
-            mode = ParseMode(reader.GetString(1));
+            mode = ToProcessingMode(reader.GetString(1));
             section = reader.IsDBNull(2) ? null : reader.GetString(2);
             sectionUrl = reader.IsDBNull(3) ? null : reader.GetString(3);
             contentSourceId = reader.IsDBNull(4) ? null : reader.GetGuid(4);
@@ -240,10 +240,10 @@ internal static class PostgresPostTagsRepository
             WHERE scfd.post_tags.status<>'done' OR EXCLUDED.status='done'
             """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("revision", record.Revision),
             ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash), ("inference", record.InferenceId), ("model", record.Model),
-            ("subject", done ? tags!.SubjectType : null), ("domains", Json(done ? tags!.Domains : Array.Empty<PostTagsDomain>())),
+            ("subject", done ? tags!.SubjectType : null), ("domains", ToJson(done ? tags!.Domains : Array.Empty<PostTagsDomain>())),
             ("topics", done ? tags!.Topics.ToArray() : Array.Empty<string>()), ("about", tags?.About), ("timeframe", done ? tags!.Timeframe : null),
             ("items", tags?.Items), ("language", tags?.Language), ("confidence", tags?.Confidence), ("titleEn", tags?.TitleEn),
-            ("flags", Json(done ? tags!.Flags : Array.Empty<PostTagsFlag>())),
+            ("flags", ToJson(done ? tags!.Flags : Array.Empty<PostTagsFlag>())),
             ("status", SnakeCaseEnum<ExtractionStatus>.ToText(record.Status)), ("error", record.Error), ("now", now));
     }
 
@@ -358,7 +358,7 @@ internal static class PostgresPostTagsRepository
             WHERE scfd.post_tags.status<>'done'
             """, ct, ("post", postId), ("hash", contentHash), ("bump", bump),
             ("rule", PostTagsConstants.RuleHashPrefix + PostTagsConstants.SectionRule), ("subject", subjectType),
-            ("domains", Json(stored.Domains)), ("timeframe", stored.Timeframe), ("now", now));
+            ("domains", ToJson(stored.Domains)), ("timeframe", stored.Timeframe), ("now", now));
 
     /// <summary>Reads whether the content's done answer is a rule's, by its <c>prompt_hash</c> prefix.</summary>
     internal static async Task<bool> IsRuleTaggedAsync(
@@ -392,7 +392,7 @@ internal static class PostgresPostTagsRepository
             """, ct, ("kind", PostTagsConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId));
 
     /// <summary>Serializes a validated answer's domains or flags for a jsonb column.</summary>
-    internal static string Json<T>(T value) => StoreJson.Write(value);
+    internal static string ToJson<T>(T value) => StoreJson.Write(value);
 
     private static async Task<IReadOnlyDictionary<string, long>> CountByAsync(
         NpgsqlConnection connection,
@@ -410,5 +410,5 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Gets an element as compact JSON for printing.</summary>
-    internal static JsonElement Element<T>(T value) => JsonSerializer.SerializeToElement(value, PostTagsDefinition.Wire);
+    internal static JsonElement ToJsonElement<T>(T value) => JsonSerializer.SerializeToElement(value, PostTagsDefinition.Wire);
 }
