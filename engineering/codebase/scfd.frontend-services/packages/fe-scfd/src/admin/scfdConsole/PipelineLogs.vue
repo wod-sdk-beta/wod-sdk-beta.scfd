@@ -7,7 +7,7 @@ import { type PipelineStageKind, type PipelineStageModel, type RunModel, WorkTyp
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import { useTextFilterAddress } from '../../to-extract/router/hooks/UseFilterAddress';
 import { activeRun } from './ConsoleFormat';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import ConsoleLink from './ConsoleLink.vue';
 import { modelOfStage, RunTones, WorkInitials, workLabelOf } from './PipelineActivity';
 import { PipelineTab } from './PipelineTab';
@@ -45,7 +45,7 @@ const props = defineProps<{
 
 const session = useScfdConsole();
 const { runsState } = session;
-const texts = computed(() => consoleTexts().pipelines);
+const texts = PipelinesTexts;
 const kind = ref<WorkType | typeof AllStages>(AllStages);
 useTextFilterAddress(
   { stage: { state: kind, unset: AllStages, choices: Object.values(WorkType) } },
@@ -66,7 +66,7 @@ const kinds = computed(() => [
   ]),
 ]);
 const choices = computed(() => [
-  { value: AllStages, label: texts.value.page.allStages },
+  { value: AllStages, label: texts.page.allStages },
   ...kinds.value.map((value) => ({ value, label: workLabel(value) })),
 ]);
 const filter = computed(() => props.stage ?? kind.value);
@@ -81,14 +81,14 @@ const model = computed(() => modelOfStage(props.stages.find((item) => item.type 
 const isLoading = computed(() => runsState.value === ReadState.Loading || props.state === ReadState.Loading);
 /** What an empty run list says: still reading, unreadable, or truly none. */
 const noRunsWords = computed(() => {
-  const { loadingRuns, page } = texts.value;
+  const { loadingRuns, page } = texts;
   if (isLoading.value) return loadingRuns;
   if (runsState.value === ReadState.Unavailable) return page.runsNotLoaded;
   return filter.value === AllStages ? page.noRuns : page.noRunsForPipeline;
 });
 
 function workLabel(type: WorkType) {
-  return type === WorkType.Capture && props.isInstagram ? texts.value.page.capture : workLabelOf(type);
+  return type === WorkType.Capture && props.isInstagram ? texts.page.capture : workLabelOf(type);
 }
 
 const retryRuns = () => Promise.all([session.retryRuns(), props.retry()]);

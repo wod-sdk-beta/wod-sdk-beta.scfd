@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, type ShallowRef } from 'vue';
+import { ref, type ShallowRef } from 'vue';
 import { NoticeTone } from '@wod-sdk-beta/fe/feedback';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
@@ -31,12 +31,7 @@ export function createActionStore(
   readBack: () => Promise<void>,
 ) {
   const pending = ref(false);
-  /** Why something failed; given as a function, it is said in the language on the screen. */
-  const said = shallowRef<string | (() => string) | null>(null);
-  const failure = computed<string | null, string | (() => string) | null>({
-    get: () => (typeof said.value === 'function' ? said.value() : said.value),
-    set: (reason) => (said.value = reason),
-  });
+  const failure = ref<string | null>(null);
   const notice = ref<string | null>(null);
   let current: AbortController | null = null;
 
@@ -60,12 +55,13 @@ export function createActionStore(
   /** Reports a failure once: a danger notice on the host's feedback bus, else the session's own message. */
   function report(error: ApiFailure, title?: string) {
     if (error.code === CancelledCode) return;
-    if (!options.feedback) failure.value = () => failureText(error);
+    const reason = failureText(error);
+    if (!options.feedback) failure.value = reason;
     // The host of a managed sign-in answers its expiry with its own message.
     else if (!options.connectionManaged || error.status !== HttpStatus.Unauthorized)
       options.feedback.notify({
         tone: NoticeTone.Danger,
-        ...(title ? { title, description: failureText(error) } : { title: failureText(error) }),
+        ...(title ? { title, description: reason } : { title: reason }),
       });
   }
 

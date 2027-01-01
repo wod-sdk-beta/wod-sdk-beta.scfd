@@ -1,5 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Errors;
-
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Represents what a collector made of one page: the reader's result or the stopping outcome.</summary>
@@ -27,7 +25,7 @@ public sealed record CollectedPage
     public bool IsDeferred { get; init; }
 
     /// <summary>Gets a diagnostic message.</summary>
-    public LocalizableText? Message { get; init; }
+    public string? Message { get; init; }
 
     /// <summary>Gets what the read spent.</summary>
     public FetchResourceUsage ResourceUsage { get; init; } = new();

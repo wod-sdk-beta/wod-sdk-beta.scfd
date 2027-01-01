@@ -757,7 +757,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   Post Preview Capture, Post FollowUp Capture or Post Content Processing schedule whose stage is not disabled. `nextDueAt` and `nextWorkType` identify the
   earliest such due schedule.
 - A section's `name` is its pipeline's stored name. `label` and `locale` are what the source's reader declares for the
-  section at that address, the `label` in the caller's language; both are absent where the reader declares none.
+  section at that address; both are absent where the reader declares none.
 - `lastPostFollowUpCapture` is the source's newest details run, a `capture` or a `postFollowUpCapture`
   (`ContentSourceCollectionSelection.DetailsTypes`), whatever its outcome, and `lastPostFollowUpCapture.type` says which;
   `lastSuccessfulPostFollowUpCapture` is the newest of them that completed or ended partial, even with 0 new posts. Only a
@@ -1146,14 +1146,8 @@ since changed, and one that read an older revision than the stored answer raise 
   `passType` and `useCaseType` are kebab-case, `lastCheckRunType` snake_case, and `lastCheckOutcomeType` and
   `lastChallengeType` PascalCase.
 - A refused request answers one problem body: `messageKey` is the error's stable key, `params` holds the arguments of its sentence
-  by name, `detail` follows the caller's `Accept-Language` (`en`, `ru`, `uz`), and `errors` holds `{ property, code, message, params }` for each refused field, by its
-  camelCase path, from a validator or from model binding alike ([errors](../codebase/scfd.backend-services/packages/Abstractions/Errors/errors.md)).
-  The `message` of a run, an attempt, an operation and a refusal and a stage's `readinessError` follow `Accept-Language` too.
-- Labels and descriptions follow the caller's language too, in the same field: a publisher's `description`; the `message`, section
-  labels, schema texts and filter labels of a source's capabilities; the section labels of its overview; `publisherCategory` (its key is `publisherCategoryKey`) and the facets of posts; the domain labels of
-  processed posts and a subject's `primaryDomainLabel`; a stage's section and processor labels. Names stay as stored, and the key beside a label never
-  changes. `Content-Language` names the answer's language, and `Vary: Accept-Language` keeps caches apart
-  ([where each text comes from](../codebase/scfd.backend-services/packages/Abstractions/Localization/localized-texts.md)).
+  by name, and `errors` holds `{ property, code, message, params }` for each refused field, by its camelCase path, from a validator or from model
+  binding alike ([errors](../codebase/scfd.backend-services/packages/Abstractions/Errors/errors.md)).
 - A capture whose `extras.listing` holds a number or comma-separated labels in an enum field answers 400 and stores
   nothing.
 - Dictionary keys are camelCased on write (`JsonOptionsConstants.Default`): step keys are lowercase by rule, but any

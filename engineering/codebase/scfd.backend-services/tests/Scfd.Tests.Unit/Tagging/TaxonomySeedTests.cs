@@ -55,18 +55,6 @@ public sealed partial class TaxonomySeedTests
     }
 
     [Fact]
-    public void Seed_ShouldLabelEveryNodeInRussianAndUzbek_WhenTheNodeIsSeeded()
-    {
-        var labels = LabelRow().Matches(Sql())
-            .Select(match => (Key: match.Groups["key"].Value, Ru: match.Groups["ru"].Value, Uz: match.Groups["uz"].Value)).ToArray();
-
-        labels.Select(label => label.Key).Should().BeEquivalentTo(Nodes.Value.Select(node => node.Key));
-        labels.Should().OnlyContain(label => Cyrillic().IsMatch(label.Ru), "a Russian label is not the English one copied");
-        labels.Should().OnlyContain(label => !Cyrillic().IsMatch(label.Uz), "Uzbek is written in Latin script");
-        labels.Where(label => label.Uz.Contains('\u2019') || label.Uz.Contains('\u02BB')).Should().BeEmpty("the apostrophe is the plain one");
-    }
-
-    [Fact]
     public void Migration_ShouldCarryTheIabAttribution()
     {
         Sql().Should().Contain("IAB Tech Lab Content Taxonomy 3.1, CC BY 3.0");
@@ -93,12 +81,6 @@ public sealed partial class TaxonomySeedTests
 
     [GeneratedRegex(@"^\s+\('(?<key>[^']+)', (?:'(?<parent>[^']+)'|NULL), (?<tier>\d), '(?<label>(?:[^']|'')+)', '(?<iab>[^']+)'\)", RegexOptions.Multiline)]
     private static partial Regex Row();
-
-    [GeneratedRegex(@"^\s+\('(?<key>[^']+)', '(?<ru>(?:[^']|'')+)', '(?<uz>(?:[^']|'')+)'\)", RegexOptions.Multiline)]
-    private static partial Regex LabelRow();
-
-    [GeneratedRegex(@"\p{IsCyrillic}")]
-    private static partial Regex Cyrillic();
 
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$")]
     private static partial Regex SlugPath();

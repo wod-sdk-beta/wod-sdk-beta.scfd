@@ -36,24 +36,6 @@ internal static class ContentPublisherErrors
         new FieldError { Property = "Logo", Code = "LogoRefused", Message = $"Content publisher {key}: {failure}" },
     ]);
 
-    /// <summary>Creates the error for a declared translation longer than a description may be.</summary>
-    /// <param name="key">The publisher's key.</param>
-    /// <param name="language">The translation's language tag.</param>
-    /// <param name="maxLength">The longest description the store takes.</param>
-    /// <returns>The error.</returns>
-    public static AppError TranslationTooLong(
-        string key,
-        string language,
-        int maxLength) => ValidationError.From(
-    [
-        new FieldError
-        {
-            Property = "Description",
-            Code = "TranslationTooLong",
-            Message = $"Content publisher {key}: shorten the '{language}' description to {maxLength} characters.",
-        },
-    ]);
-
     /// <summary>Creates the error for a range with a name another writer took during the write.</summary>
     /// <returns>The error.</returns>
     public static AppError RangeNameTaken() =>

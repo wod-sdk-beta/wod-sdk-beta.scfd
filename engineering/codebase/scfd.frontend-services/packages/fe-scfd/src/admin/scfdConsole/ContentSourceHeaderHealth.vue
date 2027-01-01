@@ -15,7 +15,7 @@ import {
   contentSourceUnavailableReason,
   platformInstanceTypeLabel,
 } from './ContentSourcePresentation';
-import { consoleTexts } from './ConsoleLanguage';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import { whenOf } from './DateWords';
 import { outcomeWords } from './RunWords';
 
@@ -39,7 +39,7 @@ const healthTip = computed<TooltipLine[]>(() => {
     Number.isFinite(Date.parse(lastRefusal.at)) &&
     !(Date.parse(successAt ?? '') >= Date.parse(lastRefusal.at));
   if (!paused && !refused) return [];
-  const texts = consoleTexts().sources.header;
+  const texts = SourcesTexts.header;
   const lines: TooltipLine[] = [];
   if (paused)
     lines.push({

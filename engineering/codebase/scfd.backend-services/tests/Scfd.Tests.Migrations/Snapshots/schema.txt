@@ -283,14 +283,6 @@ table scfd.check_policies
   column policy jsonb not null
   constraint pk_check_policies PRIMARY KEY (id)
   constraint ux_check_policies_key UNIQUE (key)
-table scfd.content_publisher_texts
-  column content_publisher_id uuid not null
-  column description character varying(1000) not null
-  column language character varying(16) not null
-  constraint ck_content_publisher_texts_description CHECK ((btrim((description)::text) <> ''::text))
-  constraint ck_content_publisher_texts_language CHECK (((language)::text ~ '^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$'::text))
-  constraint fk_content_publisher_texts_content_publisher FOREIGN KEY (content_publisher_id) REFERENCES scfd.content_publishers(id) ON DELETE CASCADE
-  constraint pk_content_publisher_texts PRIMARY KEY (content_publisher_id, language)
 table scfd.content_publishers
   column created_at timestamp with time zone not null
   column description character varying(1000) not null
@@ -828,8 +820,6 @@ table scfd.runs
   column lease_owner text
   column lease_until timestamp with time zone
   column message text
-  column message_args jsonb
-  column message_key text
   column new_posts integer
   column pages integer not null default 0
   column pipeline_id uuid not null
@@ -941,8 +931,6 @@ table scfd.step_attempts
   column finished_at timestamp with time zone
   column http_status smallint
   column message text
-  column message_args jsonb
-  column message_key text
   column observed_category_path text
   column operations jsonb not null default '[]'::jsonb
   column outcome text
@@ -1179,14 +1167,6 @@ table scfd.subscriptions
   index CREATE INDEX ix_subscriptions_pipeline ON scfd.subscriptions USING btree (pipeline_id) WHERE (pipeline_id IS NOT NULL)
   index CREATE INDEX ix_subscriptions_tenant ON scfd.subscriptions USING btree (tenant_id)
   index CREATE UNIQUE INDEX ux_subscriptions_tenant_name ON scfd.subscriptions USING btree (tenant_id, name) WHERE ((name IS NOT NULL) AND (status <> 'archived'::text))
-table scfd.taxonomy_node_labels
-  column label character varying(200) not null
-  column language character varying(16) not null
-  column node_key text not null
-  constraint ck_taxonomy_node_labels_label CHECK ((btrim((label)::text) <> ''::text))
-  constraint ck_taxonomy_node_labels_language CHECK (((language)::text ~ '^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$'::text))
-  constraint fk_taxonomy_node_labels_node FOREIGN KEY (node_key) REFERENCES scfd.taxonomy_nodes(key) ON DELETE CASCADE
-  constraint pk_taxonomy_node_labels PRIMARY KEY (node_key, language)
 table scfd.taxonomy_nodes
   column iab_id text
   column is_active boolean not null default true

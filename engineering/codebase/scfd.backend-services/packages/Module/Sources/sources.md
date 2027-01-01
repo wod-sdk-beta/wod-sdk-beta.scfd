@@ -76,7 +76,7 @@ registry's (`Registration/`), the reading pace the engine's (`IRunBroker.SetRead
 - The pace is per host, so setting it for one source paces every source on that host.
 - Processed (`ModuleContentSourceOverviewBroker.Processed.cs`): the source's surviving posts that have a done
   `scfd.post_tags` row — the one about the current title-and-text hash (`PostTagsContent.SqlHash`), else the newest —
-  with its domains labelled from `scfd.taxonomy_nodes` and `scfd.taxonomy_node_labels`, one subquery each per shown domain, and the `extract-event` or `extract-listing` row of the tagged
+  with its domains labelled from `scfd.taxonomy_nodes`, one subquery per shown domain, and the `extract-event` or `extract-listing` row of the tagged
   type about the same hash; no relevance verdict is read or shown. Filters and the `(first_seen_at, id)` cursor follow
   `ContentSourceProcessedQueryRules`. The route `{provider}/{model}` splits into provider and model; cost and latency come
   from one `IInferencesBroker.ListAsync` per post revision the page's answers name (subject `scfd:post:{id}@{revision}`),

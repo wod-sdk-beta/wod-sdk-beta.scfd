@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -189,60 +188,50 @@ internal static partial class PostgresWorkItemRepository
               outcome=NULL,last_error=NULL WHERE id=@id;
             UPDATE scfd.runs SET status='running',started_at=coalesce(started_at,@now),stage=@step,
               fetch_outcome_type=CASE WHEN status='paused' THEN NULL ELSE fetch_outcome_type END,
-              message=CASE WHEN status='paused' THEN NULL ELSE message END,
-              message_key=CASE WHEN status='paused' THEN NULL ELSE message_key END,
-              message_args=CASE WHEN status='paused' THEN NULL ELSE message_args END WHERE id=@run;
-            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired,message_key=@expiredKey,message_args=NULL
+              message=CASE WHEN status='paused' THEN NULL ELSE message END WHERE id=@run;
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired
               WHERE work_item_id=@id AND finished_at IS NULL;
             INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at) VALUES(@run,@id,@attempt,@now)
             """, ct, ("id", claim.Item.WorkItemId), ("owner", claim.Owner), ("until", leaseUntil),
             ("run", claim.Item.RunId), ("now", now), ("step", claim.Item.StepKey), ("attempt", claim.Item.Attempt+1),
-            ("expired", RunStepTexts.LeaseExpired.Text), ("expiredKey", RunStepTexts.LeaseExpired.Key));
+            ("expired", RunStepTexts.LeaseExpired.Text));
 
     /// <summary>Ends an item as done without a request, with an attempt that says why.</summary>
     internal static async Task EndUnreadAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         StepItem item,
-        LocalizableText message,
+        string message,
         DateTimeOffset now,
-        CancellationToken ct)
-    {
-        var sentence = StoredSentence.Columns(message);
-
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired,message_key=@expiredKey,message_args=NULL
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired
               WHERE work_item_id=@id AND finished_at IS NULL;
-            INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,outcome,message,message_key,message_args)
-              VALUES(@run,@id,@attempt,@now,@now,'ok',@message,@key,@args::jsonb);
+            INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,outcome,message)
+              VALUES(@run,@id,@attempt,@now,@now,'ok',@message);
             UPDATE scfd.work_item SET state='done',attempts=@attempt,outcome='ok',last_error=NULL,finished_at=@now,
               lease_owner=NULL,lease_until=NULL WHERE id=@id
-            """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("attempt", item.Attempt+1), ("now", now), ("message", message.Text), ("key", sentence.Key),
-            ("args", sentence.Arguments), ("expired", RunStepTexts.LeaseExpired.Text), ("expiredKey", RunStepTexts.LeaseExpired.Key));
-    }
+            """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("attempt", item.Attempt+1), ("now", now), ("message", message),
+            ("expired", RunStepTexts.LeaseExpired.Text));
 
     /// <summary>Fails an item without a claim, closes its open attempt and counts it failed on its run.</summary>
     internal static async Task FailUnclaimedAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         StepItem item,
-        LocalizableText message,
+        string message,
         DateTimeOffset now,
-        CancellationToken ct)
-    {
-        var sentence = StoredSentence.Columns(message);
-
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired,message_key=@expiredKey,message_args=NULL
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired
               WHERE work_item_id=@id AND finished_at IS NULL;
             UPDATE scfd.work_item SET state='failed',outcome=NULL,last_error=@message,finished_at=@now,lease_owner=NULL,lease_until=NULL
               WHERE id=@id;
-            UPDATE scfd.runs SET failed=failed+1,message=@message,message_key=@key,message_args=@args::jsonb WHERE id=@run
-            """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("now", now), ("message", message.Text), ("key", sentence.Key),
-            ("args", sentence.Arguments), ("expired", RunStepTexts.LeaseExpired.Text), ("expiredKey", RunStepTexts.LeaseExpired.Key));
-    }
+            UPDATE scfd.runs SET failed=failed+1,message=@message WHERE id=@run
+            """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("now", now), ("message", message),
+            ("expired", RunStepTexts.LeaseExpired.Text));
 
     /// <summary>Represents a due item a claim has locked, with what it needs to judge it.</summary>
     /// <param name="Item">The item, with its attempts before this claim.</param>

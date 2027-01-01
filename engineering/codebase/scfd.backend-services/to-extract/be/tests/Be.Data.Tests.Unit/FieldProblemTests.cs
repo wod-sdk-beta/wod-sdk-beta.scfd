@@ -40,7 +40,7 @@ public sealed class FieldProblemTests
     public void Create_ShouldPutTheSentencesIntoTheDetailAndAWordsKeyIntoTheParams_WhenFieldsFail()
     {
         using var services = Services();
-        var word = new ErrorText("tea.green", "green tea", new Dictionary<string, string>());
+        var word = new ErrorText("tea.green", "green tea");
         var error = ValidationError.From(
         [
             new FieldError { Property = "Kind", Code = "tea.kind", Message = "No green tea.", Params = new Dictionary<string, object> { ["Kind"] = word, ["Max"] = 3 } },
@@ -52,6 +52,12 @@ public sealed class FieldProblemTests
 
         problem.Detail.Should().Be("No green tea. Fill it in.");
         ((IReadOnlyList<FieldError>)problem.Extensions["errors"]!)[0].Params.Should().Equal(new Dictionary<string, object> { ["Kind"] = "tea.green", ["Max"] = 3 });
+    }
+
+    [Fact]
+    public void ProblemExtensionsMetadata_ShouldBeTheNameThePublishedFactoryReads()
+    {
+        ErrorText.ProblemExtensionsMetadata.Should().Be(AppErrorProblemDetailsFactory.ExtensionsMetadataKey);
     }
 
     [Fact]

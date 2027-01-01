@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wod-sdk-beta/fe/presentation/display';
 import { LightboxModal } from '@wod-sdk-beta/fe/presentation/overlays';
 import { useContentSourceImages } from './UseContentSourceImages';
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
 
 // A transparent pixel keeps the viewer from requesting a private path while its image resolves.
 const PendingImage = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -17,8 +17,8 @@ const props = withDefaults(
   }>(),
   { label: undefined, isMuted: false, fixedHeight: false },
 );
-const texts = computed(() => consoleTexts().posts.photos);
-const galleryLabel = computed(() => props.label ?? texts.value.title);
+const texts = PostsTexts.photos;
+const galleryLabel = computed(() => props.label ?? texts.title);
 
 const isOpen = ref(false);
 const selectedIndex = ref(0);
@@ -58,14 +58,8 @@ const photos = computed(() =>
     return {
       src: src ?? PendingImage,
       thumbnailSrc: thumbnail ?? PendingImage,
-      alt: texts.value.alt(index + 1),
-      caption: unavailable
-        ? src
-          ? texts.value.fullUnavailable
-          : texts.value.unavailable
-        : src
-          ? undefined
-          : texts.value.loading,
+      alt: texts.alt(index + 1),
+      caption: unavailable ? (src ? texts.fullUnavailable : texts.unavailable) : src ? undefined : texts.loading,
     };
   }),
 );

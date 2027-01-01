@@ -1012,7 +1012,7 @@ public sealed class ScfdEngineTests
         var failed = EngineHost.Data(await runs.GetAsync(run.Id));
         (failed.Status, failed.Failed, failed.FetchOutcomeType, failed.FinishedAtUtc - from)
             .Should().Be((RunStatus.Failed, 1, (FetchOutcomeType?)FetchOutcomeType.CapabilityUnavailable, (TimeSpan?)TimeSpan.FromMinutes(3)));
-        failed.Message!.Text.Should().Be("No broker is registered for the frozen step.");
+        failed.Message!.Should().Be("No broker is registered for the frozen step.");
         (await host.ScalarAsync<bool>("SELECT paused_until IS NULL FROM scfd.host_lane WHERE host_key='mstar.uz'")).Should().BeTrue("the host is not at fault");
     }
 

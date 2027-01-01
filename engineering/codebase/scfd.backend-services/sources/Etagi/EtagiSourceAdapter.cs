@@ -1,5 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Localization;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -31,17 +29,13 @@ public sealed class EtagiSourceAdapter : ISourceAdapter, IContentSourceConfigura
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
     }
 
-    private static readonly LocalizedText Message = ScfdLocalizedText.Of("Reads the public Tashkent apartment sale and rent catalogs and their ad details.",
-        ru: "Читает открытые каталоги продажи и аренды квартир в Ташкенте и страницы объявлений.",
-        uz: "Toshkentdagi kvartira sotuvi va ijarasining ochiq kataloglarini hamda e'lon sahifalarini o'qiydi.");
-
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "Etagi",
-            Message = Message,
+            Message = "Reads the public Tashkent apartment sale and rent catalogs and their ad details.",
             ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = EtagiSourceFields.JsonSchema,
         };

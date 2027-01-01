@@ -8,7 +8,8 @@ import {
 import { capitalize } from '@wod-sdk-beta/fe/foundation/formatters';
 import { weekdayName } from '@wod-sdk-beta/fe/foundation/i18n';
 import { formatMeasuredDuration } from '../../to-extract/foundation/formatters/Duration';
-import { consoleLocale, consoleTable, consoleTexts } from './ConsoleLanguage';
+import { FormatLocale } from '../../to-extract/foundation/formatters/FormatLocale';
+import { SchedulesTexts } from './texts/schedules/SchedulesTexts';
 import { clockOf, DurationSymbols } from './DateWords';
 import { outcomeWords } from './RunWords';
 import { ScheduleRepeat } from './ScheduleRepeat';
@@ -55,7 +56,7 @@ const CronWildcard = '*';
 const CronLastDay = 'L';
 
 /** What queued a run, in words. */
-export const TriggerWords: Record<RunTriggerType, string> = consoleTable((texts) => texts.schedules.triggers);
+export const TriggerWords: Record<RunTriggerType, string> = SchedulesTexts.triggers;
 
 /** How long something took, from start to end: `850ms`, `12.3s`, `4m 12s`; nothing until both ends are known. */
 export function durationWords(startedAtUtc?: string, finishedAtUtc?: string) {
@@ -64,9 +65,9 @@ export function durationWords(startedAtUtc?: string, finishedAtUtc?: string) {
   return Number.isFinite(ms) ? formatMeasuredDuration(ms, DurationSymbols) : undefined;
 }
 
-/** A day of the week in the language on the screen, short or in full. @internal */
+/** A day of the week, short or in full. @internal */
 function weekdayWords(day: Weekday, width: 'short' | 'long') {
-  return weekdayName(isoWeekdayOf(day), consoleLocale(), width);
+  return weekdayName(isoWeekdayOf(day), FormatLocale, width);
 }
 
 /** The days of the week from Monday, each with its short and its full name. */
@@ -145,7 +146,7 @@ export function intervalMinutes(value?: string) {
 }
 
 function intervalWords(value?: string) {
-  const words = consoleTexts().schedules.interval;
+  const words = SchedulesTexts.interval;
   const minutes = intervalMinutes(value);
   if (!minutes) return value ?? words.hours(1);
   if (minutes < 1) return words.seconds(Math.round(minutes * SecondsPerMinute));
@@ -155,7 +156,7 @@ function intervalWords(value?: string) {
 }
 
 function calendarWords({ cron, timeZone }: ScheduleModel) {
-  const words = consoleTexts().schedules.line;
+  const words = SchedulesTexts.line;
   const calendar = readCalendar(cron);
   if (!calendar) return words.custom(timeZone);
   const { repeat, time, weekdays, monthDay } = calendar;
@@ -170,14 +171,14 @@ function calendarWords({ cron, timeZone }: ScheduleModel) {
 
 /** A repeating schedule's interval, or the range an adaptive one moves in. @internal */
 function everyWords({ modeType, every, maxEvery }: ScheduleModel) {
-  const words = consoleTexts().schedules.line;
+  const words = SchedulesTexts.line;
   return modeType === ScheduleModeType.Adaptive && maxEvery
     ? words.everyRange(intervalWords(every), intervalWords(maxEvery))
     : words.every(intervalWords(every));
 }
 
 export function scheduleWords(schedule?: ScheduleModel) {
-  const words = consoleTexts().schedules.line;
+  const words = SchedulesTexts.line;
   if (!schedule || schedule.modeType === ScheduleModeType.Manual) return words.onDemand;
   const cadence = schedule.modeType === ScheduleModeType.Cron ? calendarWords(schedule) : everyWords(schedule);
   const startsOn = schedule.stage?.startsOn;
@@ -192,14 +193,14 @@ export function isAutomaticSchedule(schedule: ScheduleModel) {
 
 /** What a turned-off pipeline says: the count it took, and the run that reached it with when. */
 export function autoOffWords(autoOff: PipelineAutoOffModel) {
-  const words = consoleTexts().schedules.autoOff;
+  const words = SchedulesTexts.autoOff;
   const ended = autoOff.reasonType ? words.endedWith(outcomeWords(autoOff.reasonType)) : words.ended;
   return { words: words.turnedOff(autoOff.failures), detail: `${ended} · ${clockOf(autoOff.atUtc)}` };
 }
 
 /** How a Post Preview Capture stage walks its catalog, in words. */
 export function walkWords(walk?: DiscoveryWalkType) {
-  const words = consoleTexts().schedules.walks;
+  const words = SchedulesTexts.walks;
   if (walk === DiscoveryWalkType.Full) return words.full;
   if (walk === DiscoveryWalkType.New) return words.new;
   return words.resume;
@@ -207,13 +208,13 @@ export function walkWords(walk?: DiscoveryWalkType) {
 
 /** The gap between a stage's requests, in words: its own, or the host's pace. */
 export function gapWords(gapMs?: number) {
-  const words = consoleTexts().schedules;
+  const words = SchedulesTexts;
   return gapMs === undefined ? words.hostPace : words.apart(gapMs);
 }
 
 /** The parallel fetches of a Post FollowUp Capture stage, in words. */
 export function parallelWords(parallel: number) {
-  return consoleTexts().schedules.atOnce(parallel);
+  return SchedulesTexts.atOnce(parallel);
 }
 
 export function nextAutomaticSchedule(schedules: readonly ScheduleModel[]) {

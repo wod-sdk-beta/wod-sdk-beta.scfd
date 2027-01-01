@@ -41,7 +41,7 @@ const label = computed(() => markLabel(props.provider, props.model, props.rule))
       <AiBrandMark v-else :provider="props.provider" :model="props.model" :size="props.variant ? 14 : 18" />
     </InertPill>
     <template #content>
-      <!-- A line wraps on a phone, where the longer words of a language would run past the screen. -->
+      <!-- A line wraps on a phone, where a long one would run past the screen. -->
       <span class="grid gap-0.5 font-mono text-xs max-sm:max-w-[calc(100vw-3rem)] sm:whitespace-nowrap">
         <span class="font-semibold">{{ label }}</span>
         <span v-for="line in props.lines" :key="line">{{ line }}</span>

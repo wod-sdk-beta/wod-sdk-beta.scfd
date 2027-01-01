@@ -38,13 +38,13 @@ import { PostDateKind } from './PostDateKind';
 
 import { PostTimestampKey } from './PostTimestampKey';
 
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
 
 /** The captured post, with shared provenance and the evidence sections its source registry selects. */
 defineOptions({ name: 'PostPanel' });
 const props = defineProps<{ contentSourceId: string; postId: string }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().posts);
+const texts = PostsTexts;
 const source = computed(() => session.overviewOf(props.contentSourceId));
 const { capabilities } = useContentSourceCapabilities(() => props.contentSourceId);
 const view = computed(() => capabilities.value?.configuration.postView);
@@ -114,7 +114,7 @@ const gone = computed(
 );
 const original = computed(() => webUrlOf(contentSourceLink.value?.url ?? listed.value?.url));
 /** Why the original cannot be opened, when it cannot. */
-const unavailable = computed(() => (gone.value ? texts.value.unavailable.removed : texts.value.unavailable.noLink));
+const unavailable = computed(() => (gone.value ? texts.unavailable.removed : texts.unavailable.noLink));
 const timestamps = computed(() => {
   const link = contentSourceLink.value;
   return [
@@ -128,7 +128,7 @@ const timestamps = computed(() => {
 /** The note over a post the source removed, with how long ago when that is known. */
 const removedNote = computed(() => {
   const at = listed.value?.goneAt;
-  return at ? texts.value.post.removedSinceNote(agoOf(at)) : texts.value.post.removedNote;
+  return at ? texts.post.removedSinceNote(agoOf(at)) : texts.post.removedNote;
 });
 /** When SCFD last updated its stored copy, shown beside the first-seen date when it came over a minute later. */
 const updatedAt = computed(() =>
@@ -156,8 +156,8 @@ const capturedText = computed(() => (view.value?.shouldShowSourceText ? base.val
 const hasMain = computed(() => hasGallery.value || !!listing.value || !!capturedText.value);
 const flags = computed(() => listed.value?.captureFlags ?? []);
 const photoIssue = computed(() => {
-  if (flags.value.includes(CaptureFlag.PhotosNotExtracted)) return texts.value.post.photosMissing;
-  if (flags.value.includes(CaptureFlag.PhotosIncomplete)) return texts.value.post.galleryIncomplete;
+  if (flags.value.includes(CaptureFlag.PhotosNotExtracted)) return texts.post.photosMissing;
+  if (flags.value.includes(CaptureFlag.PhotosIncomplete)) return texts.post.galleryIncomplete;
   return undefined;
 });
 const photoCopyFailed = computed(() => flags.value.includes(CaptureFlag.PhotoCopyFailed));

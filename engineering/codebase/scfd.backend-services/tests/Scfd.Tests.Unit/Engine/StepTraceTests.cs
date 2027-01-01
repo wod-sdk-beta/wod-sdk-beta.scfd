@@ -92,7 +92,7 @@ public sealed class StepTraceTests
 
         trace.Refuse(capture, new InvalidOperationException());
 
-        trace.Refused!.Text.Should().Be($"Refused 1: {kept}… ({nameof(InvalidOperationException)}).");
+        trace.Refused!.Should().Be($"Refused 1: {kept}… ({nameof(InvalidOperationException)}).");
     }
 
     private static StepTrace Trace(

@@ -22,11 +22,12 @@ import {
 
 import { placeText } from './EventWords';
 
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
+import { SharedTexts } from './texts/shared/SharedTexts';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
 import { createLatestRead, createReadSlot } from './ConsoleRead';
 import { agoOf, dateOf, dateTimeOf } from './DateWords';
 import { useScfdConsole } from './ScfdConsole';
-import { useLanguageRead } from './UseLanguageRead';
 
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
@@ -40,7 +41,7 @@ import { ContentSourceTab } from './ContentSourceTab';
 defineOptions({ name: 'SubjectPanel' });
 const props = defineProps<{ subjectId: string }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().subjects);
+const texts = SubjectsTexts;
 
 const PostsPage = 200;
 const {
@@ -57,7 +58,7 @@ const postsFailed = ref(false);
 const appending = ref(false);
 
 /** The subject's own name; the generic word only when the model carries none. */
-const title = computed(() => subject.value?.name.trim() || texts.value.unnamed);
+const title = computed(() => subject.value?.name.trim() || texts.unnamed);
 const predicted = computed(() =>
   subject.value?.years.flatMap((year) => year.occurrences).find((occurrence) => occurrence.isPredicted),
 );
@@ -91,7 +92,6 @@ const page = createLatestRead(async (signal) => {
   next.value = result.value.hasMore ? result.value.next : undefined;
 });
 const read = createLatestRead(async (signal) => {
-  relabel.cancel();
   reset();
   posts.value = [];
   next.value = undefined;
@@ -103,14 +103,6 @@ const read = createLatestRead(async (signal) => {
     return timeline;
   });
 });
-/** Reads the subject's labels in the next language; its posts carry none, so they stay as they were loaded. */
-const relabel = createLatestRead(async (signal) => {
-  if (!subject.value) return;
-  const timeline = await session.readSubject(props.subjectId, signal);
-  if (signal.aborted) return;
-  if (timeline.ok) subject.value = timeline.value;
-  else session.reportReadFailure(consoleTexts().shared.notRefreshed(texts.value.read.subject), timeline.failure);
-});
 
 async function more() {
   if (appending.value) return;
@@ -120,9 +112,8 @@ async function more() {
 }
 
 watch([() => props.subjectId, () => session.client.value], read.start, { immediate: true });
-useLanguageRead(relabel.start);
 onScopeDispose(() => {
-  for (const one of [read, page, relabel]) one.cancel();
+  for (const one of [read, page]) one.cancel();
   session.pageTitle.value = undefined;
 });
 
@@ -155,7 +146,7 @@ function postPlace(post: SubjectPostModel) {
       </InertPill>
       <InertPill v-if="subject.goneAtUtc" :variant="InertPillVariant.Outline" v-bind="{ 'data-subject-gone': '' }">
         <template #leading><PillIcon :name="Glyph.Deleted" /></template>
-        {{ consoleTexts().posts.pills.removed }}
+        {{ PostsTexts.pills.removed }}
         <time :datetime="subject.goneAtUtc" :title="dateTimeOf(subject.goneAtUtc)">
           {{ agoOf(subject.goneAtUtc) }}
         </time>
@@ -215,7 +206,7 @@ function postPlace(post: SubjectPostModel) {
               <h2 class="flex items-baseline gap-2 text-lg font-semibold">
                 {{ row.year }}
                 <span class="text-xs font-normal text-muted-foreground">
-                  {{ consoleTexts().shared.counts.posts(row.count) }}
+                  {{ SharedTexts.counts.posts(row.count) }}
                 </span>
               </h2>
               <ul v-if="row.occurrences.length" class="grid gap-1.5" :aria-label="texts.occurrences">

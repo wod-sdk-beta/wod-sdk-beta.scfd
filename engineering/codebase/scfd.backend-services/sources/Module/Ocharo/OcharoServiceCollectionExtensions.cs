@@ -28,7 +28,6 @@ public static class OcharoServiceCollectionExtensions
     /// <remarks>Performs no I/O. Register an <see cref="OcharoRegisteredSources"/> singleton for another set.</remarks>
     public static IServiceCollection AddOcharoEventContentSources(this IServiceCollection services)
     {
-        services.AddSourceErrorTexts();
         services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>(new ContentSourceKey(AfishaContentPackage.SourceKey));
         services.AddAfishaContentPackage();
         services.AddSingleton(AfishaPipelinePlan.Declaration);

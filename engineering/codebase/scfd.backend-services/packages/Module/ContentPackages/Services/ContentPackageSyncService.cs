@@ -73,8 +73,6 @@ internal sealed class ContentPackageSyncService(
         if ((await publishers.SyncAsync(publisherSpecs, logos, cancellationToken))
             .IsFailure(out var publisherError, out var publisherOutcome))
             return Result<ContentPackageSyncSummary>.Fail(publisherError);
-        if (await publishers.SyncTextsAsync(packages, publisherOutcome.StoredIds, cancellationToken) is Result.Failure { Error: var textError })
-            return Result<ContentPackageSyncSummary>.Fail(textError);
 
         if ((await sources.SyncAsync(sourceSpecs, publisherOutcome.StoredIds, cancellationToken))
             .IsFailure(out var sourceError, out var sourceOutcome))

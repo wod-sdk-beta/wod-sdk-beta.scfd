@@ -3,7 +3,7 @@ import { computed, ref, useId, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { type PipelineModel, type PipelineUpdate, ScfdScopeConstants } from '../../contracts';
-import { consoleTexts } from './ConsoleLanguage';
+import { SettingsTexts } from './texts/settings/SettingsTexts';
 import { useScfdConsole } from './ScfdConsole';
 import { profileLimitValue, type ContentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
@@ -12,13 +12,13 @@ import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 defineOptions({ name: 'ContentSourceProfileForm' });
 const props = defineProps<{ contentSourceId: string; schema: ContentSourceProfileSchema; pipeline?: PipelineModel }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().settings.profile);
+const texts = SettingsTexts.profile;
 const formId = useId();
 const url = ref('');
 /** Each bound as the text its input holds; `Number` reads it back. */
 const values = ref<Record<string, string>>({});
 const profileUrl = computed(() => props.schema.fixedUrl ?? url.value.trim());
-const createLabel = computed(() => (props.schema.fixedUrl ? texts.value.create : texts.value.add));
+const createLabel = computed(() => (props.schema.fixedUrl ? texts.create : texts.add));
 const disabled = computed(
   () => session.pending.value || !session.canOperate.value || !session.can(ScfdScopeConstants.pipelinesManage),
 );

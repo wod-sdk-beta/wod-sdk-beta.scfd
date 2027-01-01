@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
-import { consoleTexts } from './ConsoleLanguage';
+import { SharedTexts } from './texts/shared/SharedTexts';
 import { ReadState } from './ReadState';
 
 /** One failed read, with **Retry**; it draws nothing while the read is loading or good. */
@@ -17,8 +17,8 @@ const props = defineProps<{
 }>();
 
 const words = computed(() => {
-  if (props.state === ReadState.Unavailable) return consoleTexts().shared.notLoaded(props.what);
-  if (props.state === ReadState.Stale) return consoleTexts().shared.notRefreshed(props.what);
+  if (props.state === ReadState.Unavailable) return SharedTexts.notLoaded(props.what);
+  if (props.state === ReadState.Stale) return SharedTexts.notRefreshed(props.what);
   return undefined;
 });
 const retrying = ref(false);
@@ -41,10 +41,10 @@ async function again() {
       :variant="ButtonVariant.Outline"
       :size="Size.Sm"
       :is-disabled="retrying"
-      v-bind="{ 'aria-label': consoleTexts().shared.retryOf(props.what) }"
+      v-bind="{ 'aria-label': SharedTexts.retryOf(props.what) }"
       @click="again"
     >
-      {{ consoleTexts().shared.retry }}
+      {{ SharedTexts.retry }}
     </Button>
   </span>
 </template>

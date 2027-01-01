@@ -7,7 +7,8 @@ import {
 } from '../../to-extract/foundation/datetime/TimeUnits';
 import { formatSpan, type SpanWords } from '../../to-extract/foundation/formatters/Span';
 import { CheckChoice } from './CheckChoice';
-import { consoleTexts } from './ConsoleLanguage';
+import { DatesTexts } from './texts/dates/DatesTexts';
+import { SchedulesTexts } from './texts/schedules/SchedulesTexts';
 import { ContentSourceControlLabels } from './ContentSourceWords';
 import { attentionAgeOf, viewerInstant } from './DateWords';
 
@@ -26,14 +27,13 @@ const PaceStepsPerSecond = 10;
 
 /** The span words of a next collection: its units in words, or cut short where the room is. @internal */
 const nextSpans = (isCompact: boolean): SpanWords => {
-  const { dates, schedules } = consoleTexts();
-  const { minutes, hours, days } = schedules.next;
-  return { days, ...(isCompact ? dates.short : { minutes, hours }) };
+  const { minutes, hours, days } = SchedulesTexts.next;
+  return { days, ...(isCompact ? DatesTexts.short : { minutes, hours }) };
 };
 
 /** A collection's next time, rounded up to the minute, hour or day; once passed, `due`, then `due · 4 min late`. */
 export function nextPostFollowUpCaptureWords(value?: string, now = new Date(), compact = false) {
-  const words = consoleTexts().schedules.next;
+  const words = SchedulesTexts.next;
   const due = viewerInstant(value);
   if (!due) return compact ? ContentSourceControlLabels.NotScheduled : words.notScheduled;
   const remaining = due.getTime() - now.getTime();
@@ -90,7 +90,7 @@ export function minutesOf(duration?: string) {
 
 /** An interval in words: `every 6 hours`, `every hour`, `daily`, `weekly`, `every 30 minutes`. */
 export function intervalWords(duration?: string) {
-  const words = consoleTexts().schedules.cadence;
+  const words = SchedulesTexts.cadence;
   const minutes = minutesOf(duration);
   if (minutes === undefined) return words.onDemand;
   if (minutes === MinutesPerWeek) return words.weekly;
@@ -117,5 +117,5 @@ export function hoursOf(captureEvery?: string) {
 /** How politely a source is read: `a page every 5 s`. */
 export function paceWords(minDelayMs: number) {
   const seconds = Math.round(minDelayMs / PaceStepMs) / PaceStepsPerSecond;
-  return consoleTexts().schedules.pace(seconds);
+  return SchedulesTexts.pace(seconds);
 }

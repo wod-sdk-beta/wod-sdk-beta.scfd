@@ -7,7 +7,7 @@ function disallow(layers) {
   return ['error', { patterns: layers.flatMap((layer) => [`**/${layer}`, `**/${layer}/**`]) }];
 }
 
-/** No text of a reader's in a template: it belongs to the language's texts (`texts/texts.md`). */
+/** No text of a reader's in a template: it belongs to the app's texts (`application/texts/`). */
 const noBareStrings = [
   'error',
   {

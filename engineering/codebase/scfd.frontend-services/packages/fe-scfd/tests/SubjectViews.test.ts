@@ -15,6 +15,7 @@ vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => s
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+  vi.useRealTimers();
 });
 
 const LinkStub = defineComponent({
@@ -258,6 +259,8 @@ describe('subject page', () => {
   ];
 
   it('shows the names, cadence and next run, then each year with its runs and its posts by role', async () => {
+    // A date of the current year is written without it, so the clock is pinned before the predicted year.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-19T12:00:00Z') });
     const read = vi.fn(async () => ResultExtensions.ok(timeline));
     const page = vi.fn(async () => ResultExtensions.ok({ data: posts, next: 'n', hasMore: false }));
     session = {

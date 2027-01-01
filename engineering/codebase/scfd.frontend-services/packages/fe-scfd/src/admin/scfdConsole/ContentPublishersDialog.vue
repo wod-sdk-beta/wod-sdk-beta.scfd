@@ -9,8 +9,9 @@ import {
   ModalTitle,
   ModalSize,
 } from '@wod-sdk-beta/fe/presentation/overlays';
-import { computed } from 'vue';
-import { consoleTexts } from './ConsoleLanguage';
+
+import { SharedTexts } from './texts/shared/SharedTexts';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
@@ -20,8 +21,8 @@ import { useScfdConsole } from './ScfdConsole';
 defineOptions({ name: 'ContentPublishersDialog' });
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
-const texts = computed(() => consoleTexts().sources);
-const counts = computed(() => consoleTexts().shared.counts);
+const texts = SourcesTexts;
+const counts = SharedTexts.counts;
 const { publishers, publisherState, overviews, refresh } = useScfdConsole();
 
 function countOf(contentPublisherId: string) {

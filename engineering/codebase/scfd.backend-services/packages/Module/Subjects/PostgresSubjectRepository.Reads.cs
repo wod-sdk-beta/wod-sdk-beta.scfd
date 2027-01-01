@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
@@ -362,27 +361,24 @@ internal static partial class PostgresSubjectRepository
 
     private static string? Text(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
 
-    /// <summary>Reads the labels of taxonomy nodes by key, in every language they have.</summary>
-    internal static async Task<Dictionary<string, LocalizedText>> ReadDomainLabelsAsync(
+    /// <summary>Reads the labels of taxonomy nodes by key.</summary>
+    internal static async Task<Dictionary<string, string>> ReadDomainLabelsAsync(
         NpgsqlConnection connection,
         IEnumerable<string?> nodes,
         CancellationToken ct)
     {
-        var labels = new Dictionary<string, LocalizedText>(StringComparer.Ordinal);
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
         string[] keys = [.. nodes.OfType<string>().Distinct(StringComparer.Ordinal)];
 
         if (keys.Length == 0)
             return labels;
 
         await using var command = connection.Command(null, """
-            SELECT n.key,n.label,(SELECT jsonb_object_agg(l.language,l.label)::text FROM scfd.taxonomy_node_labels l WHERE l.node_key=n.key)
-            FROM scfd.taxonomy_nodes n WHERE n.key=ANY(@keys)
+            SELECT n.key,n.label FROM scfd.taxonomy_nodes n WHERE n.key=ANY(@keys)
             """, ("keys", keys));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            labels.Add(reader.GetString(0), Text(reader, 2) is { } texts
-                ? new LocalizedText(reader.GetString(1), JsonSerializer.Deserialize<Dictionary<string, string>>(texts)!)
-                : reader.GetString(1));
+            labels.Add(reader.GetString(0), reader.GetString(1));
 
         return labels;
     }

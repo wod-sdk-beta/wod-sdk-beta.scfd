@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
@@ -25,15 +24,5 @@ internal interface IContentPublisherSyncService
     Task<Result<ContentPublisherSyncOutcome>> SyncAsync(
         IReadOnlyList<ContentPublisherSpec> specs,
         IReadOnlyDictionary<OrganizationKey, Guid> logoFileIds,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Makes the stored translations of each publisher equal to those its package declares.</summary>
-    /// <param name="packages">The declared packages; a publisher's texts come from the brand it shows.</param>
-    /// <param name="storedIds">The stored publisher ids from <see cref="SyncAsync"/>.</param>
-    /// <param name="cancellationToken">The token that cancels the write.</param>
-    /// <returns>Success, or the failure of a text the store does not take.</returns>
-    Task<Result> SyncTextsAsync(
-        IReadOnlyList<ContentPackageDeclaration> packages,
-        IReadOnlyDictionary<OrganizationKey, Guid> storedIds,
         CancellationToken cancellationToken = default);
 }

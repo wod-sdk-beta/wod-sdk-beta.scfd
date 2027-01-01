@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { CoarseHitArea, type Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { type AiFailureReasonType, type ProcessingPassType, ExtractionStatus } from '../../contracts';
-import { consoleTexts } from './ConsoleLanguage';
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
 import { failureReasonWords, parkedWords, retryVerbOf } from './ProcessingPassWords';
 
 /** Says SCFD gave a pass up; the console has no re-run, so its tooltip names the host verb. */
@@ -19,7 +18,7 @@ const props = defineProps<{
   variant?: InertPillVariant;
   size?: Size;
 }>();
-const texts = computed(() => consoleTexts().processing.parked);
+const texts = ProcessingTexts.parked;
 </script>
 
 <template>

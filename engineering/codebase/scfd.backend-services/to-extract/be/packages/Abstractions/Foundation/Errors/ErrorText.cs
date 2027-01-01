@@ -5,9 +5,9 @@ using System.Text;
 
 namespace WoD.Sdk.Beta.Be.Foundation.Errors;
 
-/// <summary>Represents the text of one error: its stable key, its default text and its text in other languages.</summary>
+/// <summary>Represents the text of one error: its stable key and its default text.</summary>
 /// <remarks>Described in <c>errors.md</c>.</remarks>
-public sealed class ErrorText : IFormattable
+public sealed class ErrorText
 {
     /// <summary>Holds the <see cref="AppError.Metadata"/> entry that names an error's key.</summary>
     public const string KeyMetadata = "messageKey";
@@ -24,28 +24,20 @@ public sealed class ErrorText : IFormattable
     private readonly CompositeFormat _format;
     private readonly string[] _arguments;
     private readonly ErrorTextMetadata _metadata;
-    private readonly LocalizableText _sentence;
 
     /// <summary>Declares an error text.</summary>
     /// <param name="key">The stable key, such as <c>orders.not_found</c>.</param>
     /// <param name="text">The default text, with <c>{name}</c> or <c>{name:format}</c> where an argument goes.</param>
-    /// <param name="translations">The template by language, such as <c>ru</c>; it may use plural forms.</param>
     /// <exception cref="ArgumentException">The default text holds a brace that opens no plain argument.</exception>
-    public ErrorText(
-        string key,
-        string text,
-        IReadOnlyDictionary<string, string> translations)
+    public ErrorText(string key, string text)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
-        ArgumentNullException.ThrowIfNull(translations);
 
         Key = key;
         Text = text;
-        Translations = translations;
         (_format, _arguments) = Parse(key, text);
         _metadata = new ErrorTextMetadata(key, [], []);
-        _sentence = new LocalizableText(text, key, null);
     }
 
     /// <summary>Gets the stable key, which the problem body carries as <c>messageKey</c>.</summary>
@@ -53,9 +45,6 @@ public sealed class ErrorText : IFormattable
 
     /// <summary>Gets the default text, as declared.</summary>
     public string Text { get; }
-
-    /// <summary>Gets the template by language.</summary>
-    public IReadOnlyDictionary<string, string> Translations { get; }
 
     /// <summary>Gets the argument names of the default text, in the order they first appear.</summary>
     public IReadOnlyList<string> Arguments => _arguments;
@@ -99,42 +88,21 @@ public sealed class ErrorText : IFormattable
 
     /// <summary>Returns the sentence of a text that takes no argument, for a place that keeps no error.</summary>
     /// <exception cref="ArgumentException">The text takes arguments.</exception>
-    public LocalizableText ToText()
+    public string ToText()
     {
         if (_arguments.Length > 0)
             ThrowArgumentMismatch();
 
-        return _sentence;
+        return Text;
     }
 
     /// <summary>Builds the sentence with the text's named arguments, for a place that keeps no error.</summary>
     /// <param name="arguments">One value per argument of the text, in any order.</param>
     /// <exception cref="ArgumentException">The names are not exactly those the text takes.</exception>
-    public LocalizableText ToText(ReadOnlySpan<(string Name, object? Value)> arguments)
-    {
-        var message = Fill(arguments, out var values);
-        var named = new Dictionary<string, object?>(values.Length, StringComparer.Ordinal);
-        for (var index = 0; index < values.Length; index++)
-            named[_arguments[index]] = values[index];
-
-        return new LocalizableText(message, Key, named);
-    }
+    public string ToText(ReadOnlySpan<(string Name, object? Value)> arguments) => Fill(arguments, out _);
 
     /// <summary>Returns the default text, as declared.</summary>
     public override string ToString() => Text;
-
-    /// <inheritdoc />
-    /// <remarks>A text without arguments can be the argument of another one and is then read in its language.</remarks>
-    public string ToString(string? format, IFormatProvider? formatProvider)
-    {
-        for (var culture = formatProvider as CultureInfo; culture is { Name.Length: > 0 }; culture = culture.Parent)
-        {
-            if (Translations.TryGetValue(culture.Name, out var translation))
-                return translation;
-        }
-
-        return Text;
-    }
 
     /// <summary>Returns whether an entry of an error's metadata is not one of its text's arguments.</summary>
     internal static bool IsReserved(string name) => ReservedNames.Contains(name, StringComparer.Ordinal);

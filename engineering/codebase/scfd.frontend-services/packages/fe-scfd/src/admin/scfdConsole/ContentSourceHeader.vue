@@ -7,9 +7,10 @@ import ContentSourceAvatar from './ContentSourceAvatar.vue';
 import ContentSourceHeaderHealth from './ContentSourceHeaderHealth.vue';
 import ContentSourceHeaderReading from './ContentSourceHeaderReading.vue';
 import ContentSourceHeaderRun from './ContentSourceHeaderRun.vue';
-import { formatNumber } from '../../to-extract/foundation/i18n/NumberFormatters';
+import { formatNumber } from '../../to-extract/foundation/formatters/NumberFormatters';
 import { consoleNow } from './ConsoleClock';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import { ReadMethod, readMethodOf } from './ContentSourceWords';
 import NewPostsBars from './NewPostsBars.vue';
 import PillIcon from './PillIcon.vue';
@@ -21,7 +22,7 @@ import { webUrlOf } from './WebAddresses';
 defineOptions({ name: 'ContentSourceHeader' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().sources.header);
+const texts = SourcesTexts.header;
 const now = computed(consoleNow);
 /** The drawn size of ContentSourceAvatar's `md` tile (`size-10`); the trend's bars take it as their height. */
 const AvatarSize = 40;
@@ -40,14 +41,9 @@ const brandFavicon = computed(() => {
   )?.faviconUrl;
 });
 const weekTrend = computed(() => props.source.newPostsDaily.slice(-7));
-const weekTotal = computed(() =>
-  formatNumber(
-    weekTrend.value.reduce((sum, value) => sum + value, 0),
-    consoleLocale(),
-  ),
-);
+const weekTotal = computed(() => formatNumber(weekTrend.value.reduce((sum, value) => sum + value, 0)));
 const method = computed(() => readMethodOf(props.source.platformInstanceType));
-const openLabel = computed(() => (method.value === ReadMethod.Site ? texts.value.openSite : texts.value.openSource));
+const openLabel = computed(() => (method.value === ReadMethod.Site ? texts.openSite : texts.openSource));
 const site = computed(() => {
   const url = webUrlOf(props.source.url);
   return url && props.source.platformInstanceType === PlatformInstanceType.Other ? new URL('/', url).href : url;

@@ -1,5 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Localization;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -10,14 +8,10 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 /// <summary>Declares the public Hunarmand event directory and its individual calls.</summary>
 public sealed partial class CraftfairSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
-    private static readonly LocalizedText Name = ScfdLocalizedText.Of("Hunarmand event directory",
-        ru: "Каталог мероприятий Hunarmand",
-        uz: "Hunarmand tadbirlar katalogi");
-
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
-        DisplayName = Name,
+        DisplayName = "Hunarmand event directory",
         Message = ContentSourceTexts.CheckedDuringRuns,
         ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
     };

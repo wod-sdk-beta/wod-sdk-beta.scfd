@@ -105,11 +105,6 @@ describe('formatMicroUsd', () => {
   ])('writes %i micro-dollars as %s', (microUsd, expected) => {
     expect(formatMicroUsd(microUsd)).toBe(expected);
   });
-
-  it('leaves the currency to the words of the caller', () => {
-    expect(formatMicroUsd(0, (amount) => `${amount} USD`)).toBe('0 USD');
-    expect(formatMicroUsd(300, (amount) => `${amount} USD`)).toBe('0.0003 USD');
-  });
 });
 
 describe('the words of a code and of a message', () => {

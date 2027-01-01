@@ -5,7 +5,7 @@ import {
   type RunAttemptModel,
   type RunStepModel,
 } from '../../contracts/PipelineStagesModel';
-import { formatNumber } from '../../to-extract/foundation/i18n/NumberFormatters';
+import { formatNumber } from '../../to-extract/foundation/formatters/NumberFormatters';
 import {
   FlowEdgeState,
   FlowNodeKind,
@@ -14,7 +14,7 @@ import {
   type FlowLane,
   type FlowNode,
 } from '../../to-extract/presentation/display/flowCanvas';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import { clockOf } from './DateWords';
 import { modelLabel } from './ModelAnswerWords';
 import { OperationState } from './OperationState';
@@ -68,7 +68,7 @@ export interface PipelineCanvasFlow {
   readonly edges: readonly FlowEdge[];
 }
 
-/** A step's answer from the source; `HTTP` and the status read the same in every language. */
+/** A step's answer from the source: `HTTP` and its status. */
 export const httpAnswerOf = (status: number) => `HTTP ${status}`;
 
 /** The id of the node that starts a stage. */
@@ -96,11 +96,11 @@ function stepsOf({ stage, attempt, whole, isActive }: CanvasStage): PipelineStep
 }
 
 /** A count in the reader's own digits, where there is one. @internal */
-const countOf = (count?: number) => (count === undefined ? undefined : formatNumber(count, consoleLocale()));
+const countOf = (count?: number) => (count === undefined ? undefined : formatNumber(count));
 
 /** How often the whole run carried a step out, by how it ended; nothing stands for a count of none. */
 export function stepCounts(total: RunStepModel | undefined, isActive: boolean) {
-  const words = consoleTexts().pipelines.canvasRuns.counts;
+  const words = PipelinesTexts.canvasRuns.counts;
   const { completed, failed, skipped, interrupted, running } = total ?? {};
   return [
     { id: 'completed', label: words.completed, value: countOf(completed || undefined) },
@@ -124,7 +124,7 @@ export function stepFigures({ operation, total }: PipelineStep) {
 /** The figures under a step: its duration and what went in and out. @internal */
 function badgeOf(step: PipelineStep) {
   const { elapsed, input, output } = stepFigures(step);
-  const words = consoleTexts().pipelines.canvas;
+  const words = PipelinesTexts.canvas;
   const one = input ? words.countIn(input) : output ? words.countOut(output) : '';
   const both = input && output ? { input, output } : undefined;
   const badge = [elapsed, both ? `${both.input} → ${both.output}` : one].filter(Boolean).join(' · ');
@@ -138,9 +138,9 @@ function stepDetail(step: PipelineStep, stage: PipelineStageModel, isOver: boole
   const result = step.operation?.result;
   const failure = step.failure ?? result?.message;
   if (step.state === OperationState.Failed && failure) return failure;
-  if (step.total?.failed) return consoleTexts().pipelines.failed(step.total.failed);
+  if (step.total?.failed) return PipelinesTexts.failed(step.total.failed);
   if (!step.operation && !step.total && step.state === OperationState.Skipped && isOver) {
-    return consoleTexts().pipelines.canvas.notReached;
+    return PipelinesTexts.canvas.notReached;
   }
   if (result?.httpStatus) return httpAnswerOf(result.httpStatus);
   const model = step.key === CallModel ? modelOfStage(stage) : undefined;
@@ -150,7 +150,7 @@ function stepDetail(step: PipelineStep, stage: PipelineStageModel, isOver: boole
 /** What starts a stage: its cadence, and when it is due or why it is not. @internal */
 function triggerOf(stage: PipelineStageModel, hold: CanvasHold): PipelineCanvasNode {
   const { schedule } = stage;
-  const words = consoleTexts().pipelines;
+  const words = PipelinesTexts;
   const held =
     hold.isUnavailable || !(stage.isAvailable || hold.isPaused)
       ? words.canvas.notAvailable
@@ -232,7 +232,7 @@ export function pipelineCanvasOf(entries: readonly CanvasStage[], hold: CanvasHo
 function queueOf(stage: PipelineStageModel, lane: PipelineStageKind): PipelineCanvasNode | undefined {
   // The server leaves the figure out where nothing is counted.
   if (stage.pending === undefined || stage.pending === null) return undefined;
-  const { queued, failed } = consoleTexts().pipelines;
+  const { queued, failed } = PipelinesTexts;
   return {
     id: queueIdOf(stage.type),
     lane,

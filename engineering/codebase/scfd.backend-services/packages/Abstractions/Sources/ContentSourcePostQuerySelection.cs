@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -196,7 +195,7 @@ internal sealed class ContentSourceQuerySections
         return value is null ? null : _categories!.Options.FirstOrDefault(option => option.Value == value) ?? new(value, value);
     }
 
-    private static string SectionValue(ContentSourceSectionDefinition section) => section.Key ?? section.Label.Text;
+    private static string SectionValue(ContentSourceSectionDefinition section) => section.Key ?? section.Label;
 
     /// <summary>Whether two addresses name one section; <c>www.</c> and a trailing slash do not count.</summary>
     /// <param name="expected">The section's address.</param>

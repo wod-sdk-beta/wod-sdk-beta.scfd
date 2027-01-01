@@ -12,7 +12,7 @@ import { LockedHeadLayout } from '@wod-sdk-beta/fe/presentation/layout';
 import { ScfdScopeConstants } from '../../contracts';
 import BackLink from './BackLink.vue';
 import ContentSourceHeader from './ContentSourceHeader.vue';
-import { consoleTexts } from './ConsoleLanguage';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import { useScfdConsole } from './ScfdConsole';
 import {
   ContentSourceFilterBarAttribute,
@@ -55,7 +55,7 @@ const props = withDefaults(
   { tab: ContentSourceTab.Overview, view: GalleryView.Rows, day: undefined },
 );
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().sources);
+const texts = SourcesTexts;
 const { overviewState, navigation, canOperate, can } = session;
 
 const source = computed(() => session.overviewOf(props.contentSourceId));
@@ -75,7 +75,7 @@ const tabs = computed(() =>
     ContentSourceTab.Pipelines,
     ContentSourceTab.Runs,
     ...(canSet.value ? [ContentSourceTab.Settings] : []),
-  ].map((value) => ({ value, label: texts.value.page.tabs[value] })),
+  ].map((value) => ({ value, label: texts.page.tabs[value] })),
 );
 useViewLoaders(ContentSourceViewLoaders[props.tab], () =>
   tabs.value.map(({ value }) => ContentSourceViewLoaders[value]),

@@ -16,7 +16,7 @@ import {
 } from '@wod-sdk-beta/fe/presentation/overlays';
 import type { RunModel } from '../../contracts/EngineModels';
 import { isActiveRun } from './ConsoleFormat';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import { workLabelOf } from './PipelineActivity';
 import { useScfdConsole } from './ScfdConsole';
 
@@ -34,7 +34,7 @@ const emit = defineEmits<{ stopped: [] }>();
 const QuestionSelector = '[role="alertdialog"]';
 
 const session = useScfdConsole();
-const words = computed(() => consoleTexts().pipelines.stop);
+const words = PipelinesTexts.stop;
 const stage = computed(() => workLabelOf(props.run.type));
 const isAsking = ref(false);
 const isSending = ref(false);

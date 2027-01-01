@@ -903,7 +903,7 @@ run builds the code of `fe-scfd` first, since the app reads its `dist/`. From `a
 | while building, one route or one test   | `pnpm test:browser:route posts`                                   | Chromium                                |
 | every change                            | `pnpm test:browser`                                               | Chromium, 4 workers                     |
 | before a merge                          | also `pnpm test:browser:webkit`                                   | WebKit, the engine of Safari, 2 workers |
-| shared styles, many texts, a new fe sdk | also `pnpm test:sweep`                                            | Chromium: every page in every language  |
+| shared styles, many texts, a new fe sdk | also `pnpm test:sweep`                                            | Chromium: every page at every width     |
 | before a release                        | both engines, then `pnpm iphone-check` and a look at its pictures | real Safari on an iPhone simulator      |
 
 - One engine is enough for a change: WebKit takes about twice as long. It finds what Chromium does not, so nothing is
@@ -945,14 +945,14 @@ A new route adds its path to `ConsolePages.ts`. A wrapped row of links or chips 
 declares itself `dense` (`data-touch-change`), and its controls keep 24px.
 
 `pnpm test:sweep` (`Sweep.browser.ts`, its own `playwright.sweep.config.ts`, Chromium alone) looks for the same problems
-over the whole matrix: every page, and the views and layers a press opens (`Views`: rows, calendar, filter panels, menus,
-dialogs, pickers, the More sheet, a search with no match), in English, Russian and Uzbek at 320, 375, 425, 767, 768,
-1023, 1024 and 1440 px. One load serves a language on a device class, which is then resized. In English, at 375 and
-1440 px, it also measures every shown text (4.5:1, large 3:1) and every icon that stands alone in a control (3:1), in light
-and in dark (`faintInks`). It takes some minutes, so it is no part of the normal run: run it after a change to a shared
-style or component, to many texts, or to the fe sdk's version. `Exceptions` in the file names each problem it lets
-through, and why; a finding that is not there fails the sweep and leaves a screenshot in
-`node_modules/.playwright/{port}/results`. A new page is swept by itself; a new layer adds its opener to `Views`.
+over the whole matrix: every page, and the views and layers a press opens (`Views`: rows, calendar, filter panels,
+menus, dialogs, pickers, the More sheet, a search with no match), at 320, 375, 425, 767, 768, 1023, 1024 and 1440 px.
+One load serves a device class, which is then resized. At 375 and 1440 px it also measures every shown text (4.5:1,
+large 3:1) and every icon that stands alone in a control (3:1), in light and in dark (`faintInks`). It takes some
+minutes, so it is no part of the normal run: run it after a change to a shared style or component, to many texts, or to
+the fe sdk's version. `Exceptions` in the file names each problem it lets through, and why; a finding that is not there
+fails the sweep and leaves a screenshot in `node_modules/.playwright/{port}/results`. A new page is swept by itself; a
+new layer adds its opener to `Views`.
 
 The rest of this section is about `KeyRoutes.browser.ts`.
 

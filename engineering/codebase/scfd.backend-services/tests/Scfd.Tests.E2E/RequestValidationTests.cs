@@ -4,16 +4,13 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Scfd.Errors;
-using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Web.ErrorTranslation;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>A refused body names each field, its code and its operands in the caller's language.</summary>
+/// <summary>A refused body names each field, its code and its operands.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
 {
@@ -206,14 +203,11 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
         string? body,
         string property)
     {
-        foreach (var language in Languages)
-        {
-            var errors = (await ProblemAsync(new HttpMethod(method), path, body, language)).GetProperty("errors").EnumerateArray().ToList();
+        var errors = (await ProblemAsync(new HttpMethod(method), path, body)).GetProperty("errors").EnumerateArray().ToList();
 
-            errors.Should().OnlyContain(error => error.GetProperty("code").GetString()!.StartsWith("request.value_", StringComparison.Ordinal)
-                && !string.IsNullOrWhiteSpace(error.GetProperty("message").GetString()));
-            errors[0].GetProperty("property").GetString().Should().Be(property);
-        }
+        errors.Should().OnlyContain(error => error.GetProperty("code").GetString()!.StartsWith("request.value_", StringComparison.Ordinal)
+            && !string.IsNullOrWhiteSpace(error.GetProperty("message").GetString()));
+        errors[0].GetProperty("property").GetString().Should().Be(property);
     }
 
     /// <summary>A member the contract does not know is left out, as before; it hides no error of the known ones.</summary>
@@ -287,8 +281,6 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
         }
     }
 
-    private static readonly string?[] Languages = [null, "ru", "uz"];
-
     private async Task RefusesAsync(
         HttpMethod method,
         string path,
@@ -299,33 +291,17 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
     {
         var expected = fields.Split('|').Select(field => (Property: field[..field.LastIndexOf(' ')], Code: field[(field.LastIndexOf(' ') + 1)..])).ToList();
 
-        foreach (var language in Languages)
-        {
-            var problem = await ProblemAsync(method, path, body, language);
+        var problem = await ProblemAsync(method, path, body);
 
-            problem.GetProperty("code").GetString().Should().Be(nameof(AppErrorType.Validation));
-            var errors = problem.GetProperty("errors").EnumerateArray().ToList();
-            errors.Select(error => (error.GetProperty("property").GetString()!, error.GetProperty("code").GetString()!)).Should().Equal(expected, body);
-            var messages = errors.Select(error => error.GetProperty("message").GetString()!).ToList();
-            problem.GetProperty("detail").GetString().Should().Be(string.Join(' ', messages.Distinct()));
-            foreach (var (message, (_, code)) in messages.Zip(expected))
-            {
-                message.Replace(StepConstants.KeyPattern, string.Empty).Should().NotContain("{").And.NotBeNullOrWhiteSpace();
-                // The first word is the same whatever the operands are, and it differs in each language.
-                if (language is not null)
-                    message.Should().StartWith(TextOf(code, language).Split(['{', ' ', '«'])[0]).And.NotBe(TextOf(code, null));
-            }
-            if (operand.Length > 0)
-                errors[at].GetProperty("params").GetProperty(operand.Split('=')[0]).ToString().Should().Be(operand.Split('=')[1]);
-        }
-    }
-
-    private static string TextOf(string code, string? language)
-    {
-        var declared = new[] { typeof(ScfdErrorText).Assembly, typeof(ScfdModuleAssembly).Assembly }
-            .SelectMany(assembly => assembly.DeclaredErrorTexts()).SingleOrDefault(text => text.Key == code);
-        return language is null ? declared?.Text ?? code
-            : declared?.Translations[language] ?? (language == "ru" ? ValidatorTextConstants.Russian : ValidatorTextConstants.Uzbek)[code];
+        problem.GetProperty("code").GetString().Should().Be(nameof(AppErrorType.Validation));
+        var errors = problem.GetProperty("errors").EnumerateArray().ToList();
+        errors.Select(error => (error.GetProperty("property").GetString()!, error.GetProperty("code").GetString()!)).Should().Equal(expected, body);
+        var messages = errors.Select(error => error.GetProperty("message").GetString()!).ToList();
+        problem.GetProperty("detail").GetString().Should().Be(string.Join(' ', messages.Distinct()));
+        foreach (var message in messages)
+            message.Replace(StepConstants.KeyPattern, string.Empty).Should().NotContain("{").And.NotBeNullOrWhiteSpace();
+        if (operand.Length > 0)
+            errors[at].GetProperty("params").GetProperty(operand.Split('=')[0]).ToString().Should().Be(operand.Split('=')[1]);
     }
 
     private async Task<string> TenantAsync()
@@ -338,13 +314,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
     private async Task<JsonElement> ProblemAsync(
         HttpMethod method,
         string path,
-        string? body,
-        string? language)
+        string? body)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : Json(body) };
-        if (language is not null)
-            request.Headers.Add("Accept-Language", language);
         using var response = await client.SendAsync(request);
 
         var text = await response.Content.ReadAsStringAsync();

@@ -13,7 +13,7 @@ import {
 } from '../../contracts';
 import { OverMediaStyle, UnpicturedCardFade } from '../../to-extract/presentation/display/overMedia';
 import type { ConsolePlace } from './ScfdConsole';
-import { consoleTexts } from './ConsoleLanguage';
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
 import ConsoleLink from './ConsoleLink.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
 import ListingOfferPill from './ListingOfferPill.vue';
@@ -53,7 +53,7 @@ const props = withDefaults(
 );
 defineSlots<{ listingStatus?(): unknown }>();
 
-const texts = computed(() => consoleTexts().processing.card);
+const texts = ProcessingTexts.card;
 const tags = computed(() => props.post.tags);
 const extraction = computed(() => props.post.extraction);
 const answer = computed(() => cardAnswer(tags.value, extraction.value));
@@ -74,20 +74,20 @@ const processedTitle = computed(
     tags.value.titleEn?.trim() ||
     extraction.value?.event?.name?.trim() ||
     (tags.value.answer.rule ? props.post.title : undefined) ||
-    texts.value.untitled,
+    texts.untitled,
 );
 const postLanguage = computed(() => (props.post.language !== UndeterminedLanguage ? props.post.language : undefined));
 const subjectHelp = computed(() => {
   const { status, errorType, subjectType } = tags.value;
   if (status !== ExtractionStatus.Done)
-    return [texts.value.taggingState(passStatusWords(status)), errorType && failureReasonWords(errorType)]
+    return [texts.taggingState(passStatusWords(status)), errorType && failureReasonWords(errorType)]
       .filter(Boolean)
       .join(' · ');
-  return subjectType === PostSubjectType.None ? texts.value.noSubject : undefined;
+  return subjectType === PostSubjectType.None ? texts.noSubject : undefined;
 });
 const subjectLabel = computed(() =>
   props.to && tags.value.status !== ExtractionStatus.Done
-    ? texts.value.taggingState(passStatusWords(tags.value.status))
+    ? texts.taggingState(passStatusWords(tags.value.status))
     : subjectTypeWords(tags.value.subjectType),
 );
 const removed = computed(() => props.post.status === PostStatus.Gone);

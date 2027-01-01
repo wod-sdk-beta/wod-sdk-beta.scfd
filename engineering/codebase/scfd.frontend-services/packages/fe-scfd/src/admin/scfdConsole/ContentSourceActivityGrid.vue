@@ -21,7 +21,7 @@ import { ContentSourceTab } from './ContentSourceTab';
 import { ActivityFigureKey } from './ActivityFigureKey';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
 
 /** A source's runs and new posts per UTC day from its first activity, in the day grid (`CalendarHeatmap`). */
 defineOptions({ name: 'ContentSourceActivityGrid' });
@@ -35,7 +35,7 @@ const props = defineProps<{
   retry: () => unknown;
 }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().posts.activity);
+const texts = PostsTexts.activity;
 
 /** Today as text, which stays equal as `now` moves on, so the grid is drawn again only for a new day. */
 const todayText = computed(() => utcTodayOf(props.now).toString());
@@ -48,7 +48,7 @@ const isLive = computed(
   () => props.summary?.sections.some((section) => section.stages.some((stage) => stage.activeRun)) ?? false,
 );
 const gridLabel = computed(() =>
-  texts.value.grid(utcDayOf(range.value.from.toString(), true), utcDayOf(range.value.to.toString(), true)),
+  texts.grid(utcDayOf(range.value.from.toString(), true), utcDayOf(range.value.to.toString(), true)),
 );
 /** The key's fill steps, faint to full. */
 const steps = HeatmapCalendarGridFills.success.slice(1);

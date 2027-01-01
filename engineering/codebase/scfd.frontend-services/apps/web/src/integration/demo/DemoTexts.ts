@@ -87,32 +87,23 @@ export type DemoOwnText =
 
 export type DemoTextKey = DemoServerText | DemoServerLabel | DemoOwnText;
 
-/** The words of one language; `{Name}` stands for a value, as in the service's own texts. */
+/** The words the demo answers with; `{Name}` stands for a value, as in the service's own texts. */
 export type DemoTexts = Readonly<Record<DemoTextKey, string>>;
 
 /** The values a text names. */
 export type DemoParams = Readonly<Record<string, string | number>>;
 
-/** Says a text in the reader's language. */
+/** Says a text by its key, with its values in place. */
 export type DemoSay = (key: DemoTextKey, params?: DemoParams) => string;
 
-/** A place for a value: `{From}`, or `{Count, plural, one {# день} other {# дня}}`. @internal */
-const Placeholder = /\{(\w+)(?:, plural,((?:\s*\w+ \{[^}]*\})+))?\}/g;
+/** A place for a value: `{From}`. @internal */
+const Placeholder = /\{(\w+)\}/g;
 
-/** One form of a counted value. @internal */
-const PluralForm = /(\w+) \{([^}]*)\}/g;
-
-/** Only the Russian texts count in forms. @internal */
-const PluralRules = new Intl.PluralRules('ru');
-
-/** Reads the texts at every answer, so a switch of the language shows in the next one. */
-export function createDemoSay(texts: () => DemoTexts): DemoSay {
+/** Creates the say of a set of texts; a value that is not given leaves its place. */
+export function createDemoSay(texts: DemoTexts): DemoSay {
   return (key, params = {}) =>
-    texts()[key].replace(Placeholder, (place, name: string, forms?: string) => {
+    texts[key].replace(Placeholder, (place, name: string) => {
       const value = params[name];
-      if (value === undefined) return place;
-      if (!forms) return String(value);
-      const byForm = new Map([...forms.matchAll(PluralForm)].map(([, form, text]) => [form, text!]));
-      return (byForm.get(PluralRules.select(Number(value))) ?? byForm.get('other') ?? '#').replace('#', String(value));
+      return value === undefined ? place : String(value);
     });
 }

@@ -328,12 +328,12 @@ public sealed partial class ContentSourceAssetsTests
 
         forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        (await fixture.Client.FieldErrorsAsync(HttpMethod.Put, settings, new { postPresets = new[] { "s1", "wrong" } }, null))
+        (await fixture.Client.FieldErrorsAsync(HttpMethod.Put, settings, new { postPresets = new[] { "s1", "wrong" } }))
             .Should().Equal(("postPresets[1]", "content_sources.image_preset_unknown", "Choose an image preset from s1 through s5."));
-        (await fixture.Client.FieldErrorsAsync(HttpMethod.Put, settings, new { postPresets = new[] { "s1", "s2", "s3", "s4", "s5", "s1" } }, "ru"))
-            .Should().Equal(("postPresets", "MaximumCountValidator", "Отправьте не больше 5 элементов."));
-        (await fixture.Client.FieldErrorsAsync(HttpMethod.Put, settings, new { }, "uz"))
-            .Should().Equal(("postPresets", "NotNullValidator", "Qiymatni kiriting."));
+        (await fixture.Client.FieldErrorsAsync(HttpMethod.Put, settings, new { postPresets = new[] { "s1", "s2", "s3", "s4", "s5", "s1" } }))
+            .Should().Equal(("postPresets", "MaximumCountValidator", "Send 5 items or fewer."));
+        (await fixture.Client.FieldErrorsAsync(HttpMethod.Put, settings, new { }))
+            .Should().Equal(("postPresets", "NotNullValidator", "'Post Presets' must not be empty."));
         (await fixture.Client.PutAsJsonAsync(settings, new { postPresets = new[] { "s1", "s1", "s2", "s3", "s4" } }))
             .StatusCode.Should().Be(HttpStatusCode.OK, "five presets fit, repeated or not");
 

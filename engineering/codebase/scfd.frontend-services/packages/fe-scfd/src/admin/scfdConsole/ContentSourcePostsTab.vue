@@ -30,14 +30,15 @@ import { useContentSourcePostPages } from './UseContentSourcePostPages';
 
 import { GalleryView } from './ContentSourceWords';
 
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
+import { SharedTexts } from './texts/shared/SharedTexts';
 
 /** A source's posts under the shared `ContentSourceFilterBar`, as rows or cards, loaded through `useLoadMore`. */
 defineOptions({ name: 'ContentSourcePostsTab' });
 const props = withDefaults(defineProps<{ source: ContentSourceOverviewModel; view?: GalleryView }>(), {
   view: GalleryView.Rows,
 });
-const texts = computed(() => consoleTexts().posts);
+const texts = PostsTexts;
 const rowsList = useTemplateRef<HTMLElement>('post-list');
 const cardsList = useTemplateRef<InstanceType<typeof Grid>>('post-cards');
 const list = computed(() => rowsList.value ?? resolveElement(cardsList.value));
@@ -72,7 +73,7 @@ const statedLabels = computed(() => {
 
 /** The status line after each landed page and at the end: how many of the matching posts are loaded. */
 function loadedWords(loaded: number) {
-  return texts.value.list.loaded(loaded, loader.total.value ?? loaded);
+  return texts.list.loaded(loaded, loader.total.value ?? loaded);
 }
 
 /** Which image each card's carousel shows, by post. */
@@ -113,7 +114,7 @@ const failedImages = reactive(new Set<string>());
     >
       <NewItemsButton
         :loader="loader"
-        :label="(count: number) => consoleTexts().shared.counts.newPosts(count)"
+        :label="(count: number) => SharedTexts.counts.newPosts(count)"
         :class="contentSourceNewItemsClass"
       />
       <div
@@ -189,9 +190,7 @@ const failedImages = reactive(new Set<string>());
           </li>
         </template>
       </Grid>
-      <!-- A new button for a new language: the old one keeps what it last announced. -->
       <LoadMoreButton
-        :key="consoleLocale()"
         :loader="loader"
         :label="texts.list.showMore"
         :announce-loaded="(_added: number, loaded: number) => loadedWords(loaded)"

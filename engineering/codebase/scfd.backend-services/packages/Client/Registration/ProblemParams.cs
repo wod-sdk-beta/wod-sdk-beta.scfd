@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Scfd.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Client.Registration;
 
@@ -9,8 +9,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Registration;
 /// <remarks>Described in <c>packages/Abstractions/Errors/errors.md</c>.</remarks>
 internal static class ProblemParams
 {
-    // A word among the arguments travels as its key; its declaration says it in any language.
-    private static readonly FrozenDictionary<string, ErrorText> Words = typeof(ScfdErrorText).Assembly.DeclaredErrorTexts()
+    // A word among the arguments travels as its key and is read back as its declaration.
+    private static readonly FrozenDictionary<string, ErrorText> Words = typeof(WorkTypeTexts).Assembly.DeclaredErrorTexts()
         .Where(text => text.Arguments.Count == 0).ToFrozenDictionary(text => text.Key, StringComparer.Ordinal);
 
     /// <summary>Returns the arguments by name, as the in-process form of the same error holds them.</summary>

@@ -301,7 +301,7 @@ public sealed class ContentPackageSyncVerbTests
         var changed = (await StoreSnapshot.TakeAsync(host)).ChangedSince(before);
         changed.Should().BeEquivalentTo(
             [
-                "content_publishers", "content_publisher_texts", "content_sources", "content_source_categories", "content_source_settings",
+                "content_publishers", "content_sources", "content_source_categories", "content_source_settings",
                 "pipelines", "schedules",
             ],
             "the sync's own rows are committed and nothing is provisioned after it");

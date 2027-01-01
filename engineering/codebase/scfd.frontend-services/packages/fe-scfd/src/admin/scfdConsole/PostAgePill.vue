@@ -8,7 +8,7 @@ import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { ageOf, agoOf } from './DateWords';
 import { PostDateKind } from './PostDateKind';
 import { Glyph, Glyphs } from './PostGlyphs';
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
 
 const DateIcons: Record<PostDateKind, Component> = {
   [PostDateKind.Posted]: Glyphs[Glyph.Posted],
@@ -21,7 +21,7 @@ const DateIcons: Record<PostDateKind, Component> = {
 defineOptions({ name: 'PostAgePill' });
 const props = defineProps<{ at: string; kind: PostDateKind; variant: InertPillVariant }>();
 const age = computed(() => ageOf(props.at, undefined, true));
-const hint = computed(() => consoleTexts().posts.dates[props.kind](agoOf(props.at)));
+const hint = computed(() => PostsTexts.dates[props.kind](agoOf(props.at)));
 </script>
 
 <template>

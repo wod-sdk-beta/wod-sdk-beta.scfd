@@ -14,8 +14,7 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 |---|---|
 | `Registration` | `IRegistrationBroker` — tenants, API keys, sources, publishers, pipelines — its routes and errors |
 | `Tenants` · `Sources` · `Pipelines` | the registry's models, posture switches, capability policy, schedules, step overrides |
-| `Errors` | the languages SCFD answers in and `ScfdErrorText`, the declaration of an error's text; how errors are declared, built and moved: [errors](Errors/errors.md) |
-| `Localization` | `ScfdLocalizedText`, the declaration of a label or description in every language; where each text comes from: [texts in the reader's language](Localization/localized-texts.md) |
+| `Errors` | the text of the page size every bounded read takes; how errors are declared, built and moved: [errors](Errors/errors.md) |
 | `Steps` | the step-broker contract source adapters implement: `ISourceAdapter`, `IStepBroker`, `IStepContext`, requirements, outcomes; `SourceReaderBinding`, which source a reader serves |
 | `Extraction` | `IPostExtractor` and the base envelope `wod.post.v1` (`PostEnvelope`) |
 | `Sources` | `IContentSourceOverviewBroker` for the console, post and revision reads, `IContentSourceDirectoryBroker` for the sources that are on, and the host's `ContentSourceRegistration` |

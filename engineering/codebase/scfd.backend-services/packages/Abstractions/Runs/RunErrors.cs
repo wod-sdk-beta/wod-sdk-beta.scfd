@@ -13,7 +13,7 @@ public static class RunErrors
     public static AppError NotFound() => RunErrorTexts.NotFound.ToError(AppErrorType.NotFound);
 
     /// <summary>Builds the <c>Validation</c> error of a malformed or foreign page token.</summary>
-    /// <returns>The error, keyed <see cref="PageTokenInvalidKey"/> for translation and the HTTP problem.</returns>
+    /// <returns>The error, keyed <see cref="PageTokenInvalidKey"/> for the HTTP problem.</returns>
     public static AppError PageTokenInvalid() => RunErrorTexts.PageTokenInvalid.ToError(AppErrorType.Validation);
 
     /// <summary>Builds the <c>Validation</c> error of a range whose <c>from</c> is not before its <c>to</c>.</summary>

@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
@@ -215,7 +214,7 @@ internal sealed partial class WorkExecutor(
             && (error is WorkCompletion.StoreRefusalException || EngineExceptions.IsRejectedData(error)))
         {
             // The refused completion rolled back; a fresh fenced one fails the item, since the same data is refused again.
-            LocalizableText message = WorkCompletion.RefusalMessage(error);
+            string message = WorkCompletion.RefusalMessage(error);
             LogResultRefused(claim.Item.WorkItemId, claim.Item.RunId, ExceptionNames.NameOf(error));
             if (index is int refusedOperation)
                 trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: trace.Refused is { } captures ? RunStepTexts.Pair.ToText([("first", message), ("second", captures)]) : message));

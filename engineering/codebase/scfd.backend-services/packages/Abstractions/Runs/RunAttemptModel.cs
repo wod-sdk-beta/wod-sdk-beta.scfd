@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -23,7 +22,7 @@ public sealed record RunAttemptModel(
     DateTimeOffset StartedAtUtc,
     DateTimeOffset? FinishedAtUtc,
     RunAttemptOutcomeType? OutcomeType,
-    LocalizableText? Message,
+    string? Message,
     DateTimeOffset? RetryAtUtc,
     short? HttpStatus,
     int Discovered)

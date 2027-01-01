@@ -139,7 +139,7 @@ public sealed class FetchEncodingTests
         var result = await host.Fetcher.FetchAsync(Request(paced));
 
         result.OutcomeType.Should().Be(FetchOutcomeType.DecodeError);
-        result.Message!.Text.Should().Contain("content encoding");
+        result.Message!.Should().Contain("content encoding");
         result.Document!.StatusCode.Should().Be(502);
         result.RetryAfter.Should().BeNull();
         host.Hosts.State.PausedUntil.Should().BeNull("a decode failure is a failed fetch, not a refusal");

@@ -1,5 +1,4 @@
 import type { ContentSourceCapabilitiesModel } from '../../contracts';
-import { consoleLanguage, consoleTexts } from './ConsoleLanguage';
 
 /** The `Intl.DisplayNames` type that names a language. @internal */
 const LanguageDisplayType: Intl.DisplayNamesType = 'language';
@@ -34,21 +33,13 @@ function isContentSourceSection(value: unknown): value is ContentSourceSection {
 /** The locale code of a post whose language is undetermined. @internal */
 export const UndeterminedLanguage = 'und';
 
-/** A locale's name as the runtime writes it in the reader's language; nothing where the runtime cannot. @internal */
-function writtenName(locale: string) {
-  const language = consoleLanguage();
-  // A runtime without the language would answer in the browser's own.
-  if (!Intl.DisplayNames.supportedLocalesOf(language).length) return undefined;
-  try {
-    return new Intl.DisplayNames([language], { type: LanguageDisplayType }).of(locale);
-  } catch {
-    return undefined;
-  }
-}
-
-/** Names a locale in the reader's language, such as `ru` → `Russian`; an unknown code reads as itself. @internal */
+/** Names a locale in English, such as `ru` → `Russian`; an unknown code reads as itself. @internal */
 export function languageName(locale: string) {
-  return consoleTexts().settings.languageNames[locale] ?? writtenName(locale) ?? locale;
+  try {
+    return new Intl.DisplayNames(['en'], { type: LanguageDisplayType }).of(locale) ?? locale;
+  } catch {
+    return locale;
+  }
 }
 
 /** Names a section among its source's others; one that shares its label with another reads with its language. */

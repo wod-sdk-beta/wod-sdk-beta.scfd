@@ -7,7 +7,6 @@ using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Omd.Brands.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 
@@ -32,10 +31,7 @@ public static class AfishaContentPackage
         {
             Key = OrganizationKey,
             Name = "Afisha Uzbekistan",
-            Description = ScfdLocalizedText.Of(
-                "Afisha Uzbekistan, a media guide to events in Tashkent and Uzbekistan with dated coverage of runway shows, art markets and ceramics.",
-                ru: "Afisha Uzbekistan — медиагид по мероприятиям Ташкента и Узбекистана: публикации с датами о модных показах, арт-маркетах и керамике.",
-                uz: "Afisha Uzbekistan — Toshkent va O'zbekiston tadbirlari bo'yicha mediagid: moda namoyishlari, san'at yarmarkalari va kulolchilik haqida sanalari ko'rsatilgan maqolalar."),
+            Description = "Afisha Uzbekistan, a media guide to events in Tashkent and Uzbekistan with dated coverage of runway shows, art markets and ceramics.",
             Logo = Logo(),
             OrganizationKey = organization.Key,
         };

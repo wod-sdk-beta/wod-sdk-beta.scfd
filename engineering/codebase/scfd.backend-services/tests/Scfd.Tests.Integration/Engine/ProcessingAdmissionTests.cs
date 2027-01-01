@@ -88,7 +88,7 @@ public sealed class ProcessingAdmissionTests
         pipeline = (await registry.GetPipelineAsync(pipeline.Id)).ValueOrThrow();
 
         (await stages.GetAllAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Type == WorkType.PostContentProcessing)
-            .ReadinessError!.Text.Should().Be("The pinned prompt is unavailable.");
+            .ReadinessError!.Should().Be("The pinned prompt is unavailable.");
         (await services.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkType.PostContentProcessing))
             .Should().BeOfType<Result<RunModel>.Failure>();
         processor.Calls.Should().BeEmpty();

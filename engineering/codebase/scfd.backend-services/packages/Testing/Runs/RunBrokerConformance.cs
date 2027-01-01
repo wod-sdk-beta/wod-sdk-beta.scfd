@@ -53,9 +53,6 @@ public abstract class RunBrokerConformance
     /// <returns>A task that completes when the pause is readable.</returns>
     protected abstract Task SeedHostPauseAsync(string hostKey, DateTimeOffset until);
 
-    /// <summary>Gets whether a run's sentence keeps its key; a form that reads JSON gets the sentence alone.</summary>
-    protected virtual bool IsMessageKeyKept => true;
-
     /// <summary>A source's runs page newest first across its pipelines; equal queue times follow the run id.</summary>
     [Fact]
     public async Task GetAllByContentSource_ShouldPageNewestFirstAcrossPipelines_WithoutSkippingOrRepeatingTiedRuns()
@@ -321,7 +318,7 @@ public abstract class RunBrokerConformance
     public async Task Start_ShouldKeepTheRefusalsSentence_WhenNoAdapterOffersTheKind()
     {
         var context = await ContextAsync();
-        var expected = IsMessageKeyKept ? RunErrorTexts.KindUnsupported.ToText() : new LocalizableText(RunErrorTexts.KindUnsupported.Text);
+        var expected = RunErrorTexts.KindUnsupported.Text;
 
         var started = (await Runs.StartAsync(context.Pipeline, WorkType.Metrics)).ValueOrThrow();
 

@@ -248,27 +248,26 @@ const NoBanner = `(() => {
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 })();`;
 
-for (const language of ['en', 'ru', 'uz'])
-  test(`canvas: a phone shows the whole gate between its bars, in ${language}`, async ({ browser }) => {
-    for (const width of [320, 375, 402])
-      for (const scripts of [[], [NoBanner]]) {
-        const page = await openTab(browser, sizeOf(width), { kept: { 'scfd.language': language }, scripts });
-        await page.goto(`${Pipeline}/canvas`);
-        await gate(page).waitFor();
-        await settle(page, false);
-        const place = `${width}px, ${scripts.length ? 'no banner' : 'the demo'}`;
-        expect(await hiddenOfGate(page), place).toEqual([]);
-        // The same by a press on the view's tab: the router puts the page at its top first.
-        const tabs = page.locator('main nav a');
-        await tabs.nth(1).click();
-        await expect(gate(page)).toHaveCount(0);
-        await tabs.first().click();
-        await gate(page).waitFor();
-        await settle(page, false);
-        expect(await hiddenOfGate(page), `${place}, by its tab`).toEqual([]);
-        await page.context().close();
-      }
-  });
+test('canvas: a phone shows the whole gate between its bars', async ({ browser }) => {
+  for (const width of [320, 375, 402])
+    for (const scripts of [[], [NoBanner]]) {
+      const page = await openTab(browser, sizeOf(width), { scripts });
+      await page.goto(`${Pipeline}/canvas`);
+      await gate(page).waitFor();
+      await settle(page, false);
+      const place = `${width}px, ${scripts.length ? 'no banner' : 'the demo'}`;
+      expect(await hiddenOfGate(page), place).toEqual([]);
+      // The same by a press on the view's tab: the router puts the page at its top first.
+      const tabs = page.locator('main nav a');
+      await tabs.nth(1).click();
+      await expect(gate(page)).toHaveCount(0);
+      await tabs.first().click();
+      await gate(page).waitFor();
+      await settle(page, false);
+      expect(await hiddenOfGate(page), `${place}, by its tab`).toEqual([]);
+      await page.context().close();
+    }
+});
 
 for (const [name, size, hasTouch] of [
   ['a phone on its side', [844, 340], true],

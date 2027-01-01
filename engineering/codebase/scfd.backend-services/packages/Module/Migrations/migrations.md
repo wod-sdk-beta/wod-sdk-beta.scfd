@@ -18,7 +18,7 @@ deployed host only checks the level, after the `migrate` job has applied them.
 | File | What it makes |
 |---|---|
 | `001-access` | the schema, `pg_trgm`, tenants and their API keys |
-| `002-content-publishers` | who publishes what SCFD reads, with each publisher's texts in other languages |
+| `002-content-publishers` | who publishes what SCFD reads |
 | `003-content-sources` | the sources, their settings, categories and catalog switch, the retention and check policies |
 | `004-source-images` | the image policy and the private copies of source images |
 | `005-hosts` | what pipelines share about a web host: state, lanes, validators |
@@ -31,7 +31,7 @@ deployed host only checks the level, after the `migrate` job has applied them.
 | `012-captures` | a link's dated answers (one partition per month), their readings and processing results |
 | `013-link-checks` | when a link is looked at again, each look and each change of state |
 | `014-post-search` | the terms a search matches and ranks by, and the results it pages through |
-| `015-taxonomy` | the category tree posts are tagged against, with its rows and their labels in other languages |
+| `015-taxonomy` | the category tree posts are tagged against, with its rows |
 | `016-post-processing` | the work models do over posts and their answers: runs, tags, extractions |
 | `017-subjects` | the real things posts are about, their names, occurrences, relations and events |
 | `018-delivery` | subscriptions, selectors, the event log tenants read and how far each was read |

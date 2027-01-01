@@ -22,20 +22,20 @@ import ProcessedPostCard from './ProcessedPostCard.vue';
 import RefreshButton from './RefreshButton.vue';
 import { useScfdConsole } from './ScfdConsole';
 import ContentSourceFilterBar from './ContentSourceFilterBar.vue';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
 import {
   ContentSourceFilterBarAttribute,
   contentSourceFilterBarClass,
   contentSourceNewItemsClass,
 } from './ContentSourceHeadStyles';
 import { sameFilters, withoutEmptyFilters } from './UseContentSourcePostPages';
-import { useLanguageListRead } from './UseLanguageRead';
 
 /** What the AI passes made of a source's posts, one card per tagged post, under the shared `ContentSourceFilterBar`. */
 defineOptions({ name: 'ContentSourceProcessedTab' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().processing.list);
+const texts = ProcessingTexts.list;
 const grid = useTemplateRef<InstanceType<typeof Grid>>('grid');
 
 const SearchDelayMs = 250;
@@ -90,14 +90,14 @@ const loader = useLoadMore<ContentSourceProcessedPostModel, string>({
   // A card is its 4:5 cover plus a short extraction summary; measured rows correct the estimate.
   cardAspectRatio: 4 / 7,
   onFailure: (failure, phase) => {
-    const { moreFailed, updateFailed, loadFailed } = texts.value;
+    const { moreFailed, updateFailed, loadFailed } = texts;
     session.reportReadFailure(
       phase === LoadMorePhase.Next ? moreFailed : phase === LoadMorePhase.Head ? updateFailed : loadFailed,
       failure,
     );
   },
 });
-useLanguageListRead(loader, pages, keyOf, () => pageSizes);
+
 /** The count is pending until the first page of a search or filter lands, and after a failed read. */
 const counting = computed(() => !facts.value || !LoadMoreStateExtensions.isSettled(loader.state.value));
 </script>
@@ -154,9 +154,7 @@ const counting = computed(() => !facts.value || !LoadMoreStateExtensions.isSettl
           </div>
         </template>
       </Grid>
-      <!-- A new button for a new language: the old one keeps what it last announced. -->
       <LoadMoreButton
-        :key="consoleLocale()"
         :loader="loader"
         :label="texts.showMore"
         :announce-loaded="

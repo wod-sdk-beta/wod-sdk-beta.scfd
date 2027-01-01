@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ChevronDown } from 'lucide-vue-next';
-import { computed } from 'vue';
+
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import type { ContentSourceOverviewModel } from '../../contracts';
-import { consoleTexts } from './ConsoleLanguage';
+import { SharedTexts } from './texts/shared/SharedTexts';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import ContentSourceCard from './ContentSourceCard.vue';
 import ContentSourceRow from './ContentSourceRow.vue';
 import type { GalleryPublisher } from './ContentPublishers';
@@ -23,8 +24,8 @@ const props = defineProps<{
   trendMax?: number;
 }>();
 const emit = defineEmits<{ toggle: [] }>();
-const texts = computed(() => consoleTexts().sources.publishers);
-const counts = computed(() => consoleTexts().shared.counts);
+const texts = SourcesTexts.publishers;
+const counts = SharedTexts.counts;
 </script>
 
 <template>

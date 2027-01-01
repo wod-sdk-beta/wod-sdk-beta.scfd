@@ -9,7 +9,7 @@ import {
   type ProcessingPassType,
 } from '../../contracts';
 import { wordsOfCode } from './CodeWords';
-import { consoleTable, consoleTexts } from './ConsoleLanguage';
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
 import { costText } from './ModelAnswerWords';
 
 /** A prompt name that carries its version: `prompt-3`. @internal */
@@ -50,26 +50,26 @@ export function attemptsOf(pass: ProcessedPassModel): PassAttempts {
 }
 
 /** The words of a call's outcome. */
-export const OutcomeWords: Record<AiOutcome, string> = consoleTable((texts) => texts.processing.outcomes);
+export const OutcomeWords: Record<AiOutcome, string> = ProcessingTexts.outcomes;
 
 /** The words of a failed call's error kind: `rateLimited` reads `rate limited`. */
 export function errorKindWords(kind?: AiErrorKind) {
-  return kind ? wordsOfCode(consoleTexts().processing.errorKinds, kind) : undefined;
+  return kind ? wordsOfCode(ProcessingTexts.errorKinds, kind) : undefined;
 }
 
 /** How a pass ended, in words. */
 export function passStatusWords(status: ExtractionStatus) {
-  return wordsOfCode(consoleTexts().processing.statuses, status);
+  return wordsOfCode(ProcessingTexts.statuses, status);
 }
 
 /** Why a pass has no answer, in words. */
 export function failureReasonWords(reason: AiFailureReasonType) {
-  return wordsOfCode(consoleTexts().processing.failureReasons, reason);
+  return wordsOfCode(ProcessingTexts.failureReasons, reason);
 }
 
 /** The cost of a call as the page shows it: an unpriced route's call reads `unpriced`, never `$0`. */
 export function attemptCostText(attempt: Pick<ProcessedAttemptModel, 'costMicroUsd' | 'isPriced'>) {
-  return attempt.isPriced ? costText(attempt.costMicroUsd) : consoleTexts().processing.passes.unpriced;
+  return attempt.isPriced ? costText(attempt.costMicroUsd) : ProcessingTexts.passes.unpriced;
 }
 
 /** The summed cost of several calls, or none when none was priced. */
@@ -92,11 +92,11 @@ export function processorOf(result: Pick<PostProcessingModel, 'processor'>) {
 }
 
 /** What each pass is called on the processed post's page. */
-export const PassWords: Record<ProcessingPassType, string> = consoleTable((texts) => texts.processing.passes.names);
+export const PassWords: Record<ProcessingPassType, string> = ProcessingTexts.passes.names;
 
 /** What a parked pass's pill says: `Gave up after 12 tries`. */
 export function parkedWords(failureCount: number) {
-  return consoleTexts().processing.parked.gaveUp(failureCount);
+  return ProcessingTexts.parked.gaveUp(failureCount);
 }
 
 /** The host verb that has SCFD try a post's pass again. */

@@ -26,7 +26,8 @@ import PillIcon from './PillIcon.vue';
 import RefreshButton from './RefreshButton.vue';
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+
+import { RunsTexts } from './texts/runs/RunsTexts';
 import { useScfdConsole } from './ScfdConsole';
 import { useConsoleAddress } from './UseConsoleAddress';
 
@@ -56,8 +57,7 @@ import { outcomeWords, runProblem, statusWords } from './RunWords';
 import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { consoleNow } from './ConsoleClock';
-import { inShownLanguage } from './ConsoleClientRead';
-import { useLanguageListRead } from './UseLanguageRead';
+
 import { timed } from './ConsoleRead';
 
 import { ContentSourceTab } from './ContentSourceTab';
@@ -73,7 +73,7 @@ const props = defineProps<{
   day?: string;
 }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().runs);
+const texts = RunsTexts;
 const filter = ref<string>(RunsFilter.All);
 useTextFilterAddress({ filter: { state: filter, unset: RunsFilter.All } }, useConsoleAddress());
 /** The day's `[from, to)` bounds, by the time a run finished. */
@@ -126,12 +126,10 @@ const selection = computed<ContentSourceRunQuery>(() => ({
 const isFiltered = computed(() => filter.value !== RunsFilter.All || dayRange.value !== undefined);
 
 const pages = cursorPaging<RunModel, string, ContentSourceRunCounts>(async ({ cursor, limit, signal }) => {
-  const result = await inShownLanguage(() =>
-    session.client.value!.listContentSourceRuns(
-      props.source.contentSourceId,
-      { ...selection.value, ...(cursor ? { pageToken: cursor } : {}), pageSize: limit },
-      timed(signal),
-    ),
+  const result = await session.client.value!.listContentSourceRuns(
+    props.source.contentSourceId,
+    { ...selection.value, ...(cursor ? { pageToken: cursor } : {}), pageSize: limit },
+    timed(signal),
   );
   if (!result.ok) return result;
   return {
@@ -156,11 +154,11 @@ const loader = useLoadMore<RunModel, string, ContentSourceRunCounts>({
     current.isAttentionNeeded === next.isAttentionNeeded &&
     current.message === next.message,
   onFailure: (failure, phase) => {
-    const { olderNotLoaded, notLoaded } = texts.value.tab;
+    const { olderNotLoaded, notLoaded } = texts.tab;
     session.reportReadFailure(phase === LoadMorePhase.Next ? olderNotLoaded : notLoaded, failure);
   },
 });
-useLanguageListRead(loader, pages, keyOf, () => pageSizes);
+
 watch(loader.meta, (meta) => {
   if (meta) counts.value = meta;
 });
@@ -193,7 +191,7 @@ watch(
   (ahead) => ahead.forEach(loader.upsert),
 );
 
-/** The path of the page a section follows, which names its topic in every language. */
+/** The path of the page a section follows, which names its topic. */
 function sectionPathOf(pipelineId: string) {
   const section = props.source.sections.find((item) => item.pipelineId === pipelineId);
   const url = section?.url ?? session.pipelines.value.find((item) => item.id === pipelineId)?.scope.url;
@@ -211,10 +209,10 @@ const filters = computed(() => {
       count: pipeline.all,
     }));
   return [
-    { value: RunsFilter.All, label: texts.value.tab.all, count: known?.all, icon: Glyph.All },
+    { value: RunsFilter.All, label: texts.tab.all, count: known?.all, icon: Glyph.All },
     {
       value: RunsFilter.Attention,
-      label: texts.value.tab.needsAttention,
+      label: texts.tab.needsAttention,
       count: known?.needsAttention,
       icon: Glyph.Attention,
     },
@@ -229,21 +227,19 @@ const filterModel = computed({
 /** The pause the server reports for the source: until when and why while it lasts, else only that it is paused. */
 function pauseParts(): RunCountPart[] {
   const { pausedUntil, pauseReasonType } = props.source.health;
-  if (!pausedUntil || !(Date.parse(pausedUntil) > consoleNow().getTime())) return [{ text: texts.value.tab.paused }];
-  const until = { text: texts.value.tab.pausedUntil(whenOf(pausedUntil)) };
-  return pauseReasonType
-    ? [until, { text: outcomeWords(pauseReasonType).toLocaleLowerCase(consoleLocale()) }]
-    : [until];
+  if (!pausedUntil || !(Date.parse(pausedUntil) > consoleNow().getTime())) return [{ text: texts.tab.paused }];
+  const until = { text: texts.tab.pausedUntil(whenOf(pausedUntil)) };
+  return pauseReasonType ? [until, { text: outcomeWords(pauseReasonType).toLowerCase() }] : [until];
 }
 /** What a run found: its state while waiting or working, else its counts, failed items and why it stopped. */
 function foundOf(run: RunModel): RunCountPart[] {
   // A run an unavailable source left behind neither waits for its turn or the provider, nor reads.
   if (!props.source.isAvailable && run.status === RunStatus.Paused) return pauseParts();
   if (!props.source.isAvailable && (run.status === RunStatus.Queued || run.status === RunStatus.Running))
-    return [{ text: contentSourceStateLabel(props.source).toLocaleLowerCase(consoleLocale()) }];
-  if (run.status === RunStatus.Queued) return [{ text: texts.value.tab.waitingToStart }];
-  if (run.status === RunStatus.Running) return [{ text: texts.value.tab.reading }];
-  if (run.status === RunStatus.Paused) return [{ text: texts.value.tab.waitingForProvider }];
+    return [{ text: contentSourceStateLabel(props.source).toLowerCase() }];
+  if (run.status === RunStatus.Queued) return [{ text: texts.tab.waitingToStart }];
+  if (run.status === RunStatus.Running) return [{ text: texts.tab.reading }];
+  if (run.status === RunStatus.Paused) return [{ text: texts.tab.waitingForProvider }];
   return runCountParts(run, true);
 }
 const rows = computed(() =>
@@ -489,9 +485,7 @@ const countingRuns = computed(
           </tbody>
         </table>
       </div>
-      <!-- A new button for a new language: the old one keeps what it last announced. -->
       <LoadMoreButton
-        :key="consoleLocale()"
         :loader="loader"
         :label="texts.tab.older"
         :announce-loaded="texts.tab.olderLoaded"

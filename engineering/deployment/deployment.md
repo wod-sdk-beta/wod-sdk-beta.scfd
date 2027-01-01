@@ -301,7 +301,7 @@ queue store the server's transaction numbers, which another server has not reach
 
 3. With the service's settings and `DB_CONNECTION` at the new database, make the schema: `dotnet Scfd.Api.dll migrate apply`.
 4. Copy the tables with `bash`. It takes the tables and columns both schemas have: a dropped one stays behind, a new column
-   starts empty, and a new table keeps the rows its migration wrote, such as the taxonomy's Russian and Uzbek labels.
+   starts empty, and a new table keeps the rows its migration wrote, such as the taxonomy.
    `replica` keeps triggers and foreign keys quiet, since every row arrives as the old store had it.
 
    <!-- move-rows -->

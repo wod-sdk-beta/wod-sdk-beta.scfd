@@ -1,16 +1,14 @@
-using System.Globalization;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace Be.Abstractions.Pending.Tests.Unit;
 
-/// <summary>Pins the error text: its message, its named arguments, its key and its languages.</summary>
+/// <summary>Pins the error text: its message, its named arguments and its key.</summary>
 public sealed class ErrorTextTests
 {
-    private static readonly ErrorText Missing = new("orders.not_found", "The order was not found.", Translations("Заказ не найден.", "Buyurtma topilmadi."));
+    private static readonly ErrorText Missing = new("orders.not_found", "The order was not found.");
 
-    private static readonly ErrorText Limit = new("orders.limit", "Order {from} to {to:0.0} of '{name}', at least {from}.",
-        Translations("Закажите «{name}» от {from} до {to}.", "«{name}»dan {from} dan {to} gacha buyurtma qiling."));
+    private static readonly ErrorText Limit = new("orders.limit", "Order {from} to {to:0.0} of '{name}', at least {from}.");
 
     [Fact]
     public void ToError_ShouldFillTheDefaultTextByName_WhenTheArgumentsComeInAnotherOrder()
@@ -107,20 +105,17 @@ public sealed class ErrorTextTests
     [InlineData("Wait {retryAfter} seconds.")]
     public void Constructor_ShouldThrow_WhenTheDefaultTextHoldsAnotherBrace(string text)
     {
-        var declare = () => new ErrorText("orders.bad", text, Translations("a", "b"));
+        var declare = () => new ErrorText("orders.bad", text);
 
         declare.Should().Throw<ArgumentException>().WithMessage("*orders.bad*");
     }
 
-    [Theory]
-    [InlineData("ru", "Заказ не найден.")]
-    [InlineData("ru-KZ", "Заказ не найден.")]
-    [InlineData("uz-Latn-UZ", "Buyurtma topilmadi.")]
-    [InlineData("de", "The order was not found.")]
-    [InlineData("", "The order was not found.")]
-    public void ToString_ShouldReadTheCultureOrItsParents_WhenTheTextIsAnArgument(string culture, string expected)
+    [Fact]
+    public void ToText_ShouldReturnTheFilledSentence_AndThrowWhenAnArgumentIsMissing()
     {
-        Missing.ToString(null, CultureInfo.GetCultureInfo(culture)).Should().Be(expected);
+        Missing.ToText().Should().BeSameAs(Missing.Text);
+        Limit.ToText([("name", "tea"), ("to", 2.5m), ("from", 1)]).Should().Be("Order 1 to 2.5 of 'tea', at least 1.");
+        Limit.Invoking(text => text.ToText()).Should().Throw<ArgumentException>();
     }
 
     [Fact]
@@ -136,7 +131,4 @@ public sealed class ErrorTextTests
         typeof(ErrorTextTests).Assembly.DeclaredErrorTexts().Should().Equal(Limit, Missing);
         typeof(string).Assembly.DeclaredErrorTexts().Should().BeEmpty();
     }
-
-    private static Dictionary<string, string> Translations(string russian, string uzbek) =>
-        new(StringComparer.OrdinalIgnoreCase) { ["ru"] = russian, ["uz"] = uzbek };
 }

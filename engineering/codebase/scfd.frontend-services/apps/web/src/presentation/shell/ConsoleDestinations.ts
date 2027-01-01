@@ -1,10 +1,9 @@
-import { shellTexts } from '../../application/language/ShellLanguage';
-import type { ShellPage } from '../../application/language/texts/EnglishShell';
+import { ShellTexts } from '../../application/texts/ShellTexts';
 import { RouteName } from '../../application/navigation/RouteName';
 import type { ConsoleIconName } from './ConsoleIcon.vue';
 import { ConsoleIconKey } from './ConsoleIconKey';
 
-/** One place in the sidebar; its label is its route's title, read at each use so it follows the language. */
+/** One place in the sidebar; its label is its route's title. */
 export interface ConsoleDestination {
   readonly label: string;
   /** A shorter label for the phone's bottom bar, where the full one would be cut. */
@@ -54,60 +53,52 @@ export const PipelineRoutes = [
   RouteName.PipelineStageRun,
 ] as const;
 
-/** What a destination has beside its page, route and icon. @internal */
-interface DestinationOptions extends Pick<ConsoleDestination, 'within' | 'operatorOnly'> {
-  readonly phoneText?: 'sourcesShort';
-}
-
-/** A destination whose labels are read at each use, so they follow the language. @internal */
-function destination(
-  page: ShellPage,
-  route: RouteName,
-  icon: ConsoleIconName,
-  { phoneText, ...rest }: DestinationOptions = {},
-): ConsoleDestination {
-  return {
-    ...rest,
-    route,
-    icon,
-    get label() {
-      return shellTexts().pages[page].title;
-    },
-    get phoneLabel() {
-      return phoneText && shellTexts().nav[phoneText];
-    },
-  };
-}
-
-/** A headed group, its heading read at each use too. @internal */
-function group(heading: 'collect' | 'deliver' | 'system', destinations: readonly ConsoleDestination[]): ConsoleSection {
-  return {
-    destinations,
-    get label() {
-      return shellTexts().nav[heading];
-    },
-  };
-}
-
 /** The operator's sidebar, in order: Home, Collect, Deliver, System. */
 export const ConsoleSections: readonly ConsoleSection[] = [
-  { destinations: [destination('home', RouteName.Home, ConsoleIconKey.Home)] },
-  group('collect', [
-    destination('sources', RouteName.Sources, ConsoleIconKey.Sources, {
-      phoneText: 'sourcesShort',
-      within: ContentSourceRoutes,
-    }),
-    destination('available', RouteName.Available, ConsoleIconKey.Available, { operatorOnly: true }),
-    destination('pipelines', RouteName.Pipelines, ConsoleIconKey.Pipelines, {
-      within: [...PipelineRoutes, RouteName.Run],
-    }),
-    destination('subjects', RouteName.Subjects, ConsoleIconKey.Subjects, { within: [RouteName.Subject] }),
-  ]),
-  group('deliver', [destination('subscribers', RouteName.Subscribers, ConsoleIconKey.Subscribers)]),
-  group('system', [
-    destination('access', RouteName.Access, ConsoleIconKey.Access),
-    destination('media', RouteName.Media, ConsoleIconKey.Media, { operatorOnly: true }),
-  ]),
+  { destinations: [{ label: ShellTexts.pages.home.title, route: RouteName.Home, icon: ConsoleIconKey.Home }] },
+  {
+    label: ShellTexts.nav.collect,
+    destinations: [
+      {
+        label: ShellTexts.pages.sources.title,
+        phoneLabel: ShellTexts.nav.sourcesShort,
+        route: RouteName.Sources,
+        icon: ConsoleIconKey.Sources,
+        within: ContentSourceRoutes,
+      },
+      {
+        label: ShellTexts.pages.available.title,
+        route: RouteName.Available,
+        icon: ConsoleIconKey.Available,
+        operatorOnly: true,
+      },
+      {
+        label: ShellTexts.pages.pipelines.title,
+        route: RouteName.Pipelines,
+        icon: ConsoleIconKey.Pipelines,
+        within: [...PipelineRoutes, RouteName.Run],
+      },
+      {
+        label: ShellTexts.pages.subjects.title,
+        route: RouteName.Subjects,
+        icon: ConsoleIconKey.Subjects,
+        within: [RouteName.Subject],
+      },
+    ],
+  },
+  {
+    label: ShellTexts.nav.deliver,
+    destinations: [
+      { label: ShellTexts.pages.subscribers.title, route: RouteName.Subscribers, icon: ConsoleIconKey.Subscribers },
+    ],
+  },
+  {
+    label: ShellTexts.nav.system,
+    destinations: [
+      { label: ShellTexts.pages.access.title, route: RouteName.Access, icon: ConsoleIconKey.Access },
+      { label: ShellTexts.pages.media.title, route: RouteName.Media, icon: ConsoleIconKey.Media, operatorOnly: true },
+    ],
+  },
 ];
 
 /** The four routes the phone's bottom bar links to; More holds the rest. */

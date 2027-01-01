@@ -13,7 +13,7 @@ import {
   ScfdScopeConstants,
 } from '../../contracts';
 import { activeRun } from './ConsoleFormat';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import ConsoleLink from './ConsoleLink.vue';
 import { UnansweredWrite } from './ConsoleRead';
 import { clockOf } from './DateWords';
@@ -48,8 +48,8 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ updated: [run?: RunModel] }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().pipelines);
-const words = computed(() => texts.value.card);
+const texts = PipelinesTexts;
+const words = computed(() => texts.card);
 const unavailableReasonId = useId();
 /** Stage settings follow the server's rule: `pipelines:manage`. */
 const canEdit = computed(
@@ -100,7 +100,7 @@ const latestPlace = computed<ConsolePlace | undefined>(() =>
 const queueWords = computed(() => {
   const { pending, failed } = props.stage;
   if (pending === undefined) return undefined;
-  const { queued, failed: failedOf } = texts.value;
+  const { queued, failed: failedOf } = texts;
   return [queued(pending), ...(failed ? [failedOf(failed)] : [])].join(' · ');
 });
 const model = computed(() => modelOfStage(props.stage));
@@ -260,7 +260,7 @@ async function run() {
           v-bind="{ 'data-stage-processor': '' }"
         >
           <template #leading><PillIcon :name="Glyph.Other" /></template>
-          {{ processor.toLocaleLowerCase(consoleLocale()) }}
+          {{ processor.toLowerCase() }}
         </InertPill>
       </div>
       <div class="flex min-w-0 flex-col items-start gap-2">
@@ -294,7 +294,7 @@ async function run() {
                   @blur="restoreEmptyBatch"
                   @keydown.esc.stop="editedBatch = undefined"
                 />
-                <span>{{ words.postsPerRun(Number(batchText || savedBatch)) }}</span>
+                <span>{{ words.postsPerRun }}</span>
               </span>
             </InertPill>
           </label>

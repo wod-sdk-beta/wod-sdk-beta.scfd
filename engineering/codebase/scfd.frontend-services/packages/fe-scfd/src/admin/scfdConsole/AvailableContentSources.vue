@@ -5,7 +5,9 @@ import { EmptyState } from '@wod-sdk-beta/fe/presentation/display';
 import { FilterSummary, SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
 import AvailableContentSourceItem from './AvailableContentSourceItem.vue';
 import { CatalogKinds, catalogMatches } from './AvailableContentSourceWords';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { SharedTexts } from './texts/shared/SharedTexts';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
+import { FormatLocale } from '../../to-extract/foundation/formatters/FormatLocale';
 import { useScfdConsole } from './ScfdConsole';
 import { ContentSourceListSummaryLabels, GalleryView } from './ContentSourceWords';
 import { CatalogStatus } from '../../contracts';
@@ -20,14 +22,14 @@ import { useConsoleAddress } from './UseConsoleAddress';
 defineOptions({ name: 'AvailableContentSources' });
 const props = withDefaults(defineProps<{ view?: GalleryView }>(), { view: GalleryView.Cards });
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().sources);
-const counts = computed(() => consoleTexts().shared.counts);
+const texts = SourcesTexts;
+const counts = SharedTexts.counts;
 const { catalog, catalogState, canOperate } = session;
 const search = ref('');
 useTextFilterAddress({ q: { state: search, unset: '' } }, useConsoleAddress());
 
 const available = computed(() => catalog.value.filter((entry) => entry.status !== CatalogStatus.On));
-const query = computed(() => search.value.trim().toLocaleLowerCase(consoleLocale()));
+const query = computed(() => search.value.trim().toLowerCase());
 const matching = computed(() => available.value.filter((entry) => catalogMatches(entry, query.value)));
 /** The matching entries under their kind, each section in name order; a kind with none is left out. */
 const sections = computed(() =>
@@ -35,7 +37,7 @@ const sections = computed(() =>
     ...item,
     entries: matching.value
       .filter((entry) => entry.type === item.kind)
-      .sort((a, b) => a.name.localeCompare(b.name, consoleLocale())),
+      .sort((a, b) => a.name.localeCompare(b.name, FormatLocale)),
   })).filter((section) => section.entries.length > 0),
 );
 /** The count waits while the catalog first loads, and after a failed read with nothing to show. */

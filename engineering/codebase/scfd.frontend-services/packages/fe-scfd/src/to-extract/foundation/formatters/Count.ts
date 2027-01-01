@@ -15,3 +15,8 @@ export function formatShortCount(count: number, thousands: (value: string) => st
     value < RoundedThousandsLimit ? value.toFixed(1).replace(TrailingZeroDecimal, '') : String(Math.round(value)),
   );
 }
+
+/** Counts a noun: `1 source`, `3 sources`; an irregular plural is given. */
+export function countNoun(count: number, one: string, other = `${one}s`) {
+  return `${count} ${Math.abs(count) === 1 ? one : other}`;
+}

@@ -2,7 +2,6 @@ using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Models;
@@ -69,7 +68,6 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             SELECT c.*,t.status AS t_status,t.error AS t_error,t.content_hash=c.hash AS t_current,t.subject_type,
                 (SELECT COALESCE(jsonb_agg(jsonb_build_object('key',d->>'node',
                         'label',COALESCE((SELECT n.label FROM scfd.taxonomy_nodes n WHERE n.key=d->>'node'),d->>'node'),
-                        'texts',(SELECT jsonb_object_agg(l.language,l.label) FROM scfd.taxonomy_node_labels l WHERE l.node_key=d->>'node'),
                         'isPrimary',COALESCE((d->>'primary')::boolean,false))
                     ORDER BY COALESCE((d->>'primary')::boolean,false) DESC,x.ord),'[]'::jsonb)
                  FROM jsonb_array_elements(t.domains) WITH ORDINALITY x(d,ord))::text AS t_domains,
@@ -185,7 +183,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             ErrorType = StoredOrNone<AiFailureReasonType>(Text(6)),
             IsCurrent = reader.GetBoolean(7),
             SubjectType = StoredOrNone<PostSubjectType>(Text(8)),
-            Domains = Domains(reader, 9),
+            Domains = StoreJson.Read<ProcessedDomainModel[]>(reader, 9, []),
             Topics = reader.GetFieldValue<string[]>(10),
             About = Text(11),
             TimeframeType = StoredOrNone<PostTimeframeType>(Text(12)),
@@ -264,10 +262,6 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         };
     }
 
-    private static IReadOnlyList<ProcessedDomainModel> Domains(NpgsqlDataReader reader, int ordinal) =>
-        [.. StoreJson.Read<StoredDomain[]>(reader, ordinal, []).Select(domain => new ProcessedDomainModel(
-            domain.Key, domain.Texts is { } texts ? new LocalizedText(domain.Label, texts) : domain.Label, domain.IsPrimary))];
-
     private static IReadOnlyList<ProcessedFlagModel> Flags(NpgsqlDataReader reader, int ordinal)
     {
         var flags = StoreJson.Deserialize<JsonElement>(reader, ordinal, JsonSerializerOptions.Default);
@@ -332,15 +326,4 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     private static string? Currency(string? currency) => currency is null or "unsure" ? null : currency.ToUpperInvariant();
 
     private static string? Period(string? period) => period == "unsure" ? null : period;
-
-    /// <summary>Represents one taxonomy node of an answer as <see cref="ProcessedSql"/> writes it.</summary>
-    /// <param name="Key">The node's key.</param>
-    /// <param name="Label">The node's English label; the key when the taxonomy does not hold it.</param>
-    /// <param name="IsPrimary">Whether the node is the answer's primary domain.</param>
-    /// <param name="Texts">The label in other languages; none when the taxonomy holds no other.</param>
-    private sealed record StoredDomain(
-        string Key,
-        string Label,
-        bool IsPrimary,
-        IReadOnlyDictionary<string, string>? Texts);
 }

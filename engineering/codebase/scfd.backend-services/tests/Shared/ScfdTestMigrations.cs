@@ -17,7 +17,7 @@ public static class ScfdTestMigrations
     public static IReadOnlyList<string> Tables { get; } =
     [
         "scfd.api_keys", "scfd.captures", "scfd.catalog_pages", "scfd.catalog_sources",
-        "scfd.check_policies", "scfd.content_publisher_texts", "scfd.content_publishers", "scfd.content_source_categories",
+        "scfd.check_policies", "scfd.content_publishers", "scfd.content_source_categories",
         "scfd.content_source_settings", "scfd.content_sources", "scfd.discoveries", "scfd.discovery_scopes",
         "scfd.fetch_validators", "scfd.host_lane", "scfd.host_state", "scfd.link_check_log",
         "scfd.link_events", "scfd.link_readings", "scfd.link_schedule", "scfd.pipelines",
@@ -29,7 +29,7 @@ public static class ScfdTestMigrations
         "scfd.source_assets", "scfd.source_image_policy", "scfd.step_attempts", "scfd.subject_events",
         "scfd.subject_flags", "scfd.subject_keep_apart", "scfd.subject_names", "scfd.subject_occurrences",
         "scfd.subject_relations", "scfd.subjects", "scfd.subscription_event", "scfd.subscription_selectors",
-        "scfd.subscriptions", "scfd.taxonomy_node_labels", "scfd.taxonomy_nodes", "scfd.tenants",
+        "scfd.subscriptions", "scfd.taxonomy_nodes", "scfd.tenants",
         "scfd.work_item",
     ];
 

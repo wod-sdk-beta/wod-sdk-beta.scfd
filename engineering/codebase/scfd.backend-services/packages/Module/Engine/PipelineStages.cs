@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
@@ -105,9 +104,9 @@ public sealed class PipelineStages(
             {
                 Catalog = kind == WorkType.PostPreviewCapture ? catalog : null,
                 ProcessorKeys = kind == WorkType.PostContentProcessing ? processorKeys : [],
-                ProcessorLabels = kind == WorkType.PostContentProcessing ? processorLabels : new Dictionary<string, LocalizedText>(),
+                ProcessorLabels = kind == WorkType.PostContentProcessing ? processorLabels : new Dictionary<string, string>(),
                 OperationKeys = PlanOf(kind, steps, adapter?.Key, processor),
-                ReadinessError = kind == WorkType.PostContentProcessing ? readiness is null ? null : LocalizableText.Of(readiness) : null,
+                ReadinessError = kind == WorkType.PostContentProcessing ? readiness?.Message : null,
             };
         }).ToArray();
     }

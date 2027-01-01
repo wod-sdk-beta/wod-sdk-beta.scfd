@@ -1,28 +1,28 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ListingOfferType, type ListingProjection } from '../../contracts';
-import { consoleTexts } from './ConsoleLanguage';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
 import { listPriceOf, textOf } from './ListingWords';
 
 /** A listing's first offer: the rent or asking price, then its terms. Renders nothing for a listing with no offer. */
 defineOptions({ name: 'ListingOfferPanel' });
 const props = defineProps<{ listing: ListingProjection }>();
-const texts = computed(() => consoleTexts().subjects.offer);
+const texts = SubjectsTexts.offer;
 const offer = computed(() => props.listing.offers?.[0]);
 const price = computed(() => listPriceOf(offer.value?.price, offer.value?.periodType));
 const previous = computed(() => listPriceOf(offer.value?.previousPrice));
 const heading = computed(() => {
   switch (offer.value?.transactionType) {
     case ListingOfferType.Rent:
-      return texts.value.rent;
+      return texts.rent;
     case ListingOfferType.Sale:
-      return texts.value.askingPrice;
+      return texts.askingPrice;
     default:
-      return texts.value.label;
+      return texts.label;
   }
 });
 const terms = computed(() => {
-  const { previousPrice, currencyUnstated, commission, applies, noCommission, negotiable, yes, no } = texts.value;
+  const { previousPrice, currencyUnstated, commission, applies, noCommission, negotiable, yes, no } = texts;
   const { hasCommission, isNegotiable } = offer.value ?? {};
   return [
     {

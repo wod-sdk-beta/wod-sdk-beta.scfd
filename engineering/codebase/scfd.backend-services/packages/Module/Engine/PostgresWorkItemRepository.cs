@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -126,16 +125,13 @@ internal static partial class PostgresWorkItemRepository
         StepResult result,
         ResultWrite write,
         DateTimeOffset now,
-        CancellationToken ct)
-    {
-        var sentence = StoredSentence.Columns(write.Message);
-
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.work_item SET state=@state,outcome=@outcome,last_error=@message,
               finished_at=CASE WHEN @deferred THEN NULL ELSE @now END,
               not_before=COALESCE(@resume::timestamptz,not_before),lease_owner=NULL,lease_until=NULL WHERE id=@id;
-            UPDATE scfd.step_attempts SET finished_at=@now,outcome=@outcome,message=@message,message_key=@key,message_args=@args::jsonb,
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome=@outcome,message=@message,
               retry_at=GREATEST(@retry::timestamptz,(
                 SELECT GREATEST(s.paused_until,s.retry_after_until,l.paused_until)
                 FROM scfd.host_state s JOIN scfd.host_lane l ON l.host_key=s.host_key
@@ -147,14 +143,11 @@ internal static partial class PostgresWorkItemRepository
               discovered=discovered+@discovered,failed=failed+@failed,requests=requests+@requests,bytes=bytes+@bytes,
               cost_usd_est=cost_usd_est+@cost,
               fetch_outcome_type=CASE WHEN @ok OR @notyet THEN fetch_outcome_type ELSE @outcome END,
-              message=CASE WHEN @notyet THEN message ELSE @message END,
-              message_key=CASE WHEN @notyet THEN message_key ELSE @key END,
-              message_args=CASE WHEN @notyet THEN message_args ELSE @args::jsonb END WHERE id=@run
+              message=CASE WHEN @notyet THEN message ELSE @message END WHERE id=@run
             """, ct, ("id", claim.Item.WorkItemId), ("run", claim.Item.RunId), ("now", now),
             ("state", write.State),
             ("outcome", SnakeCaseEnum<FetchOutcomeType>.ToText(result.OutcomeType)), ("deferred", write.IsDeferred), ("resume", write.ResumeAt),
-            ("message", StoredText.Clean(write.Message?.Text)), ("key", sentence.Key),
-            ("args", sentence.Arguments), ("captured", write.Captured), ("created", write.Created),
+            ("message", StoredText.Clean(write.Message)), ("captured", write.Captured), ("created", write.Created),
             ("unchanged", write.Unchanged), ("discovered", write.Discovered),
             ("retry", result.RetryAfter is { } retry ? now + retry : null), ("http", write.HttpStatus is { } status ? (short)status : null),
             ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Type != WorkType.PostContentProcessing),
@@ -162,7 +155,6 @@ internal static partial class PostgresWorkItemRepository
             ("failed", write.Failed), ("requests", PostgresRunRepository.RequestsOf(result.ResourceUsage)),
             ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("ok", write.IsOk),
             ("notyet", write.IsNotYet), ("observed", StoredText.Clean(write.CategoryPath)));
-    }
 
     /// <summary>Reads whether less than the limit has passed since the item first found no broker.</summary>
     internal static async Task<bool> IsBrokerAwaitedAsync(
@@ -223,7 +215,7 @@ internal static partial class PostgresWorkItemRepository
             : "a.started_at,a.work_item_id,a.attempt";
         await using var command = connection.Command(null, $"""
             SELECT a.work_item_id,w.step,COALESCE(w.payload->>'url',w.target),a.attempt,a.started_at,a.finished_at,
-                a.outcome,a.message,a.retry_at,a.http_status,a.discovered,a.operations,w.section_url,c.id,a.observed_category_path,a.message_key,a.message_args::text
+                a.outcome,a.message,a.retry_at,a.http_status,a.discovered,a.operations,w.section_url,c.id,a.observed_category_path
             FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id=a.work_item_id
             JOIN scfd.runs r ON r.id=a.run_id JOIN scfd.pipelines p ON p.id=r.pipeline_id
             {PostgresRunRepository.SectionCategoryJoin}
@@ -234,7 +226,7 @@ internal static partial class PostgresWorkItemRepository
         while (await reader.ReadAsync(ct))
         {
             var finished = Date(reader, 5);
-            var operations = StoredOperation.Read(StoreJson.Read<StoredOperation[]>(reader, 11, []));
+            var operations = StoreJson.Read<RunOperationModel[]>(reader, 11, []);
             if (finished is { } end)
                 for (int i = 0; i < operations.Length; i++)
                 {
@@ -247,7 +239,7 @@ internal static partial class PostgresWorkItemRepository
                         };
                 }
             rows.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3),
-                reader.GetFieldValue<DateTimeOffset>(4), finished, String(reader, 6) is { } outcome ? SnakeCaseEnum<RunAttemptOutcomeType>.Parse(outcome) : null, StoredSentence.Read(reader, 7, 15), Date(reader, 8),
+                reader.GetFieldValue<DateTimeOffset>(4), finished, String(reader, 6) is { } outcome ? SnakeCaseEnum<RunAttemptOutcomeType>.Parse(outcome) : null, String(reader, 7), Date(reader, 8),
                 reader.IsDBNull(9) ? null : reader.GetInt16(9), reader.GetInt32(10))
             {
                 Operations = operations, SectionUrl = String(reader, 12), CategoryId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
@@ -347,7 +339,7 @@ internal static partial class PostgresWorkItemRepository
         DateTimeOffset? ResumeAt,
         bool IsOk,
         bool IsNotYet,
-        LocalizableText? Message,
+        string? Message,
         int Captured,
         int Created,
         int Unchanged,

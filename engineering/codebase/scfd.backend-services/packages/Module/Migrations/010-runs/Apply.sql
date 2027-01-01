@@ -14,9 +14,6 @@ CREATE TABLE IF NOT EXISTS scfd.runs (
     stage                     text          NULL,
     steps                     jsonb         NOT NULL DEFAULT '[]',
     message                   text          NULL,
-    -- The key and the arguments of the message's declared text, to say it in another language; null for a text from outside.
-    message_key               text          NULL,
-    message_args              jsonb         NULL,
     errors                    jsonb         NOT NULL DEFAULT '[]',
     completion_reason_type    text          NULL,
     fetch_outcome_type        text          NULL,
@@ -132,8 +129,6 @@ CREATE TABLE IF NOT EXISTS scfd.step_attempts (
     outcome                text        NULL,
     http_status            smallint    NULL,
     message                text        NULL,
-    message_key            text        NULL,
-    message_args           jsonb       NULL,
     discovered             integer     NOT NULL DEFAULT 0,
     -- The category the item's own page named; empty when it was not recorded.
     observed_category_path text        NULL,

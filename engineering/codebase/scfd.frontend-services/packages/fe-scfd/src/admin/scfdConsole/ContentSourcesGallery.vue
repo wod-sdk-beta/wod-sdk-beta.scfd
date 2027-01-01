@@ -14,7 +14,7 @@ import { contentSourceRunState } from './ContentSourcePresentation';
 import { useScfdConsole } from './ScfdConsole';
 import { useContentSourcesView, type ContentSourcesGalleryState } from './UseContentSourcesView';
 import { ContentSourceListSummaryLabels, GalleryView } from './ContentSourceWords';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import { combinedState, isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import RefreshButton from './RefreshButton.vue';
@@ -80,7 +80,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ 'update:browseState': [state: ContentSourcesGalleryState] }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().sources);
+const texts = SourcesTexts;
 const { overviews, overviewState, contentSourceListState, contentSources: sources } = session;
 const { publishers, publisherState } = session;
 const saved = useContentSourcesView(session);
@@ -99,7 +99,7 @@ const collapsed = computed({
 });
 /** The one pill that limits the page to active sources. */
 const activeItems = computed<readonly { value: string; label: string; icon: GlyphName }[]>(() => [
-  { value: ActiveOnlyValue, label: texts.value.gallery.activeOnly, icon: Glyph.Active },
+  { value: ActiveOnlyValue, label: texts.gallery.activeOnly, icon: Glyph.Active },
 ]);
 /** The state filter and `Active only`, as their pill groups hold them. */
 const filterModel = computed({
@@ -139,7 +139,7 @@ const all = computed(() =>
 );
 /** Whether one publisher holds every source, so its summary tile would only repeat the sources. */
 const single = computed(() => all.value.length <= 1);
-const query = computed(() => search.value.trim().toLocaleLowerCase(consoleLocale()));
+const query = computed(() => search.value.trim().toLowerCase());
 /** Whether search or a state filter narrows the page. */
 const narrowed = computed(() => query.value !== '' || filter.value !== ContentSourcesFilter.All);
 /** Whether anything hides a source: the search, a state, or `Active only`; clear is live only then. */
@@ -152,14 +152,14 @@ const searched = computed(() =>
     if (!query.value) return true;
     const publisher = publishers.value.find((item) => item.id === source.contentPublisherId);
     const names = [source.name, source.key, source.url, publisher?.name ?? ''];
-    return names.some((name) => name.toLocaleLowerCase(consoleLocale()).includes(query.value));
+    return names.some((name) => name.toLowerCase().includes(query.value));
   }),
 );
 /** Each state pill with the sources it would show; no count, but a stand-in, until the list is read. */
 const chips = computed(() =>
   Filters.map((item) => ({
     value: item.key,
-    label: texts.value.gallery.filters[item.key],
+    label: texts.gallery.filters[item.key],
     icon: item.icon,
     ...(counting.value ? {} : { count: searched.value.filter((source) => item.keeps(source)).length }),
   })),

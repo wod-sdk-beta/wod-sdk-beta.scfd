@@ -9,7 +9,9 @@ namespace Be.Data.Tests.Unit;
 /// <summary>Pins the code, the path and the operands of the generic rules.</summary>
 public sealed class ValidationRuleTests
 {
-    private static readonly ErrorText KindRepeated = new("tea.kind_repeated", "'{Kind}' repeats.", new Dictionary<string, string>());
+    private static readonly ErrorText KindRepeated = new("tea.kind_repeated", "'{Kind}' repeats.");
+
+    private static readonly ErrorText NameLength = new("tea.name_length", "Use at most {MaxLength} characters.");
 
     [Theory]
     [InlineData("abc", null)]
@@ -59,6 +61,16 @@ public sealed class ValidationRuleTests
     }
 
     [Fact]
+    public void WithText_ShouldGiveTheRuleItsKeyAndText_WhenTheRuleBreaks()
+    {
+        var failure = new FluentValidationAdapter<Tea>([new TeaValidator()]).Inspect(new Tea("green")).Should().ContainSingle().Subject;
+
+        failure.Code.Should().Be("tea.name_length");
+        failure.Message.Should().Be("Use at most 3 characters.");
+        failure.Params.Should().Contain("MaxLength", 3);
+    }
+
+    [Fact]
     public void ToFieldError_ShouldCarryTheKeyTheSentenceAndTheOperands()
     {
         var error = KindRepeated.ToFieldError("Kinds[1]", ("Kind", "x"));
@@ -86,6 +98,13 @@ public sealed class ValidationRuleTests
     private sealed record Order(string? Name, IReadOnlyList<string> Kinds);
 
     private sealed record Command(Order Order);
+
+    private sealed record Tea(string Name);
+
+    private sealed class TeaValidator : AbstractValidator<Tea>
+    {
+        public TeaValidator() => RuleFor(tea => tea.Name).MaximumLength(3).WithText(NameLength);
+    }
 
     private sealed class OrderValidator : AbstractValidator<Order>
     {

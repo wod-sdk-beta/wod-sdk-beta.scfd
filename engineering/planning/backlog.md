@@ -176,7 +176,7 @@ Shape: wod-ws/conventions/planning/version-track/version-track.md
 ### Iteration 52 — Close-out
 
 - [x] Check every console page at 320, 375, 425, 767, 768, 1023, 1024, 1440
-  - `pnpm test:sweep`, in English, Russian and Uzbek
+  - `pnpm test:sweep`
 - [ ] Deploy to Wheelhouse dev, then prod
 - [ ] Move on to the other tabs and filters
 
@@ -431,7 +431,7 @@ its posts per year from every source, the calendar) and the subject change feed 
 | Item | Type | Notes |
 |---|---|---|
 | Languages SCFD supports | research | developer, 2026-11-29: list every language SCFD needs, plus the languages customers across Central Asia need (start from Uzbek in Latin and Cyrillic, Russian, Kazakh, Kyrgyz, Tajik, Turkmen, Karakalpak and English). Feeds the translation layer below. Research, 2026-11-30 (the full report is lost): tier 1 is `ru`, `uz-Latn` and `uz-Cyrl`, plus `en` for the UI, with language detected per post; tier 2 is `kk`, `ky`, `tg`; tier 3 is `kaa`, `tk`. Uzbek Cyrillic stays in everyday use. Google has no Uzbek Cyrillic or Karakalpak option; DeepL and LLM quality are unverified. |
-| Translation layer | feature | after the language list: a translations part in the w2 SDK (shared by every product) and an SCFD translations component, so customers in each country get SCFD in their language. Source labels already carry the source's languages plus English (w2 `reference-data.md`). |
+| Translation layer | feature | after the language list: a translations part in the w2 SDK (shared by every product) and an SCFD translations component, so customers in each country get SCFD in their language. Source labels already carry the source's languages plus English (w2 `reference-data.md`). A first version in English, Russian and Uzbek was built and removed (developer, 2027-01-01: not needed now); start from [`65f2608f`](https://github.com/wod-sdk-beta/wod-sdk-beta.scfd/tree/65f2608f90525d74101b0269af810bf9a208386c), the last commit that holds it. |
 
 ## Delivery
 

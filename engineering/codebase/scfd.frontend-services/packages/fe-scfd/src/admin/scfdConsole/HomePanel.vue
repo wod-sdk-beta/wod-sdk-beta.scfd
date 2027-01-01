@@ -29,7 +29,8 @@ import {
   contentSourceStateLabel,
 } from './ContentSourcePresentation';
 
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { SchedulesTexts } from './texts/schedules/SchedulesTexts';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import { outcomeWords, statusWords } from './RunWords';
 import { whenOf } from './DateWords';
 import { ReadState } from './ReadState';
@@ -41,7 +42,7 @@ import { AttentionReasonKey } from './AttentionReasonKey';
 /** The console's home: how the open workspace is doing -- collections, failures, attention and subscriptions. */
 defineOptions({ name: 'HomePanel' });
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().schedules);
+const texts = SchedulesTexts;
 const { runs, overviews, overviewState, subscriptions, subscriptionState, pipelines, pipelineState, navigation } =
   session;
 
@@ -73,13 +74,13 @@ function unavailableSourceOf(run: RunModel) {
 const activeRuns = computed(() => runs.value.filter((run) => isActiveRun(run) && !unavailableSourceOf(run)).length);
 /** A source's state in the middle of a line. */
 function stateWords(source: ContentSourceOverviewModel) {
-  return contentSourceStateLabel(source).toLocaleLowerCase(consoleLocale());
+  return contentSourceStateLabel(source).toLowerCase();
 }
 /** A latest run's line: its counts, or what holds a queued one. */
 function foundWords(run: RunModel) {
   if (run.status !== RunStatus.Queued) return runCounts(run, true);
   const source = unavailableSourceOf(run);
-  return source ? stateWords(source) : texts.value.home.waiting;
+  return source ? stateWords(source) : texts.home.waiting;
 }
 const failedRuns = computed(() => runs.value.filter(isFailedRun).length);
 const attention = computed(() =>
@@ -96,7 +97,7 @@ const followedWords = computed(() => {
   const followed = activeSubscriptions.value.map((item) => item.pipelineId);
   const sections = new Set(followed.filter((id) => id)).size;
   const selections = followed.filter((id) => !id).length;
-  const words = texts.value.home;
+  const words = texts.home;
   if (!selections) return words.followingSections(sections);
   return sections ? words.followingBoth(sections, selections) : words.followingSelections(selections);
 });
@@ -104,7 +105,7 @@ const latestRuns = computed(() => runs.value.slice(0, 6));
 
 /** The line under a figure that cannot be shown yet. */
 function pendingWords(state: ReadState) {
-  return state === ReadState.Loading ? texts.value.home.loading : texts.value.home.notLoaded;
+  return state === ReadState.Loading ? texts.home.loading : texts.home.notLoaded;
 }
 
 /** The pills that say why a source needs attention, beside its last collection. */
@@ -120,13 +121,13 @@ function reasonsOf(source: ContentSourceOverviewModel): AttentionReason[] {
   if (pausedUntil && Date.parse(pausedUntil) > consoleNow().getTime())
     reasons.push({
       key: AttentionReasonKey.Paused,
-      text: [texts.value.home.readingPaused, pauseReason && outcomeWords(pauseReason)].filter(Boolean).join(' · '),
+      text: [texts.home.readingPaused, pauseReason && outcomeWords(pauseReason)].filter(Boolean).join(' · '),
       tone: InertPillVariant.Warning,
     });
   if (consecutiveFailures > 0)
     reasons.push({
       key: AttentionReasonKey.Failures,
-      text: consoleTexts().sources.header.failuresInRow(consecutiveFailures),
+      text: SourcesTexts.header.failuresInRow(consecutiveFailures),
       tone: InertPillVariant.Danger,
     });
   return reasons;

@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -52,7 +51,7 @@ public sealed record ContentSourcePostQuery
 /// <summary>Represents an available value of a source facet.</summary>
 /// <param name="Value">The stable value to send when selected.</param>
 /// <param name="Label">The name shown to the operator.</param>
-public sealed record ContentSourcePostFilterOption(string Value, LocalizedText Label);
+public sealed record ContentSourcePostFilterOption(string Value, string Label);
 
 /// <summary>Represents a source's facet definition.</summary>
 /// <param name="Key">The stable facet identifier.</param>
@@ -60,7 +59,7 @@ public sealed record ContentSourcePostFilterOption(string Value, LocalizedText L
 /// <param name="Options">Known choices, including choices whose current count is zero.</param>
 public sealed record ContentSourcePostFilterDefinition(
     string Key,
-    LocalizedText Label,
+    string Label,
     IReadOnlyList<ContentSourcePostFilterOption> Options);
 
 /// <summary>Represents the available choices and counts for one facet.</summary>
@@ -69,7 +68,7 @@ public sealed record ContentSourcePostFilterDefinition(
 /// <param name="Options">Choices counted under the search and every other selected facet, in a fixed order.</param>
 public sealed record ContentSourcePostFacet(
     string Key,
-    LocalizedText Label,
+    string Label,
     IReadOnlyList<ContentSourcePostFacetOption> Options);
 
 /// <summary>Represents a facet choice and its count of matching posts.</summary>
@@ -78,7 +77,7 @@ public sealed record ContentSourcePostFacet(
 /// <param name="Count">The number of matching posts before pagination.</param>
 public sealed record ContentSourcePostFacetOption(
     string Value,
-    LocalizedText Label,
+    string Label,
     int Count);
 
 /// <summary>Represents a page of a source's matching posts and search counts.</summary>

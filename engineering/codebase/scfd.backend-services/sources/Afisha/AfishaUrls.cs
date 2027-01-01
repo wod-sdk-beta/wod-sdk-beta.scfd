@@ -1,6 +1,4 @@
 using System.Text.RegularExpressions;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
 
@@ -9,11 +7,11 @@ internal static partial class AfishaUrls
 {
     internal const string CollectedLocale = "ru";
 
-    internal static IReadOnlyDictionary<string, LocalizedText> Sections { get; } = new Dictionary<string, LocalizedText>(StringComparer.Ordinal)
+    internal static IReadOnlyDictionary<string, string> Sections { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["fashion"] = ScfdLocalizedText.Of("Fashion", ru: "Мода", uz: "Moda"),
-        ["exhibitions"] = ScfdLocalizedText.Of("Exhibitions", ru: "Выставки", uz: "Ko'rgazmalar"),
-        ["concerts"] = ScfdLocalizedText.Of("Concerts", ru: "Концерты", uz: "Konsertlar"),
+        ["fashion"] = "Fashion",
+        ["exhibitions"] = "Exhibitions",
+        ["concerts"] = "Concerts",
     };
 
     internal static bool IsHost(string host)

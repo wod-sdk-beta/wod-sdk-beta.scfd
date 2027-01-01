@@ -16,7 +16,7 @@ import {
 import { type ScheduleModel, DiscoveryWalkType, PipelineStageKind, ScheduleModeType } from '../../contracts';
 import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
-import { consoleTexts } from './ConsoleLanguage';
+import { SchedulesTexts } from './texts/schedules/SchedulesTexts';
 import { failureText } from './FailureText';
 import PillIcon from './PillIcon.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -45,7 +45,7 @@ const Whitespace = /\s/;
 const props = defineProps<{ pipelineId: string; stage: PipelineStageModel; isDisabled?: boolean }>();
 const emit = defineEmits<{ saved: [batchSize: number] }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().schedules.stage);
+const texts = SchedulesTexts.stage;
 const formId = useId();
 const open = ref(false);
 const busy = ref(false);
@@ -61,14 +61,14 @@ const walkChoices = computed(() =>
   (['resume', 'full', 'new'] as const).map((value) => ({ value, label: walkWords(value) })),
 );
 const repeatChoices = computed(() =>
-  Object.values(ScheduleRepeat).map((value) => ({ value, label: texts.value.repeats[value] })),
+  Object.values(ScheduleRepeat).map((value) => ({ value, label: texts.repeats[value] })),
 );
 const monthDayChoices = computed(() => [
   ...Array.from({ length: MaxDayOfMonth }, (_, index) => ({ value: String(index + 1), label: String(index + 1) })),
-  { value: 'L', label: texts.value.lastDay },
+  { value: 'L', label: texts.lastDay },
 ]);
 const weekdays = computed(weekdayChoices);
-const hostPace = computed(() => consoleTexts().schedules.hostPace);
+const hostPace = SchedulesTexts.hostPace;
 const SavedReading = 'saved-reading@1';
 const SharedRentalTerms = 'rental-terms@2';
 const MaxPromptVersion = 2_147_483_647;
@@ -82,7 +82,7 @@ const timeZoneChoices = computed(() =>
     .map((zone) => ({ value: zone, label: zone })),
 );
 const scheduleChoices = computed(() => {
-  const { modes } = texts.value;
+  const { modes } = texts;
   const choices: { value: ScheduleModel['modeType'] | 'saved'; label: string }[] = [
     { value: 'manual', label: modes.manual },
     { value: ScheduleModeType.Interval, label: modes.interval },
@@ -167,11 +167,10 @@ function pacingOf(fields: ReturnType<typeof fieldsOf>): Pick<PipelineStageOption
   const stored = props.stage.options;
   const { maxGapMs, maxParallel } = props.stage.limits;
   const gap = fields.gapMs === '' ? undefined : Number(fields.gapMs);
-  if (gap !== undefined && (!Number.isInteger(gap) || gap < 0 || gap > maxGapMs))
-    return texts.value.errors.gap(maxGapMs);
+  if (gap !== undefined && (!Number.isInteger(gap) || gap < 0 || gap > maxGapMs)) return texts.errors.gap(maxGapMs);
   const parallel = props.stage.type === PipelineStageKind.PostFollowUpCapture ? Number(fields.parallel) : undefined;
   if (parallel !== undefined && (!Number.isInteger(parallel) || parallel < 1 || parallel > maxParallel))
-    return texts.value.errors.parallel(maxParallel);
+    return texts.errors.parallel(maxParallel);
   return {
     ...(gap !== undefined ? { gapMs: gap } : {}),
     ...(parallel !== undefined && (parallel > 1 || stored.parallel !== undefined) ? { parallel } : {}),
@@ -190,7 +189,7 @@ async function save() {
         ? calendarCron(fields.calendar)
         : undefined;
   if (mode === ScheduleModeType.Cron && !cron) {
-    error.value = texts.value.errors.calendar;
+    error.value = texts.errors.calendar;
     return;
   }
   const model = selectedModel.value;
@@ -198,11 +197,11 @@ async function save() {
   if (promptVersion !== undefined) {
     const separator = model.indexOf('/');
     if (separator <= 0 || separator === model.length - 1 || Whitespace.test(model)) {
-      error.value = texts.value.errors.modelRoute;
+      error.value = texts.errors.modelRoute;
       return;
     }
     if (!Number.isInteger(promptVersion) || promptVersion < 1 || promptVersion > MaxPromptVersion) {
-      error.value = texts.value.errors.promptVersion(MaxPromptVersion);
+      error.value = texts.errors.promptVersion(MaxPromptVersion);
       return;
     }
   }
@@ -253,7 +252,7 @@ async function save() {
     if (result?.ok) {
       open.value = false;
       emit('saved', stage.batchSize);
-    } else if (result) error.value = failureText(result.failure) || texts.value.errors.notSaved;
+    } else if (result) error.value = failureText(result.failure) || texts.errors.notSaved;
   } finally {
     busy.value = false;
   }

@@ -366,14 +366,7 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
       forbidden.clear();
       return poolRead.start();
     },
-    /** Reads everything on screen afresh, the adapters' metadata and an opened catalog too. */
-    readAgain() {
-      if (!api) return;
-      requestedCapabilities.clear();
-      forbidden.clear();
-      if (catalog.state.value !== ReadState.Loading) void catalogRead.start();
-      void poolRead.start();
-    },
+
     /** Reads the catalog, or joins the read under way. */
     loadCatalog: () => catalogRead.join(),
     /** Reads the catalog afresh. */

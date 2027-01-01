@@ -30,10 +30,9 @@ import {
   tokensText,
 } from '../src/admin/scfdConsole/ModelAnswerWords';
 import { certaintyTone, tagFlagLabel, unsureFlags } from '../src/admin/scfdConsole/TagWords';
-import { ConsoleLanguage, showConsoleLanguage } from '../src/admin/scfdConsole/ConsoleLanguage';
 import { eventLines } from '../src/admin/scfdConsole/EventWords';
 import { extractionRows } from '../src/admin/scfdConsole/ExtractionRowWords';
-import { OutcomeWords, parkedWords, shortRunId } from '../src/admin/scfdConsole/ProcessingPassWords';
+import { shortRunId } from '../src/admin/scfdConsole/ProcessingPassWords';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', async (importOriginal) => ({
@@ -51,9 +50,8 @@ function sessionOf(query: ReturnType<typeof vi.fn>) {
   return { queryContentSourceProcessed: query, reportReadFailure: vi.fn() } as unknown as ScfdConsole;
 }
 const wrappers: ReturnType<typeof mount>[] = [];
-afterEach(async () => {
+afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  await showConsoleLanguage(ConsoleLanguage.English);
 });
 
 /** Renders a link with the place it names, so a test can read where it goes. */
@@ -401,31 +399,6 @@ describe('processed words', () => {
     expect(shortRunId(undefined)).toBeUndefined();
     expect(tagFlagLabel('timeframe')).toBe('Timeframe');
     expect(tagFlagLabel('x.y')).toBe('x.y');
-  });
-
-  it('writes an answer, its figures and its tables in the language on the screen', async () => {
-    await showConsoleLanguage(ConsoleLanguage.Russian);
-    expect(answerLine(runway.tags.answer)).toBe(
-      'haiku-5-5 · 0,0003\u00a0$ · 1,8\u00a0с · 1,4\u00a0тыс.\u00a0ток. · p2',
-    );
-    expect(provenanceLines(runway.tags, runway.extraction, new Date('2026-11-19T12:00:00Z')).at(-1)).toBe(
-      'ответ: 3\u00a0часа назад',
-    );
-    expect([1, 2, 5].map(parkedWords)).toEqual([
-      '1\u00a0попытка без успеха',
-      '2\u00a0попытки без успеха',
-      '5\u00a0попыток без успеха',
-    ]);
-    expect(OutcomeWords.succeeded).toBe('успешно');
-    const { rows } = extractionRows(flat.extraction!, [
-      { field: 'rentalTerms.utilities', certaintyType: 'absent', quotes: [] },
-    ]);
-    expect(rows.map((row) => [row.label, row.value]).slice(0, 1)).toEqual([['Тип сделки', 'аренда']]);
-    expect(rows.at(-1)).toMatchObject({ label: 'Коммунальные услуги', value: 'нет' });
-
-    await showConsoleLanguage(ConsoleLanguage.Uzbek);
-    expect(tokensText(runway.tags.answer)).toBe('1,4\u00a0ming\u00a0token');
-    expect(markLabel(undefined, undefined)).toBe("Noma'lum provayder");
   });
 
   it('summarizes an event extraction in a few lines', () => {
@@ -1145,10 +1118,9 @@ describe('processed card', () => {
     expect(card(showroom).find('[aria-label*="unsure"]').exists()).toBe(false);
   });
 
-  it('names an unsure field in the language on the screen and keeps a path as it is', async () => {
-    await showConsoleLanguage(ConsoleLanguage.Russian);
+  it('names the unsure fields as the tags and the extraction write them', () => {
     const unsure = card(runway).get('[role="img"][aria-label*="occurrences"]');
-    expect(unsure.attributes('aria-label')).toBe('2\u00a0сомнения: Когда, occurrences[0].ends');
+    expect(unsure.attributes('aria-label')).toBe('2 unsure: timeframe, occurrences[0].ends');
   });
 
   it('puts the complete multi-year event date on a wrapping line', () => {

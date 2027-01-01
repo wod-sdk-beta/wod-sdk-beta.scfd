@@ -2,7 +2,6 @@ using System.Data;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Foundation.Time;
@@ -34,7 +33,7 @@ internal sealed partial class StepTrace(
     internal NpgsqlConnection? LeaseConnection { get; set; }
 
     /// <summary>Gets which captures the store refused and the kind of each refusal, or null when it took all.</summary>
-    internal LocalizableText? Refused => _refused.Count == 0 ? null
+    internal string? Refused => _refused.Count == 0 ? null
         : RunStepTexts.CapturesRefused.ToText([("count", _refused.Count),
             ("captures", string.Join(", ", _refused.Take(MaxRefusedShown)) + (_refused.Count > MaxRefusedShown ? ", …" : ""))]);
 
@@ -48,7 +47,7 @@ internal sealed partial class StepTrace(
         _refused.Add($"{(name.Length > MaxRefusedAddress ? TextExtensions.Cut(name, MaxRefusedAddress) + "…" : name)} ({kind})");
     }
 
-    internal string Snapshot() => StoredText.CleanJson(StoredOperation.Write(_operations));
+    internal string Snapshot() => StoredText.CleanJson(StoreJson.Write(_operations));
 
     internal async Task<int> BeginAsync(string key)
     {

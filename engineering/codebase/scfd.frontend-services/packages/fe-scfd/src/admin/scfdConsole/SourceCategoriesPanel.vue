@@ -4,7 +4,7 @@ import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { type ContentSourceOverviewModel, ScfdScopeConstants } from '../../contracts';
 import ToggleTileGrid from './ToggleTileGrid.vue';
 import { useScfdConsole } from './ScfdConsole';
-import { consoleTexts } from './ConsoleLanguage';
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
 import { contentSourcePauseReason, contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { CategoryWords } from './OverviewWords';
 import { isReadKnown } from './ConsoleRead';
@@ -18,7 +18,7 @@ import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
 defineOptions({ name: 'SourceCategoriesPanel' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().processing.read);
+const texts = ProcessingTexts.read;
 const headingId = useId();
 const { rows, toggle } = useContentSourceSectionRows(() => props.source.contentSourceId);
 

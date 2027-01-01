@@ -11,7 +11,7 @@ import {
   EventTimingType,
   PostStatus,
 } from '../../contracts';
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
 import ConsoleLink from './ConsoleLink.vue';
 import { ContentSourceTab } from './ContentSourceTab';
 import { contentSourcePostPlace } from './ContentSourceWords';
@@ -28,14 +28,14 @@ defineOptions({ name: 'ContentSourcePostRow' });
 const props = defineProps<{ source: ContentSourceOverviewModel; post: ContentSourcePostModel }>();
 
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().posts);
+const texts = PostsTexts;
 /** An event's dates — `21 Nov`, `21–23 Nov` — with `ongoing` or `finished` once its stated end allows. */
 const eventDates = computed(() => {
   const { startsAt, endsAt, eventTimingType } = props.post;
   const timing = eventTimingType ?? timingOf(startsAt, endsAt);
   const status =
     timing === EventTimingType.Ongoing || timing === EventTimingType.Finished || timing === EventTimingType.EndUnknown
-      ? texts.value.eventStatuses[timing]
+      ? texts.eventStatuses[timing]
       : undefined;
   return [eventDatesOf(startsAt, endsAt), status].filter(Boolean).join(' · ') || undefined;
 });

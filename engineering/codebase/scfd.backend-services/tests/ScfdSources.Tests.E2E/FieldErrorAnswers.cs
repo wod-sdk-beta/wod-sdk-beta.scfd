@@ -13,17 +13,13 @@ internal static class FieldErrorAnswers
     /// <param name="method">The request's method.</param>
     /// <param name="path">The request's path.</param>
     /// <param name="body">The request's body.</param>
-    /// <param name="language">The <c>Accept-Language</c> the request asks for, or none.</param>
     internal static async Task<(string Property, string Code, string Message)[]> FieldErrorsAsync(
         this HttpClient client,
         HttpMethod method,
         string path,
-        object body,
-        string? language)
+        object body)
     {
         using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
-        if (language is not null)
-            request.Headers.Add("Accept-Language", language);
         using var response = await client.SendAsync(request);
 
         var text = await response.Content.ReadAsStringAsync();

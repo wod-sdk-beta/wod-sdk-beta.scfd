@@ -4,7 +4,7 @@ import { Card, InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import { CoarseHitArea, FocusRing, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import type { RunModel } from '../../contracts/EngineModels';
 import { FlowNodeKind } from '../../to-extract/presentation/display/flowCanvas';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import ConsoleLink from './ConsoleLink.vue';
 import { dateTimeOf } from './DateWords';
 import { modelLabel } from './ModelAnswerWords';
@@ -33,9 +33,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ updated: [run?: RunModel] }>();
 
-const words = computed(() => consoleTexts().pipelines.canvas.details);
+const words = PipelinesTexts.canvas.details;
 /** The words of a step over the whole run. */
-const wholeWords = computed(() => consoleTexts().pipelines.canvasRuns);
+const wholeWords = PipelinesTexts.canvasRuns;
 const step = computed(() => props.node.step);
 const result = computed(() => step.value?.operation?.result);
 const total = computed(() => step.value?.total);
@@ -43,7 +43,7 @@ const attempt = computed(() => (step.value?.operation ? props.entry.attempt : un
 
 /** A step's figures, the ones it has. */
 const figures = computed(() => {
-  const text = words.value;
+  const text = words;
   if (props.node.kind === FlowNodeKind.Store) {
     const { pending, failed } = props.entry.stage;
     return [
@@ -60,8 +60,8 @@ const figures = computed(() => {
     { id: 'model', label: text.model, value: model && modelLabel(model) },
     ...stepCounts(total.value, props.entry.isActive),
     { id: 'started', label: text.started, value: startedAt && dateTimeOf(startedAt) },
-    { id: 'finished', label: wholeWords.value.finished, value: finishedAt && dateTimeOf(finishedAt) },
-    { id: 'duration', label: total.value ? wholeWords.value.totalTime : text.duration, value: elapsed },
+    { id: 'finished', label: wholeWords.finished, value: finishedAt && dateTimeOf(finishedAt) },
+    { id: 'duration', label: total.value ? wholeWords.totalTime : text.duration, value: elapsed },
     { id: 'input', label: text.input, value: input },
     { id: 'output', label: text.output, value: output },
     { id: 'response', label: text.response, value: status ? httpAnswerOf(status) : undefined },
@@ -72,26 +72,26 @@ const figures = computed(() => {
 
 /** What the figures cannot say: the step's own message, or why it has none. */
 const note = computed(() => {
-  if (props.node.kind === FlowNodeKind.Store) return words.value.queueNote;
-  if (step.value?.failure) return wholeWords.value.lastFailure(step.value.failure);
+  if (props.node.kind === FlowNodeKind.Store) return words.queueNote;
+  if (step.value?.failure) return wholeWords.lastFailure(step.value.failure);
   if (step.value?.operation) return result.value?.message;
   if (total.value || step.value?.state === OperationState.Running) return undefined;
   const isWhole = !!props.entry.whole;
-  if (step.value?.state === OperationState.Pending) return (isWhole ? wholeWords : words).value.pendingNote;
+  if (step.value?.state === OperationState.Pending) return (isWhole ? wholeWords : words).pendingNote;
   if (step.value?.state === OperationState.Skipped) {
-    return (isWhole ? wholeWords : words).value.notReachedNote;
+    return (isWhole ? wholeWords : words).notReachedNote;
   }
-  return props.entry.run ? words.value.unknownNote : words.value.plannedNote;
+  return props.entry.run ? words.unknownNote : words.plannedNote;
 });
 
 /** Where the rest of the story is: the run's log, or the queue's own list. */
 const more = computed(() => {
   const place = { kind: PlaceKind.Pipeline, id: props.pipelineId };
   if (props.node.kind === FlowNodeKind.Store) {
-    return { label: words.value.openDiscoveries, to: { ...place, tab: PipelineTab.Discoveries } };
+    return { label: words.openDiscoveries, to: { ...place, tab: PipelineTab.Discoveries } };
   }
   return props.entry.run && (step.value?.operation || total.value)
-    ? { label: words.value.openLogs, to: { ...place, stage: props.entry.stage.type, run: props.entry.run.id } }
+    ? { label: words.openLogs, to: { ...place, stage: props.entry.stage.type, run: props.entry.run.id } }
     : undefined;
 });
 </script>

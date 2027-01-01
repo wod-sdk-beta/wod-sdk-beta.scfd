@@ -10,7 +10,6 @@ internal static class PipelineNames
     /// <param name="source">The source.</param>
     /// <param name="sections">The sections the source's adapter declares.</param>
     /// <param name="scope">The pipeline's scope.</param>
-    /// <remarks>Uses the default texts: the name is stored, and every reader sees the same one.</remarks>
     internal static string? OfSection(
         ContentSourceModel source,
         IReadOnlyList<ContentSourceSectionDefinition> sections,
@@ -19,10 +18,10 @@ internal static class PipelineNames
         if (sections.FirstOrDefault(item => ContentSourceQuerySections.IsSameSection(item.Url, scope.Url)) is not { } section)
             return null;
 
-        string label = section.Label.Text;
+        string label = section.Label;
 
-        if (section.Locale.Length > 0 && sections.Count(item => item.Label.Text == label) > 1)
-            label = $"{label} · {ContentSourceFilterTexts.Of(ContentSourcePostFilterKeys.Language, section.Locale).Text}";
+        if (section.Locale.Length > 0 && sections.Count(item => item.Label == label) > 1)
+            label = $"{label} · {ContentSourceFilterTexts.Of(ContentSourcePostFilterKeys.Language, section.Locale)}";
 
         string name = $"{source.Name} · {label}";
         return name.Length <= PipelineConstants.MaxNameLength ? name : label;

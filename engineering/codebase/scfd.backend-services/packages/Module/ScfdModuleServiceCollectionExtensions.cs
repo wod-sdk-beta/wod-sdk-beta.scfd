@@ -13,9 +13,7 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Observability.HealthChecks;
-using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
-using WoD.Sdk.Beta.Be.Scfd.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
@@ -39,7 +37,6 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
-using WoD.Sdk.Beta.Be.Web.ErrorTranslation;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module;
 
@@ -56,7 +53,6 @@ public static class ScfdModuleServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddUtcClock();
-        services.AddErrorTexts(typeof(ScfdErrorText).Assembly, typeof(ScfdModuleAssembly).Assembly, typeof(PageTexts).Assembly);
         services.AddKeyedSingleton(ScfdModuleConstants.ServiceKey, (provider, _) =>
             ScfdEnumMappings.CreateDataSource(provider.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.ConnectionString));
         // Keyed by the set's own name, so the migration set opens its connections here, never on the host's database.
@@ -85,7 +81,6 @@ public static class ScfdModuleServiceCollectionExtensions
         services.TryAddSingleton<IPipelineCapabilities, ModulePipelineCapabilities>();
         services.TryAddSingleton<IDeliveryCapabilities, ModuleDeliveryCapabilities>();
         services.TryAddScoped<IContentPublisherRepository, PostgresContentPublisherRepository>();
-        services.TryAddScoped<IContentPublisherTextRepository, PostgresContentPublisherTextRepository>();
         services.TryAddScoped<IContentSourceRepository, PostgresContentSourceRepository>();
         services.TryAddScoped<IContentSourceCategoryRepository, PostgresContentSourceCategoryRepository>();
         services.AddScoped<IContentSourceSettingsRepository, PostgresContentSourceSettingsRepository>();

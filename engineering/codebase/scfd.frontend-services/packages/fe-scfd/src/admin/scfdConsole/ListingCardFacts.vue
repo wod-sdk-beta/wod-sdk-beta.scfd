@@ -6,7 +6,7 @@ import { Icon, type IconAdapter } from '@wod-sdk-beta/fe/foundation/icons';
 import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { ListingCardSummary } from '../../contracts';
 import { CardPriceKind } from './CardPriceKind';
-import { consoleTexts } from './ConsoleLanguage';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
 import ListingOfferPill from './ListingOfferPill.vue';
 import { cardPriceOf, currencyNameOf, factsOf, listingOfferOf, placeOfListing, placePillsOf } from './ListingWords';
 import SomIcon from './SomIcon.vue';
@@ -29,7 +29,7 @@ const CurrencyIcons: Readonly<Record<string, IconAdapter>> = {
   UZS: SomIcon,
 };
 
-const texts = computed(() => consoleTexts().subjects.listing);
+const texts = SubjectsTexts.listing;
 const price = computed(() => cardPriceOf(props.listing.price, props.listing.periodType));
 const currencyIcon = computed(() =>
   price.value?.kind === CardPriceKind.Amount ? CurrencyIcons[price.value.currency] : undefined,

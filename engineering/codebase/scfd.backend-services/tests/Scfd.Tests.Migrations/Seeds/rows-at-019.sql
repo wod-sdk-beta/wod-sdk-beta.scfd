@@ -14,10 +14,6 @@ INSERT INTO scfd.content_publishers (id, key, name, description, logo_file_id, c
 VALUES ('03000000-0000-7000-8000-000000000001', 'afisha', 'Afisha', 'A publisher.', '03000000-0000-7000-8000-0000000000f1', '2026-12-01Z', '2026-12-01Z'),
        ('03000000-0000-7000-8000-000000000002', 'olx', 'OLX', 'A publisher.', '03000000-0000-7000-8000-0000000000f2', '2026-12-01Z', '2026-12-01Z');
 
-INSERT INTO scfd.content_publisher_texts (content_publisher_id, language, description)
-VALUES ('03000000-0000-7000-8000-000000000001', 'ru', 'Издатель.'),
-       ('03000000-0000-7000-8000-000000000001', 'uz', 'Nashriyot.');
-
 INSERT INTO scfd.content_sources (id, key, content_publisher_id, content_publisher_key, name, platform_instance_type, url, read_method, created_at, updated_at)
 VALUES ('04000000-0000-7000-8000-000000000001', 'afisha_uz_website', '03000000-0000-7000-8000-000000000001', 'afisha', 'Afisha.uz',
         'other', 'https://www.afisha.uz/', 'sitemap', '2026-12-01Z', '2026-12-01Z'),
@@ -115,14 +111,14 @@ INSERT INTO scfd.post_keep_apart (left_post_id, right_post_id, created_at)
 VALUES ('10000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000003', '2026-12-01Z');
 
 INSERT INTO scfd.runs (id, pipeline_id, schedule_id, type, trigger_type, scheduled_for, frozen, revision, status, stage, steps, message,
-    message_key, message_args, errors, completion_reason_type, fetch_outcome_type, is_cancellation_requested, lease_owner, lease_until,
+    errors, completion_reason_type, fetch_outcome_type, is_cancellation_requested, lease_owner, lease_until,
     discovered, captured, unchanged, skipped, failed, gone, new_posts, pages, requests, bytes, cost_usd_est, queued_at, started_at, finished_at)
 VALUES ('13000000-0000-7000-8000-000000000001', '08000000-0000-7000-8000-000000000001', '09000000-0000-7000-8000-000000000001', 'capture',
         'schedule', '2026-12-01Z', '{"batchSize": 4}', 2, 'completed', 'detail', '[]', 'done',
-        'runs.done', '{"count": 3}', '[]', 'exhausted', 'ok', false, 'worker-1', '2026-12-01Z', 3, 2, 1, 0, 0, 0,
+        '[]', 'exhausted', 'ok', false, 'worker-1', '2026-12-01Z', 3, 2, 1, 0, 0, 0,
         2, 1, 4, 2048, 0.01, '2026-12-01Z', '2026-12-01Z', '2026-12-01Z'),
        ('13000000-0000-7000-8000-000000000002', '08000000-0000-7000-8000-000000000001', NULL, 'refresh',
-        'manual', '2026-12-01Z', '{}', 1, 'queued', NULL, '[]', NULL, NULL, NULL, '[]', NULL, NULL, false, NULL,
+        'manual', '2026-12-01Z', '{}', 1, 'queued', NULL, '[]', NULL, '[]', NULL, NULL, false, NULL,
         NULL, 0, 0, 0, 0, 0, 0, NULL, 0, 0, 0, 0, '2026-12-01Z', NULL, NULL);
 
 -- The first item was queued for a listing; the second records none.
@@ -135,10 +131,10 @@ VALUES ('14000000-0000-7000-8000-000000000001', '13000000-0000-7000-8000-0000000
         'https://www.olx.uz/d/ad-2', NULL, NULL, '{}', 'www.olx.uz', 'default', NULL, 3, 'queued', 0, NULL, NULL,
         NULL, NULL, '2026-12-01Z', '2026-12-01Z', '2026-12-01Z', NULL);
 
-INSERT INTO scfd.step_attempts (work_item_id, attempt, run_id, operations, outcome, http_status, message, message_key, message_args,
+INSERT INTO scfd.step_attempts (work_item_id, attempt, run_id, operations, outcome, http_status, message,
     discovered, observed_category_path, started_at, finished_at, retry_at)
-VALUES ('14000000-0000-7000-8000-000000000001', 1, '13000000-0000-7000-8000-000000000001', '[]', 'ok', 200, 'read', 'steps.read',
-        '{"count": 3}', 1, 'real-estate/flats', '2026-12-01Z', '2026-12-01Z', '2026-12-02Z');
+VALUES ('14000000-0000-7000-8000-000000000001', 1, '13000000-0000-7000-8000-000000000001', '[]', 'ok', 200, 'read',
+        1, 'real-estate/flats', '2026-12-01Z', '2026-12-01Z', '2026-12-02Z');
 
 INSERT INTO scfd.catalog_pages (pipeline_id, target_key, entry_url, target, payload, queued_at, completed_at)
 VALUES ('08000000-0000-7000-8000-000000000001', 'flats', 'https://www.olx.uz/flats/', 'https://www.olx.uz/flats/?page=2', '{}',
@@ -195,9 +191,6 @@ VALUES ('19000000-0000-7000-8000-000000000001', 1, '10000000-0000-7000-8000-0000
 
 INSERT INTO scfd.taxonomy_nodes (key, parent_key, tier, label, is_extension)
 VALUES ('attractions/bazaars-of-ours', 'attractions', 2, 'Bazaars of ours', true);
-
-INSERT INTO scfd.taxonomy_node_labels (node_key, language, label)
-VALUES ('attractions/bazaars-of-ours', 'ru', 'Наши базары');
 
 INSERT INTO scfd.processing_runs (id, scope, use_cases, post_ids, content_source_ids, since, prompt_before, counts, requested_by, created_at)
 VALUES ('1a000000-0000-7000-8000-000000000001', 'posts', '{post-tags}', '{10000000-0000-7000-8000-000000000001}',

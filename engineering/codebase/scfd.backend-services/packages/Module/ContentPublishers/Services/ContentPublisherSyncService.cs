@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
-using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Eca.Logos;
@@ -23,7 +22,6 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Services;
 /// <summary>Provides the sync of the declared content publishers into the store, by key.</summary>
 internal sealed class ContentPublisherSyncService(
     IContentPublisherRepository publishers,
-    IContentPublisherTextRepository texts,
     IFileStoreBroker files,
     IFileUploadsBroker uploads,
     IOptions<ScfdModuleOptions> options,
@@ -31,8 +29,6 @@ internal sealed class ContentPublisherSyncService(
 {
     /// <summary>The error metadata key that names the type of the exception behind a failure.</summary>
     internal const string ExceptionTypeKey = "cause";
-
-    private static readonly IReadOnlyDictionary<string, string> NoTranslations = new Dictionary<string, string>();
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyDictionary<OrganizationKey, Guid>>> UploadLogosAsync(
@@ -111,37 +107,6 @@ internal sealed class ContentPublisherSyncService(
             Added = range.InsertedIds.Count,
             Updated = range.Updated,
         });
-    }
-
-    /// <inheritdoc />
-    public async Task<Result> SyncTextsAsync(
-        IReadOnlyList<ContentPackageDeclaration> packages,
-        IReadOnlyDictionary<OrganizationKey, Guid> storedIds,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(packages);
-        ArgumentNullException.ThrowIfNull(storedIds);
-
-        var declared = new List<ContentPublisherTextModel>();
-        foreach (var (package, spec) in packages.SelectMany(package => package.ContentPublishers, (package, spec) => (package, spec)))
-        {
-            // A publisher that shows another text than the brand's has no translation of it.
-            var brand = package.Brands.FirstOrDefault(brand =>
-                brand?.OrganizationKey == spec.Key && brand.Description.Text == spec.Description);
-            foreach (var (language, description) in brand?.Description.Translations ?? NoTranslations)
-            {
-                if (description.Length > ContentPublisherConstants.MaxDescriptionLength)
-                    return Result.Fail(ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Publishers,
-                        ContentPublisherErrors.TranslationTooLong(spec.Key.Value, language, ContentPublisherConstants.MaxDescriptionLength),
-                        null, spec.Key));
-
-                declared.Add(new ContentPublisherTextModel(storedIds[spec.Key], language, description));
-            }
-        }
-
-        await texts.ReplaceAsync([.. storedIds.Values], declared, cancellationToken);
-
-        return Result.Ok();
     }
 
     private async Task<Result<Guid>> ResolveLogoAsync(ContentPublisherSpec spec, CancellationToken cancellationToken)

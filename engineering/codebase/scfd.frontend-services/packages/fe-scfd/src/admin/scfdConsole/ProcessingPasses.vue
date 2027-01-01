@@ -2,19 +2,18 @@
 import { computed, onScopeDispose, watch } from 'vue';
 import type { PostProcessingModel, ProcessedPassModel } from '../../contracts';
 import CaptureProcessingRow from './CaptureProcessingRow.vue';
-import { consoleTexts } from './ConsoleLanguage';
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
 import { createLatestRead, createReadSlot } from './ConsoleRead';
 import ProcessingPassRow from './ProcessingPassRow.vue';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 import { useScfdConsole } from './ScfdConsole';
-import { useLanguageRead } from './UseLanguageRead';
 
 /** Every pass that processed the post in one row shape: the AI passes, then the capture processors that read it. */
 defineOptions({ name: 'ProcessingPasses' });
 const props = defineProps<{ contentSourceId: string; postId: string; passes: readonly ProcessedPassModel[] }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().processing);
+const texts = ProcessingTexts;
 const { data, state, land, reset } = createReadSlot<readonly PostProcessingModel[]>([]);
 const processors = computed(() => data.value.filter((item) => item.contentSourceId === props.contentSourceId));
 const read = createLatestRead(async (signal) => {
@@ -28,7 +27,7 @@ watch(
   },
   { immediate: true },
 );
-useLanguageRead(read.start);
+
 onScopeDispose(read.cancel);
 </script>
 

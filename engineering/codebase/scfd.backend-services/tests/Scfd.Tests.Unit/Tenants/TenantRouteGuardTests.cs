@@ -67,7 +67,7 @@ public sealed class TenantRouteGuardTests
             CancellationToken.None)).Scope.Url.Should().Be("https://kept.example:8443/events");
     }
 
-    private static ContentSourcesRequestHandler ContentSources(World world) => new(world.Registry, new ContentSourceCapabilitiesResolver(new SourceReaders([])), null!);
+    private static ContentSourcesRequestHandler ContentSources(World world) => new(world.Registry, new ContentSourceCapabilitiesResolver(new SourceReaders([])));
 
     // The routes under test never reach the stage store or the discovery page.
     private static PipelinesRequestHandler Pipelines(World world) => new(world.Registry, null!, null!);

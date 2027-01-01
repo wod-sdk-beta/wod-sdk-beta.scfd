@@ -33,7 +33,6 @@ public sealed class ModuleRunConformanceTests : RunBrokerConformance, IClassFixt
 
 public sealed class ClientRunConformanceTests(RunClientFixture fixture) : RunBrokerConformance, IClassFixture<RunClientFixture>
 {
-    protected override bool IsMessageKeyKept => false;
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IRunBroker Runs => fixture.Services.GetRequiredService<IRunBroker>();

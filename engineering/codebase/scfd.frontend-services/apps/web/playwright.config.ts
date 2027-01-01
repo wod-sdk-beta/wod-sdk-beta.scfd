@@ -10,7 +10,7 @@ const demo = `${output}/demo`;
 export default defineConfig({
   testDir: 'browser',
   testMatch: '**/*.browser.ts',
-  // Every page in every language at every width takes minutes: `pnpm test:sweep` (`playwright.sweep.config.ts`).
+  // Every page at every width takes minutes: `pnpm test:sweep` (`playwright.sweep.config.ts`).
   testIgnore: '**/Sweep.browser.ts',
   outputDir: `${output}/results`,
   // Each route runs as one test per size group, all at once.
@@ -21,7 +21,7 @@ export default defineConfig({
   retries: 0,
   timeout: 120_000,
   reporter: [['list']],
-  // The app opens in the browser's language, and the suite reads English.
+  // One locale on every machine, so what the browser writes by itself never varies.
   use: { baseURL: `http://localhost:${port}`, locale: 'en-US' },
   projects: [
     {

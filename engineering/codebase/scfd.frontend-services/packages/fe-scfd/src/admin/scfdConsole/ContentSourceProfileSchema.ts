@@ -1,5 +1,5 @@
 import type { PipelineLimits } from '../../contracts';
-import { consoleTexts } from './ConsoleLanguage';
+import { SettingsTexts } from './texts/settings/SettingsTexts';
 
 /** The most legacy products a profile may list. @internal */
 const MaxLegacyProducts = 4;
@@ -103,7 +103,7 @@ export function contentSourceProfileSchema(
     });
   }
   return {
-    title: typeof url.title === 'string' ? url.title : consoleTexts().settings.profile.url,
+    title: typeof url.title === 'string' ? url.title : SettingsTexts.profile.url,
     ...(typeof url.description === 'string' ? { description: url.description } : {}),
     ...(fixedUrl ? { fixedUrl } : {}),
     limits,

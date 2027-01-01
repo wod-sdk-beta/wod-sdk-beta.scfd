@@ -42,11 +42,10 @@ public sealed class OcharoRegistryHostTests
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
         var selection = new { contentPublisherIds = new[] { "caex", "nobody", "caex" }, shouldResetSelector = true };
 
-        (await client.FieldErrorsAsync(HttpMethod.Post, "/api/ocharo/content-sources/setup", selection, "ru")).Should().Equal(
-            ("contentPublisherIds[1]", "ocharo.publisher_unknown", "Выбирайте идентификаторы издателей из реестра источников Ocharo."),
-            ("contentPublisherIds[2]", "ocharo.publisher_repeated", "Укажите каждого издателя один раз."),
-            ("shouldResetSelector", "ocharo.selector_reset_without_selector",
-                "Для сброса выборки нужна сама выборка: запросите и то и другое."));
+        (await client.FieldErrorsAsync(HttpMethod.Post, "/api/ocharo/content-sources/setup", selection)).Should().Equal(
+            ("contentPublisherIds[1]", "ocharo.publisher_unknown", "Select publisher IDs from the Ocharo content source registry."),
+            ("contentPublisherIds[2]", "ocharo.publisher_repeated", "Select each publisher once."),
+            ("shouldResetSelector", "ocharo.selector_reset_without_selector", "A selector reset needs the selector: ask for both."));
 
         var telegram = OcharoContentSourceRegistry.Current.Routes(includeInstagram: false)
             .First(route => route.Channel.AdapterKey == TelegramSourceAdapter.AdapterKey);
@@ -55,7 +54,7 @@ public sealed class OcharoRegistryHostTests
             .Single(source => source.GetProperty("key").GetString() == key).GetProperty("id").GetGuid();
         var pipeline = new { contentSourceId, scope = new { url = "https://t.me/s/another_channel" } };
 
-        (await client.FieldErrorsAsync(HttpMethod.Post, "/api/pipelines", pipeline, null)).Should().Equal(("scope.url",
+        (await client.FieldErrorsAsync(HttpMethod.Post, "/api/pipelines", pipeline)).Should().Equal(("scope.url",
             "pipelines.telegram_scope_unsupported",
             "Telegram pipelines read the source's own channel preview, https://t.me/s/{username}, without query overrides or path restriction."));
     }

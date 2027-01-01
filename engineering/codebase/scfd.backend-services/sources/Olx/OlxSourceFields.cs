@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Text.Json;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 
@@ -10,25 +8,8 @@ public static class OlxSourceFields
     /// <summary>Holds the native schema identifier for OLX ads.</summary>
     public const string Schema = "olx.ad.v1";
 
-    private static readonly LocalizedText CategoryPath = new("A published real-estate category path.", new Dictionary<string, string>
-    {
-        ["ru"] = "Путь опубликованной категории недвижимости.",
-        ["uz"] = "E'lon qilingan ko'chmas mulk turkumining yo'li.",
-    });
-
-    private static readonly LocalizedText Salary = new("Provider-native salary data when included for the category.", new Dictionary<string, string>
-    {
-        ["ru"] = "Данные о зарплате в формате сайта, если они есть в категории.",
-        ["uz"] = "Maosh ma'lumotlari saytning o'z shaklida, agar turkumda bo'lsa.",
-    });
-
     /// <summary>Gets the JSON Schema (draft 2020-12) of the <c>olx.ad.v1</c> value.</summary>
-    public static JsonElement JsonSchema { get; } = Build(null);
-
-    /// <summary>Gets <see cref="JsonSchema"/> with its descriptions in the reader's language.</summary>
-    public static LocalizedJson LocalizedSchema { get; } = new(culture => culture is null ? JsonSchema : Build(culture));
-
-    private static JsonElement Build(CultureInfo? culture) => JsonSerializer.Deserialize<JsonElement>($$"""
+    public static JsonElement JsonSchema { get; } = JsonSerializer.Deserialize<JsonElement>($$"""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -55,7 +36,7 @@ public static class OlxSourceFields
                 "sellerName": { "$ref": "#/$defs/nullableText" },
                 "attributes": { "type": "object", "additionalProperties": { "type": "string" } },
                 "originalProduct": { "$ref": "#/$defs/nativeObject" },
-                "categoryPath": { "$ref": "#/$defs/nullableText", "description": {{JsonSerializer.Serialize(CategoryPath.In(culture))}} },
+                "categoryPath": { "$ref": "#/$defs/nullableText", "description": "A published real-estate category path." },
                 "id": { "type": ["integer", "string", "null"] },
                 "category": { "$ref": "#/$defs/nativeObject" },
                 "map": { "$ref": "#/$defs/nativeObject" },
@@ -69,7 +50,7 @@ public static class OlxSourceFields
                 "params": { "$ref": "#/$defs/nativeArray" },
                 "itemCondition": { "$ref": "#/$defs/nullableText" },
                 "price": { "$ref": "#/$defs/nativeObject" },
-                "salary": { "description": {{JsonSerializer.Serialize(Salary.In(culture))}} },
+                "salary": { "description": "Provider-native salary data when included for the category." },
                 "isJob": { "type": ["boolean", "null"] },
                 "photos": { "$ref": "#/$defs/nativeArray" },
                 "location": { "$ref": "#/$defs/nativeObject" }

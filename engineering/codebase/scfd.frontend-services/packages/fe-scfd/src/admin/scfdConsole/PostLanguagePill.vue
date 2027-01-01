@@ -6,7 +6,6 @@ import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import PillIcon from './PillIcon.vue';
 import { languageName } from './ContentSourceSections';
 import { Glyph } from './PostGlyphs';
-import { consoleLocale } from './ConsoleLanguage';
 
 /** A post's language as the SDK pill at `md`, its full name in the tooltip; the caller picks the variant. */
 defineOptions({ name: 'PostLanguagePill' });
@@ -25,7 +24,7 @@ const name = computed(() => languageName(props.language));
       v-bind="{ 'aria-label': name, 'data-post-language': '' }"
     >
       <template #leading><PillIcon :name="Glyph.Language" /></template>
-      {{ (props.compact ? props.language : name).toLocaleLowerCase(consoleLocale()) }}
+      {{ (props.compact ? props.language : name).toLowerCase() }}
     </InertPill>
   </Tooltip>
 </template>

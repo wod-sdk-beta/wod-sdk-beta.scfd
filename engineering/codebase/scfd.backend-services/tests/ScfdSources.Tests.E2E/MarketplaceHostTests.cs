@@ -213,10 +213,8 @@ public sealed class MarketplaceHostTests
         const string path = "/api/marketplace/haven/setup";
         var request = new { shouldIssueKey = true, shouldRotateKey = true };
 
-        (await client.FieldErrorsAsync(HttpMethod.Post, path, request, null))
+        (await client.FieldErrorsAsync(HttpMethod.Post, path, request))
             .Should().Equal(("shouldRotateKey", "marketplace.key_action_conflict", "Ask for issueKey or rotateKey, not both."));
-        (await client.FieldErrorsAsync(HttpMethod.Post, path, request, "uz"))
-            .Should().Equal(("shouldRotateKey", "marketplace.key_action_conflict", "issueKey yoki rotateKey dan bittasini tanlang."));
     }
 
     [Fact]
@@ -236,13 +234,13 @@ public sealed class MarketplaceHostTests
         var offSite = new { externalId = "1842", url, title = "Imported test apartment",
             imageUrls = new[] { "https://domtut.uz/a.jpg", "https://example.test/b.jpg" } };
 
-        var errors = await client.FieldErrorsAsync(HttpMethod.Post, path, malformed, "ru");
+        var errors = await client.FieldErrorsAsync(HttpMethod.Post, path, malformed);
 
         errors.Select(error => (error.Property, error.Code)).Should().Equal(
             ("externalId", "MaximumLengthValidator"), ("title", "MaximumLengthValidator"),
             ("imageUrls[1]", "marketplace.image_url_off_site"), ("attributes[Ремонт]", "MaximumLengthValidator"));
-        errors[2].Message.Should().Be("Укажите HTTPS-адреса изображений, размещённых на площадке.");
-        (await client.FieldErrorsAsync(HttpMethod.Post, path, offSite, null))
+        errors[2].Message.Should().Be("Use HTTPS image URLs hosted by the marketplace.");
+        (await client.FieldErrorsAsync(HttpMethod.Post, path, offSite))
             .Should().Equal(("imageUrls[1]", "marketplace.image_url_off_site", "Use HTTPS image URLs hosted by the marketplace."));
     }
 

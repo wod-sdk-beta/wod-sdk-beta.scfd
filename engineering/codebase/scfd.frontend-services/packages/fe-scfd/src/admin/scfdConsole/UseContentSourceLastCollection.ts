@@ -6,7 +6,7 @@ import {
 } from '../../contracts';
 import { TooltipLineTone, type TooltipLine } from '../../to-extract/presentation/overlays/tooltipLines';
 import { isActiveRun } from './ConsoleFormat';
-import { consoleTexts } from './ConsoleLanguage';
+import { RunsTexts } from './texts/runs/RunsTexts';
 import { contentSourceLastCollection } from './ContentSourcePresentation';
 import { ContentSourceControlLabels } from './ContentSourceWords';
 import { whenOf } from './DateWords';
@@ -22,7 +22,7 @@ export function useContentSourceLastCollection(source: () => ContentSourceOvervi
   const success = computed(() => source().lastSuccessfulPostFollowUpCapture);
   /** An active run, one fact per line: what it is doing, then since when it waits or works. */
   function liveHint({ status, at }: ContentSourcePostFollowUpCaptureModel): TooltipLine[] {
-    const words = consoleTexts().runs.lastCollection;
+    const words = RunsTexts.lastCollection;
     if (status === RunStatus.Queued) return [{ text: words.queued }, { text: whenOf(at, now()) }];
     const queued = { text: words.queuedAt(whenOf(at, now())) };
     return status === RunStatus.Paused
@@ -34,7 +34,7 @@ export function useContentSourceLastCollection(source: () => ContentSourceOvervi
     if (live.value) return liveHint(live.value);
     const collection = last.value;
     const good = success.value;
-    const { lastCollection: words, counts } = consoleTexts().runs;
+    const { lastCollection: words, counts } = RunsTexts;
     const lines: TooltipLine[] = good
       ? [{ text: words.successful }, { text: `${whenOf(good.at, now())} · ${counts.added(good.newPosts)}` }]
       : [{ text: ContentSourceControlLabels.NoCollectionYet }];

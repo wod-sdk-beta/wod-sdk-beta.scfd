@@ -19,7 +19,7 @@ import type { RunAttemptModel, RunOperationModel, RunStepModel } from '../../con
 import { MillisecondsPerMinute, MillisecondsPerSecond } from '../../to-extract/foundation/datetime/TimeUnits';
 import { formatMeasuredDuration } from '../../to-extract/foundation/formatters/Duration';
 import { minutesOf } from './CollectionScheduleWords';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import { DurationSymbols } from './DateWords';
 import { OperationState } from './OperationState';
 import { stepName } from './PipelineCanvasWords';
@@ -172,7 +172,7 @@ export function runStepsOf({ operationKeys, totals, attempts, isActive }: RunSte
 
 /** How long a step took: `850 ms`, `12.3 s`, `4m 12s`. @internal */
 function elapsedWords(ms: number): string {
-  const { elapsed } = consoleTexts().pipelines;
+  const { elapsed } = PipelinesTexts;
   if (ms < MillisecondsPerSecond) return elapsed.milliseconds(ms);
   return ms < MillisecondsPerMinute
     ? elapsed.seconds(ms / MillisecondsPerSecond)

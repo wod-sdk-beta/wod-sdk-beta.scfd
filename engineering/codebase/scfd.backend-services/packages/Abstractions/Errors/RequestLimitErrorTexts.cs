@@ -6,8 +6,6 @@ namespace WoD.Sdk.Beta.Be.Scfd.Errors;
 public static class RequestLimitErrorTexts
 {
     /// <summary>Holds the text for a limit outside its bounds.</summary>
-    public static readonly ErrorText OutOfRange = ScfdErrorText.Of("request.limit_out_of_range",
-        en: "The limit must be between {From} and {To}.",
-        ru: "Лимит должен быть от {From} до {To}.",
-        uz: "Limit {From} dan {To} gacha bo'lishi kerak.");
+    public static readonly ErrorText OutOfRange = new("request.limit_out_of_range",
+        "The limit must be between {From} and {To}.");
 }

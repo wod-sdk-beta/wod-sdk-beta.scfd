@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import type { RunModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
-import { consoleTexts } from './ConsoleLanguage';
+import { RunsTexts } from './texts/runs/RunsTexts';
 import { runCounts } from './PipelineActivity';
 import { durationWords, TriggerWords } from './PipelineSchedule';
 import type { ConsolePlace } from './ScfdConsole';
@@ -19,16 +19,16 @@ const props = defineProps<{
   compact?: boolean;
 }>();
 
-const texts = computed(() => consoleTexts().runs);
+const texts = RunsTexts;
 const at = computed(() => props.run.startedAtUtc ?? props.run.queuedAtUtc);
-const atLabel = computed(() => (props.run.startedAtUtc ? texts.value.facts.ran : texts.value.facts.queued));
+const atLabel = computed(() => (props.run.startedAtUtc ? texts.facts.ran : texts.facts.queued));
 /** The accessible name of the time when it links to the run. */
 const openLabel = computed(() => {
-  const { openRan, openQueued } = texts.value.facts;
+  const { openRan, openQueued } = texts.facts;
   return (props.run.startedAtUtc ? openRan : openQueued)(dateTimeOf(at.value));
 });
 const figures = computed(() => {
-  const { duration, trigger, result, requests } = texts.value.figures;
+  const { duration, trigger, result, requests } = texts.figures;
   return [
     { key: 'duration', label: duration, value: durationWords(props.run.startedAtUtc, props.run.finishedAtUtc) },
     { key: 'trigger', label: trigger, value: TriggerWords[props.run.triggerType] },

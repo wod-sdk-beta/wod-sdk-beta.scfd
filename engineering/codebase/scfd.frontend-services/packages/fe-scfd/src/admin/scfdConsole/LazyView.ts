@@ -1,5 +1,5 @@
 import { defineAsyncComponent, h, onScopeDispose, type Component } from 'vue';
-import { consoleTexts } from './ConsoleLanguage';
+import { SharedTexts } from './texts/shared/SharedTexts';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 
@@ -14,7 +14,7 @@ const ViewLoading = () =>
   h(
     'p',
     { class: 'min-h-dvh text-sm text-muted-foreground', role: 'status', 'data-view-loading': '' },
-    consoleTexts().shared.viewLoading,
+    SharedTexts.viewLoading,
   );
 
 /** How long a chunk has to answer before the page reloads without it (ms). @internal */
@@ -31,8 +31,7 @@ async function reload() {
 }
 
 /** Says that a view's code did not load. @internal */
-const ViewNotLoaded = () =>
-  h(ReadFailure, { what: consoleTexts().shared.view, state: ReadState.Unavailable, retry: reload });
+const ViewNotLoaded = () => h(ReadFailure, { what: SharedTexts.view, state: ReadState.Unavailable, retry: reload });
 
 /** Creates a view whose code loads once it is shown. */
 export function lazyView<TView extends Component>(loader: ViewLoader<TView>): TView {

@@ -7,7 +7,7 @@ import { TooltipLines, tooltipLinesText, type TooltipLine } from '../../to-extra
 
 import ConsoleLink from './ConsoleLink.vue';
 import { isActiveRun } from './ConsoleFormat';
-import { consoleTexts } from './ConsoleLanguage';
+import { RunsTexts } from './texts/runs/RunsTexts';
 import { ContentSourceControlLabels } from './ContentSourceWords';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
 import { ageOf, dateTimeOf } from './DateWords';
@@ -29,7 +29,7 @@ const props = withDefaults(
     size: Size.Sm,
   },
 );
-const texts = computed(() => consoleTexts().runs);
+const texts = RunsTexts;
 const active = computed(() => !!props.collection && isActiveRun(props.collection));
 /** The run ended short of a full collection. */
 const incomplete = computed(
@@ -41,18 +41,18 @@ const text = computed(() => {
   if (active.value) return statusWords(run.status);
   return [
     ageOf(run.at, undefined, true),
-    texts.value.counts.added(run.newPosts),
+    texts.counts.added(run.newPosts),
     ...(incomplete.value ? [statusWords(run.status)] : []),
   ].join(' · ');
 });
 /** The last run, one fact per line: what it is, when and how it ended, then what it found. */
 const hint = computed<TooltipLine[]>(() => {
   const run = props.collection;
-  if (!run) return [{ text: texts.value.pill.notCollected }];
+  if (!run) return [{ text: texts.pill.notCollected }];
   return [
-    { text: texts.value.pill.lastCollection },
+    { text: texts.pill.lastCollection },
     { text: [dateTimeOf(run.at), lastPostFollowUpCaptureNote(run)].filter(Boolean).join(' · ') },
-    { text: texts.value.counts.found(run.found) },
+    { text: texts.counts.found(run.found) },
   ];
 });
 </script>

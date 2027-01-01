@@ -7,7 +7,7 @@ import type {
   ContentSourceImagePolicyModel,
   ContentSourceImagePreset,
 } from '../../contracts/ContentSourceImagePolicyModel';
-import { consoleTexts } from './ConsoleLanguage';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import { isUnansweredWrite, timed, UnansweredWrite, writeDeadline } from './ConsoleRead';
 import { failureText } from './FailureText';
 import ReadFailure from './ReadFailure.vue';
@@ -20,7 +20,7 @@ import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 /** Configures the sizes the media worker generates for new post photos and posters; a failed load offers **Retry**. */
 defineOptions({ name: 'ContentSourceImagePolicyPanel' });
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().sources);
+const texts = SourcesTexts;
 const presets: readonly ContentSourceImagePreset[] = ['s1', 's2', 's3', 's4', 's5'];
 const policy = shallowRef<ContentSourceImagePolicyModel>();
 const selection = ref<ContentSourceImagePreset[]>([]);
@@ -30,7 +30,7 @@ const isSaved = ref(false);
 const saving = ref(false);
 const canEdit = computed(() => session.canOperate.value && session.can(ScfdScopeConstants.tenantsManage));
 const options = computed(() =>
-  presets.map((name) => ({ value: name, label: texts.value.imagePolicy.presets[name], code: name })),
+  presets.map((name) => ({ value: name, label: texts.imagePolicy.presets[name], code: name })),
 );
 const isDirty = computed(() =>
   policy.value
@@ -85,7 +85,7 @@ async function save() {
     return;
   }
   const unanswered = isUnansweredWrite(result.failure, deadline);
-  failure.value = failureText(unanswered ? UnansweredWrite : result.failure) || texts.value.imagePolicy.notSaved;
+  failure.value = failureText(unanswered ? UnansweredWrite : result.failure) || texts.imagePolicy.notSaved;
   // The save may have landed: the stored sizes are read again before the next save, and the choice on screen stays.
   const stored = unanswered ? await api.getContentSourceImagePolicy(timed(signal)) : undefined;
   if (signal.aborted) return;

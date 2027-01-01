@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Errors;
@@ -177,6 +176,6 @@ internal sealed class ModuleSubjectsBroker(
     }
 
     /// <summary>Returns a node's label, else its key, as a processed post's domains do.</summary>
-    private static LocalizedText? DomainLabel(Dictionary<string, LocalizedText> labels, string? node) =>
+    private static string? DomainLabel(Dictionary<string, string> labels, string? node) =>
         node is null ? null : labels.GetValueOrDefault(node, node);
 }

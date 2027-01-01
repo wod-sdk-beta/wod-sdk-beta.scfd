@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { ScfdScopeConstants } from '../../contracts';
-import { consoleTexts } from './ConsoleLanguage';
+import { AccessTexts } from './texts/access/AccessTexts';
 import { useScfdConsole } from './ScfdConsole';
 
 /** The permissions a session can hold, in the order the server documents them. @internal */
@@ -21,7 +21,7 @@ const Scopes = [
 /** Who may do what: this session's permissions in words. */
 defineOptions({ name: 'AccessPanel' });
 const { can, canOperate, arePermissionsKnown } = useScfdConsole();
-const texts = computed(() => consoleTexts().access);
+const texts = AccessTexts;
 const allowed = computed(() => Scopes.filter((scope) => can(scope)));
 const denied = computed(() => Scopes.filter((scope) => !can(scope)));
 </script>

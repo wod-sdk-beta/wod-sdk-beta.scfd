@@ -9,12 +9,12 @@ import {
 import { toSentence } from '../../to-extract/foundation/formatters/Text';
 import { wordsOfCode } from './CodeWords';
 import { isActiveRun } from './ConsoleFormat';
-import { consoleTexts } from './ConsoleLanguage';
+import { RunsTexts } from './texts/runs/RunsTexts';
 import { reasonWords, stopReasonWords } from './StopReasonWords';
 
 /** A run status in words; one this console does not know yet reads as its code split into words. */
 export function statusWords(status: RunStatus): string {
-  return wordsOfCode(consoleTexts().runs.statuses, status);
+  return wordsOfCode(RunsTexts.statuses, status);
 }
 
 /** Whether a reason only repeats the status, as `cancelled` does. @internal */
@@ -38,7 +38,7 @@ export function lastPostFollowUpCaptureTone(collection?: ContentSourcePostFollow
 
 /** A failure's kind as a short label: `fetchTimeout` gives `timed out`. */
 export function outcomeWords(outcome: FetchOutcomeType): string {
-  return wordsOfCode(consoleTexts().runs.outcomes, outcome);
+  return wordsOfCode(RunsTexts.outcomes, outcome);
 }
 
 /** A run's problem split in two: the failure's kind as a small label, and its message as its own sentence. */

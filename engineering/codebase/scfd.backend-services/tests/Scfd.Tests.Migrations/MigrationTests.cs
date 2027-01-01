@@ -95,11 +95,6 @@ public sealed class MigrationTests(MigrationTests.AppliedDatabase fresh) : IClas
                 max(label) FILTER (WHERE key = 'style-fashion/womens-fashion'))
             FROM scfd.taxonomy_nodes
             """)).Should().Be("657|34|0|Women's Fashion");
-        (await fresh.ScalarAsync<string>("""
-            SELECT string_agg(concat_ws(' ', language, nodes, womens), ',' ORDER BY language)
-            FROM (SELECT language, count(*) AS nodes, max(label) FILTER (WHERE node_key = 'style-fashion/womens-fashion') AS womens
-                  FROM scfd.taxonomy_node_labels GROUP BY language) l
-            """)).Should().Be("ru 657 Женская мода,uz 657 Ayollar modasi", "a label in each language stands beside every node");
         (await fresh.ScalarAsync<int>("SELECT array_length(show_trgm('привет'), 1)")).Should().BePositive("trigrams read Cyrillic");
     }
 

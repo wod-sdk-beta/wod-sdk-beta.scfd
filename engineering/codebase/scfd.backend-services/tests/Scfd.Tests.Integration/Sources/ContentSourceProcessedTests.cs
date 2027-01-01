@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -38,7 +37,7 @@ public sealed class ContentSourceProcessedTests
         tags.Should().Match<ProcessedTagsModel>(value => value.Status == ExtractionStatus.Done && value.IsCurrent && value.SubjectType == PostSubjectType.Event
             && value.TitleEn == "Tashkent Fashion Week");
         tags.Domains.Should().ContainSingle().Which.Should().Be(new ProcessedDomainModel("style-fashion/womens-fashion",
-            ScfdLocalizedText.Of("Women's Fashion", ru: "Женская мода", uz: "Ayollar modasi"), true));
+            "Women's Fashion", true));
         tags.Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic" && answer.Model == "claude-haiku-5-5"
             && answer.PromptVersion == 1 && answer.LatencyMs == 50 && answer.CostMicroUsd != null
             && answer.InputTokens == 100 && answer.OutputTokens == 20);

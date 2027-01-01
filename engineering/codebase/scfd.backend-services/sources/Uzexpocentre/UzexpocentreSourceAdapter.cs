@@ -1,5 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Localization;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -10,14 +8,10 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
 /// <summary>Declares the steps that read the venue's explicit exhibition calendar.</summary>
 public sealed partial class UzexpocentreSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
-    private static readonly LocalizedText Name = ScfdLocalizedText.Of("Uzexpocentre exhibitions",
-        ru: "Выставки Uzexpocentre",
-        uz: "Uzexpocentre ko'rgazmalari");
-
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
-        DisplayName = Name,
+        DisplayName = "Uzexpocentre exhibitions",
         Message = ContentSourceTexts.CheckedDuringRuns,
         ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
     };

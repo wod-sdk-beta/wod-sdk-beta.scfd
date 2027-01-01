@@ -22,8 +22,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The runtime's message template mapper, which the error text checks run. -->
-    <PackageReference Include="WoD.Sdk.Beta.Be" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Testing" />
     <PackageReference Include="xunit" />
   </ItemGroup>

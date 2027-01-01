@@ -45,7 +45,7 @@ public sealed class JoymeeCaptureReaderTests
         var capture = await Read(Fixture);
         JsonElement source = capture.Structured[1].GetProperty("sourceFields");
         JsonElement fields = source.GetProperty("fields");
-        JsonElement schema = new JoymeeSourceAdapter().DescribeConfiguration(null!).SourceFieldsSchema!.In(null).GetProperty("properties");
+        JsonElement schema = new JoymeeSourceAdapter().DescribeConfiguration(null!).SourceFieldsSchema!.Value.GetProperty("properties");
         JsonElement declaredFields = schema.GetProperty("fields").GetProperty("properties");
 
         source.GetProperty("schema").GetString().Should().Be(schema.GetProperty("schema").GetProperty("const").GetString());

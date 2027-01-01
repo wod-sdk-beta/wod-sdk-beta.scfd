@@ -6,7 +6,8 @@ import {
   ListingOfferType,
 } from '../../contracts';
 import { wordsOfCode } from './CodeWords';
-import { consoleTexts } from './ConsoleLanguage';
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
 import { languageName } from './ContentSourceSections';
 import { eventDatesOf } from './DateWords';
 import { placeText, priceText } from './EventWords';
@@ -51,8 +52,7 @@ export function extractionRows(
     rows.push({ key, label, value, ...(sure ? { certainty: sure } : {}), quotes: entry?.quotes ?? [], flags: [] });
   };
   const numbered = (label: string, index: number, count: number) => (count > 1 ? `${label} ${index + 1}` : label);
-  const { processing: texts, subjects } = consoleTexts();
-  const { labels } = texts.extraction;
+  const { labels } = ProcessingTexts.extraction;
   const coded = (table: Readonly<Record<string, string>>, code?: string) => (code ? wordsOfCode(table, code) : code);
 
   const event = extraction.status === ExtractionStatus.Done ? extraction.event : undefined;
@@ -69,8 +69,8 @@ export function extractionRows(
       ),
     );
     add(ExtractionFieldKey.Place, labels.place, placeText(event.venue, event.city, event.country));
-    add(ExtractionFieldKey.Format, labels.format, coded(subjects.event.formats, event.formatType));
-    add(ExtractionFieldKey.Access, labels.access, coded(subjects.event.access, event.accessType));
+    add(ExtractionFieldKey.Format, labels.format, coded(SubjectsTexts.event.formats, event.formatType));
+    add(ExtractionFieldKey.Access, labels.access, coded(SubjectsTexts.event.access, event.accessType));
     event.prices.forEach((price, index) =>
       add(
         `${ExtractionFieldKey.Prices}[${index}]`,
@@ -88,12 +88,12 @@ export function extractionRows(
       labels.registrationDeadline,
       quoted.get(ExtractionFieldKey.RegistrationDeadline)?.value,
     );
-    add(ExtractionFieldKey.Status, labels.status, coded(subjects.occurrenceStatuses, event.status));
+    add(ExtractionFieldKey.Status, labels.status, coded(SubjectsTexts.occurrenceStatuses, event.status));
     add(ExtractionFieldKey.Languages, labels.eventLanguage, event.languages?.map(languageName).join(', '));
   }
   const listing = extraction.status === ExtractionStatus.Done ? extraction.listing : undefined;
   if (listing) {
-    add(ExtractionFieldKey.OfferType, labels.offer, coded(texts.offers, listing.offerType));
+    add(ExtractionFieldKey.OfferType, labels.offer, coded(ProcessingTexts.offers, listing.offerType));
     add(ExtractionFieldKey.PropertyType, labels.property, wordOf(listing.propertyType));
     add(ExtractionFieldKey.SpaceUse, labels.advertisedUse, spaceUseOf(listing.space?.useType));
     add(ExtractionFieldKey.SpaceCommercialType, labels.commercialType, commercialTypeOf(listing.space?.commercialType));
@@ -102,13 +102,13 @@ export function extractionRows(
     if (listing.rooms !== undefined && listing.rooms !== null)
       add(ExtractionFieldKey.Rooms, labels.rooms, String(listing.rooms));
     if (listing.areaM2 !== undefined && listing.areaM2 !== null)
-      add(ExtractionFieldKey.AreaM2, labels.area, texts.extraction.area(listing.areaM2));
+      add(ExtractionFieldKey.AreaM2, labels.area, ProcessingTexts.extraction.area(listing.areaM2));
     add(ExtractionFieldKey.Location, labels.location, placeText(listing.district, listing.city));
     for (const term of RentalTermKeys) {
       const path = `${ExtractionFieldKey.RentalTerms}.${term}`;
       const entry = quoted.get(path);
       const known = entry?.certaintyType ? certaintyWords(entry.certaintyType) : undefined;
-      add(path, texts.extraction.rentalTerms[term], entry?.value ?? known);
+      add(path, ProcessingTexts.extraction.rentalTerms[term], entry?.value ?? known);
     }
   }
 

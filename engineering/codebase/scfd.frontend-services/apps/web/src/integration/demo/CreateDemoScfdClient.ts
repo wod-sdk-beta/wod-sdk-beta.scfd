@@ -396,7 +396,7 @@ function images(...urls: string[]) {
 }
 
 /** An offline synthetic service; `failingReads` names reads that answer 503, by the last name in their path. */
-export function createDemoScfdClient(texts: () => DemoTexts, failingReads: readonly string[] = []): ScfdClient {
+export function createDemoScfdClient(texts: DemoTexts, failingReads: readonly string[] = []): ScfdClient {
   const say = createDemoSay(texts);
   const now = () => new Date().toISOString();
   let sequence = 40;

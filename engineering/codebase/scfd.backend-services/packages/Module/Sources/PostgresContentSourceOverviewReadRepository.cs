@@ -1,5 +1,4 @@
 using Npgsql;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
@@ -104,8 +103,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     {
         var refusals = new Dictionary<Guid, ContentSourceRefusalModel>();
         await using var command = connection.Command(null, """
-            SELECT DISTINCT ON (p.content_source_id) p.content_source_id,COALESCE(r.finished_at,r.queued_at),r.fetch_outcome_type,r.message,r.message_key,
-                r.message_args::text
+            SELECT DISTINCT ON (p.content_source_id) p.content_source_id,COALESCE(r.finished_at,r.queued_at),r.fetch_outcome_type,r.message
             FROM scfd.pipelines p CROSS JOIN LATERAL (
                 SELECT x.* FROM scfd.runs x WHERE x.pipeline_id=p.id AND x.fetch_outcome_type=ANY(@outcomes)
                 ORDER BY x.queued_at DESC,x.id DESC LIMIT 1
@@ -120,7 +118,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             {
                 At = reader.GetFieldValue<DateTimeOffset>(1),
                 OutcomeType = SnakeCaseEnum<FetchOutcomeType>.Parse(reader.GetString(2)),
-                Message = StoredSentence.Read(reader, 3, 4),
+                Message = reader.IsDBNull(3) ? null : reader.GetString(3),
             };
 
         return refusals;

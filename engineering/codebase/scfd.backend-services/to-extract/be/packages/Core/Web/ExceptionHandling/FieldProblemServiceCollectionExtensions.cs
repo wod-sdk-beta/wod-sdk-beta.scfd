@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WoD.Sdk.Beta.Be.Web.ErrorTranslation;
 using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Factories;
 
 namespace WoD.Sdk.Beta.Be.Web.ExceptionHandling;
@@ -15,7 +14,6 @@ public static class FieldProblemServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddErrorTexts(typeof(RequestErrorTexts).Assembly);
         services.Replace(ServiceDescriptor.Singleton<IAppErrorProblemDetailsFactory, FieldPathProblemDetailsFactory>());
         // After AddControllers, whose own setup assigns the framework's factory.
         services.PostConfigure<ApiBehaviorOptions>(options => options.InvalidModelStateResponseFactory = ModelStateErrorMapper.ToResult);

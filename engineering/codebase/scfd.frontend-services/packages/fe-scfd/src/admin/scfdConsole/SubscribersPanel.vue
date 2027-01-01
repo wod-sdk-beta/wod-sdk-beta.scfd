@@ -9,7 +9,7 @@ import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import ConsoleLink from './ConsoleLink.vue';
 import { combinedState, isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
-import { consoleTexts } from './ConsoleLanguage';
+import { SubscribersTexts } from './texts/subscribers/SubscribersTexts';
 import { useScfdConsole } from './ScfdConsole';
 import { agoOf, dateOf, dateTimeOf } from './DateWords';
 import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
@@ -26,7 +26,7 @@ const TagFilterPrefix = 'tag:';
 /** Who receives posts: the subscribers and their subscriptions, each naming the source and section, tag or keyword. */
 defineOptions({ name: 'SubscribersPanel' });
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().subscribers);
+const texts = SubscribersTexts;
 const { tenants, tenantState, subscriptions, subscriptionState, pipelines, pipelineState } = session;
 const { pending, can, arePermissionsKnown, registerTenant, subscribe } = session;
 const props = defineProps<{ section?: string }>();
@@ -80,7 +80,7 @@ watch(
 );
 
 function subscriberName(id: string) {
-  return tenants.value.find((item) => item.id === id)?.name ?? texts.value.unnamed;
+  return tenants.value.find((item) => item.id === id)?.name ?? texts.unnamed;
 }
 function followed(pipeline?: string) {
   const row = pipeline ? session.pipelineOf(pipeline) : undefined;
@@ -94,13 +94,13 @@ function followed(pipeline?: string) {
 }
 /** A section subscription whose section is not among the loaded ones: gone, or not read. */
 const missingSectionWords = computed(() => {
-  const { sourceGone, sectionLoading, sectionNotLoaded } = texts.value.subscriptions;
+  const { sourceGone, sectionLoading, sectionNotLoaded } = texts.subscriptions;
   if (isReadKnown(pipelineState.value)) return sourceGone;
   return pipelineState.value === ReadState.Loading ? sectionLoading : sectionNotLoaded;
 });
 /** What a subscription without a section follows: its selector, or its tags or keywords. */
 function selectionWords({ type, name, rules }: SubscriptionModel) {
-  const words = texts.value.subscriptions;
+  const words = texts.subscriptions;
   if (type === SubscriptionType.Selector) return name ? words.selector(name) : words.selection;
   if (!rules.length) return words.selection;
   return type === SubscriptionType.Tag ? words.tags(rules.join(', ')) : words.keywords(rules.join(', '));
@@ -108,7 +108,7 @@ function selectionWords({ type, name, rules }: SubscriptionModel) {
 /** The posts a filter key narrows a subscription to: `tag:music` reads `only tag music`. */
 function filterWords(filterKey?: string) {
   if (!filterKey) return undefined;
-  const { onlyTag, only } = texts.value.subscriptions;
+  const { onlyTag, only } = texts.subscriptions;
   return filterKey.startsWith(TagFilterPrefix)
     ? onlyTag(filterKey.slice(TagFilterPrefix.length))
     : only(filterKey.replace(':', ' '));
@@ -117,9 +117,9 @@ function filterWords(filterKey?: string) {
 function factsOf({ tenantId, modeType, filterKey, createdAtUtc }: SubscriptionModel) {
   return [
     subscriberName(tenantId),
-    texts.value.subscriptions.modes[modeType],
+    texts.subscriptions.modes[modeType],
     filterWords(filterKey),
-    texts.value.since(dateOf(createdAtUtc)),
+    texts.since(dateOf(createdAtUtc)),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -127,7 +127,7 @@ function factsOf({ tenantId, modeType, filterKey, createdAtUtc }: SubscriptionMo
 /** Whether the subscriber still reads and how far behind it is; nothing for one that receives no more. */
 function lagOf({ status, lastReadAtUtc, pending, hasMorePending, oldestPendingAtUtc }: SubscriptionModel) {
   if (pending === undefined || status === SubscriptionStatus.Archived) return undefined;
-  const words = texts.value.subscriptions;
+  const words = texts.subscriptions;
   return [
     lastReadAtUtc ? words.readAt(agoOf(lastReadAtUtc)) : words.neverRead,
     pending ? words.waiting(pending, hasMorePending ?? false, agoOf(oldestPendingAtUtc)) : words.noneWaiting,

@@ -4,7 +4,6 @@ import { Activity, Clock, ClockAlert, FastForward, Hourglass, Pause, SearchCheck
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { moveConsoleClock } from '../src/admin/scfdConsole/ConsoleClock';
-import { ConsoleLanguage, showConsoleLanguage } from '../src/admin/scfdConsole/ConsoleLanguage';
 import ContentSourceHeader from '../src/admin/scfdConsole/ContentSourceHeader.vue';
 import ContentSourceHeaderReading from '../src/admin/scfdConsole/ContentSourceHeaderReading.vue';
 import { type ActionOptions, ScfdConsoleKey } from '../src/admin/scfdConsole/ScfdConsole';
@@ -486,22 +485,12 @@ describe('the run control', () => {
     expect(words([run('a', 'running')])).toBe('running');
   });
 
-  it('keeps the status and the time in full in the title, where a longer language is cut short', async () => {
+  it('keeps the status and the time in the title, where the knob cuts them short', () => {
     const { wrapper } = mountHeader({ runs: [{ ...run('a', 'running'), startedAtUtc: '2026-11-10T11:57:00Z' }] });
-    const shown = () => {
-      const words = runControl(wrapper).get('[data-knob-words]');
-      return [words.text(), words.get('[title]').attributes('title')].map((text) => text?.replace(/\u00a0/g, ' '));
-    };
-    try {
-      await showConsoleLanguage(ConsoleLanguage.Russian);
-      await nextTick();
-      expect(shown()).toEqual(['выполняется · 3 мин', 'выполняется · 3 мин']);
-      await showConsoleLanguage(ConsoleLanguage.Uzbek);
-      await nextTick();
-      expect(shown()).toEqual(['bajarilmoqda · 3 daq', 'bajarilmoqda · 3 daqiqa']);
-    } finally {
-      await showConsoleLanguage(ConsoleLanguage.English);
-    }
+    const words = runControl(wrapper).get('[data-knob-words]');
+    const shown = [words.text(), words.get('[title]').attributes('title')].map((text) => text?.replace(/\u00a0/g, ' '));
+
+    expect(shown).toEqual(['running · 3 min', 'running · 3 min']);
   });
 
   it('stops every run of the source: the knob spins, then slides back once no run remains', async () => {

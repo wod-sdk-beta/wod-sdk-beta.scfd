@@ -9,7 +9,6 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Web.Contracts;
 using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoD.Sdk.Beta.Be.Web.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
@@ -29,7 +28,7 @@ public sealed class ContentPublishersController(ISender sender, CallerResolver c
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ContentPublisherGetAllQuery(resolvedCaller, HttpContext.ReaderCulture()), ct);
+        var result = await sender.SendAsync(new ContentPublisherGetAllQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<ContentPublisherDto>>.Ok(success.Data)),

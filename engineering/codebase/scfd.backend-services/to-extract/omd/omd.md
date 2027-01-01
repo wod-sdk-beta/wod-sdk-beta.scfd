@@ -15,7 +15,6 @@
 | `OrganizationSpec` | an organization a package declares in code | -- | `Key`, `Name` |
 | `BrandSpec` | a brand a package declares in code | -- | `Key`, `Name`, `Description`, `Logo`, `OrganizationKey` |
 
-- a brand's `Description` is a [`LocalizedText`](../be/packages/Abstractions/Foundation/Localization/localized-texts.md): its default text and its text in other languages; a plain string converts. A name is one string
 - the test kit `WoD.Sdk.Beta.Be.Omd.Testing.ToExtract` (`packages/Testing`, [README](packages/Testing/README.md)) checks a declared organization or brand: `OrganizationSpecChecks`, `BrandSpecChecks`; `tests/Omd.Testing.Tests.Unit` pins them
 - `StringKeys.IsValid<OrganizationKey>` of the kernel says whether a text is a key
 - not packed: it ships as a package once its contracts settle

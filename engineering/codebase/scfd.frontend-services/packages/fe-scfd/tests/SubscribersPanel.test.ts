@@ -5,8 +5,6 @@ import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PipelineModel, SubscriptionModel, TenantModel } from '../src/contracts';
 import SubscribersPanel from '../src/admin/scfdConsole/SubscribersPanel.vue';
 import { dateOf } from '../src/admin/scfdConsole/DateWords';
-import { RussianSubscribers } from '../src/admin/scfdConsole/texts/subscribers/RussianSubscribers';
-import { UzbekSubscribers } from '../src/admin/scfdConsole/texts/subscribers/UzbekSubscribers';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -147,16 +145,6 @@ describe('subscriptions', () => {
     ]);
     expect(rows[0]!.get('[data-lag]').attributes('title')).toBeTruthy();
     expect(rows[2]!.get('[data-lag]').attributes('title')).toBeUndefined();
-  });
-
-  it('agrees with its count in Russian and Uzbek', () => {
-    const russian = RussianSubscribers.subscriptions;
-    const uzbek = UzbekSubscribers.subscriptions;
-    const plain = (text: string) => text.replace(/\u00a0/g, ' ');
-    expect(plain(russian.waiting(1, false, 'час назад'))).toBe('ждёт 1 событие, самое раннее пришло час назад');
-    expect(plain(russian.waiting(3, false, 'час назад'))).toBe('ждут 3 события, самое раннее пришло час назад');
-    expect(plain(russian.waiting(1000, true, 'вчера'))).toBe('ждут не меньше 1 000 событий, самое раннее пришло вчера');
-    expect(plain(uzbek.waiting(1000, true, 'kecha'))).toBe('kamida 1 000 ta hodisa kutmoqda, eng eskisi kecha kelgan');
   });
 
   it('keeps the removed-source words for a section the workspace no longer holds', () => {

@@ -8,11 +8,9 @@ using WoD.Sdk.Beta.Be.Ai.Budgets;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -36,8 +34,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     public string Key => RentalTermsDefinition.ProcessorKey;
 
     /// <inheritdoc />
-    public LocalizedText Label { get; } = ScfdLocalizedText.Of("Rental terms with evidence",
-        ru: "Условия аренды с цитатами", uz: "Ijara shartlari iqtiboslar bilan");
+    public string Label => "Rental terms with evidence";
 
     /// <inheritdoc />
     public bool IsAiRequired => true;
@@ -68,10 +65,10 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     {
         var error = await input.Trace.RunOperationAsync("resolve-model",
             () => Task.FromResult(ValidateInput(input)),
-            result => result is null ? new() : new(StepOperationStatus.Failed, Message: LocalizableText.Of(result)));
+            result => result is null ? new() : new(StepOperationStatus.Failed, Message: result.Message));
 
         if (error is not null)
-            return Failure(FetchOutcomeType.CapabilityUnavailable, LocalizableText.Of(error));
+            return Failure(FetchOutcomeType.CapabilityUnavailable, error.Message);
 
         if (string.IsNullOrWhiteSpace(input.Text))
             return await input.Trace.RunOperationAsync("call-model",
@@ -124,7 +121,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
         if (spend is not null && reservation is null)
         {
-            LocalizableText exhausted = RentalTermsTexts.BudgetExhausted.ToText([("refusal", LocalizableText.Of(spend.Refusal()))]);
+            string exhausted = RentalTermsTexts.BudgetExhausted.ToText([("refusal", spend.Refusal().Message)]);
             await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(0),
                 _ => new(StepOperationStatus.Failed, Input: 0, Output: 0, Message: exhausted));
 
@@ -261,7 +258,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
                 : new(StepOperationStatus.Failed, Input: 1, Output: 0, Message: CallFailure(run))
             : new(StepOperationStatus.Failed, Input: 1, Output: 0, Message: RentalTermsTexts.PinnedModelUnavailable.ToText());
 
-    private static LocalizableText CallFailure(AiRunModel run) => (run.Outcome switch
+    private static string CallFailure(AiRunModel run) => (run.Outcome switch
     {
         AiOutcome.SchemaInvalid => RentalTermsTexts.AnswerOffSchema,
         AiOutcome.Refused => RentalTermsTexts.ProviderRefused,
@@ -287,7 +284,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
     private static CaptureProcessResult Failure(
         FetchOutcomeType outcome,
-        LocalizableText message,
+        string message,
         AiRunModel? run = null,
         bool canRetry = true)
     {

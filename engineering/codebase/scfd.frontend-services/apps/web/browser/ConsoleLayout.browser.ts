@@ -116,36 +116,31 @@ test('source header: a long name trims to one line, and the words keep clear of 
   expect(timing.x).toBeGreaterThanOrEqual(knob.right);
 });
 
-test('source header: the time of a run at work stays whole and clear of the trend, in every language', async ({
-  browser,
-}) => {
-  for (const locale of ['en-US', 'ru-RU', 'uz-UZ']) {
-    const page = await openTab(browser, Desktop, { ...Motion, locale });
-    await page.goto(RunningSourcePath);
-    const header = page.locator('header:has([data-source-run])');
-    const words = header.locator('[data-knob-words]');
-    // The demo dates its runs as it starts, so the time moves only after that.
-    await expect(words).toContainText(' · 1');
-    await page.clock.setFixedTime(new Date(Now.getTime() + 64 * 60_000));
-    await expect(words).toContainText(/ · 1\D+5\D/, { timeout: 15_000 });
-    await page.evaluate(() => document.fonts.ready);
-    for (const width of [286, 310, 341, 356, 391, 440, 500, 560, 608, 640, 780, 1000]) {
-      const { trend, run, knob, time } = await boxesOf(
-        header,
-        {
-          trend: '[data-source-trend]',
-          run: '[data-source-run]',
-          knob: '[data-knob]',
-          time: '[data-knob-words] [title] > :last-child',
-        },
-        width,
-      );
-      const place = `${locale} at ${width}px`;
-      expect(run.x, `the control beside the trend, ${place}`).toBeGreaterThanOrEqual(trend.right);
-      expect(time.x, `the time inside the control, ${place}`).toBeGreaterThan(run.x);
-      expect(time.right, `the time clear of the knob, ${place}`).toBeLessThanOrEqual(knob.x);
-    }
-    await page.context().close();
+test('source header: the time of a run at work stays whole and clear of the trend', async ({ browser }) => {
+  const page = await openTab(browser, Desktop, Motion);
+  await page.goto(RunningSourcePath);
+  const header = page.locator('header:has([data-source-run])');
+  const words = header.locator('[data-knob-words]');
+  // The demo dates its runs as it starts, so the time moves only after that.
+  await expect(words).toContainText(' · 1');
+  await page.clock.setFixedTime(new Date(Now.getTime() + 64 * 60_000));
+  await expect(words).toContainText(/ · 1\D+5\D/, { timeout: 15_000 });
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [286, 310, 341, 356, 391, 440, 500, 560, 608, 640, 780, 1000]) {
+    const { trend, run, knob, time } = await boxesOf(
+      header,
+      {
+        trend: '[data-source-trend]',
+        run: '[data-source-run]',
+        knob: '[data-knob]',
+        time: '[data-knob-words] [title] > :last-child',
+      },
+      width,
+    );
+    const place = `at ${width}px`;
+    expect(run.x, `the control beside the trend, ${place}`).toBeGreaterThanOrEqual(trend.right);
+    expect(time.x, `the time inside the control, ${place}`).toBeGreaterThan(run.x);
+    expect(time.right, `the time clear of the knob, ${place}`).toBeLessThanOrEqual(knob.x);
   }
 });
 

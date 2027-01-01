@@ -8,7 +8,7 @@ import {
 import type { PipelineStageKind, ContentSourceDayActivityModel } from '../../contracts';
 import { StageOrder } from './PipelineActivity';
 import { utcDayOf } from './DateWords';
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
 import { ActivityFigureKey } from './ActivityFigureKey';
 import { DaysPerWeek, IsoDateLength } from '../../to-extract/foundation/datetime/TimeUnits';
 
@@ -136,15 +136,15 @@ export function activityLevelOf(
 
 /** A day's figures, one per card line: each stage's runs, then the failed runs, then the new posts; no zero. */
 export function activityFiguresOf(day: ContentSourceDayActivityModel): ActivityFigure[] {
-  const words = consoleTexts().posts.activity.figures;
+  const words = PostsTexts.activity.figures;
   const figures: ActivityFigure[] = [];
   for (const kind of StageOrder) {
     const count = day.runs[kind] ?? 0;
-    if (count > 0) figures.push({ key: kind, count: `${count}`, word: words[kind](count) });
+    if (count > 0) figures.push({ key: kind, count: `${count}`, word: words[kind] });
   }
   const { failed, newPosts } = day;
-  if (failed > 0) figures.push({ key: ActivityFigureKey.Failed, count: `${failed}`, word: words.failed(failed) });
-  if (newPosts > 0) figures.push({ key: ActivityFigureKey.New, count: `+${newPosts}`, word: words.new(newPosts) });
+  if (failed > 0) figures.push({ key: ActivityFigureKey.Failed, count: `${failed}`, word: words.failed });
+  if (newPosts > 0) figures.push({ key: ActivityFigureKey.New, count: `+${newPosts}`, word: words.new });
   return figures;
 }
 
@@ -220,7 +220,7 @@ export function activityTotalsWords(days: readonly ContentSourceDayActivityModel
       }),
       { runs: 0, failed: 0, newPosts: 0 },
     );
-  const words = consoleTexts().posts.activity.totals;
+  const words = PostsTexts.activity.totals;
   const parts = [words.weeks(activityWeeksOf(window)), words.runs(totals.runs)];
   if (totals.failed > 0) parts.push(words.failed(totals.failed));
   parts.push(words.newPosts(totals.newPosts));

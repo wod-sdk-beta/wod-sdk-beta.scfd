@@ -6,11 +6,10 @@ import {
   formatDateRange,
   formatDateTime,
   formatWhen,
-} from '../src/to-extract/foundation/i18n/DateFormatters';
+} from '../src/to-extract/foundation/formatters/DateFormatters';
 
 const words = { today: 'heute', yesterday: 'gestern' };
-const when = (value: string, now: string, timeZone: string) =>
-  formatWhen(value, new Date(now), timeZone, 'en-GB', words);
+const when = (value: string, now: string, timeZone: string) => formatWhen(value, new Date(now), timeZone, words);
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -19,16 +18,16 @@ afterEach(() => {
 describe('formatClock', () => {
   it('drops the day only when it is today on the clocks of the zone given', () => {
     const now = new Date('2026-11-13T01:00:00Z');
-    expect(formatClock('2026-11-12T20:00:00Z', now, 'UTC', 'en-GB')).toBe('12 Nov 20:00');
-    expect(formatClock('2026-11-12T20:00:00Z', now, 'Asia/Tokyo', 'en-GB')).toBe('05:00');
-    expect(formatClock(undefined, now, 'UTC', 'en-GB')).toBeUndefined();
+    expect(formatClock('2026-11-12T20:00:00Z', now, 'UTC')).toBe('12 Nov 20:00');
+    expect(formatClock('2026-11-12T20:00:00Z', now, 'Asia/Tokyo')).toBe('05:00');
+    expect(formatClock(undefined, now, 'UTC')).toBeUndefined();
   });
 
   it('writes the same whatever zone the machine is in', () => {
     const now = new Date('2026-11-13T12:00:00Z');
     for (const machine of ['Pacific/Kiritimati', 'America/Santiago']) {
       vi.stubEnv('TZ', machine);
-      expect(formatClock('2026-11-12T20:00:00Z', now, 'America/New_York', 'en-GB')).toBe('12 Nov 15:00');
+      expect(formatClock('2026-11-12T20:00:00Z', now, 'America/New_York')).toBe('12 Nov 15:00');
     }
   });
 });
@@ -51,35 +50,30 @@ describe('formatWhen', () => {
 describe('formatDate and formatDateTime', () => {
   it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago', 'America/Santiago'])('keep a stated day in %s', (timeZone) => {
     // In Santiago this day has no midnight: its clocks go from 00:00 to 01:00.
-    expect(formatDate('2026-09-06', timeZone, 'en-GB')).toBe('6 Sept 2026');
-    expect(formatDateTime('2026-09-06', timeZone, 'en-GB')).toBe('6 Sept 2026');
+    expect(formatDate('2026-09-06', timeZone)).toBe('6 Sept 2026');
+    expect(formatDateTime('2026-09-06', timeZone)).toBe('6 Sept 2026');
   });
 
   it('add the time only to a value that states one', () => {
-    expect(formatDateTime('2026-11-21T12:00:00Z', 'Europe/London', 'en-GB')).toBe('21 Nov 2026, 12:00');
-    expect(formatDate('2026-12-31T23:00:00Z', 'Asia/Tokyo', 'en-GB')).toBe('1 Jan 2027');
-    expect(formatDate('soon', 'UTC', 'en-GB')).toBeUndefined();
-    expect(formatDateTime('', 'UTC', 'en-GB')).toBeUndefined();
-  });
-
-  it('write the month in the locale given', () => {
-    expect(formatDate('2026-11-21', 'UTC', 'de-DE')).toContain('Nov');
-    expect(formatDate('2026-11-21', 'UTC', 'ru-RU')).toContain('нояб');
+    expect(formatDateTime('2026-11-21T12:00:00Z', 'Europe/London')).toBe('21 Nov 2026, 12:00');
+    expect(formatDate('2026-12-31T23:00:00Z', 'Asia/Tokyo')).toBe('1 Jan 2027');
+    expect(formatDate('soon', 'UTC')).toBeUndefined();
+    expect(formatDateTime('', 'UTC')).toBeUndefined();
   });
 });
 
 describe('formatCalendarDay', () => {
   it('writes a day no zone moves, with its year when asked', () => {
     vi.stubEnv('TZ', 'Pacific/Pago_Pago');
-    expect(formatCalendarDay('2026-11-28', 'en-GB', false)).toBe('28 Nov');
-    expect(formatCalendarDay('2026-11-28', 'en-GB', true)).toBe('28 Nov 2026');
-    expect(formatCalendarDay('soon', 'en-GB', true)).toBeUndefined();
+    expect(formatCalendarDay('2026-11-28', false)).toBe('28 Nov');
+    expect(formatCalendarDay('2026-11-28', true)).toBe('28 Nov 2026');
+    expect(formatCalendarDay('soon', true)).toBeUndefined();
   });
 });
 
 describe('formatDateRange', () => {
   const range = (start?: string, end?: string, timeZone = 'UTC') =>
-    formatDateRange(start, end, new Date('2026-12-31T23:00:00Z'), timeZone, 'en-GB');
+    formatDateRange(start, end, new Date('2026-12-31T23:00:00Z'), timeZone);
 
   it('writes one day, a range inside a month and one over its end', () => {
     expect(range('2026-02-28', '2026-02-28')).toBe('28 Feb');

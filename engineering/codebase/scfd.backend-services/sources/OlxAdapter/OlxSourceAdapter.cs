@@ -1,8 +1,6 @@
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -41,59 +39,31 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IContentSourceCon
     /// <summary>Holds the published Tashkent commercial sale catalog.</summary>
     public const string CommercialSaleCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/prodazha/tashkent/";
 
-    private static readonly LocalizedText ApartmentsRentText = ScfdLocalizedText.Of("Tashkent long-term apartments",
-        ru: "Долгосрочная аренда квартир в Ташкенте",
-        uz: "Toshkentda uzoq muddatli kvartira ijarasi");
-
-    private static readonly LocalizedText HousesRentText = ScfdLocalizedText.Of("Tashkent long-term houses",
-        ru: "Долгосрочная аренда домов в Ташкенте",
-        uz: "Toshkentda uzoq muddatli uy ijarasi");
-
-    private static readonly LocalizedText DailyRentText = ScfdLocalizedText.Of("Tashkent daily rentals",
-        ru: "Посуточная аренда в Ташкенте",
-        uz: "Toshkentda kunlik ijara");
-
-    private static readonly LocalizedText ApartmentsSaleText = ScfdLocalizedText.Of("Tashkent apartments for sale",
-        ru: "Продажа квартир в Ташкенте",
-        uz: "Toshkentda kvartira sotuvi");
-
-    private static readonly LocalizedText HousesSaleText = ScfdLocalizedText.Of("Tashkent houses for sale",
-        ru: "Продажа домов в Ташкенте",
-        uz: "Toshkentda uy sotuvi");
-
-    private static readonly LocalizedText CommercialRentText = ScfdLocalizedText.Of("Tashkent commercial rentals",
-        ru: "Аренда коммерческой недвижимости в Ташкенте",
-        uz: "Toshkentda tijorat ko'chmas mulki ijarasi");
-
-    private static readonly LocalizedText CommercialSaleText = ScfdLocalizedText.Of("Tashkent commercial sales",
-        ru: "Продажа коммерческой недвижимости в Ташкенте",
-        uz: "Toshkentda tijorat ko'chmas mulki sotuvi");
-
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
         DisplayName = "OLX Uzbekistan",
         Message = ContentSourceTexts.CheckedDuringRuns,
         ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
-        SourceFieldsSchema = OlxSourceFields.LocalizedSchema,
+        SourceFieldsSchema = OlxSourceFields.JsonSchema,
     };
 
     /// <inheritdoc />
     /// <remarks>Each section implies <c>listing</c> and a real-estate node; commercial use comes from the ad.</remarks>
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
     [
-        Section("apartments-rent", ApartmentsRentText, ApartmentRentCatalog, "real-estate/apartments"),
-        Section("houses-rent", HousesRentText, HouseRentCatalog, "real-estate/houses"),
-        Section("daily-rent", DailyRentText, DailyRentCatalog, "real-estate/real-estate-renting-and-leasing"),
-        Section("apartments-sale", ApartmentsSaleText, ApartmentSaleCatalog, "real-estate/apartments"),
-        Section("houses-sale", HousesSaleText, HouseSaleCatalog, "real-estate/houses"),
-        Section("commercial-rent", CommercialRentText, CommercialRentCatalog, "real-estate/real-estate-renting-and-leasing"),
-        Section("commercial-sale", CommercialSaleText, CommercialSaleCatalog, "real-estate/real-estate-buying-and-selling"),
+        Section("apartments-rent", "Tashkent long-term apartments", ApartmentRentCatalog, "real-estate/apartments"),
+        Section("houses-rent", "Tashkent long-term houses", HouseRentCatalog, "real-estate/houses"),
+        Section("daily-rent", "Tashkent daily rentals", DailyRentCatalog, "real-estate/real-estate-renting-and-leasing"),
+        Section("apartments-sale", "Tashkent apartments for sale", ApartmentSaleCatalog, "real-estate/apartments"),
+        Section("houses-sale", "Tashkent houses for sale", HouseSaleCatalog, "real-estate/houses"),
+        Section("commercial-rent", "Tashkent commercial rentals", CommercialRentCatalog, "real-estate/real-estate-renting-and-leasing"),
+        Section("commercial-sale", "Tashkent commercial sales", CommercialSaleCatalog, "real-estate/real-estate-buying-and-selling"),
     ];
 
     private static ContentSourceSectionDefinition Section(
         string key,
-        LocalizedText name,
+        string name,
         string url,
         string domain) =>
         new(name, url, "und")

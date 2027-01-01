@@ -7,12 +7,13 @@ import {
   RentalTermStatus,
 } from '../../contracts';
 import { wordsOfCode } from './CodeWords';
-import { consoleTexts } from './ConsoleLanguage';
+
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
 
 /** The words of a tags answer's subject type. */
 export function subjectTypeWords(type?: PostSubjectType) {
-  const { processing, subjects } = consoleTexts();
-  return type ? wordsOfCode(subjects.kinds, type) : processing.noType;
+  return type ? wordsOfCode(SubjectsTexts.kinds, type) : ProcessingTexts.noType;
 }
 
 /** What the model or the checks were unsure of, one per field: the field, why, and the value proposed for it. */
@@ -31,13 +32,13 @@ export function unsureFlags(tags: ProcessedTagsModel, extraction?: ProcessedExtr
 
 /** The flags of a tags answer, each with the words that name its field. */
 export function tagFlagLabel(field: string) {
-  const fields: Readonly<Record<string, string>> = consoleTexts().processing.tagFields;
+  const fields: Readonly<Record<string, string>> = ProcessingTexts.tagFields;
   return fields[field] ?? field;
 }
 
 /** How a date or a rental term is known, in words. */
 export function certaintyWords(certainty: string) {
-  return wordsOfCode(consoleTexts().subjects.event.certainties, certainty);
+  return wordsOfCode(SubjectsTexts.event.certainties, certainty);
 }
 
 /** The class of a certainty's pill: a date the post states reads calm, an estimate or a conflict warns. */

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -159,7 +158,7 @@ internal static class RunPlanner
             SectionUrl = section is null ? null : PostgresDiscoveryRepository.Address(section),
         };
         Guid runId = Guid.CreateVersion7(now);
-        LocalizableText? refusal = available ? null : kind == WorkType.PostPreviewCapture && catalog is null
+        string? refusal = available ? null : kind == WorkType.PostPreviewCapture && catalog is null
             ? EngineErrorTexts.CatalogMissing.ToText() : RunErrorTexts.KindUnsupported.ToText();
         int inserted = await PostgresRunRepository.CreateIfSlotFreeAsync(connection, transaction, runId, frozen, scheduleId,
             scheduledFor ?? now, steps, refusal, now, ct);

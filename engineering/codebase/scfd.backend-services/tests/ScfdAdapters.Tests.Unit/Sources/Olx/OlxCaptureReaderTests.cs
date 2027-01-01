@@ -288,7 +288,7 @@ public sealed class OlxCaptureReaderTests
         Capture changed = await Read(4, 25);
         JsonElement source = changed.Structured[1].GetProperty("sourceFields");
         JsonElement fields = source.GetProperty("fields");
-        JsonElement schema = new OlxSourceAdapter().DescribeConfiguration(null!).SourceFieldsSchema!.In(null).GetProperty("properties");
+        JsonElement schema = new OlxSourceAdapter().DescribeConfiguration(null!).SourceFieldsSchema!.Value.GetProperty("properties");
         var declaredFields = schema.GetProperty("fields").GetProperty("properties").EnumerateObject()
             .Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
 

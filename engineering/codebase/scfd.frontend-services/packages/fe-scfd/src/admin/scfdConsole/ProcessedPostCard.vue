@@ -15,7 +15,8 @@ import {
   ProcessingPassType,
 } from '../../contracts';
 import { wordsOfCode } from './CodeWords';
-import { consoleTexts } from './ConsoleLanguage';
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
 import { eventKindIconOf } from './EventKindIcons';
 import ParkedPassPill from './ParkedPassPill.vue';
 import PillIcon from './PillIcon.vue';
@@ -36,12 +37,12 @@ const props = defineProps<{
   post: ContentSourceProcessedPostModel;
 }>();
 
-const texts = computed(() => consoleTexts().processing);
+const texts = ProcessingTexts;
 const tags = computed(() => props.post.tags);
 const extraction = computed(() => props.post.extraction);
 const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.formatType));
 const flags = computed(() => unsureFlags(tags.value, extraction.value));
-const flagNames = computed(() => flags.value.map((flag) => texts.value.card.unsureField(flag.field)).join(', '));
+const flagNames = computed(() => flags.value.map((flag) => flag.field).join(', '));
 const listing = computed<ListingCardSummary | undefined>(() => {
   const value = extraction.value?.status === ExtractionStatus.Done ? extraction.value.listing : undefined;
   if (!value && tags.value.subjectType !== SubjectType.Listing && props.post.type !== SubjectType.Listing)
@@ -150,7 +151,7 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
         v-if="hasNotes"
         class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-muted-foreground"
       >
-        <span v-if="extraction?.roleType">{{ wordsOfCode(consoleTexts().subjects.roles, extraction.roleType) }}</span>
+        <span v-if="extraction?.roleType">{{ wordsOfCode(SubjectsTexts.roles, extraction.roleType) }}</span>
         <template v-if="extraction && extraction.status !== ExtractionStatus.Done">
           <InertPill :variant="InertPillVariant.Warning" :size="Size.Md" is-outlined class="shrink-0">
             {{ passStatusWords(extraction.status) }}
@@ -172,7 +173,7 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
           <template #content>
             <span class="grid max-w-72 gap-1 text-xs leading-4">
               <span v-for="flag in flags" :key="flag.field" class="grid">
-                <span class="font-semibold">{{ texts.card.unsureField(flag.field) }}</span>
+                <span class="font-semibold">{{ flag.field }}</span>
                 <span>
                   {{ flag.reason }}
                   <template v-if="flag.proposed">{{ `→ ${flag.proposed}` }}</template>

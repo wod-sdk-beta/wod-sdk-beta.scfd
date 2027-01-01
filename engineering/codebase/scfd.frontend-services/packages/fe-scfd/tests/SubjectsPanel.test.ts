@@ -7,7 +7,6 @@ import type { LoadMore } from '@wod-sdk-beta/fe/foundation/virtualization';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { SubjectCalendarEntryModel, SubjectSearchQuery, SubjectSummaryModel } from '../src/contracts';
 import { ChoicePicker } from '../src/to-extract/presentation/forms/choicePicker';
-import { ConsoleLanguage, showConsoleLanguage } from '../src/admin/scfdConsole/ConsoleLanguage';
 import SubjectsPanel from '../src/admin/scfdConsole/SubjectsPanel.vue';
 import { isoDay } from '../src/admin/scfdConsole/SubjectWords';
 import { readServerClock } from '../src/kit/ServerClock';
@@ -19,7 +18,6 @@ const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   window.history.replaceState(null, '', '/');
-  return showConsoleLanguage(ConsoleLanguage.English);
 });
 
 /** Renders a link with the place it names and the classes it was given. */
@@ -92,16 +90,11 @@ const loadedIds = (wrapper: Panel) => loaderOf(wrapper).items.value.map((subject
 describe('subjects list rows', () => {
   const goneAtUtc = '2026-11-18T09:00:00Z';
 
-  it.each([
-    [ConsoleLanguage.English, 'removed'],
-    [ConsoleLanguage.Russian, 'удалено'],
-    [ConsoleLanguage.Uzbek, "o'chirilgan"],
-  ])('says in %s which subject has every post gone, and nothing on a live one', async (language, word) => {
-    await showConsoleLanguage(language);
+  it('says which subject has every post gone, and nothing on a live one', async () => {
     const wrapper = await show([{ ...subjectOf('gone', 2026), goneAtUtc }, subjectOf('live', 2026)]);
     const [gone, live] = wrapper.findAll('ul[aria-label] > li');
     const pill = gone!.get('[data-subject-gone]');
-    expect(pill.text()).toContain(word);
+    expect(pill.text()).toContain('removed');
     expect(pill.get('time').attributes('datetime')).toBe(goneAtUtc);
     expect(live!.find('[data-subject-gone]').exists()).toBe(false);
   });

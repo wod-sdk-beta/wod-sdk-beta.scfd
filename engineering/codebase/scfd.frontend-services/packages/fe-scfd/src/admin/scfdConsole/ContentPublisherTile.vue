@@ -2,7 +2,8 @@
 import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import { computed } from 'vue';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { consoleTexts } from './ConsoleLanguage';
+import { SharedTexts } from './texts/shared/SharedTexts';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import NewPostsBars from './NewPostsBars.vue';
 import ContentSourceIcon from './ContentSourceIcon.vue';
 import PillIcon from './PillIcon.vue';
@@ -20,8 +21,8 @@ import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 defineOptions({ name: 'ContentPublisherTile' });
 const props = defineProps<{ publisher: GalleryPublisher; matchingCount?: number }>();
 const emit = defineEmits<{ open: [] }>();
-const texts = computed(() => consoleTexts().sources.publishers);
-const counts = computed(() => consoleTexts().shared.counts);
+const texts = SourcesTexts.publishers;
+const counts = SharedTexts.counts;
 const pill = computed(() => publisherCollectionState(props.publisher.sources));
 const trend = computed(() => publisherTrendOf(props.publisher.sources));
 </script>

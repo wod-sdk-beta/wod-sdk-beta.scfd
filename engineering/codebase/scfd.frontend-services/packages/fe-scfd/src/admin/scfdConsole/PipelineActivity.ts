@@ -4,10 +4,11 @@ import type { LucideIcon } from 'lucide-vue-next';
 import { type PipelineStageModel, type RunModel, PipelineStageKind, WorkType } from '../../contracts';
 import { codeToWords } from '../../to-extract/foundation/formatters/Text';
 import { FlowNodeMarks } from '../../to-extract/presentation/display/flowCanvas';
-import { consoleLocale, consoleTable, consoleTexts } from './ConsoleLanguage';
+import { RunsTexts } from './texts/runs/RunsTexts';
+import { SharedTexts } from './texts/shared/SharedTexts';
 import { distinctReasonWords } from './RunWords';
 
-export const WorkLabels: Record<WorkType, string> = consoleTable((texts) => texts.runs.work);
+export const WorkLabels: Record<WorkType, string> = RunsTexts.work;
 
 /** A kind's label; one this console does not know yet reads as its own code in words. */
 export function workLabelOf(kind: WorkType): string {
@@ -15,7 +16,7 @@ export function workLabelOf(kind: WorkType): string {
 }
 
 /** Each stage's pipeline by its initials, with its full name (`WorkLabels`) in a tooltip and the accessible name. */
-export const WorkInitials: Partial<Record<WorkType, string>> = consoleTable((texts) => texts.runs.workShort);
+export const WorkInitials: Partial<Record<WorkType, string>> = RunsTexts.workShort;
 
 /** The three stages in the order a source runs them: PPC, PFC, PCP (`product/glossary.md` § Stages). */
 export const StageOrder: readonly PipelineStageKind[] = [
@@ -36,8 +37,8 @@ export function modelOfStage(stage?: PipelineStageModel) {
 
 /** A run's kind in words: lowercase for a sentence, or a stage's initials when `compact`. */
 export function runKindWords(kind: WorkType, compact = false) {
-  if (kind === WorkType.Capture) return consoleTexts().runs.collection;
-  return (compact ? WorkInitials[kind] : undefined) ?? workLabelOf(kind).toLocaleLowerCase(consoleLocale());
+  if (kind === WorkType.Capture) return RunsTexts.collection;
+  return (compact ? WorkInitials[kind] : undefined) ?? workLabelOf(kind).toLowerCase();
 }
 
 export const RunTones = {
@@ -71,7 +72,7 @@ export interface RunCountPart {
 
 /** What a legacy full collection found: `4 new of 23 found`, then `2 updated`. @internal */
 function captureCounts(run: RunModel) {
-  const words = consoleTexts().runs.counts;
+  const words = RunsTexts.counts;
   const added = run.newPosts ?? run.captured;
   const updated = run.newPosts === undefined ? 0 : Math.max(0, run.captured - added);
   return [
@@ -82,10 +83,10 @@ function captureCounts(run: RunModel) {
 
 /** A run's counts by its stage, one fact each, then `3 failed`; `withReason` adds why the run stopped. */
 export function runCountParts(run: RunModel, withReason = false): RunCountPart[] {
-  const words = consoleTexts().runs.counts;
+  const words = RunsTexts.counts;
   const counts =
     run.type === PipelineStageKind.PostPreviewCapture
-      ? [consoleTexts().shared.counts.pages(run.pages), words.found(run.discovered)]
+      ? [SharedTexts.counts.pages(run.pages), words.found(run.discovered)]
       : run.type === PipelineStageKind.PostContentProcessing
         ? [words.processed(run.captured), words.unchanged(run.unchanged)]
         : run.type === WorkType.Capture

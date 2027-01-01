@@ -20,13 +20,7 @@ export { runProblem } from './scfdConsole/RunWords';
 export { OtherPublisherKey, publisherElementId, type GalleryPublisher } from './scfdConsole/ContentPublishers';
 export { WorkInitials, WorkLabels } from './scfdConsole/PipelineActivity';
 export { platformInstanceTypeLabel } from './scfdConsole/ContentSourcePresentation';
-export { ConsoleLanguage, consoleLanguage, loadConsoleLanguage } from './scfdConsole/ConsoleLanguage';
-export {
-  ConsoleLocales,
-  createHostLanguage,
-  type HostLanguage,
-  type HostLanguageOptions,
-} from './scfdConsole/HostLanguage';
+
 export { default as ScfdConsoleProvider } from './scfdConsole/ScfdConsoleProvider.vue';
 export { default as ContentSourceImagePolicyPanel } from './scfdConsole/ContentSourceImagePolicyPanel.vue';
 export { default as ScfdConnectPanel } from './scfdConsole/ScfdConnectPanel.vue';

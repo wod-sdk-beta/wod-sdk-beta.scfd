@@ -37,7 +37,7 @@ public sealed class InstagramContentSourceConfigurationTests
     public void DescribeConfiguration_ShouldExposeOnlyPostsAndKeepLegacyEffectiveBounds()
     {
         var adapter = new InstagramSourceAdapter();
-        var limits = adapter.DescribeConfiguration(ContentSource()).ScopeSchema.In(null).GetProperty("limits");
+        var limits = adapter.DescribeConfiguration(ContentSource()).ScopeSchema.GetProperty("limits");
         limits.EnumerateObject().Select(property => property.Name).Should().Equal("maxItems");
         limits.GetProperty("maxItems").GetProperty("title").GetString().Should().Be("Posts per run");
         adapter.ResolveRunLimits(ContentSource(), new(), WorkType.Capture).MaxItems.Should().Be(100);
@@ -100,7 +100,7 @@ public sealed class InstagramContentSourceConfigurationTests
         adapter.CanServe(source).Should().BeTrue();
         adapter.Describe(source).SourceUrl.Should().Be(profile);
         adapter.Describe(source).HostKey.Should().Be("www.instagram.com");
-        adapter.DescribeConfiguration(source).ScopeSchema.In(null).GetProperty("properties").GetProperty("url").GetProperty("const")
+        adapter.DescribeConfiguration(source).ScopeSchema.GetProperty("properties").GetProperty("url").GetProperty("const")
             .GetString().Should().Be(profile);
         adapter.ValidatePipeline(source, new() { Url = profile }, new()).IsSuccess.Should().BeTrue();
         adapter.ValidatePipeline(source, new() { Url = "https://www.instagram.com/other.publisher/" }, new())

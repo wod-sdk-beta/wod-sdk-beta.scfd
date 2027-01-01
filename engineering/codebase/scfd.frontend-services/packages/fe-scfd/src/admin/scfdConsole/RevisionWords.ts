@@ -1,9 +1,9 @@
 import { wordsOfCode } from './CodeWords';
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
 
 /** What a revision changed, in words: `created` reads `first collection`, fields `the place and the dates changed`. */
 export function updatedWords(updatedFields: readonly string[]) {
-  const texts = consoleTexts().posts.revisions;
+  const texts = PostsTexts.revisions;
   if (!updatedFields.length) return texts.none;
   if (updatedFields.includes('created')) return texts.first;
   const parts = [...new Set(updatedFields.map((field) => wordsOfCode(texts.fields, field)))];

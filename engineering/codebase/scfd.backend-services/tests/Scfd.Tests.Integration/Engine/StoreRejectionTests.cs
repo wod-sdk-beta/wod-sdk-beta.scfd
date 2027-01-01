@@ -150,7 +150,7 @@ public sealed class StoreRejectionTests
 
         await host.ProcessAsync();
 
-        EngineHost.Data(await runs.GetAsync(queued.Id)).Message!.Text.Should().Be(message);
+        EngineHost.Data(await runs.GetAsync(queued.Id)).Message!.Should().Be(message);
         (await host.ScalarAsync<string>("SELECT state||' '||last_error FROM scfd.work_item WHERE target=@url", ("url", Entry)))
             .Should().Be("done " + message);
         (await SaveOperationAsync(host, Entry)).Should().Be($"completed Refused 1: https://mstar.uz/events/2 ({kind}).", "the trace names the capture");

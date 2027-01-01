@@ -10,7 +10,7 @@ import PillIcon from './PillIcon.vue';
 import ContentSourceActivityGrid from './ContentSourceActivityGrid.vue';
 import SourceCategoriesPanel from './SourceCategoriesPanel.vue';
 import { consoleNow } from './ConsoleClock';
-import { consoleTexts } from './ConsoleLanguage';
+import { SchedulesTexts } from './texts/schedules/SchedulesTexts';
 import { useScfdConsole } from './ScfdConsole';
 import { contentSourceStateLabel, contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { attentionGroups, type AttentionTab } from './ContentSourceSummary';
@@ -21,14 +21,14 @@ import { ContentSourceTab } from './ContentSourceTab';
 import { Glyph } from './PostGlyphs';
 import { PlaceKind } from './PlaceKind';
 import { createLatestRead, createReadSlot, isReadKnown, timed } from './ConsoleRead';
-import { useLanguageRead } from './UseLanguageRead';
+
 import ReadFailure from './ReadFailure.vue';
 
 /** A source's Overview: Categories, Activity and Attention answer "is this source healthy, and does it need me?". */
 defineOptions({ name: 'ContentSourceOverviewTab' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().schedules);
+const texts = SchedulesTexts;
 
 const slot = createReadSlot<ContentSourceSummaryModel | undefined>(undefined);
 const { data: summary } = slot;
@@ -61,7 +61,7 @@ watch(
   ],
   () => void read.start(),
 );
-useLanguageRead(read.start);
+
 onBeforeUnmount(read.cancel);
 
 const hasSettingsTab = computed(

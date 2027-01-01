@@ -6,7 +6,8 @@ import type { PostProcessingModel } from '../../contracts';
 
 import { wordsOfCode } from './CodeWords';
 import ConsoleLink from './ConsoleLink.vue';
-import { consoleTexts } from './ConsoleLanguage';
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
+import { RunsTexts } from './texts/runs/RunsTexts';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
 import { markAttrsOf, markLabel } from './ModelAnswerWords';
@@ -29,15 +30,13 @@ const MaxValueDepth = 3;
 defineOptions({ name: 'CaptureProcessingRow' });
 const props = defineProps<{ contentSourceId: string; result: PostProcessingModel }>();
 
-const texts = computed(() => consoleTexts().processing);
+const texts = ProcessingTexts;
 const processor = computed(() => processorOf(props.result));
 const label = computed(() =>
-  processor.value.provider ? markLabel(processor.value.provider, processor.value.model) : texts.value.capture.reader,
+  processor.value.provider ? markLabel(processor.value.provider, processor.value.model) : texts.capture.reader,
 );
 const status = computed(() =>
-  props.result.output == null
-    ? wordsOfCode(consoleTexts().runs.statuses, props.result.runStatus)
-    : texts.value.capture.processed,
+  props.result.output == null ? wordsOfCode(RunsTexts.statuses, props.result.runStatus) : texts.capture.processed,
 );
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -92,7 +91,7 @@ function valuesOf(value: Record<string, unknown> | undefined, prefix = '', depth
 }
 const json = computed(() => JSON.stringify(props.result.output, null, 2));
 const markLines = computed(() =>
-  props.result.processedAtUtc ? [texts.value.passes.ranAt(dateTimeOf(props.result.processedAtUtc))] : [],
+  props.result.processedAtUtc ? [texts.passes.ranAt(dateTimeOf(props.result.processedAtUtc))] : [],
 );
 </script>
 

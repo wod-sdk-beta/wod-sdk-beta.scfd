@@ -8,7 +8,7 @@ import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import type { RunOperationModel } from '../../contracts/PipelineStagesModel';
 import { FlowNodeMarks } from '../../to-extract/presentation/display/flowCanvas';
 
-import { consoleTexts } from './ConsoleLanguage';
+import { RunsTexts } from './texts/runs/RunsTexts';
 import { modelLabel } from './ModelAnswerWords';
 
 import { OperationState } from './OperationState';
@@ -42,7 +42,7 @@ const stateAppearance: Record<OperationState, { border: string; icon?: LucideIco
   [OperationState.Interrupted]: { border: 'border-warning', icon: FlowNodeMarks.interrupted, color: 'text-warning' },
 };
 
-const texts = computed(() => consoleTexts().runs);
+const texts = RunsTexts;
 const steps = computed(() =>
   pipelineStepsOf({
     operationKeys: props.operationKeys,

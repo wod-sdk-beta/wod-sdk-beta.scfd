@@ -19,7 +19,7 @@ import {
 } from '../../to-extract/presentation/feedback/orientationGate';
 import BackLink from './BackLink.vue';
 import { wordsOfCode } from './CodeWords';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import ConsoleLink from './ConsoleLink.vue';
 import { isReadKnown } from './ConsoleRead';
 import { contentSourceUnavailableReason } from './ContentSourcePresentation';
@@ -60,7 +60,7 @@ const props = defineProps<{
   canvasRuns?: readonly string[];
 }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().pipelines);
+const texts = PipelinesTexts;
 const canRead = computed(() => session.can(ScfdScopeConstants.pipelinesRead));
 const pipeline = computed(() => (canRead.value ? session.pipelineOf(props.pipelineId) : undefined));
 const source = computed(() => (pipeline.value ? session.overviewOf(pipeline.value.contentSourceId) : undefined));
@@ -110,7 +110,7 @@ function openRuns(ids: readonly string[]) {
 const tabs = computed(() =>
   Object.values(PipelineTab)
     .filter((id) => !isInstagram.value || !StageTabs.includes(id))
-    .map((id) => ({ id, label: texts.value.page.tabs[id] })),
+    .map((id) => ({ id, label: texts.page.tabs[id] })),
 );
 /** Loads a view's code; an Instagram pipeline's Overview is its source's Pipelines tab. */
 const loaderOf = (id: PipelineTab) =>

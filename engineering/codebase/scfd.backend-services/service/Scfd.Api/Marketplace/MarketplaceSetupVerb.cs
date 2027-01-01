@@ -96,7 +96,7 @@ public static class MarketplaceSetupVerb
 
                     isEveryRunQueued = false;
                     await error.WriteLineAsync($"marketplace setup could not queue a capture run for {search.Key}: "
-                        + (started is Result<RunModel>.Success { Value: var failed } ? failed.Message?.Text
+                        + (started is Result<RunModel>.Success { Value: var failed } ? failed.Message
                             : ((Result<RunModel>.Failure)started).Error.Message));
 
                     // A refusal stops the queueing; a run stored as failed is one pipeline's own.

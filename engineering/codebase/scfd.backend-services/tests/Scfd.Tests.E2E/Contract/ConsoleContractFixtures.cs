@@ -1,6 +1,5 @@
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
@@ -110,7 +109,7 @@ internal sealed class ConsoleFixtureProcessor : ICaptureProcessor
     public string Key => ProcessorKey;
 
     /// <inheritdoc />
-    public LocalizedText Label { get; } = "Fixture model";
+    public string Label => "Fixture model";
 
     /// <inheritdoc />
     public bool IsAiRequired => false;

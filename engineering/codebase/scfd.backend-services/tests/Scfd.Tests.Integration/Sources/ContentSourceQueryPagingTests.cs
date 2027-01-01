@@ -1,5 +1,4 @@
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using AwesomeAssertions;
@@ -102,7 +101,7 @@ public sealed class ContentSourceQueryPagingTests
         shown.Single(post => post.PostId == e).Should().Match<ContentSourceProcessedPostModel>(post => post.Status == PostStatus.Gone && post.GoneAt != null);
         shown.Single(post => post.PostId == a).Tags.Domains.Should().Equal(
             new ProcessedDomainModel("style-fashion/womens-fashion",
-                ScfdLocalizedText.Of("Women's Fashion", ru: "Женская мода", uz: "Ayollar modasi"), true),
+                "Women's Fashion", true),
             new ProcessedDomainModel("zz-unknown", "zz-unknown", false));
         shown.Select(post => post.PostId).Should().NotContain([h, untagged, failed, foreign]);
         var uzbek = (await host.Overview.QueryContentSourcePostsAsync(source, new()

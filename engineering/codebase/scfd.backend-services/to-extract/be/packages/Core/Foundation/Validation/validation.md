@@ -18,11 +18,9 @@
 | `Check(instance)` | the folder | `Validate`, with the fields' sentences as the error's message |
 | `ToFieldError(property, arguments)` | the folder | the error of one field that only code beside the stored data can judge |
 
-- `StorableTextValidator` and `MaximumCountValidator` (`{MaxCount}`) are codes of these rules; `AddValidatorTexts()` holds their
-  Russian and Uzbek texts
+- `StorableTextValidator` and `MaximumCountValidator` (`{MaxCount}`) are codes of these rules
 - a rule never calls `Cascade`: the validator that uses it decides
 
 ## At the move
 
 - `Check` can become what `IValidator<T>.Validate` does: a `ValidationError` whose message says nothing is of no use to a log
-- the published translation lists only the library's codes, so the two new ones go into its tables

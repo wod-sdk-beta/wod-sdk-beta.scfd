@@ -1,7 +1,7 @@
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { ContentPublisherDto, ContentSourceOverviewModel } from '../../contracts';
 
-import { consoleTexts } from './ConsoleLanguage';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import { contentSourceLastCollection } from './ContentSourcePresentation';
 import { ContentSourceControlLabels } from './ContentSourceWords';
 import { statusWords } from './RunWords';
@@ -50,7 +50,7 @@ export function galleryPublishersOf(
   }));
   const other = sources.filter((source) => !source.contentPublisherId || !known.has(source.contentPublisherId));
   if (other.length) {
-    const texts = consoleTexts().sources.publishers;
+    const texts = SourcesTexts.publishers;
     result.push({
       key: OtherPublisherKey,
       elementId: publisherElementId(OtherPublisherKey),
@@ -89,7 +89,7 @@ export function publisherCollectionState(sources: readonly ContentSourceOverview
   const collected = sources.flatMap((source) => contentSourceLastCollection(source) ?? []);
   if (!collected.length) return { text: ContentSourceControlLabels.NoCollectionYet, tone: InertPillVariant.Dashed };
   const fresh = collected.reduce((sum, collection) => sum + collection.newPosts, 0);
-  const { newCount, nothingNew } = consoleTexts().sources.publishers;
+  const { newCount, nothingNew } = SourcesTexts.publishers;
   const count = fresh ? newCount(fresh) : nothingNew;
   const status = PublisherStatuses.find((status) => collected.some((collection) => collection.status === status));
   return { text: status ? `${count} · ${statusWords(status)}` : count, tone: InertPillVariant.Outline };

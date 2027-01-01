@@ -22,11 +22,7 @@ using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Identity.Bff;
 using WoD.Sdk.Beta.Be.Web.Json;
 using WoD.Sdk.Beta.Be.Foundation.Options;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
-using WoD.Sdk.Beta.Be.Scfd.Errors;
-using WoD.Sdk.Beta.Be.Web.ErrorTranslation;
 using WoD.Sdk.Beta.Be.Web.ExceptionHandling;
-using WoD.Sdk.Beta.Be.Web.Localization;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 
@@ -181,29 +177,12 @@ public static partial class HostConfiguration
         return builder;
     }
 
-    /// <summary>Answers every refused request in one problem shape and in the caller's language.</summary>
-    /// <remarks><c>Validation:Translation</c> of the host's configuration has the last word.</remarks>
+    /// <summary>Answers every refused request in one problem shape.</summary>
     private static WebApplicationBuilder AddErrorAnswers(this WebApplicationBuilder builder)
     {
-        builder.Services
-            .AddFieldProblems()
-            .AddSupportedLanguageTranslation()
-            .AddValidatorTexts()
-            .AddErrorTexts(typeof(HostConfiguration).Assembly)
-            .AddLocalizableTexts()
-            .AddReaderLanguage()
-            .ConfigureValidation(options =>
-            {
-                options.Translation.Enabled = true;
-                options.Translation.DefaultCulture = ScfdLanguageConstants.English;
-                options.Translation.SupportedCultures.AddRange(ScfdLanguageConstants.All);
-            });
+        builder.Services.AddFieldProblems();
         return builder;
     }
-
-    /// <summary>Names the language of each API answer and tells caches it depends on the reader's.</summary>
-    private static void UseApiReaderLanguage(this WebApplication app) =>
-        app.UseWhen(static context => context.Request.Path.StartsWithSegments("/api"), static api => api.UseReaderLanguage());
 
     /// <summary>Resolves the connection string, <c>DB_CONNECTION</c> first.</summary>
     private static string ResolveConnectionString(IConfiguration configuration)

@@ -1,5 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Localization;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -28,21 +26,13 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IContentSourc
     /// <inheritdoc />
     public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
-    private static readonly LocalizedText Message = ScfdLocalizedText.Of("Reads the public Tashkent resale apartment catalog and listing details.",
-        ru: "Читает открытый каталог квартир на вторичном рынке Ташкента и страницы объявлений.",
-        uz: "Toshkentdagi ikkilamchi bozor kvartiralarining ochiq katalogini va e'lon sahifalarini o'qiydi.");
-
-    private static readonly LocalizedText ResaleApartments = ScfdLocalizedText.Of("Tashkent resale apartments",
-        ru: "Вторичное жильё в Ташкенте",
-        uz: "Toshkentdagi ikkilamchi bozor kvartiralari");
-
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "SalomUy",
-            Message = Message,
+            Message = "Reads the public Tashkent resale apartment catalog and listing details.",
             ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = SalomUyListingFields.JsonSchema,
         };
@@ -51,7 +41,7 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IContentSourc
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
     [
-        new(ResaleApartments, SaleCatalog, "ru")
+        new("Tashkent resale apartments", SaleCatalog, "ru")
         {
             Key = "apartments-sale",
             IsRestrictedToPath = false,

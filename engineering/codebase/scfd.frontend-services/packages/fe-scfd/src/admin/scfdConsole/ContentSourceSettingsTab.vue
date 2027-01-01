@@ -27,7 +27,8 @@ import PillIcon from './PillIcon.vue';
 import ContentSourceProfilePipelines from './ContentSourceProfilePipelines.vue';
 import { contentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { CheckChoice } from './CheckChoice';
-import { consoleTexts } from './ConsoleLanguage';
+import { SettingsTexts } from './texts/settings/SettingsTexts';
+import { SharedTexts } from './texts/shared/SharedTexts';
 import { useScfdConsole, type SectionCheck } from './ScfdConsole';
 import { useContentSourceCapabilities } from './UseContentSourceCapabilities';
 import { useContentSourceModelProcessing } from './UseContentSourceModelProcessing';
@@ -79,7 +80,7 @@ const PageLimits = Array.from({ length: 20 }, (_, index) => index + 1);
 defineOptions({ name: 'ContentSourceSettingsTab' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().settings);
+const texts = SettingsTexts;
 const { pending, pipelineState } = session;
 const canManageContentSource = computed(
   () => session.canOperate.value && session.can(ScfdScopeConstants.contentSourcesManage),
@@ -99,7 +100,7 @@ const canCheck = computed(() => capabilities.value?.workTypes.includes(WorkType.
 const unavailableReason = computed(() => contentSourceUnavailableReason(props.source));
 /** The first card by what the source's reader lists: one publisher, profiles to add, or sections. */
 const sectionsCard = computed(() => {
-  const { publisher, profiles, sections } = texts.value.cards;
+  const { publisher, profiles, sections } = texts.cards;
   return profileSchema.value?.fixedUrl ? publisher : profileSchema.value ? profiles : sections;
 });
 /** The panels sit in two columns only when both the sections and the source panels show. */
@@ -156,11 +157,9 @@ function pageChoices(row: SectionRow) {
   const current = Number(pagesOf(row));
   return [...new Set([...PageLimits, ...(current > 0 ? [current] : [])])]
     .sort((a, b) => a - b)
-    .map((pages) => ({ value: String(pages), label: consoleTexts().shared.counts.pages(pages) }));
+    .map((pages) => ({ value: String(pages), label: SharedTexts.counts.pages(pages) }));
 }
-const checkChoices = computed(() =>
-  Object.values(CheckChoice).map((value) => ({ value, label: texts.value.checks[value] })),
-);
+const checkChoices = computed(() => Object.values(CheckChoice).map((value) => ({ value, label: texts.checks[value] })));
 
 const readingReason = computed(() => contentSourcePauseReason(props.source.contentSourceStatus));
 const { mode: modelProcessing, label: modelProcessingLabel } = useContentSourceModelProcessing(
@@ -219,7 +218,7 @@ async function turnOff() {
 const publisherName = computed(() => {
   const name = session.publisherOf(props.source.contentPublisherId)?.name;
   const isUnread = !!props.source.contentPublisherId && session.publisherState.value === ReadState.Unavailable;
-  return name ?? (isUnread ? texts.value.publisherNotLoaded : '—');
+  return name ?? (isUnread ? texts.publisherNotLoaded : '—');
 });
 </script>
 

@@ -12,7 +12,7 @@ import {
   useScfdConsole,
 } from '@wod-sdk-beta/fe-scfd/admin';
 import { type PipelineStageKind, ScfdScopeConstants, WorkType } from '@wod-sdk-beta/fe-scfd/contracts';
-import { shellTexts } from '../../application/language/ShellLanguage';
+import { ShellTexts } from '../../application/texts/ShellTexts';
 import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isContentSourceRoute } from './ConsoleDestinations';
@@ -65,16 +65,14 @@ const trail = computed(() => {
   return {
     id,
     source,
-    publisher: { key: publisher?.id ?? OtherPublisherKey, name: publisher?.name ?? shellTexts().nav.otherPublisher },
+    publisher: { key: publisher?.id ?? OtherPublisherKey, name: publisher?.name ?? ShellTexts.nav.otherPublisher },
     pipeline:
       pipelineId && session.can(ScfdScopeConstants.pipelinesRead)
         ? {
             id: pipelineId,
             // A stage's pipeline goes by its initials here; the tooltip and the link's name keep the full words.
-            label: stage ? (WorkInitials[stage] ?? shellTexts().nav.stagePipeline(stageLabel!)) : section,
-            action: stageLabel
-              ? shellTexts().nav.openStage(stageLabel, section)
-              : shellTexts().nav.openPipelines(section),
+            label: stage ? (WorkInitials[stage] ?? ShellTexts.nav.stagePipeline(stageLabel!)) : section,
+            action: stageLabel ? ShellTexts.nav.openStage(stageLabel, section) : ShellTexts.nav.openPipelines(section),
             to: stage
               ? { name: RouteName.PipelineStage, params: { id: pipelineId, stage } }
               : { name: RouteName.Pipeline, params: { id: pipelineId } },
@@ -105,7 +103,7 @@ const sections = computed(() =>
 
 <template>
   <SidebarMenu
-    v-bind="{ 'aria-label': shellTexts().nav.label }"
+    v-bind="{ 'aria-label': ShellTexts.nav.label }"
     :is-collapsed="props.collapsed"
     class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]"
   >
@@ -130,12 +128,12 @@ const sections = computed(() =>
         </Tooltip>
         <li v-if="destination.route === RouteName.Sources && trail" class="flex flex-col">
           <ul
-            :aria-label="shellTexts().nav.openSource"
+            :aria-label="ShellTexts.nav.openSource"
             class="flex flex-col gap-0.5"
             :class="props.collapsed ? 'rounded-lg bg-muted/70 py-0.5' : 'ms-4 border-s border-border ps-2 pt-0.5'"
           >
             <Tooltip
-              :content="shellTexts().nav.allSourcesOf(trail.publisher.name)"
+              :content="ShellTexts.nav.allSourcesOf(trail.publisher.name)"
               :open-delay="150"
               :placement="Placement.Right"
             >

@@ -1,6 +1,7 @@
 import type { RunAttemptModel } from '../../contracts/PipelineStagesModel';
 import { wordsOfCode } from './CodeWords';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
+import { RunsTexts } from './texts/runs/RunsTexts';
 import { webUrlOf } from './WebAddresses';
 
 /** The query key of a fetched page's URL that carries its page number. @internal */
@@ -19,7 +20,7 @@ export function attemptKey(row: RunAttemptModel) {
 
 /** An attempt's outcome in words; `Running` until it ends. */
 export function attemptOutcome(value?: string) {
-  const words = consoleTexts().runs.attempts;
+  const words = RunsTexts.attempts;
   return value ? wordsOfCode(words.outcomes, value) : words.running;
 }
 
@@ -29,15 +30,15 @@ export function attemptTarget(target: string) {
   if (!href) return target;
   const url = new URL(href);
   const page = url.searchParams.get(PageQueryKey);
-  if (page && WholeNumber.test(page)) return consoleTexts().runs.attempts.page(page, url.hostname);
+  if (page && WholeNumber.test(page)) return RunsTexts.attempts.page(page, url.hostname);
   return url.pathname.split('/').filter(Boolean).at(-1) ?? url.hostname;
 }
 
 /** The choices of an attempt picker: the whole run where its totals are known, the latest attempt, then each. */
 export function attemptChoicesOf(attempts: readonly RunAttemptModel[], hasWholeRun = false) {
   return [
-    ...(hasWholeRun ? [{ value: WholeRun, label: consoleTexts().pipelines.canvasRuns.wholeRun }] : []),
-    { value: '', label: consoleTexts().runs.attempts.followLatest },
+    ...(hasWholeRun ? [{ value: WholeRun, label: PipelinesTexts.canvasRuns.wholeRun }] : []),
+    { value: '', label: RunsTexts.attempts.followLatest },
     ...attempts.map((row) => {
       const label = `${attemptTarget(row.target)} · #${row.attempt} · ${attemptOutcome(row.outcomeType)}`;
       return { value: attemptKey(row), label, text: `${label} ${row.target}` };

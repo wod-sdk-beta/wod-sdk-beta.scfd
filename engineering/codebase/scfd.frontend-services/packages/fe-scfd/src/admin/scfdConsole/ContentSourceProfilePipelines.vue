@@ -12,7 +12,8 @@ import {
 } from '../../contracts';
 import { wordsOfCode } from './CodeWords';
 import ConsoleLink from './ConsoleLink.vue';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
+import { SettingsTexts } from './texts/settings/SettingsTexts';
 import { useScfdConsole } from './ScfdConsole';
 import { activeRun } from './ConsoleFormat';
 import ContentSourceProfileForm from './ContentSourceProfileForm.vue';
@@ -37,7 +38,7 @@ const props = defineProps<{
   isFlat?: boolean;
 }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().settings);
+const texts = SettingsTexts;
 const { pending, pipelineState } = session;
 const pipelines = computed(() =>
   session.pipelines.value.filter(
@@ -142,7 +143,7 @@ function captureProfile(pipeline: PipelineModel) {
               v-else-if="pipeline.status !== PipelineStatus.Active"
               v-bind="{ 'data-pipeline-state': pipeline.status }"
             >
-              {{ wordsOfCode(consoleTexts().pipelines.statuses, pipeline.status) }}
+              {{ wordsOfCode(PipelinesTexts.statuses, pipeline.status) }}
             </InertPill>
           </div>
         </div>

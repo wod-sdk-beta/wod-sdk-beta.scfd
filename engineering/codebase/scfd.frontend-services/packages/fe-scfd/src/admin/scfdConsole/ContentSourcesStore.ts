@@ -1,7 +1,7 @@
 import { computed } from 'vue';
 import { CatalogStatus, ContentSourceReadinessType, WorkType } from '../../contracts';
 import type { ActionStore } from './ActionStore';
-import { consoleTexts } from './ConsoleLanguage';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import type { ConsolePool } from './ConsolePool';
 import { contentSourceSections } from './ContentSourceSections';
 
@@ -32,7 +32,7 @@ export function createContentSourcesStore(pool: ConsolePool, { mutate }: ActionS
   /** A source's name: the overview's, else the registry's. */
   function sourceName(contentSourceId: string) {
     const source = contentSourceOf(contentSourceId);
-    return overviewOf(contentSourceId)?.name ?? source?.name ?? consoleTexts().sources.unnamed;
+    return overviewOf(contentSourceId)?.name ?? source?.name ?? SourcesTexts.unnamed;
   }
 
   /** The sections an open source's adapter lists, on a runtime that enforces them. */
@@ -59,7 +59,7 @@ export function createContentSourcesStore(pool: ConsolePool, { mutate }: ActionS
           catalog.value = catalog.value.map((entry) => (entry.key === key ? result.value : entry));
         return result;
       },
-      isTurnedOn ? consoleTexts().sources.turnedOn(label) : consoleTexts().sources.turnedOff(label),
+      isTurnedOn ? SourcesTexts.turnedOn(label) : SourcesTexts.turnedOff(label),
     );
     await pool.refreshCatalog();
     return done;
@@ -69,7 +69,7 @@ export function createContentSourcesStore(pool: ConsolePool, { mutate }: ActionS
   function setReadingPace(contentSourceId: string, minDelayMs: number) {
     return mutate(
       (api, signal) => api.setContentSourceReading(contentSourceId, { minDelayMs }, signal),
-      consoleTexts().sources.paceSaved(minDelayMs / 1000),
+      SourcesTexts.paceSaved(minDelayMs / 1000),
     );
   }
 

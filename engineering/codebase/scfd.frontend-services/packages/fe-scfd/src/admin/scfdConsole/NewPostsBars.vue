@@ -2,7 +2,8 @@
 import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
 import { trendDayOf, utcDayOf } from './DateWords';
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
+import { SharedTexts } from './texts/shared/SharedTexts';
 import { IsoDateLength } from '../../to-extract/foundation/datetime/TimeUnits';
 
 /** The `direction` the browser reports for a right-to-left strip. @internal */
@@ -35,7 +36,7 @@ const top = computed(() => Math.max(1, props.max ?? 0, ...props.values));
 const total = computed(() => props.values.reduce((sum, value) => sum + value, 0));
 /** The UTC day a bar stands for, as the trend reads it: `28 Nov`. */
 const dayOf = (index: number) => utcDayOf(trendDayOf(index, props.values.length).toISOString().slice(0, IsoDateLength));
-const newPosts = (count: number) => consoleTexts().shared.counts.newPosts(count);
+const newPosts = (count: number) => SharedTexts.counts.newPosts(count);
 const columns = computed(() =>
   props.values.map((value, index) => ({
     value,
@@ -125,7 +126,7 @@ function clear() {
       role="slider"
       tabindex="0"
       aria-orientation="horizontal"
-      :aria-label="consoleTexts().posts.trend(props.values.length, total)"
+      :aria-label="PostsTexts.trend(props.values.length, total)"
       :aria-valuemin="1"
       :aria-valuemax="props.values.length"
       :aria-valuenow="(current ?? last) + 1"

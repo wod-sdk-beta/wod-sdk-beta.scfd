@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -44,7 +43,7 @@ internal static class CaptureProcessingService
             && await PostgresProcessingRepository.IsScheduledAsync(database, item.RunId, ct);
 
         if (CaptureProcessors.Preflight(processor, source, frozen.Stage!, automatic) is { } error)
-            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = LocalizableText.Of(error) });
+            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = error.Message });
 
         var (capture, link) = PostgresProcessingRepository.InputIds(item);
         var reading = await trace.RunAsync("load-capture",

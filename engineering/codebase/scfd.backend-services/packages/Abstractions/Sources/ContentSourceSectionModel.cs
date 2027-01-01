@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -13,7 +12,7 @@ public sealed record ContentSourceSectionModel
     public string? Name { get; init; }
 
     /// <summary>Gets the name the source's reader declares for the section; null when it declares none at this URL.</summary>
-    public LocalizedText? Label { get; init; }
+    public string? Label { get; init; }
 
     /// <summary>Gets the locale the reader declares for the section, such as <c>ru</c>; null when it declares none.</summary>
     public string? Locale { get; init; }

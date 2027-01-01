@@ -2,7 +2,8 @@
 import { computed } from 'vue';
 import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import type { RunStepModel } from '../../contracts/PipelineStagesModel';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
+import { RunsTexts } from './texts/runs/RunsTexts';
 import { OperationState } from './OperationState';
 import { stepCounts, stepFigures } from './PipelineCanvasPlan';
 import { stepStateWords } from './PipelineCanvasWords';
@@ -19,8 +20,8 @@ const props = defineProps<{
 }>();
 
 const rows = computed(() => {
-  const { totalTime } = consoleTexts().pipelines.canvasRuns;
-  const { input, output } = consoleTexts().runs.figures;
+  const { totalTime } = PipelinesTexts.canvasRuns;
+  const { input, output } = RunsTexts.figures;
   const steps = runStepsOf({ operationKeys: [], totals: props.totals, attempts: [], isActive: props.isActive });
   return steps.map((step) => {
     const figures = stepFigures(step);

@@ -21,7 +21,8 @@ import {
   OverMediaStyle,
   UnpicturedCardFade,
 } from '../../to-extract/presentation/display/overMedia';
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
 import ConsoleLink from './ConsoleLink.vue';
 import ContentSourceIcon from './ContentSourceIcon.vue';
 import ContentSourceImage from './ContentSourceImage.vue';
@@ -54,7 +55,7 @@ const FallbackTileClass = 'absolute inset-0 grid place-items-center bg-gradient-
 /** The card's text box ends at the card's foot, so a date pill's reach below it is not clipped; nothing moves. */
 const DateReachClass = '[&_[data-media-card-text]]:-mb-4 [&_[data-media-card-text]]:pb-4';
 
-const texts = computed(() => consoleTexts().posts);
+const texts = PostsTexts;
 /** Whether the reader has hovered, touched, focused or turned the card. */
 const isReached = ref(false);
 /** The slides whose photo is drawn; one stays drawn, so turning back never fetches it again. */
@@ -89,7 +90,7 @@ const place = computed(
 );
 /** Why the post has no working link out: it is gone from its source, or it never had a link. */
 const unavailableWords = computed(() =>
-  props.post.status === PostStatus.Gone ? texts.value.unavailable.removed : texts.value.unavailable.noLink,
+  props.post.status === PostStatus.Gone ? texts.unavailable.removed : texts.unavailable.noLink,
 );
 
 /** Draws the shown slide's photo and, once the card is reached, the two beside it, round the loop's ends too. */
@@ -154,7 +155,7 @@ function turnTo(index: number) {
     <template v-if="hasTopPills" #topStart>
       <InertPill v-if="props.post.listing" :variant="InertPillVariant.Tint" v-bind="{ 'data-listing-category': '' }">
         <template #leading><Icon :icon="House" :size="12" /></template>
-        {{ consoleTexts().subjects.listing.category }}
+        {{ SubjectsTexts.listing.category }}
       </InertPill>
       <PostPills
         v-if="!props.post.listing || props.post.status === PostStatus.Gone"

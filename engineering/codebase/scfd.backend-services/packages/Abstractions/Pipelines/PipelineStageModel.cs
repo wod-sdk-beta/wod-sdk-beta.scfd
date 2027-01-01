@@ -1,5 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -32,11 +30,11 @@ public sealed record PipelineStageModel(
     public IReadOnlyList<string> ProcessorKeys { get; init; } = [];
 
     /// <summary>Gets the console name of each key in <see cref="ProcessorKeys"/>.</summary>
-    public IReadOnlyDictionary<string, LocalizedText> ProcessorLabels { get; init; } = new Dictionary<string, LocalizedText>();
+    public IReadOnlyDictionary<string, string> ProcessorLabels { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Gets the operations in the stage's current execution plan.</summary>
     public IReadOnlyList<string> OperationKeys { get; init; } = [];
 
     /// <summary>Why the selected processor cannot run yet; settings remain editable.</summary>
-    public LocalizableText? ReadinessError { get; init; }
+    public string? ReadinessError { get; init; }
 }

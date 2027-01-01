@@ -5,15 +5,15 @@ import {
   EventAccessType,
 } from '../../contracts';
 import { wordsOfCode } from './CodeWords';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
 import { languageName } from './ContentSourceSections';
 import { eventDatesOf } from './DateWords';
 import { LineKey } from './LineKey';
 import { priceBasisOf } from './ListingWords';
-import { formatNumber } from '../../to-extract/foundation/i18n/NumberFormatters';
+import { formatNumber } from '../../to-extract/foundation/formatters/NumberFormatters';
 
-/** The words of an event in the language shown. @internal */
-const words = () => consoleTexts().subjects.event;
+/** The words of an event. @internal */
+const words = SubjectsTexts.event;
 
 /** A price as `150,000 UZS`, a rent's period after a slash: `500 USD/month`; `free` without an amount. */
 export function priceText(price?: ProcessedPriceModel, period = false) {
@@ -21,7 +21,7 @@ export function priceText(price?: ProcessedPriceModel, period = false) {
   const amount =
     price.amount === undefined || price.amount === null
       ? undefined
-      : formatNumber(price.amount, consoleLocale(), { maximumFractionDigits: 2 });
+      : formatNumber(price.amount, { maximumFractionDigits: 2 });
   const value = [amount, price.currency].filter(Boolean).join(' ');
   if (!value) return price.label;
   return [value, priceBasisOf(price.basisType), period ? price.label : undefined].filter(Boolean).join('/');
@@ -30,7 +30,7 @@ export function priceText(price?: ProcessedPriceModel, period = false) {
 /** An occurrence's dates with how they are known: `21–23 Nov 2026 · stated`. */
 export function occurrenceText(occurrence: ProcessedOccurrenceModel, now = new Date()) {
   const dates = eventDatesOf(occurrence.starts, occurrence.ends, now) ?? occurrence.starts;
-  const certainty = occurrence.certaintyType && wordsOfCode(words().certainties, occurrence.certaintyType);
+  const certainty = occurrence.certaintyType && wordsOfCode(words.certainties, occurrence.certaintyType);
   return [dates, certainty].filter(Boolean).join(' · ') || undefined;
 }
 
@@ -49,7 +49,7 @@ export interface EventLine {
 export function eventLines(event: ProcessedEventSummary, now = new Date()): EventLine[] {
   const name = [event.name, event.editionLabel].filter(Boolean).join(' · ');
   const dates = event.occurrences.map((occurrence) => occurrenceText(occurrence, now)).filter(Boolean);
-  const { formats, access, language } = words();
+  const { formats, access, language } = words;
   const terms = [
     event.formatType && wordsOfCode(formats, event.formatType),
     event.accessType && event.accessType !== EventAccessType.Unknown

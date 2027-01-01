@@ -38,12 +38,15 @@ import {
 } from './SubjectWords';
 
 import { consoleNow } from './ConsoleClock';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+
+import { PostsTexts } from './texts/posts/PostsTexts';
+import { SharedTexts } from './texts/shared/SharedTexts';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
+import { FormatLocale } from '../../to-extract/foundation/formatters/FormatLocale';
 import { createLatestRead, createReadSlot } from './ConsoleRead';
 import { agoOf, dateOf, dateTimeOf } from './DateWords';
 import { useScfdConsole } from './ScfdConsole';
 import { useConsoleAddress } from './UseConsoleAddress';
-import { useLanguageListRead } from './UseLanguageRead';
 
 import { ReadState } from './ReadState';
 
@@ -67,7 +70,7 @@ const RecentYears = 10;
 /** The subjects the workspace's posts are about, found by name, type and year, each with its years and next run. */
 defineOptions({ name: 'SubjectsPanel' });
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().subjects);
+const texts = SubjectsTexts;
 
 const view = ref<SubjectsView>(SubjectsView.List);
 const query = ref('');
@@ -117,24 +120,24 @@ const loader = useLoadMore<SubjectSummaryModel>({
   pageSizes,
   estimatedRowHeight: 80,
   onFailure: (failure, phase) => {
-    const { read, pages: words } = texts.value;
+    const { read, pages: words } = texts;
     session.reportReadFailure(
       phase === LoadMorePhase.Next
         ? words.moreNotLoaded
         : phase === LoadMorePhase.Head
-          ? consoleTexts().shared.notRefreshed(read.subjects)
+          ? SharedTexts.notRefreshed(read.subjects)
           : words.notLoaded,
       failure,
     );
   },
 });
-useLanguageListRead(loader, pages, keyOf, () => pageSizes);
+
 const subjects = loader.items;
 
 const typeChoices = computed(() => [
-  { value: '' as const, label: texts.value.anyType },
-  { value: SubjectType.Event, label: texts.value.types.event },
-  { value: SubjectType.Listing, label: texts.value.types.listing },
+  { value: '' as const, label: texts.anyType },
+  { value: SubjectType.Event, label: texts.types.event },
+  { value: SubjectType.Listing, label: texts.types.listing },
 ]);
 // The server lists no years of the pool, so recent ones are offered beside those the list holds.
 const yearChoices = computed(() => {
@@ -145,17 +148,15 @@ const yearChoices = computed(() => {
     ...(year.value ? [year.value] : []),
   ];
   return [
-    { value: '', label: texts.value.anyYear },
-    ...[...new Set(offered)]
-      .sort((a, b) => b.localeCompare(a, consoleLocale()))
-      .map((value) => ({ value, label: value })),
+    { value: '', label: texts.anyYear },
+    ...[...new Set(offered)].sort((a, b) => b.localeCompare(a, FormatLocale)).map((value) => ({ value, label: value })),
   ];
 });
 const isEnd = computed(() => loader.state.value === LoadMoreState.End);
-const emptyWords = computed(() => (query.value || type.value || year.value ? texts.value.noMatch : texts.value.none));
+const emptyWords = computed(() => (query.value || type.value || year.value ? texts.noMatch : texts.none));
 /** How many subjects are loaded, and whether more wait: below in the list, or past what a search by name returns. */
 const countWords = computed(() => {
-  const { count, firstOnly, pages: words } = texts.value;
+  const { count, firstOnly, pages: words } = texts;
   const loaded = subjects.value.length;
   if (!isEnd.value) return words.loaded(loaded);
   return query.value && loaded >= PageSize ? `${count(loaded)} · ${firstOnly(PageSize)}` : count(loaded);
@@ -169,7 +170,7 @@ const months = computed(() => {
   return [...groups.entries()].map(([key, entries]) => ({ key, heading: monthHeading(`${key}-01`), entries }));
 });
 
-/** Reads the calendar again; a change of language leaves it, as it shows no label of the server's. */
+/** Reads the calendar of the year ahead. */
 const readCalendar = createLatestRead(async (signal) => {
   const from = consoleNow();
   const to = new Date(from);
@@ -224,7 +225,7 @@ function placeOf(subjectId: string) {
 
 /** A year's pill in words: `2 runs · 3 posts`, with `predicted` when the cadence named it. */
 function yearTitle({ occurrences, posts, isPredicted }: SubjectYearSummaryModel) {
-  const { yearTitle: counts, predicted } = texts.value;
+  const { yearTitle: counts, predicted } = texts;
   return [counts(occurrences, posts), isPredicted ? predicted : undefined].filter(Boolean).join(' · ');
 }
 </script>
@@ -323,7 +324,7 @@ function yearTitle({ occurrences, posts, isPredicted }: SubjectYearSummaryModel)
                   v-bind="{ 'data-subject-gone': '' }"
                 >
                   <template #leading><PillIcon :name="Glyph.Deleted" /></template>
-                  {{ consoleTexts().posts.pills.removed }}
+                  {{ PostsTexts.pills.removed }}
                   <time :datetime="subject.goneAtUtc" :title="dateTimeOf(subject.goneAtUtc)">
                     {{ agoOf(subject.goneAtUtc) }}
                   </time>
@@ -345,9 +346,7 @@ function yearTitle({ occurrences, posts, isPredicted }: SubjectYearSummaryModel)
             </li>
           </template>
         </ul>
-        <!-- A new button for a new language: the old one keeps what it last announced. -->
         <LoadMoreButton
-          :key="consoleLocale()"
           :loader="loader"
           :label="texts.pages.showMore"
           :announce-loaded="(_added: number, loaded: number) => texts.pages.loaded(loaded)"

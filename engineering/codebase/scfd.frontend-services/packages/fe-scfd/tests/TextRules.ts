@@ -1,4 +1,4 @@
-/** The counts every text with a value is rendered for: each has its own form in some language. */
+/** The counts every text with a value is rendered for: none, one and several. */
 const Counts = [0, 1, 2, 5, 21];
 
 type Text = readonly [path: string, text: string];
@@ -17,19 +17,3 @@ const found = (texts: readonly Text[], isWrong: (text: string, path: string) => 
 /** Texts that are empty or lost a value. */
 export const brokenTexts = (texts: readonly Text[]) =>
   found(texts, (text) => !text.trim() || /undefined|null|NaN|\[object/.test(text));
-
-/** Texts left in English, in a wrong script or with a curly apostrophe; `same` names those that rightly match. */
-export function untranslated(
-  language: 'ru' | 'uz',
-  texts: readonly Text[],
-  english: readonly Text[],
-  same: ReadonlySet<string>,
-) {
-  const source = new Map(english);
-  return found(texts, (text, path) => {
-    if (language === 'uz' && /[а-яё‘’ʻʼ`]/i.test(text)) return true;
-    // A rendered text goes by its path without the count.
-    if (same.has(path.replace(/\(\d+\)$/, ''))) return false;
-    return source.get(path) === text || (language === 'ru' && !/[а-яё]/i.test(text));
-  });
-}

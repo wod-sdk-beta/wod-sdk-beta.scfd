@@ -67,5 +67,5 @@ The gate takes the focus only from a control it covers and gives it back when it
 - [OrientationGate.test.ts](../../../../../tests/OrientationGate.test.ts): each case above, the kept state, the focus, the
   lock, its release and its refusal.
 - The console's browser suite (`PipelineCanvas.browser.ts`): the whole gate between the bars at 320 × 454, 375 × 547 and
-  402 × 714, with and without the demo's banner, in three languages.
+  402 × 714, with and without the demo's banner.
 - Not yet verified: a real Android phone with its rotation lock on, and a real foldable.

@@ -303,8 +303,8 @@ write, takes the locks in order and commits.
 - when every capture of an item is refused, or the refusal is outside the captures, the completion rolls back; a fresh
   owner-fenced completion fails the item with the store's message or the SQLSTATE and finishes the run as usual, so the claim
   does not wait out its lease; any other store error keeps the lease, and the item is claimed again
-- the message of a run, an attempt and an operation is a declared text with its key and arguments beside it (`StoredSentence`,
-  `StoredOperation`), so the API can say it in the reader's language ([errors](../../Abstractions/Errors/errors.md#sentences-a-run-keeps))
+- the message of a run, an attempt and an operation is an English sentence, built from a declared text where SCFD writes it
+  ([errors](../../Abstractions/Errors/errors.md#sentences-a-run-keeps))
 - `StoredText` removes U+0000, which PostgreSQL stores in neither text nor jsonb, where captures, listings, payloads, processing
   results and messages enter the store, so no source handles it
 - the engine's logs name an exception by its type, with the SQLSTATE of a PostgreSQL error (`ExceptionNames.NameOf`), never by its

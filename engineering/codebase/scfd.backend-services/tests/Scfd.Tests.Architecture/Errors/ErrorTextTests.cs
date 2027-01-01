@@ -1,17 +1,19 @@
 using System.Text.RegularExpressions;
 using Scfd.Tests.Architecture.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Scfd.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Testing.Errors;
 
 namespace Scfd.Tests.Architecture.Errors;
 
-/// <summary>An error that can reach a caller is built from a declared text, and every declared text is whole.</summary>
+/// <summary>An error that can reach a caller is built from a declared text, and every declared key is sound.</summary>
 /// <remarks>Described in <c>packages/Abstractions/Errors/errors.md</c>.</remarks>
 public sealed partial class ErrorTextTests
 {
     private const string UnmovedFile = "UnmovedErrorTexts.txt";
+
+    /// <summary>The form of a text's key: dotted lower-case names, such as <c>runs.not_found</c>.</summary>
+    private const string KeyPattern = @"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$";
 
     private static readonly string Root = SolutionAssemblies.SolutionFolder();
 
@@ -42,22 +44,15 @@ public sealed partial class ErrorTextTests
     private static readonly IReadOnlyList<ErrorText> Declared = [.. SolutionAssemblies.Read().SelectMany(assembly => assembly.DeclaredErrorTexts())];
 
     [Fact]
-    public void DeclaredTexts_ShouldBeWhole_InEveryLanguage()
+    public void DeclaredKeys_ShouldBeDotted_AndDeclaredOnce()
     {
         // A scan that finds no text would pass on anything.
         Assert.Contains(RunErrorTexts.NotFound, Declared);
 
         var dotted = Declared.Where(text => text.Key != RunErrors.PageTokenInvalidKey).ToList();
-        string[] failures =
-        [
-            .. ErrorTextChecks.Keys(dotted, ScfdErrorText.KeyPattern),
-            .. ErrorTextChecks.Languages(Declared, ScfdLanguageConstants.Translated.ToArray()),
-            .. ErrorTextChecks.Arguments(Declared),
-            .. ErrorTextChecks.Plurals(Declared),
-            .. ErrorTextChecks.Rendering(Declared),
-        ];
+        var failures = ErrorTextChecks.Keys(dotted, KeyPattern);
 
-        Assert.True(failures.Length == 0, string.Join(Environment.NewLine, failures));
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
     [Fact]

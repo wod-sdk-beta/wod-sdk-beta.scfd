@@ -84,7 +84,7 @@ public sealed class RunRequestBudgetTests
 
         (first.Requests, first.Status, first.Failed).Should().Be((2, RunStatus.Partial, 0), "the next run has the robots already");
         (second.Requests, second.Status, second.Failed).Should().Be((2, RunStatus.Failed, 1), "no run may send the six requests it needs");
-        second.Message!.Text.Should().Be("The request budget was spent before the page was read.");
+        second.Message!.Should().Be("The request budget was spent before the page was read.");
     }
 
     [Fact]

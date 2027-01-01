@@ -52,8 +52,8 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   contract's models. An adapter's sections add no pipeline of their own: a source's pipelines come from its plan or from a
   declaration.
 - A declaration without a name gets one when its scope's URL is a section the adapter lists: the source's name and the section's
-  English label (`Afisha · Theatre`), with the language where two sections share a label. It is stored, so it never follows the
-  reader's language. Any other pipeline stays unnamed (`PipelineNames`).
+  English label (`Afisha · Theatre`), with the language where two sections share a label. Any other pipeline
+  stays unnamed (`PipelineNames`).
 - The suite `RegistrationBrokerConformance` (`packages/Testing`) runs against this broker, the Client and the fake in
   `Scfd.Tests.Conformance`.
 

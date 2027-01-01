@@ -17,7 +17,7 @@ import type { PipelineDiscoveryModel } from '../../contracts/PipelineStagesModel
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import { useTextFilterAddress } from '../../to-extract/router/hooks/UseFilterAddress';
 import { wordsOfCode } from './CodeWords';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import { createLatestRead, createReadSlot, timed } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
@@ -27,7 +27,7 @@ import ConsoleLink from './ConsoleLink.vue';
 import { agoOf, clockOf, dateTimeOf } from './DateWords';
 import { webUrlOf } from './WebAddresses';
 import { useConsoleAddress } from './UseConsoleAddress';
-import { useLanguageRead } from './UseLanguageRead';
+
 import { type CursorPage, DiscoveryStatus } from '../../contracts';
 
 import { CoarseHitArea, Padding, Radius, Size } from '@wod-sdk-beta/fe/foundation/styles';
@@ -39,8 +39,8 @@ import { PlaceKind } from './PlaceKind';
 defineOptions({ name: 'PipelineDiscoveries' });
 const props = defineProps<{ contentSourceId: string; pipelineId: string }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().pipelines);
-const words = computed(() => texts.value.discoveries);
+const texts = PipelinesTexts;
+const words = computed(() => texts.discoveries);
 const client = computed(() => session.client.value?.pipelineStages);
 const filter = ref<DiscoveryFilter>(DiscoveryFilter.All);
 useTextFilterAddress(
@@ -94,7 +94,7 @@ function load() {
 }
 watch([() => props.pipelineId, filter], restart);
 watch([client, () => props.pipelineId, cursors, filter], load, { immediate: true });
-useLanguageRead(read.start);
+
 onScopeDispose(read.cancel);
 </script>
 

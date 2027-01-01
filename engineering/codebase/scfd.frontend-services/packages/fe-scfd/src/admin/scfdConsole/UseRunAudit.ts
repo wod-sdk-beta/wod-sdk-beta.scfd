@@ -11,7 +11,7 @@ import { createLatestRead, createReadSlot, isReadKnown, timed } from './ConsoleR
 import { ReadState } from './ReadState';
 import { attemptKey, WholeRun } from './RunAttempts';
 import { useScfdConsole } from './ScfdConsole';
-import { useLanguageRead } from './UseLanguageRead';
+
 import { PipelinePollMs } from './UsePipelineStages';
 
 /** How often a run is read at most, and one on a canvas is polled without a run feed (ms). @internal */
@@ -203,7 +203,6 @@ export function useRunAudit(options: MaybeRefOrGetter<RunAuditOptions>) {
     isForbidden = false;
     poll();
   });
-  useLanguageRead(read.start);
 
   /** Turns to the next page of attempts, or the one before it. */
   function movePage(delta: number) {

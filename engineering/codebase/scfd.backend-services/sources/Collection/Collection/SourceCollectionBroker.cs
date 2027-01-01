@@ -56,7 +56,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
             Url = page, Readers = Readers, IsListing = true, MinDelay = MinDelay,
         }, cancellationToken);
         if (collected.OutcomeType != FetchOutcomeType.Ok)
-            return Result<SourceCollectionPage>.Fail(ReadError(collected, collected.OutcomeType, collected.Message?.Text));
+            return Result<SourceCollectionPage>.Fail(ReadError(collected, collected.OutcomeType, collected.Message));
 
         var read = collected.Read ?? new CaptureReadResult();
         var items = read.Discovered.Where(item => !item.IsListing && IsOnHost(item.Url))
@@ -93,7 +93,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
             Url = url, Readers = Readers, ExternalKey = request.Id ?? ExternalKeyForUrl(url), MinDelay = MinDelay,
         }, cancellationToken);
         if (collected.OutcomeType != FetchOutcomeType.Ok)
-            return Result<SourceCollectionItem>.Fail(ReadError(collected, collected.OutcomeType, collected.Message?.Text));
+            return Result<SourceCollectionItem>.Fail(ReadError(collected, collected.OutcomeType, collected.Message));
 
         var captures = collected.Read?.Captures ?? [];
         var capture = captures.FirstOrDefault(candidate => candidate.RoleType == LinkRoleType.Primary) ?? captures.FirstOrDefault();

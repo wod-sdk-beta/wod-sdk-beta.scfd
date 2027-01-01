@@ -51,12 +51,9 @@ public sealed partial class RequestValidationTests
             $$"""{"selector":{"topics":["a b"]},"updatedBy":"{{new string('u', 201)}}","windowSinceUtc":"2999-01-01T00:00:00Z"}""",
             "selector.topics[0] selectors.topic_malformed|windowSinceUtc subscriptions.window_in_future", "Topic=a b");
         // A state is read by name, so one the contract does not know never reaches subscriptions.state_unknown here.
-        foreach (var language in Languages)
-        {
-            var state = (await ProblemAsync(HttpMethod.Put, path + "/state", """{"status":99}""", language)).GetProperty("errors")[0];
-            state.GetProperty("property").GetString().Should().Be("status");
-            state.GetProperty("code").GetString().Should().StartWith("request.value_");
-        }
+        var state = (await ProblemAsync(HttpMethod.Put, path + "/state", """{"status":99}""")).GetProperty("errors")[0];
+        state.GetProperty("property").GetString().Should().Be("status");
+        state.GetProperty("code").GetString().Should().StartWith("request.value_");
         await RefusesAsync(HttpMethod.Get, path + "/events?limit=501", null, "limit request.limit_out_of_range", "To=500");
         await RefusesAsync(HttpMethod.Get, path + "/events?cursor=elsewhere", null, "cursor subscriptions.cursor_invalid", "");
 

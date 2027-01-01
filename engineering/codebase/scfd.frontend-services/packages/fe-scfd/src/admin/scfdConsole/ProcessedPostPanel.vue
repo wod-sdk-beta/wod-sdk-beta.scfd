@@ -18,7 +18,8 @@ import {
 import BackLink from './BackLink.vue';
 import { wordsOfCode } from './CodeWords';
 import ConsoleLink from './ConsoleLink.vue';
-import { consoleTexts } from './ConsoleLanguage';
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
 import { createLatestRead, createReadSlot } from './ConsoleRead';
 import { eventKindIconOf } from './EventKindIcons';
 
@@ -28,7 +29,6 @@ import PostCardDates from './PostCardDates.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import ProcessingPasses from './ProcessingPasses.vue';
 import { useScfdConsole } from './ScfdConsole';
-import { useLanguageRead } from './UseLanguageRead';
 
 import { failureReasonWords, passStatusWords, PassWords } from './ProcessingPassWords';
 import { certaintyTone, certaintyWords, subjectTypeWords, tagFlagLabel } from './TagWords';
@@ -52,7 +52,7 @@ import { ExtractionFieldKey } from './ExtractionFieldKey';
 defineOptions({ name: 'ProcessedPostPanel' });
 const props = defineProps<{ contentSourceId: string; postId: string }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().processing);
+const texts = ProcessingTexts;
 const source = computed(() => session.overviewOf(props.contentSourceId));
 const headerContentSource = computed(
   () => source.value ?? { contentSourceId: props.contentSourceId, platformInstanceType: PlatformInstanceType.Other },
@@ -68,7 +68,6 @@ const captured = shallowRef<ContentSourcePostModel>();
 const capturedFailed = shallowRef(false);
 
 const read = createLatestRead(async (signal) => {
-  relabel.cancel();
   reset();
   captured.value = undefined;
   capturedFailed.value = false;
@@ -87,19 +86,10 @@ const read = createLatestRead(async (signal) => {
     return post;
   });
 });
-/** Reads the post's labels in the next language; the one on screen stays until they land. */
-const relabel = createLatestRead(async (signal) => {
-  if (!details.value) return;
-  const result = await session.readContentSourceProcessedPost(props.contentSourceId, props.postId, signal);
-  if (signal.aborted) return;
-  if (result.ok) details.value = result.value;
-  else session.reportReadFailure(consoleTexts().shared.notRefreshed(texts.value.read.post), result.failure);
-});
+
 watch(() => [props.contentSourceId, props.postId], read.start, { immediate: true });
-useLanguageRead(relabel.start);
 onScopeDispose(() => {
   read.cancel();
-  relabel.cancel();
   session.pageTitle.value = undefined;
 });
 
@@ -333,7 +323,7 @@ const LinkClass = `relative inline-flex h-9 items-center gap-1.5 rounded-lg bord
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-lg font-semibold">{{ texts.extraction.title }}</h2>
             <InertPill v-if="extraction.roleType" :variant="InertPillVariant.Neutral" v-bind="{ 'data-role': '' }">
-              {{ wordsOfCode(consoleTexts().subjects.roles, extraction.roleType) }}
+              {{ wordsOfCode(SubjectsTexts.roles, extraction.roleType) }}
             </InertPill>
             <template v-if="extraction.status !== ExtractionStatus.Done">
               <InertPill :variant="InertPillVariant.Warning" v-bind="{ 'data-status': '' }">

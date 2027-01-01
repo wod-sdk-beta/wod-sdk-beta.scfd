@@ -87,7 +87,7 @@ public sealed class SourceFetchHandlerTests
 
         var result = await host.Fetcher.FetchAsync(Request() with { Pace = paced ? new RequestPace() : null });
 
-        (result.OutcomeType, result.Message?.Text).Should().Be((FetchOutcomeType.InvalidRedirect, "Destination failed the public-network policy."));
+        (result.OutcomeType, result.Message).Should().Be((FetchOutcomeType.InvalidRedirect, "Destination failed the public-network policy."));
         (host.Hosts.State.PausedUntil, host.Hosts.State.ConsecutiveFailures).Should().Be(((DateTimeOffset?)null, 0));
         host.Hosts.Disposals.Should().Be(host.Hosts.Acquisitions);
     }

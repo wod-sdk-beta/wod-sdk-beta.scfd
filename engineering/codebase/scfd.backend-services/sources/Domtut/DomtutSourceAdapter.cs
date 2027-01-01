@@ -1,5 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Localization;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -10,10 +8,6 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Domtut;
 /// <summary>Declares Domtut's public catalog, detail, refresh and availability operations.</summary>
 public sealed class DomtutSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
-    private static readonly LocalizedText NewDevelopments = ScfdLocalizedText.Of("New developments",
-        ru: "Новостройки",
-        uz: "Yangi binolar");
-
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
@@ -24,7 +18,7 @@ public sealed class DomtutSourceAdapter : ISourceAdapter, IContentSourceConfigur
 
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [new(NewDevelopments, $"https://{source.Url?.IdnHost}/catalog-nedvijimosty", "ru")
+        [new("New developments", $"https://{source.Url?.IdnHost}/catalog-nedvijimosty", "ru")
             { Key = "new-developments", IsRestrictedToPath = false }];
 
     /// <inheritdoc />

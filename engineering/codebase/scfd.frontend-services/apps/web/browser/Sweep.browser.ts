@@ -6,7 +6,7 @@ import { Desktop, Now, sizeOf, test, type Size } from './OpenTab';
 import { openWatchedTab, problemsOf } from './PageProblems';
 import { load, settle } from './Settle';
 
-/** Every page and its open layers in each language at each width, and in both themes; `pnpm test:sweep`, not a pull request. */
+/** Every page and its open layers at each width, and in both themes; `pnpm test:sweep`, not a pull request. */
 
 /** The widths of the console by device class; a class is loaded once and then resized. */
 const Devices = {
@@ -19,9 +19,7 @@ const Devices = {
 } as const satisfies Record<string, readonly Size[]>;
 type Device = keyof typeof Devices;
 
-const Languages = ['en', 'ru', 'uz'] as const;
-
-/** The widths whose contrast is measured, in both themes and in one language: a colour does not follow the words. */
+/** The widths whose contrast is measured, in both themes. */
 const ContrastWidths: readonly number[] = [375, 1440];
 
 /** What a place is: its path, what the browser remembers, how its layer opens and where that layer exists. */
@@ -49,7 +47,7 @@ const press = (selector: string) => async (page: Page) => {
 };
 const Picker = 'main [role=combobox]';
 
-/** What the pages show only after a choice or a press. No selector names a word, for the words change. */
+/** What the pages show only after a choice or a press. No selector names a word. */
 const Views: Readonly<Record<string, Place>> = {
   'more sheet': { path: '/', open: layer('button[aria-haspopup=dialog]'), devices: ['phone'] },
   'account menu': { path: '/access', open: layer('[data-app-frame-bar] button[aria-haspopup=menu]') },
@@ -98,7 +96,7 @@ const Places: Readonly<Record<string, Place>> = {
 const Exceptions: readonly { readonly why: string; readonly matches: RegExp }[] = [
   {
     why: 'SDK `ModalClose`: 28px with no hit area from 767px up',
-    matches: /^reach: button "(Close|Закрыть|Yopish)" 28x28 /,
+    matches: /^reach: button "Close" 28x28 /,
   },
   {
     why: 'SDK `AlertModalCancel` and `AlertModalAction`: 36px high with no hit area',
@@ -143,13 +141,13 @@ async function contrastProblems(page: Page, [width, height]: Size) {
   return problems;
 }
 
-async function sweep(browser: Browser, place: Place, language: string, device: Device, report: (line: string) => void) {
+async function sweep(browser: Browser, place: Place, device: Device, report: (line: string) => void) {
   const errors: string[] = [];
   const [first] = Devices[device];
-  const page = await openWatchedTab(browser, first, errors, { 'scfd.language': language, ...place.kept });
+  const page = await openWatchedTab(browser, first, errors, place.kept ?? {});
   await load(page, place.path, first);
   await settle(page, false);
-  await expect(page.locator('html')).toHaveAttribute('lang', language);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   // Vue drops an event that is not later than its handler, so the clock moves on before the press.
   await page.clock.setFixedTime(new Date(Now.getTime() + 1000));
   await place.open?.(page);
@@ -162,25 +160,22 @@ async function sweep(browser: Browser, place: Place, language: string, device: D
     await page.evaluate(() => dispatchEvent(new Event('resize')));
     await settle(page, false);
     const problems = await problemsOf(page);
-    if (language === 'en' && ContrastWidths.includes(size[0])) problems.push(...(await contrastProblems(page, size)));
+    if (ContrastWidths.includes(size[0])) problems.push(...(await contrastProblems(page, size)));
     const findings = problems.filter((problem) => !Exceptions.some(({ matches }) => matches.test(problem)));
-    for (const finding of findings) report(`${language} @${size[0]} ${finding}`);
+    for (const finding of findings) report(`@${size[0]} ${finding}`);
     if (findings.length)
-      await page.screenshot({ path: test.info().outputPath(`${language}-${size[0]}.png`), animations: 'disabled' });
+      await page.screenshot({ path: test.info().outputPath(`${size[0]}.png`), animations: 'disabled' });
   }
-  for (const error of errors) report(`${language} ${error}`);
+  for (const error of errors) report(error);
   await page.context().close();
 }
 
 for (const [name, place] of Object.entries(Places))
-  for (const language of Languages)
-    test(`${name} in ${language}: whole, apart, within reach and readable at every width`, async ({ browser }) => {
-      const failures: string[] = [];
-      const devices = place.devices ?? (Object.keys(Devices) as Device[]);
-      await Promise.all(
-        devices.map((device) => sweep(browser, place, language, device, (line) => failures.push(line))),
-      );
-      if (process.env.BROWSER_SUITE_DUMP)
-        appendFileSync(process.env.BROWSER_SUITE_DUMP, failures.map((line) => `${name}\t${line}\n`).join(''));
-      expect(failures.sort(), failures.join('\n')).toEqual([]);
-    });
+  test(`${name}: whole, apart, within reach and readable at every width`, async ({ browser }) => {
+    const failures: string[] = [];
+    const devices = place.devices ?? (Object.keys(Devices) as Device[]);
+    await Promise.all(devices.map((device) => sweep(browser, place, device, (line) => failures.push(line))));
+    if (process.env.BROWSER_SUITE_DUMP)
+      appendFileSync(process.env.BROWSER_SUITE_DUMP, failures.map((line) => `${name}\t${line}\n`).join(''));
+    expect(failures.sort(), failures.join('\n')).toEqual([]);
+  });

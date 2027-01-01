@@ -11,48 +11,26 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Search;
 using WoD.Sdk.Beta.Be.Testing;
-using WoD.Sdk.Beta.Be.Web.ExceptionHandling;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>A refused request answers its key and the caller's language, whichever part of the host refused it.</summary>
+/// <summary>A refused request answers its key and its arguments, whichever part of the host refused it.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class ErrorAnswerTests(ScfdApiFixture fixture)
 {
     private static readonly string Unknown = Guid.NewGuid().ToString();
 
-    [Theory]
-    [InlineData("ru", "ru")]
-    [InlineData("ru-RU", "ru")]
-    [InlineData("uz", "uz")]
-    [InlineData("uz-Cyrl", "uz")]
-    [InlineData("de, uz;q=0.5, ru;q=0.7", "ru")]
-    [InlineData("en-US, ru;q=0.5", null)]
-    [InlineData("de", null)]
-    [InlineData("not a language;;", null)]
-    [InlineData(null, null)]
-    public async Task Error_ShouldAnswerTheCallersLanguageAndItsKey_WhenThePipelineIsUnknown(string? acceptLanguage, string? expected)
-    {
-        using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var text = RegistrationErrorTexts.PipelineNotFound;
-
-        var problem = await ProblemAsync(client, HttpMethod.Get, "/api/pipelines/" + Unknown, HttpStatusCode.NotFound, acceptLanguage);
-
-        problem.GetProperty("detail").GetString().Should().Be(In(text, expected).Replace("{pipelineId}", Unknown));
-        problem.GetProperty("messageKey").GetString().Should().Be(text.Key);
-        problem.GetProperty("params").GetProperty("pipelineId").GetString().Should().Be(Unknown, "an argument does not follow the reader");
-    }
-
     [Fact]
-    public async Task Error_ShouldAddOnlyTheKeyAndTheArgumentsToTheBody_WhenItIsEnglish()
+    public async Task Error_ShouldAddOnlyTheKeyAndTheArgumentsToTheBody_WhenThePipelineIsUnknown()
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
 
-        var problem = await ProblemAsync(client, HttpMethod.Get, "/api/pipelines/" + Unknown, HttpStatusCode.NotFound, null);
+        var problem = await ProblemAsync(client, HttpMethod.Get, "/api/pipelines/" + Unknown, HttpStatusCode.NotFound);
 
         problem.EnumerateObject().Select(property => property.Name)
             .Should().BeEquivalentTo("type", "title", "status", "detail", "instance", "code", "traceId", "requestId", "messageKey", "params");
+        problem.GetProperty("messageKey").GetString().Should().Be(RegistrationErrorTexts.PipelineNotFound.Key);
         problem.GetProperty("params").GetRawText().Should().Be($$"""{"pipelineId":"{{Unknown}}"}""");
         problem.GetProperty("code").GetString().Should().Be(nameof(AppErrorType.NotFound));
         problem.GetProperty("detail").GetString().Should().Be($"No pipeline has the id {Unknown}.");
@@ -63,22 +41,20 @@ public sealed class ErrorAnswerTests(ScfdApiFixture fixture)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
 
-        var problem = await ProblemAsync(client, HttpMethod.Get, "/api/runs?limit=0", HttpStatusCode.BadRequest, "ru");
+        var problem = await ProblemAsync(client, HttpMethod.Get, "/api/runs?limit=0", HttpStatusCode.BadRequest);
 
         problem.GetProperty("messageKey").GetString().Should().Be(RequestLimitErrorTexts.OutOfRange.Key);
         problem.GetProperty("params").GetRawText().Should().Be($$"""{"From":1,"To":{{RunListConstants.MaxLimit}}}""");
     }
 
-    [Theory]
-    [InlineData("ru", "Требуется вход в систему.")]
-    [InlineData(null, "An API key is required; send it as a Bearer token or in the key header.")]
-    public async Task Error_ShouldAnswerTheSdksText_WhenTheCallerSendsNoKey(string? acceptLanguage, string expected)
+    [Fact]
+    public async Task Error_ShouldAnswerTheSdksText_WhenTheCallerSendsNoKey()
     {
         using var client = fixture.CreateClient();
 
-        var problem = await ProblemAsync(client, HttpMethod.Get, "/api/pipelines/" + Unknown, HttpStatusCode.Unauthorized, acceptLanguage);
+        var problem = await ProblemAsync(client, HttpMethod.Get, "/api/pipelines/" + Unknown, HttpStatusCode.Unauthorized);
 
-        problem.GetProperty("detail").GetString().Should().Be(expected);
+        problem.GetProperty("detail").GetString().Should().Be("An API key is required; send it as a Bearer token or in the key header.");
     }
 
     [Theory]
@@ -95,42 +71,15 @@ public sealed class ErrorAnswerTests(ScfdApiFixture fixture)
         string code)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var text = code == RequestErrorTexts.ValueMissing.Key ? RequestErrorTexts.ValueMissing : RequestErrorTexts.ValueInvalid;
 
-        foreach (var language in new[] { "ru", "uz", null })
-        {
-            var problem = await ProblemAsync(client, new HttpMethod(method), path, HttpStatusCode.BadRequest, language, body);
+        var problem = await ProblemAsync(client, new HttpMethod(method), path, HttpStatusCode.BadRequest, body);
 
-            problem.GetProperty("code").GetString().Should().Be(nameof(AppErrorType.Validation));
-            var error = problem.GetProperty("errors").EnumerateArray().Should().ContainSingle().Subject;
-            error.GetProperty("property").GetString().Should().Be(field);
-            error.GetProperty("code").GetString().Should().Be(code);
-            // English keeps the framework's own sentence, which says more than the text does.
-            var message = error.GetProperty("message").GetString();
-            if (language is null)
-                message.Should().NotBeNullOrWhiteSpace();
-            else
-                message.Should().Be(In(text, language));
-        }
-    }
-
-    [Fact]
-    public async Task Configuration_ShouldHaveTheLastWord_WhenItOverridesATextOrTurnsTranslationOff()
-    {
-        var connection = fixture.Host.Services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"]!;
-        await using var overridden = ScfdApiFixture.CreateHost(connection,
-            new Dictionary<string, string?> { ["Validation:Translation:Messages:ru:" + RunErrorTexts.NotFound.Key] = "Нет такого запуска." });
-        await using var disabled = ScfdApiFixture.CreateHost(connection, new Dictionary<string, string?> { ["Validation:Translation:Enabled"] = "false" });
-
-        (await RunDetailAsync(overridden)).Should().Be("Нет такого запуска.");
-        (await RunDetailAsync(disabled)).Should().Be(RunErrorTexts.NotFound.Text);
-
-        static async Task<string?> RunDetailAsync(WebApiTestHost<Program> host)
-        {
-            using var client = host.CreateClient();
-            client.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
-            return (await ProblemAsync(client, HttpMethod.Get, "/api/runs/" + Unknown, HttpStatusCode.NotFound, "ru")).GetProperty("detail").GetString();
-        }
+        problem.GetProperty("code").GetString().Should().Be(nameof(AppErrorType.Validation));
+        var error = problem.GetProperty("errors").EnumerateArray().Should().ContainSingle().Subject;
+        error.GetProperty("property").GetString().Should().Be(field);
+        error.GetProperty("code").GetString().Should().Be(code);
+        // The framework's own sentence stays, which says more than the text does.
+        error.GetProperty("message").GetString().Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -153,19 +102,14 @@ public sealed class ErrorAnswerTests(ScfdApiFixture fixture)
         using var client = realEstate.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", secret);
 
-        foreach (var language in new[] { "ru", "uz", null })
-        {
-            var problem = await ProblemAsync(client, HttpMethod.Get, "/api/apartments/search?dateFilter.type=postDate&dateFilter.type=postDate",
-                HttpStatusCode.BadRequest, language);
+        var problem = await ProblemAsync(client, HttpMethod.Get, "/api/apartments/search?dateFilter.type=postDate&dateFilter.type=postDate",
+            HttpStatusCode.BadRequest);
 
-            var error = problem.GetProperty("errors").EnumerateArray().Should().ContainSingle().Subject;
-            error.GetProperty("property").GetString().Should().Be("dateFilter");
-            error.GetProperty("code").GetString().Should().Be(PostSearchErrorTexts.DateFilterRepeated.Key);
-            error.GetProperty("message").GetString().Should().Be(In(PostSearchErrorTexts.DateFilterRepeated, language));
-        }
+        var error = problem.GetProperty("errors").EnumerateArray().Should().ContainSingle().Subject;
+        error.GetProperty("property").GetString().Should().Be("dateFilter");
+        error.GetProperty("code").GetString().Should().Be(PostSearchErrorTexts.DateFilterRepeated.Key);
+        error.GetProperty("message").GetString().Should().Be(PostSearchErrorTexts.DateFilterRepeated.Text);
     }
-
-    private static string In(ErrorText text, string? language) => language is null ? text.Text : text.Translations[language];
 
     private static async Task<string> CreatedIdAsync(
         HttpClient client,
@@ -182,12 +126,9 @@ public sealed class ErrorAnswerTests(ScfdApiFixture fixture)
         HttpMethod method,
         string path,
         HttpStatusCode status,
-        string? acceptLanguage,
         string? body = null)
     {
         using var request = new HttpRequestMessage(method, path);
-        if (acceptLanguage is not null)
-            request.Headers.TryAddWithoutValidation("Accept-Language", acceptLanguage).Should().BeTrue();
         if (body is not null)
             request.Content = new StringContent(body, Encoding.UTF8, "application/json");
 

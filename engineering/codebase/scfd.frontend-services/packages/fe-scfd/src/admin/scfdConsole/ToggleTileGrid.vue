@@ -19,7 +19,6 @@ const ColumnClass = { 1: 'grid-cols-1', 2: 'grid-cols-2' } as const;
 import { computed } from 'vue';
 import { Spinner } from '@wod-sdk-beta/fe/foundation/icons';
 import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
-import { consoleLocale } from './ConsoleLanguage';
 
 /** An on/off set of short labels as a grid of outlined tiles, one or two columns; emits `toggle(value, on)`. */
 defineOptions({ name: 'ToggleTileGrid' });
@@ -87,7 +86,7 @@ function press(option: ToggleTileOption) {
     >
       <!-- A code with no room beside the label's longest word goes below it, so no word breaks. -->
       <span class="max-w-full min-w-min flex-1 wrap-break-word" v-bind="{ 'data-tile-label': '' }">
-        {{ option.label.toLocaleLowerCase(consoleLocale()) }}
+        {{ option.label.toLowerCase() }}
       </span>
       <span
         v-if="option.code"

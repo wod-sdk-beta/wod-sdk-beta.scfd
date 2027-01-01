@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -28,7 +27,7 @@ internal static partial class RentalTermEvidence
         + @"|elektr\w*|svet\w*|tok(?:ni|ga)?|chiroq\w*|gaz(?:ni|ga)?|suv(?:ni|ga)?|isitish\w*|issiqlik\w*|telefon\w*|lift\w*|chiqindi\w*|musor\w*"
         + @"|ток(?:ни|га)?|чироқ\w*|сув(?:ни|га)?|иситиш\w*|иссиқлик\w*|чиқинди\w*)";
 
-    internal static (RentalTermsAnswer? Answer, LocalizableText? Reason) Parse(
+    internal static (RentalTermsAnswer? Answer, string? Reason) Parse(
         string? output,
         string description,
         int visibleLength)

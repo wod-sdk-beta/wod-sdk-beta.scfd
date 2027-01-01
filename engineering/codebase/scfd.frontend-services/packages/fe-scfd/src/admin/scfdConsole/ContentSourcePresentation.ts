@@ -1,11 +1,11 @@
 import { type ContentSourceOverviewModel, ContentSourceCollectionStatus, ContentSourceStatus } from '../../contracts';
 import { codeToWords } from '../../to-extract/foundation/formatters/Text';
 import { isActiveRun } from './ConsoleFormat';
-import { consoleTable, consoleTexts } from './ConsoleLanguage';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import { readMethodOf, ReadMethod } from './ContentSourceWords';
 
 /** Visible source-channel labels, shared by source cards and the detail header. */
-export const PlatformInstanceTypeLabels: Record<ReadMethod, string> = consoleTable((texts) => texts.sources.platforms);
+export const PlatformInstanceTypeLabels: Record<ReadMethod, string> = SourcesTexts.platforms;
 
 /** Names a source's channel without replacing its publisher logo. */
 export function platformInstanceTypeLabel(platformInstanceType: string) {
@@ -15,14 +15,14 @@ export function platformInstanceTypeLabel(platformInstanceType: string) {
 /** Says why a source's state is not plain enabled; empty when it is. */
 export function contentSourcePauseReason(state: ContentSourceStatus) {
   if (state === ContentSourceStatus.Active) return '';
-  const { pauseReasons, pauseReasonOther } = consoleTexts().sources;
+  const { pauseReasons, pauseReasonOther } = SourcesTexts;
   const reasons: Partial<Record<ContentSourceStatus, string>> = pauseReasons;
   return reasons[state] ?? pauseReasonOther(codeToWords(state));
 }
 
 /** Why this host cannot run a source; empty when it can, or while the source is not read. */
 export function contentSourceUnavailableReason(source?: Pick<ContentSourceOverviewModel, 'isAvailable'>) {
-  return source && !source.isAvailable ? consoleTexts().sources.unavailableReason : '';
+  return source && !source.isAvailable ? SourcesTexts.unavailableReason : '';
 }
 
 /** The state a source counts under in filters and counts of what runs; none for an unavailable source. */
@@ -38,7 +38,7 @@ export function contentSourceLastCollection(source: ContentSourceOverviewModel) 
 
 /** Names a source's state: unavailability first, then enablement, then what it is doing. */
 export function contentSourceStateLabel(source: ContentSourceOverviewModel) {
-  const { states, sourceStates, overviewStates } = consoleTexts().sources;
+  const { states, sourceStates, overviewStates } = SourcesTexts;
   if (!source.isAvailable) return states.notAvailable;
   const ownLabels: Partial<Record<ContentSourceStatus, string>> = sourceStates;
   const stateLabel = ownLabels[source.contentSourceStatus];

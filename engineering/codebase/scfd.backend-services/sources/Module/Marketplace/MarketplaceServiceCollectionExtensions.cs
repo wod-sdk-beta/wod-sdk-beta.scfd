@@ -1,6 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
-using WoD.Sdk.Beta.Be.Web.ErrorTranslation;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -28,11 +27,9 @@ public static class MarketplaceServiceCollectionExtensions
     public static IServiceCollection AddScfdListingContentSources(this IServiceCollection services)
     {
         services.AddUtcClock();
-        services.AddSourceErrorTexts();
         services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(new ContentSourceKey(OlxConstants.SourceKey));
         services.AddOlxContentPackage();
         services.AddSingleton(OlxPipelinePlan.Declaration);
-        services.AddErrorTexts(typeof(OlxSourceAdapter).Assembly);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, MarketplaceListingFilter>());
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsProcessor>(RentalTermsProcessor.ProcessorKey);
         services.AddOptions<RentalTermsOptions>();

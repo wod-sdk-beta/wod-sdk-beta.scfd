@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -62,8 +61,8 @@ internal static class CaptureProcessors
         ContentSourceError(processor, source, automatic) ?? await processor!.ValidateConfigurationAsync(options, ct);
 
     /// <summary>Lists the registered processors by key, each once, with the name the console shows.</summary>
-    internal static IReadOnlyDictionary<string, LocalizedText> PublicLabels(IServiceProvider services, ContentSourceModel source) =>
-        new SortedDictionary<string, LocalizedText>(services.GetKeyedServices<ICaptureProcessor>(KeyedService.AnyKey)
+    internal static IReadOnlyDictionary<string, string> PublicLabels(IServiceProvider services, ContentSourceModel source) =>
+        new SortedDictionary<string, string>(services.GetKeyedServices<ICaptureProcessor>(KeyedService.AnyKey)
             .Where(processor => processor.CanServe(source))
             .DistinctBy(processor => processor.Key, StringComparer.Ordinal)
             .ToDictionary(processor => processor.Key, processor => processor.Label, StringComparer.Ordinal), StringComparer.Ordinal);

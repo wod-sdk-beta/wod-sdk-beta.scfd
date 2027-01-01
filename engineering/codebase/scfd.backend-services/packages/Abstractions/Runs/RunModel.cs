@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
@@ -44,7 +43,7 @@ public sealed record RunModel
     /// <summary>Gets why a run stopped.</summary>
     public RunReasonType? CompletionReasonType { get; init; }
     /// <summary>Gets the latest progress message.</summary>
-    public LocalizableText? Message { get; init; }
+    public string? Message { get; init; }
     /// <summary>Gets the listings the run was asked to collect; null in a list read and when none was recorded.</summary>
     public IReadOnlyList<RunSectionModel>? Sections { get; init; }
     /// <summary>Gets whether the run needs a person's attention, by <see cref="RunAttention.IsMatch"/>.</summary>

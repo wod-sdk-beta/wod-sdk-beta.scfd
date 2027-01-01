@@ -1,6 +1,6 @@
 # SCFD product context
 
-*Last updated: 2026-12-29*
+*Last updated: 2027-01-01*
 
 ## Current state
 
@@ -103,6 +103,13 @@ requires durable data-protection keys. The image serves the console at `/` besid
 - 2026-12-14 — SCFD holds no permission for a source (developer).
 - 2026-12-31 — the reset rule of 2026-12-08 is extended with no end date set: any change may still drop the production
   database and reset its data (developer).
+- 2027-01-01 — the console and the API speak English only, and no translation stays in the code (developer). The
+  components built for English, Russian and Uzbek stay in git: [`65f2608f`](https://github.com/wod-sdk-beta/wod-sdk-beta.scfd/tree/65f2608f90525d74101b0269af810bf9a208386c)
+  is the last commit that holds them. Start there when a second language is needed:
+  - the console's language switch and text modules: `i18n` in `fe-scfd/src/to-extract/foundation/` and
+    `texts` in `fe-scfd/src/admin/scfdConsole/`
+  - the API's translated errors: `ErrorTranslation` and `Localization` in the staged SDK core's `Web/`
+  - texts stored beside rows: the tables `content_publisher_texts` and `taxonomy_node_labels` (migrations 002 and 015)
 
 ## Acceptance
 

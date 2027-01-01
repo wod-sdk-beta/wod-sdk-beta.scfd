@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import { watch } from 'vue';
-import { NoticeTone, type FeedbackBus } from '@wod-sdk-beta/fe/feedback';
+import type { FeedbackBus } from '@wod-sdk-beta/fe/feedback';
 import type { ScfdClient } from '../../kit';
-import { ConsoleLanguage, consoleTexts, showConsoleLanguage } from './ConsoleLanguage';
-import { provideConsoleLocale } from './ConsoleLocale';
 import { createScfdConsole, provideScfdConsole, type ConsoleNavigation, type ScfdConsole } from './ScfdConsole';
 
 /** Opens one console session and shares it with every SCFD panel inside; key it to start a fresh session. */
@@ -28,8 +25,6 @@ const props = withDefaults(
     feedback?: FeedbackBus;
     /** How often the pool refreshes, in milliseconds. */
     refreshIntervalMs?: number;
-    /** The language of the console, one per page; a new one shows once its texts have loaded. */
-    language?: ConsoleLanguage;
   }>(),
   {
     client: undefined,
@@ -41,23 +36,11 @@ const props = withDefaults(
     navigation: undefined,
     feedback: undefined,
     refreshIntervalMs: undefined,
-    language: ConsoleLanguage.English,
   },
 );
 defineSlots<{ default(props: { session: ScfdConsole }): unknown }>();
 const session = createScfdConsole(props);
 provideScfdConsole(session);
-provideConsoleLocale();
-watch(
-  () => props.language,
-  async (language) => {
-    if (await showConsoleLanguage(language)) return;
-    const title = () => consoleTexts().shared.languageNotLoaded;
-    if (props.feedback) props.feedback.notify({ tone: NoticeTone.Danger, title: title() });
-    else session.failure.value = title;
-  },
-  { immediate: true },
-);
 </script>
 
 <template>

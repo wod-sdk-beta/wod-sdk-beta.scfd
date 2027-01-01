@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -69,7 +68,7 @@ public sealed record ContentSourcePostModel
     public string? PublisherCategoryKey { get; init; }
 
     /// <summary>Gets the label of <see cref="PublisherCategoryKey"/>.</summary>
-    public LocalizedText? PublisherCategory { get; init; }
+    public string? PublisherCategory { get; init; }
 
     /// <summary>Gets the source adapter's timing at the query's reference time.</summary>
     public EventTimingType? EventTimingType { get; init; }

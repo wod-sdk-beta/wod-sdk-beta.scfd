@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { demoClient, sayInEnglish } from './DemoClient';
+import { demoClient, sayDemoText } from './DemoClient';
 import { demoRerunStatus } from '../src/integration/demo/DemoAiData';
 import { RunReasonType, type RunChangedMessage } from '@wod-sdk-beta/fe-scfd/contracts';
 
@@ -383,7 +383,7 @@ describe('standalone demo client', () => {
     const posts = pages.flatMap((page) => (page.ok ? page.value.items : []));
     const failed = posts.filter((post) => post.tags.status === 'failed');
 
-    const status = demoRerunStatus(sayInEnglish, posts);
+    const status = demoRerunStatus(sayDemoText, posts);
 
     expect(failed).toHaveLength(1);
     expect(status.remaining['post-tags']).toMatchObject({

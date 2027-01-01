@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Breadcrumb } from '@wod-sdk-beta/fe/presentation/nav';
-import { shellTexts } from '../../application/language/ShellLanguage';
+import { ShellTexts } from '../../application/texts/ShellTexts';
 import type { TrailItem } from './ConsoleCrumbs';
 import TrailLabel from './TrailLabel.vue';
 
@@ -45,7 +45,7 @@ function onClick(event: MouseEvent): void {
   <span v-else class="phone:hidden flex-1"></span>
   <nav
     v-if="hasPhoneGlyphs"
-    :aria-label="shellTexts().nav.trail"
+    :aria-label="ShellTexts.nav.trail"
     class="min-w-0 flex-1 not-phone:hidden"
     v-bind="{ 'data-trail': 'short' }"
     @click="onClick"

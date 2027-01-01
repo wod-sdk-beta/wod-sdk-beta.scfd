@@ -6,8 +6,6 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
-using WoD.Sdk.Beta.Be.Omd.Brands.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 
@@ -38,11 +36,6 @@ internal static class SyncSamples
         PlatformInstanceType = PlatformInstanceType.Other,
         Url = new Uri(url),
         ReadMethod = ContentSourceReadMethod.Page,
-    };
-
-    public static BrandSpec Brand(string key, LocalizedText description) => new()
-    {
-        Key = key, OrganizationKey = new OrganizationKey(key), Name = "Market", Description = description, Logo = Publisher(key).Logo,
     };
 
     public static ContentPackageDeclaration Package(

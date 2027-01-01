@@ -1,7 +1,7 @@
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ActionStore } from './ActionStore';
-import { consoleTexts } from './ConsoleLanguage';
+import { SubscribersTexts } from './texts/subscribers/SubscribersTexts';
 import type { ConsolePool } from './ConsolePool';
 
 /** The longest subscriber slug the server takes (characters). @internal */
@@ -45,13 +45,13 @@ export function createSubscribersStore(pool: ConsolePool, { mutate }: ActionStor
       async (api, signal) => {
         if (!slug)
           return ResultExtensions.fail(
-            ApiFailureFactory.create('validation', undefined, { detail: consoleTexts().subscribers.nameNeedsLatin }),
+            ApiFailureFactory.create('validation', undefined, { detail: SubscribersTexts.nameNeedsLatin }),
           );
         const result = await api.registerTenant({ slug, name }, signal);
         if (result.ok && !signal.aborted) tenants.value = [...tenants.value, result.value];
         return result;
       },
-      () => consoleTexts().subscribers.registered,
+      () => SubscribersTexts.registered,
     );
   }
 
@@ -68,7 +68,7 @@ export function createSubscribersStore(pool: ConsolePool, { mutate }: ActionStor
           },
           signal,
         ),
-      () => consoleTexts().subscribers.subscriptions.created,
+      () => SubscribersTexts.subscriptions.created,
     );
   }
 

@@ -14,7 +14,7 @@ import {
 import { codeToWords } from '../../to-extract/foundation/formatters/Text';
 import { catalogChannelsText, catalogHostsText, catalogOffText, CatalogKinds } from './AvailableContentSourceWords';
 
-import { consoleTexts } from './ConsoleLanguage';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
 
@@ -28,7 +28,7 @@ const props = withDefaults(defineProps<{ entry: CatalogContentSourceModel; view?
   view: GalleryView.Cards,
 });
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().sources.available);
+const texts = SourcesTexts.available;
 const { pending } = session;
 const turning = ref(false);
 const isRow = computed(() => props.view === GalleryView.Rows);

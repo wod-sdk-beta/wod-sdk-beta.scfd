@@ -1,9 +1,9 @@
-import { EnglishDemo } from '../src/application/language/texts/EnglishDemo';
+import { DemoAnswerTexts } from '../src/application/texts/DemoAnswerTexts';
 import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
 import { createDemoSay } from '../src/integration/demo/DemoTexts';
 
-/** The demo's client for an English reader. */
-export const demoClient = (failingReads?: readonly string[]) => createDemoScfdClient(() => EnglishDemo, failingReads);
+/** The demo's client over its own words. */
+export const demoClient = (failingReads?: readonly string[]) => createDemoScfdClient(DemoAnswerTexts, failingReads);
 
-/** Says the demo's texts in English. */
-export const sayInEnglish = createDemoSay(() => EnglishDemo);
+/** Says the demo's texts. */
+export const sayDemoText = createDemoSay(DemoAnswerTexts);

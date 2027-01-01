@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -13,5 +12,5 @@ public sealed record StepOperationResult(
     StepOperationStatus Status = StepOperationStatus.Completed,
     int? Input = null,
     int? Output = null,
-    LocalizableText? Message = null,
+    string? Message = null,
     int? HttpStatus = null);

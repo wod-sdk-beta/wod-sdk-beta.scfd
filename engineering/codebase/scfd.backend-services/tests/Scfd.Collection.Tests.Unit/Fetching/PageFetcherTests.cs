@@ -291,7 +291,7 @@ public sealed class PageFetcherTests
         var second = await host.Fetcher.FetchAsync(request);
 
         first.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
-        first.Message!.Text.Should().Be("cloudflare_challenge");
+        first.Message!.Should().Be("cloudflare_challenge");
         second.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
         second.RetryAfter.Should().Be(TimeSpan.FromMinutes(12));
         second.ResourceUsage.Requests.Should().Be(0);

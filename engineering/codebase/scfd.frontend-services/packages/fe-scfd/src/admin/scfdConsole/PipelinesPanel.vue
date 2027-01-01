@@ -8,7 +8,8 @@ import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { type RunModel, PipelineStatus, RunStatus, ScfdScopeConstants } from '../../contracts';
 
 import { wordsOfCode } from './CodeWords';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { FormatLocale } from '../../to-extract/foundation/formatters/FormatLocale';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import ConsoleLink from './ConsoleLink.vue';
 import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
@@ -41,7 +42,7 @@ import { PlaceKind } from './PlaceKind';
 /** Every section of the open workspace, one row each: a chip per stage, then the Last run cell. */
 defineOptions({ name: 'PipelinesPanel' });
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().pipelines);
+const texts = PipelinesTexts;
 const search = ref('');
 const filter = ref<PipelinesFilter>(PipelinesFilter.All);
 useTextFilterAddress(
@@ -58,8 +59,7 @@ const { pipelineState, runsState } = session;
 const movedAt = (run: RunModel) => run.finishedAtUtc ?? run.startedAtUtc ?? run.queuedAtUtc;
 
 const pipelines = computed(() => {
-  const words = texts.value.list;
-  const locale = consoleLocale();
+  const words = texts.list;
   const byPipeline = new Map<string, RunModel[]>();
   for (const run of session.runs.value) {
     const rows = byPipeline.get(run.pipelineId);
@@ -114,22 +114,22 @@ const pipelines = computed(() => {
       (a, b) =>
         Number(b.inFlight) - Number(a.inFlight) ||
         Number(b.attention) - Number(a.attention) ||
-        a.source.localeCompare(b.source, locale) ||
-        a.label.localeCompare(b.label, locale),
+        a.source.localeCompare(b.source, FormatLocale) ||
+        a.label.localeCompare(b.label, FormatLocale),
     );
 });
 
 const filters = computed(() => [
-  { value: PipelinesFilter.All, label: texts.value.list.all, count: pipelines.value.length, icon: Glyph.All },
+  { value: PipelinesFilter.All, label: texts.list.all, count: pipelines.value.length, icon: Glyph.All },
   {
     value: PipelinesFilter.Active,
-    label: texts.value.list.inFlight,
+    label: texts.list.inFlight,
     count: pipelines.value.filter((row) => row.inFlight).length,
     icon: Glyph.History,
   },
   {
     value: PipelinesFilter.Attention,
-    label: texts.value.list.needsAttention,
+    label: texts.list.needsAttention,
     count: pipelines.value.filter((row) => row.attention).length,
     icon: Glyph.Attention,
   },
@@ -144,13 +144,12 @@ const filterModel = computed({
 });
 
 const visible = computed(() => {
-  const locale = consoleLocale();
-  const query = search.value.trim().toLocaleLowerCase(locale);
+  const query = search.value.trim().toLowerCase();
   return pipelines.value.filter(
     (row) =>
       (filter.value !== PipelinesFilter.Active || row.inFlight) &&
       (filter.value !== PipelinesFilter.Attention || row.attention) &&
-      `${row.source} ${row.label} ${row.pipeline.name ?? ''}`.toLocaleLowerCase(locale).includes(query),
+      `${row.source} ${row.label} ${row.pipeline.name ?? ''}`.toLowerCase().includes(query),
   );
 });
 const isFiltered = computed(() => search.value.trim() !== '' || filter.value !== PipelinesFilter.All);

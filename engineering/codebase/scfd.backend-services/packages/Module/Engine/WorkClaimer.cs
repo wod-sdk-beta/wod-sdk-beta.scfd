@@ -83,7 +83,7 @@ internal sealed partial class WorkClaimer(
 
         StepItem item = due.Item;
         WorkClaim? claim = null;
-        LocalizableText? unrunnable = null;
+        string? unrunnable = null;
         // A gated resume, a refused start or a missing broker asked for nothing; an item that failed so is never claimed again.
         int counted = item.Attempt - due.UncountedAttempts;
         Exception? failure;
@@ -98,7 +98,7 @@ internal sealed partial class WorkClaimer(
         else
             claim = new WorkClaim(item, frozen, plan, RandomNumberGenerator.GetHexString(32, lowercase: true));
 
-        LocalizableText? overtaken = claim is null ? null : await ReadOvertakenAsync(connection, transaction, item, due.Type, ct);
+        string? overtaken = claim is null ? null : await ReadOvertakenAsync(connection, transaction, item, due.Type, ct);
 
         if (claim is null || overtaken is not null)
         {
@@ -108,7 +108,7 @@ internal sealed partial class WorkClaimer(
             await transaction.CommitAsync(ct);
             if (overtaken is null)
             {
-                LogWorkItemFailed(item.WorkItemId, item.RunId, unrunnable?.Text);
+                LogWorkItemFailed(item.WorkItemId, item.RunId, unrunnable);
                 await ReleaseTargetAsync(connection, item, due.Type, now, ct);
             }
 
@@ -143,7 +143,7 @@ internal sealed partial class WorkClaimer(
     }
 
     /// <summary>Says which stored document did not read and why, by the exception's type and JSON path only.</summary>
-    private static LocalizableText Unreadable(
+    private static string Unreadable(
         ErrorText unreadable,
         ErrorText unreadableAt,
         ErrorText incomplete,
@@ -156,7 +156,7 @@ internal sealed partial class WorkClaimer(
 
     /// <summary>Says why a claimed item needs no request any more, or null while its page is still to be read.</summary>
     /// <remarks>Another run may read it while this one waits, as under a paused pipeline, which holds nothing.</remarks>
-    private static async Task<LocalizableText?> ReadOvertakenAsync(
+    private static async Task<string?> ReadOvertakenAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         StepItem item,
@@ -180,7 +180,7 @@ internal sealed partial class WorkClaimer(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         StepItem item,
-        LocalizableText message,
+        string message,
         DateTimeOffset now,
         CancellationToken ct)
     {
@@ -194,7 +194,7 @@ internal sealed partial class WorkClaimer(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         StepItem item,
-        LocalizableText message,
+        string message,
         DateTimeOffset now,
         CancellationToken ct)
     {

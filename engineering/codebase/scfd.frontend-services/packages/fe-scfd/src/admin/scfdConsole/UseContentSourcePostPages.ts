@@ -25,8 +25,8 @@ import {
   ContentSourcePostSortType,
 } from '../../contracts';
 import { useScfdConsole, type ScfdConsole } from './ScfdConsole';
-import { consoleLanguage, consoleTexts, type ConsoleLanguage } from './ConsoleLanguage';
-import { useLanguageListRead } from './UseLanguageRead';
+
+import { PostsTexts } from './texts/posts/PostsTexts';
 
 /** The smallest page the list asks for when the server names none (posts). @internal */
 const DefaultMinimumPageSize = 30;
@@ -67,8 +67,6 @@ interface PostView extends PostSelection {
 
 interface BrowseSnapshot extends PostSelection {
   search: string;
-  /** The language the posts were read in. */
-  language: ConsoleLanguage;
   displayedFilters: ContentSourcePostFilters;
   loader?: LoadMoreSnapshot<ContentSourcePostModel, string, ContentSourcePostFacts>;
 }
@@ -157,9 +155,9 @@ export function useContentSourcePostPages(
     page.value = saved?.loader?.meta;
     restoring = false;
     apply();
-    return saved;
+    return saved?.loader;
   }
-  const restored = restore();
+  const initial = restore();
 
   const pages = cursorPaging<ContentSourcePostModel, string, ContentSourcePostFacts>(
     async ({ cursor, limit, signal }) => {
@@ -199,15 +197,14 @@ export function useContentSourcePostPages(
       current.publisherCategory === next.publisherCategory,
     focusTarget: (element) => element.querySelector<HTMLElement>('[data-post-link]'),
     onFailure: (failure, phase) => {
-      const texts = consoleTexts().posts.loadFailures;
+      const texts = PostsTexts.loadFailures;
       session.reportReadFailure(
         phase === LoadMorePhase.Next ? texts.more : phase === LoadMorePhase.Head ? texts.update : texts.first,
         failure,
       );
     },
-    ...(restored?.loader ? { initial: restored.loader } : {}),
+    ...(initial ? { initial } : {}),
   });
-  const { readAgain } = useLanguageListRead(loader, pages, keyOf, pageSizes);
 
   watch(loader.meta, (meta) => {
     if (meta) page.value = meta;
@@ -237,7 +234,7 @@ export function useContentSourcePostPages(
       search: search.value,
       ...selected.value,
       displayedFilters: displayedFilters.value,
-      language: consoleLanguage(),
+
       ...(settled ? { loader: loader.snapshot() } : {}),
     });
   }
@@ -265,7 +262,7 @@ export function useContentSourcePostPages(
   // A restored list was read before the reader left; reading its head again is the refresh on open.
   onMounted(() => {
     if (loader.state.value === LoadMoreState.FirstLoad) return;
-    void (restored?.language === consoleLanguage() ? loader.refreshHead() : readAgain());
+    void loader.refreshHead();
   });
   onBeforeUnmount(remember);
   onScopeDispose(() => clearTimeout(delay));

@@ -15,17 +15,17 @@ import type { ScfdClient } from '../../kit';
 import type { AccessStore } from './AccessStore';
 import type { ActionStore, WriteOperation } from './ActionStore';
 import { CheckChoice } from './CheckChoice';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import type { ConsolePool } from './ConsolePool';
 import { sameSection, sectionWords, type ContentSourceSection } from './ContentSourceSections';
 import type { ContentSourcesStore } from './ContentSourcesStore';
 import { ReadState } from './ReadState';
 
-/** The words of a change to a pipeline, in the language on the screen. @internal */
-const storeWords = () => consoleTexts().pipelines.store;
+/** The words of a change to a pipeline. @internal */
+const storeWords = PipelinesTexts.store;
 
 /** Why no schedule is written back while a stage change is unread. @internal */
-const unreadStageChange = () => ApiFailureFactory.create('transport', undefined, { detail: storeWords().unread });
+const unreadStageChange = () => ApiFailureFactory.create('transport', undefined, { detail: storeWords.unread });
 
 /** The slashes at either end of a path. @internal */
 const EdgeSlashes = /^\/+|\/+$/g;
@@ -125,8 +125,8 @@ export function createPipelinesStore(
     const { label, locale } = section ?? {};
     if (label) return sectionWords({ label, locale }, all);
     const pipeline = pipelineOf(pipelineId);
-    if (pipeline && !(pipeline.scope.url ?? section?.url)) return storeWords().wholeSource;
-    return section?.name ?? pipeline?.name ?? storeWords().section;
+    if (pipeline && !(pipeline.scope.url ?? section?.url)) return storeWords.wholeSource;
+    return section?.name ?? pipeline?.name ?? storeWords.section;
   }
 
   /** A section's name and its language apart, as the source's reader declares them: `Fashion` and `ru`. */
@@ -178,7 +178,7 @@ export function createPipelinesStore(
     const schedules = withSchedule([], WorkType.Capture, true, DefaultCaptureEvery);
     return declare(
       { contentSourceId, scope: { url, isRestrictedToPath }, isPinned: true, aiModeType: 'off', schedules },
-      storeWords().turnedOn,
+      storeWords.turnedOn,
     );
   }
 
@@ -207,7 +207,7 @@ export function createPipelinesStore(
       aiModeType: 'off',
       schedules: [],
     };
-    return declare(input, storeWords().profileSaved);
+    return declare(input, storeWords.profileSaved);
   }
 
   /** Changes run bounds without changing the saved identity, scope or schedules. */
@@ -215,13 +215,13 @@ export function createPipelinesStore(
     const pipeline = pipelineOf(id);
     if (!pipeline || !access.canOperate.value || !access.can(ScfdScopeConstants.pipelinesManage))
       return Promise.resolve(false);
-    return savePipeline(id, { ...updateOf(pipeline), limits }, storeWords().saved);
+    return savePipeline(id, { ...updateOf(pipeline), limits }, storeWords.saved);
   }
 
   function setPipelinePaused(id: string, paused: boolean) {
     return mutate(
       async (api, signal) => keep(await api.setPipelinePaused(id, paused, signal), signal),
-      storeWords().updated,
+      storeWords.updated,
     );
   }
 
@@ -262,7 +262,7 @@ export function createPipelinesStore(
         if (!saved.ok || !on || existing.status !== PipelineStatus.Paused) return saved;
         return keep(await api.setPipelinePaused(existing.id, false, signal), signal);
       },
-      on ? storeWords().collected(label) : storeWords().notCollected(label),
+      on ? storeWords.collected(label) : storeWords.notCollected(label),
     );
   }
 
@@ -286,7 +286,7 @@ export function createPipelinesStore(
       ...updateOf(pipeline, rows),
       ...(scheduleUpdate.maxPages !== undefined ? { limits: { maxPages: scheduleUpdate.maxPages } } : {}),
     };
-    return savePipeline(pipelineId, update, storeWords().sectionSaved(sectionLabel(pipelineId)));
+    return savePipeline(pipelineId, update, storeWords.sectionSaved(sectionLabel(pipelineId)));
   }
 
   return {

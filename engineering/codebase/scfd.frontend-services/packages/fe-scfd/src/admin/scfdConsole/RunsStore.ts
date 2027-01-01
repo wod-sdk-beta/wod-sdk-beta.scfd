@@ -4,7 +4,8 @@ import type { Result } from '@wod-sdk-beta/fe/foundation/results';
 import { ContentSourceStatus, RunStatus, WorkType, type RunModel } from '../../contracts';
 import type { ActionOptions, ActionStore } from './ActionStore';
 import { isActiveRun } from './ConsoleFormat';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
+import { RunsTexts } from './texts/runs/RunsTexts';
 import type { ConsolePool } from './ConsolePool';
 import type { ContentSourcesStore } from './ContentSourcesStore';
 import { runProblem } from './RunWords';
@@ -45,7 +46,7 @@ export function createRunsStore(
       if (isActiveRun(run)) continue;
       watchedRuns.delete(id);
       if (run.status !== RunStatus.Failed && run.status !== RunStatus.Interrupted) continue;
-      const title = consoleTexts().runs.actions.failed(sourceName(watched.contentSourceId));
+      const title = RunsTexts.actions.failed(sourceName(watched.contentSourceId));
       const problem = runProblem(run);
       const description = problem ? problem.sentence || problem.label : undefined;
       if (options.feedback)
@@ -55,7 +56,7 @@ export function createRunsStore(
   }
 
   function startRun(pipelineId: string, kind: WorkType = WorkType.Capture) {
-    return mutate((api, signal) => api.startRun(pipelineId, kind, signal), consoleTexts().runs.actions.queued);
+    return mutate((api, signal) => api.startRun(pipelineId, kind, signal), RunsTexts.actions.queued);
   }
 
   /** Queues the configured entry stage for each enabled section, including legacy capture. */
@@ -76,7 +77,7 @@ export function createRunsStore(
         }
         return last!;
       },
-      consoleTexts().runs.actions.sourceRunsQueued(sections.length),
+      RunsTexts.actions.sourceRunsQueued(sections.length),
       options,
     );
   }
@@ -87,7 +88,7 @@ export function createRunsStore(
       (api, signal) => api.cancelRun(id, signal),
       (answer, isUnanswered) => {
         // No answer is no refusal: the run may have stopped.
-        if (!answer.ok) report(answer.failure, isUnanswered ? undefined : consoleTexts().pipelines.stop.failed);
+        if (!answer.ok) report(answer.failure, isUnanswered ? undefined : PipelinesTexts.stop.failed);
       },
     );
     return result?.ok === true;
@@ -112,7 +113,7 @@ export function createRunsStore(
         }
         return result!;
       },
-      consoleTexts().runs.actions.stopped,
+      RunsTexts.actions.stopped,
       options,
     );
   }

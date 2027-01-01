@@ -1,5 +1,4 @@
 using System.Text.Json;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
@@ -23,5 +22,5 @@ public sealed record InstagramMediaPage
     /// <summary>Gets the requested backoff.</summary>
     public TimeSpan? RetryAfter { get; init; }
     /// <summary>Gets an actionable message without provider-supplied text or secrets.</summary>
-    public LocalizableText? Message { get; init; }
+    public string? Message { get; init; }
 }

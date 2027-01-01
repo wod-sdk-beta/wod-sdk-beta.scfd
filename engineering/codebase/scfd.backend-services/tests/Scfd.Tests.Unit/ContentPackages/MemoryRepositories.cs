@@ -7,7 +7,6 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
-using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
@@ -249,27 +248,4 @@ internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<C
 
     protected override ContentSourceCategoryEntity Merge(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed) =>
         stored with { Route = proposed.Route, CategorySetKey = proposed.CategorySetKey ?? stored.CategorySetKey };
-}
-
-/// <summary>Accesses publishers' texts held in memory, as the store's replace does.</summary>
-internal sealed class MemoryContentPublisherTextRepository : IContentPublisherTextRepository
-{
-    /// <summary>Gets the stored texts.</summary>
-    public List<ContentPublisherTextModel> Rows { get; } = [];
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<ContentPublisherTextModel>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ContentPublisherTextModel>>([.. Rows]);
-
-    /// <inheritdoc />
-    public Task ReplaceAsync(
-        IReadOnlyCollection<Guid> contentPublisherIds,
-        IReadOnlyCollection<ContentPublisherTextModel> texts,
-        CancellationToken cancellationToken = default)
-    {
-        Rows.RemoveAll(row => contentPublisherIds.Contains(row.ContentPublisherId));
-        Rows.AddRange(texts);
-
-        return Task.CompletedTask;
-    }
 }

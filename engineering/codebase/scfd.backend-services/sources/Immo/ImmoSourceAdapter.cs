@@ -1,5 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Localization;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -31,21 +29,13 @@ public sealed class ImmoSourceAdapter : ISourceAdapter, IContentSourceConfigurat
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
     }
 
-    private static readonly LocalizedText Message = ScfdLocalizedText.Of("Reads the public Tashkent apartment sale catalog and the new-build complex catalog with each complex page.",
-        ru: "Читает открытый каталог продажи квартир в Ташкенте и каталог новостроек со страницей каждого комплекса.",
-        uz: "Toshkentdagi kvartira sotuvining ochiq katalogini hamda yangi binolar katalogini har bir majmua sahifasi bilan o'qiydi.");
-
-    private static readonly LocalizedText NewBuildComplexes = ScfdLocalizedText.Of("Tashkent new-build complexes",
-        ru: "Новостройки Ташкента",
-        uz: "Toshkentdagi yangi binolar");
-
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "Immo",
-            Message = Message,
+            Message = "Reads the public Tashkent apartment sale catalog and the new-build complex catalog with each complex page.",
             ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = ImmoSourceFields.JsonSchema,
         };
@@ -62,7 +52,7 @@ public sealed class ImmoSourceAdapter : ISourceAdapter, IContentSourceConfigurat
                 IsRestrictedToPath = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
-            new(NewBuildComplexes, ComplexCatalog, "ru")
+            new("Tashkent new-build complexes", ComplexCatalog, "ru")
             {
                 Key = "complexes",
                 IsRestrictedToPath = false,

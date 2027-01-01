@@ -6,17 +6,11 @@ import { readServerClock } from './ServerClock';
 /** The slashes at the end of a base url. @internal */
 const TrailingSlashes = /\/+$/;
 
-/** The fetch of every request: it names the reader's language and takes the server's time off the answer. @internal */
-function fetchOf({ language, fetch: send }: RegistryClientOptions): typeof globalThis.fetch {
+/** The fetch of every request: it takes the server's time off the answer. @internal */
+function fetchOf({ fetch: send }: RegistryClientOptions): typeof globalThis.fetch {
   return async (input, init) => {
-    let request = init;
-    if (language !== undefined) {
-      const headers = new Headers(init?.headers);
-      headers.set('Accept-Language', language());
-      request = { ...init, headers };
-    }
     const askedAt = Date.now();
-    const response = await (send ?? globalThis.fetch)(input, request);
+    const response = await (send ?? globalThis.fetch)(input, init);
     readServerClock(response.headers, askedAt);
     return response;
   };

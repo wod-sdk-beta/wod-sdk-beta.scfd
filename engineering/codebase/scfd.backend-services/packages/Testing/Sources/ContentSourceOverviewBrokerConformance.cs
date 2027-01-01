@@ -200,7 +200,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
         var sections = Single(await Overview.GetAllOverviewsAsync()).Sections;
 
-        sections.Select(section => (section.Name, Label: section.Label?.Text, section.Locale)).Should().BeEquivalentTo(
+        sections.Select(section => (section.Name, section.Label, section.Locale)).Should().BeEquivalentTo(
             new (string?, string?, string?)[] { ("Afisha · Events", null, null), ("Everything new", "Sitemap", "und") });
     }
 
@@ -457,7 +457,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             .And.Contain(option => option.Value == "news" && option.Count == 0);
         types.Select(option => option.Value).Should().StartWith(["event", "listing"]);
         events.Facets.Single(facet => facet.Key == ContentSourcePostFilterKeys.Availability).Options
-            .Select(option => (option.Value, option.Label.Text, option.Count)).Should().Equal(("live", "Live", 1), ("gone", "Gone", 0));
+            .Select(option => (option.Value, option.Label, option.Count)).Should().Equal(("live", "Live", 1), ("gone", "Gone", 0));
 
         (await Overview.QueryContentSourcePostsAsync(context.ContentSource.Id, new() { Filters = Filter(ContentSourcePostFilterKeys.Type, "event", "other") })).ValueOrThrow()
             .Matched.Should().Be(32);
@@ -549,7 +549,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             && tags.TimeframeType == PostTimeframeType.Upcoming && tags.Topics.SequenceEqual(new[] { "fashion-week" }));
         shown.Tags.Domains.Select(domain => (domain.Key, domain.IsPrimary)).Should()
             .Equal(("style-fashion/womens-fashion", true), ("style-fashion", false));
-        shown.Tags.Domains.Should().OnlyContain(domain => domain.Label.Text.Length > 0);
+        shown.Tags.Domains.Should().OnlyContain(domain => domain.Label.Length > 0);
         shown.Tags.Flags.Should().ContainSingle().Which.Should().Be(new ProcessedFlagModel("timeframeType", "unsure", "upcoming"));
         shown.Tags.Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic"
             && answer.Model == "claude-haiku-5-5" && answer.PromptVersion == 1);

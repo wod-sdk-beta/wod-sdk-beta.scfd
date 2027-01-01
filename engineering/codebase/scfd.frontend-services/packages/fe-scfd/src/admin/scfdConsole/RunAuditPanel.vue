@@ -10,7 +10,9 @@ import { wordsOfCode } from './CodeWords';
 import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
 
 import BackLink from './BackLink.vue';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
+import { RunsTexts } from './texts/runs/RunsTexts';
+import { SharedTexts } from './texts/shared/SharedTexts';
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
@@ -61,7 +63,7 @@ interface AttemptGroup {
   readonly previous: readonly RunAttemptModel[];
 }
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().runs);
+const texts = RunsTexts;
 const { client, run, active, attempts, attempt, totals, selected, offset, failed, movePage, retry } = useRunAudit(
   () => ({ ...props, isCanvas: props.canvas, hasTotals: !props.canvas }),
 );
@@ -98,7 +100,7 @@ const canvasPlace = computed<ConsolePlace | undefined>(() => {
 
 /** An attempt's outcome as a pill reads it: lowercase, `running` until it ends. */
 function outcomeWords(value?: string) {
-  return attemptOutcome(value).toLocaleLowerCase(consoleLocale());
+  return attemptOutcome(value).toLowerCase();
 }
 
 /** An attempt's pill tint: running, a clean fetch, a stop nobody needs to read, or one to look at. */
@@ -111,12 +113,12 @@ function outcomeTone(value?: string): InertPillVariant {
 
 /** A step's key in words; a stage that stands for its own step goes by the stage's name. */
 function stepWords(step: string) {
-  return wordsOfCode({ ...texts.value.work, ...texts.value.steps }, step);
+  return wordsOfCode({ ...texts.work, ...texts.steps }, step);
 }
 
 /** The figures under an attempt: its step, when it started and for how long, the answer, finds and the next try. */
 function attemptFigures(row: RunAttemptModel) {
-  const { step, duration, response, found, retryAfter } = texts.value.figures;
+  const { step, duration, response, found, retryAfter } = texts.figures;
   return [
     { key: 'step', label: step, value: stepWords(row.step) },
     { key: 'duration', label: duration, value: durationWords(row.startedAtUtc, row.finishedAtUtc) },
@@ -140,7 +142,7 @@ function previousLine(row: RunAttemptModel) {
       :label="texts.audit.runsOf(session.sourceName(contentSourceId))"
     />
     <p v-if="!client" class="text-sm text-muted-foreground" role="alert">
-      {{ consoleTexts().shared.notLoaded(texts.audit.read.audit) }}
+      {{ SharedTexts.notLoaded(texts.audit.read.audit) }}
     </p>
     <ReadFailure
       v-else-if="failed"
@@ -176,7 +178,7 @@ function previousLine(row: RunAttemptModel) {
           class="w-fit rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline"
           :class="['relative', CoarseHitArea.After, FocusRing.Default]"
         >
-          {{ consoleTexts().pipelines.canvasRuns.showOnCanvas }}
+          {{ PipelinesTexts.canvasRuns.showOnCanvas }}
         </ConsoleLink>
       </header>
       <section v-if="totals.length" class="min-w-0" :aria-label="texts.audit.stepTotals">

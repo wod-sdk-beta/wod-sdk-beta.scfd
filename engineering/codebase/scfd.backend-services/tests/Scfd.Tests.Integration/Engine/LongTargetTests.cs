@@ -86,7 +86,7 @@ public sealed class LongTargetTests
         var run = await RunAsync(host, pipeline, WorkType.Capture);
 
         run.Failed.Should().Be(1);
-        run.Message!.Text.Should().Contain("The key is too long for its index: keep it within 2600 bytes");
+        run.Message!.Should().Contain("The key is too long for its index: keep it within 2600 bytes");
         host.Fetcher.Calls.Count(url => url == First).Should().Be(1, "the same key is refused again");
     }
 

@@ -1,7 +1,7 @@
 /** The words the Sources area speaks (source, publisher, section, collection, subscriber), never engine terms. */
 
 import { PlatformInstanceType } from '../../contracts';
-import { consoleTable, consoleTexts } from './ConsoleLanguage';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 
 /** The platforms the icon draws as a social network (icon `social`). @internal */
 const SocialTypes: readonly string[] = [
@@ -40,10 +40,10 @@ export const GalleryView = {
 export type GalleryView = (typeof GalleryView)[keyof typeof GalleryView];
 
 /** The lowercase labels in a source's reading and collection controls. */
-export const ContentSourceControlLabels = consoleTable((texts) => texts.sources.controls);
+export const ContentSourceControlLabels = SourcesTexts.controls;
 
 /** The filter summary's words on the source lists: `12 of 40 sources`, `12 / 40` when narrow. */
-export const ContentSourceListSummaryLabels = consoleTable((texts) => texts.sources.listSummary);
+export const ContentSourceListSummaryLabels = SourcesTexts.listSummary;
 
 /** The venue and city stated in a collected post. */
 export function contentSourcePostPlace(venue?: string, city?: string) {
@@ -60,11 +60,11 @@ export function readMethodOf(platformInstanceType: string): ReadMethod {
 }
 
 /** The read method in words, for an icon's title. */
-export const ReadMethodWords: Record<ReadMethod, string> = consoleTable((texts) => texts.sources.readMethods);
+export const ReadMethodWords: Record<ReadMethod, string> = SourcesTexts.readMethods;
 
 /** An icon's title: the platform's words, and for a website how it is read: `read from its website, from a feed`. */
 export function readMethodTitleOf(platformInstanceType: string, readMethod?: string) {
-  const websiteTitles: Partial<Record<string, string>> = consoleTexts().sources.websiteReadMethods;
+  const websiteTitles: Partial<Record<string, string>> = SourcesTexts.websiteReadMethods;
   const websiteTitle =
     platformInstanceType === PlatformInstanceType.Other && readMethod ? websiteTitles[readMethod] : undefined;
   return websiteTitle ?? ReadMethodWords[readMethodOf(platformInstanceType)];

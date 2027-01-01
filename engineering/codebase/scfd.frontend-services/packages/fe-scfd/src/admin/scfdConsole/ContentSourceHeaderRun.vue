@@ -21,7 +21,7 @@ import {
 } from '../../to-extract/presentation/overlays/tooltipLines';
 import { NextRunTiming } from './CollectionScheduleWords';
 import { activeRun } from './ConsoleFormat';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import { isReadKnown } from './ConsoleRead';
 import { contentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { ContentSourceControlLabels } from './ContentSourceWords';
@@ -43,7 +43,7 @@ import { useContentSourceNextRun } from './UseContentSourceNextRun';
 defineOptions({ name: 'ContentSourceHeaderRun' });
 const props = defineProps<{ source: ContentSourceOverviewModel; now: Date }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().pipelines.headerRun);
+const texts = PipelinesTexts.headerRun;
 const { pending, canOperate, can } = session;
 const { capabilities } = useContentSourceCapabilities(() => props.source.contentSourceId);
 const { hint: lastHint } = useContentSourceLastCollection(
@@ -87,7 +87,7 @@ const canCollect = computed(
 );
 const collectReason = computed(() => {
   if (unavailableReason.value) return unavailableReason.value;
-  const words = texts.value;
+  const words = texts;
   if (props.source.contentSourceStatus !== ContentSourceStatus.Active) return words.sourceUnavailable;
   if (!pipelines.value.length) {
     if (session.pipelineState.value === ReadState.Loading) return words.loadingSections;
@@ -167,12 +167,12 @@ const runLook = computed(() => {
   return { side: KnobSide.Start, tone: KnobTrackTone.Off, knob: KnobTone.Off } as const;
 });
 const runAttrs = computed(() => ({
-  'aria-label': canCollect.value ? (runActive.value ? texts.value.stop : texts.value.collectNow) : undefined,
+  'aria-label': canCollect.value ? (runActive.value ? texts.stop : texts.collectNow) : undefined,
   'data-source-run': '',
   'data-state': runState.value,
 }));
 const runTip = computed<TooltipLine[]>(() => {
-  const words = texts.value;
+  const words = texts;
   if (stopFailed.value && canCollect.value) return [{ text: words.stopRefused }];
   if (runActive.value) return canCollect.value ? [{ text: words.stop }] : lastHint.value;
   if (!canCollect.value) return nextHint.value;
@@ -219,9 +219,9 @@ async function stopCollecting() {
 
 /** What the live region announces: a refused start, with the server's reason, or a refused stop. */
 const announcement = computed(() => {
-  if (stopFailed.value) return texts.value.notStopped;
+  if (stopFailed.value) return texts.notStopped;
   if (runState.value !== RunControlState.Failed) return '';
-  return texts.value.notStarted(refusal.value);
+  return texts.notStarted(refusal.value);
 });
 
 function pressRun() {

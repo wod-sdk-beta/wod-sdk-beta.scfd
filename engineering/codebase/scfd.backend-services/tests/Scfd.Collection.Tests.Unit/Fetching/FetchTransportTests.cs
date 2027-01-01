@@ -43,7 +43,7 @@ public sealed class FetchTransportTests
         var result = await host.Fetcher.FetchAsync(Request());
 
         result.OutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable); result.ResourceUsage.Requests.Should().Be(0);
-        result.Message!.Text.Should().NotContain("provider-secret");
+        result.Message!.Should().NotContain("provider-secret");
         factory.Acquisitions.Should().Be(1); factory.Leases.Should().BeEmpty();
         host.Transport.Requests.Should().BeEmpty(); host.Hosts.Disposals.Should().Be(1);
     }

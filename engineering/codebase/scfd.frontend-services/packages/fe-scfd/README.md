@@ -33,12 +33,6 @@ screens a console composes.
   access fails the connect. Pass `permissions` as well: without them the server decides, so the Access page lists
   nothing the session can do and Subscribers offers no Register form. An operator's own key holds every permission.
 
-- **Language** — the console speaks English, Russian and Uzbek. Pass `language` to `ScfdConsoleProvider` (`en` by default)
-  and it follows the prop, one language per page; Russian and Uzbek load when chosen. `loadConsoleLanguage` loads one
-  ahead. A host with its own texts in the same languages uses `createHostLanguage`: it keeps the reader's choice, loads
-  both sets together and gives `ConsoleLocales` to the SDK's account menu. A client made with `language: consoleLanguage`
-  sends it as `Accept-Language`.
-
 ```bash
 pnpm add @wod-sdk-beta/fe-scfd @wod-sdk-beta/fe vue
 ```

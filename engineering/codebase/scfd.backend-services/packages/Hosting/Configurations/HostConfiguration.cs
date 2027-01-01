@@ -94,7 +94,6 @@ public static partial class HostConfiguration
         }
         var serviceAccess = app.Services.GetRequiredService<IOptions<ScfdServiceAccessOptions>>().Value.Enabled;
 
-        app.UseApiReaderLanguage();
         app.UseApiDefaults(access =>
         {
             if (consoleIdentity)

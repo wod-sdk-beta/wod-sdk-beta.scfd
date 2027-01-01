@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { PipelineStageKind, PipelineStageModel, RunModel } from '../../contracts';
 import { activeRun } from './ConsoleFormat';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import { isReadKnown } from './ConsoleRead';
 import { inStageOrder, modelOfStage } from './PipelineActivity';
 import PipelineStageCard from './PipelineStageCard.vue';
@@ -31,7 +31,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ updated: [run?: RunModel] }>();
 
-const texts = computed(() => consoleTexts().pipelines);
+const texts = PipelinesTexts;
 const orderedStages = computed(() => inStageOrder(props.stages));
 const selectedStage = computed(() => props.stages.find((item) => item.type === props.stage));
 const latestRun = computed(() => {

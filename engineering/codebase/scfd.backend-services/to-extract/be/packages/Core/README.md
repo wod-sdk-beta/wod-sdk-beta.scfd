@@ -20,16 +20,9 @@ names, keys and list bounds, with the helpers that report and read field errors:
 
 ## Error texts and field errors
 
-`AddErrorTexts(assemblies)`, `AddValidatorTexts()` and `AddLocalizableTexts()` belong in Core's `src/Web/ErrorTranslation/`, `WithText` in
-`src/Foundation/Validation/` and `AddFieldProblems()` in `src/Web/ExceptionHandling/`. They register the texts a package declares
-as `ErrorText`, translate the standard validator codes without a field name, say a kept sentence in the reader's language, and answer validators and model binding in one shape:
+`WithText` belongs in Core's `src/Foundation/Validation/` and `AddFieldProblems()` in `src/Web/ExceptionHandling/`. A rule takes its code and
+message from a package's `ErrorText`, and validators and model binding answer in one shape:
 [error texts](../Abstractions/Foundation/Errors/errors.md).
-
-## Reader's language
-
-`AddReaderLanguage()`, `UseReaderLanguage()` and `HttpContext.ReaderCulture()` belong in Core's `src/Web/Localization/`. Controllers then
-write each `LocalizedText` in the language error translation picks for the request, and a JSON answer names that language and varies by
-`Accept-Language`: [localized texts](../Abstractions/Foundation/Localization/localized-texts.md).
 
 ## Precompressed files
 

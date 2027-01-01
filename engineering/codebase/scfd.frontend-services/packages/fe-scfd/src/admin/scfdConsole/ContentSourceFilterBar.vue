@@ -28,7 +28,7 @@ import { kindGlyphOf, sectionGlyphOf, type GlyphName, Glyph } from './PostGlyphs
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
 import { bindContentSourceFilterAddress } from './UseContentSourceFilterAddress';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
-import { consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
 
 /** The source page's general filter bar, shared by the Posts and Processed tabs and fed by each tab's query. */
 defineOptions({ name: 'ContentSourceFilterBar' });
@@ -54,19 +54,19 @@ const props = withDefaults(
     syncsAddress: true,
   },
 );
-const texts = computed(() => consoleTexts().posts.filters);
+const texts = PostsTexts.filters;
 const search = defineModel<string>('search', { required: true });
 const filters = defineModel<ContentSourcePostFilters>('filters', { required: true });
 const sort = defineModel<ContentSourcePostSortType>('sort', { required: true });
 
 if (props.syncsAddress) bindContentSourceFilterAddress({ search, filters, sort });
 
-const facetLabels = computed<Readonly<Record<ContentSourcePostFilterKey, string>>>(() => texts.value.facets);
+const facetLabels = computed<Readonly<Record<ContentSourcePostFilterKey, string>>>(() => texts.facets);
 const advancedKeys = ['section', 'language', 'availability'] as const;
 const sortItems = computed<readonly { value: ContentSourcePostSortType; label: string; icon: GlyphName }[]>(() => [
-  { value: ContentSourcePostSortType.Posted, label: texts.value.sorts.posted, icon: Glyph.Posted },
-  { value: ContentSourcePostSortType.Collected, label: texts.value.sorts.collected, icon: Glyph.Collected },
-  { value: ContentSourcePostSortType.Deleted, label: texts.value.sorts.deleted, icon: Glyph.Deleted },
+  { value: ContentSourcePostSortType.Posted, label: texts.sorts.posted, icon: Glyph.Posted },
+  { value: ContentSourcePostSortType.Collected, label: texts.sorts.collected, icon: Glyph.Collected },
+  { value: ContentSourcePostSortType.Deleted, label: texts.sorts.deleted, icon: Glyph.Deleted },
 ]);
 
 const facetOf = (key: ContentSourcePostFilterKey) => props.facets?.find((facet) => facet.key === key);
@@ -125,9 +125,9 @@ const isFiltered = computed(
   () => search.value.trim() !== '' || Object.values(filters.value).some((values) => (values?.length ?? 0) > 0),
 );
 const summaryLabels = computed<FilterSummaryLabels>(() => ({
-  match: texts.value.match,
-  filters: texts.value.open,
-  clear: texts.value.clear,
+  match: texts.match,
+  filters: texts.open,
+  clear: texts.clear,
 }));
 
 function remove(key: string, value: string) {

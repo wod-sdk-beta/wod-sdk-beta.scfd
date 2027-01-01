@@ -13,6 +13,7 @@ vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => s
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+  vi.useRealTimers();
 });
 
 /** Renders a link with the place it names, so a test can read where it goes. */
@@ -142,6 +143,8 @@ describe('subject page header', () => {
 
 describe('subject page layout', () => {
   it('puts the facts ahead of the years, in a column of their own', async () => {
+    // A date of the current year is written without it, so the clock is pinned before the predicted year.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-19T12:00:00Z') });
     // `ConsoleLooks.browser.ts` measures the side column and the stacked order.
     const wrapper = await show(readOk(), pageOk([post('p1', 2025, 'Fashion week: the collections')]));
     const aside = wrapper.get('aside[aria-label="Subject facts"]');

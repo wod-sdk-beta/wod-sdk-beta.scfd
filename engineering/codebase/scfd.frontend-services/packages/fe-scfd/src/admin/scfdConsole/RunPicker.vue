@@ -10,7 +10,7 @@ import {
   SelectPickerValue,
 } from '@wod-sdk-beta/fe/presentation/forms';
 import type { RunModel } from '../../contracts/EngineModels';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import { dateTimeOf } from './DateWords';
 import { RunTones, runCounts } from './PipelineActivity';
 import { statusWords } from './RunWords';
@@ -77,7 +77,7 @@ function pick(id: string | null) {
       :has-trigger-width="false"
       class="max-w-[calc(100dvw-2rem)] [&_[role=option]]:shrink-0 [@media(max-height:499px)]:[&_[role=listbox]]:max-h-40"
     >
-      <SelectPickerItem :item-key="Latest" :label="consoleTexts().pipelines.canvasRuns.followLatest" />
+      <SelectPickerItem :item-key="Latest" :label="PipelinesTexts.canvasRuns.followLatest" />
       <SelectPickerItem
         v-for="{ run, words } in choices.map((row) => ({ run: row, words: describe(row) }))"
         :key="run.id"

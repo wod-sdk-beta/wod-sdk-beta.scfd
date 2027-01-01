@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ListingBuildYearRoleType, type ListingProjection } from '../../contracts';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { SubjectsTexts } from './texts/subjects/SubjectsTexts';
 import { areaOf, floorOf, listingWordOf, textOf, yearOf } from './ListingWords';
-import { formatNumber } from '../../to-extract/foundation/i18n/NumberFormatters';
+import { formatNumber } from '../../to-extract/foundation/formatters/NumberFormatters';
 
 /** A JSON pointer escape for a slash. @internal */
 const PointerSlash = /~1/g;
@@ -24,8 +24,8 @@ const props = defineProps<{ listing: ListingProjection; description?: string }>(
 const PanelClass = 'min-w-0 rounded-2xl border border-border bg-card p-5';
 const WidePanelClass = `${PanelClass} col-span-full`;
 
-const texts = computed(() => consoleTexts().subjects.page);
-const words = computed(() => consoleTexts().subjects.listing);
+const texts = SubjectsTexts.page;
+const words = SubjectsTexts.listing;
 
 type Fact = { key: string; label: string; value?: string };
 function present(facts: Fact[]) {
@@ -38,7 +38,7 @@ function entriesOf<Entry>(list: readonly Entry[] | undefined): Entry[] {
 }
 
 const buildYearLabel = computed(() => {
-  const { labels } = texts.value;
+  const { labels } = texts;
   switch (props.listing.property.buildYear?.roleType) {
     case ListingBuildYearRoleType.BuiltOrHandover:
       return labels.builtOrHandover;
@@ -51,11 +51,11 @@ const buildYearLabel = computed(() => {
 /** What the unit is and how big: its kind, rooms, floor, areas and layout. */
 const propertyFacts = computed(() => {
   const { unit, property } = props.listing;
-  const { labels } = texts.value;
-  const { propertyTypes, marketSegments, layouts, roomConnectivity, bathrooms: arrangements, height } = words.value;
+  const { labels } = texts;
+  const { propertyTypes, marketSegments, layouts, roomConnectivity, bathrooms: arrangements, height } = words;
   const bathrooms = textOf(unit.bathroomsMin);
   const ceiling = unit.ceilingHeightM;
-  const ceilingHeight = typeof ceiling === 'number' ? formatNumber(ceiling, consoleLocale()) : textOf(ceiling);
+  const ceilingHeight = typeof ceiling === 'number' ? formatNumber(ceiling) : textOf(ceiling);
   return present([
     { key: 'property', label: labels.property, value: listingWordOf(property.type, propertyTypes) },
     { key: 'market', label: labels.market, value: listingWordOf(property.marketSegmentType, marketSegments) },
@@ -83,8 +83,8 @@ const propertyFacts = computed(() => {
 /** How it is built and kept: construction, age, finish, renovation and furnishing. */
 const buildingFacts = computed(() => {
   const { unit, property } = props.listing;
-  const { labels } = texts.value;
-  const { constructions, finishings, renovations, furnishings } = words.value;
+  const { labels } = texts;
+  const { constructions, finishings, renovations, furnishings } = words;
   return present([
     { key: 'construction', label: labels.construction, value: listingWordOf(property.constructionType, constructions) },
     { key: 'buildYear', label: buildYearLabel.value, value: yearOf(property.buildYear) },
@@ -95,19 +95,19 @@ const buildingFacts = computed(() => {
 });
 const factPanels = computed(() =>
   [
-    { key: 'property', label: texts.value.panels.property, facts: propertyFacts.value },
-    { key: 'building', label: texts.value.panels.building, facts: buildingFacts.value },
+    { key: 'property', label: texts.panels.property, facts: propertyFacts.value },
+    { key: 'building', label: texts.panels.building, facts: buildingFacts.value },
   ].filter((panel) => panel.facts.length),
 );
 
 const featureGroups = computed(() =>
   FeatureScopes.map((scope) => ({
     key: scope,
-    label: texts.value.scopes[scope],
+    label: texts.scopes[scope],
     items: entriesOf(props.listing.features)
       .filter((feature) => feature.scopeType === scope && feature.isPresent)
       .flatMap((feature) => {
-        const word = listingWordOf(feature.code, words.value.features);
+        const word = listingWordOf(feature.code, words.features);
         return word ? [{ code: feature.code, word }] : [];
       }),
   })).filter((group) => group.items.length),
@@ -116,7 +116,7 @@ const flags = computed(() =>
   entriesOf(props.listing.qualityFlags)
     .map(textOf)
     .filter((code) => code !== undefined)
-    .map((code) => ({ code, word: listingWordOf(code, words.value.flags) })),
+    .map((code) => ({ code, word: listingWordOf(code, words.flags) })),
 );
 const unknown = computed(() => entriesOf(props.listing.unknownValues).filter((item) => typeof item === 'object'));
 function sourceLabel(path: unknown) {
@@ -144,7 +144,7 @@ function sourceLabel(path: unknown) {
   <section
     v-for="group in featureGroups"
     :key="group.key"
-    :aria-label="texts.features(group.label.toLocaleLowerCase(consoleLocale()))"
+    :aria-label="texts.features(group.label.toLowerCase())"
     :class="PanelClass"
     v-bind="{ 'data-listing-features': group.items.length }"
   >

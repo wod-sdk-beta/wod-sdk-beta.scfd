@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -97,7 +96,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         recognized += captures.Length;
         bool postLimit = result.Media.Count > remaining || result.After is not null && scanned >= maximumPosts;
         bool pageLimit = result.After is not null && pageNumber + 1 >= InstagramCollectionLimits.MaximumPages;
-        LocalizableText? limitMessage = postLimit ? InstagramTexts.PostLimitReached.ToText()
+        string? limitMessage = postLimit ? InstagramTexts.PostLimitReached.ToText()
             : pageLimit ? InstagramTexts.PageLimitReached.ToText() : null;
 
         StepTarget[] NextPage()

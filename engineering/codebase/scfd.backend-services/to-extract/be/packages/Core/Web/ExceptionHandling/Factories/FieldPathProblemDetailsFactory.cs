@@ -29,7 +29,7 @@ internal sealed partial class FieldPathProblemDetailsFactory(
         {
             problem.Extensions[ErrorsExtension] = failures
                 .Select(failure => failure with { Property = ToWirePath(failure.Property), Params = ToWire(failure.Params) }).ToArray();
-            // A caller that reads only the detail still learns what to change, in its own language.
+            // A caller that reads only the detail still learns what to change.
             problem.Detail = failures.Sentences();
         }
 

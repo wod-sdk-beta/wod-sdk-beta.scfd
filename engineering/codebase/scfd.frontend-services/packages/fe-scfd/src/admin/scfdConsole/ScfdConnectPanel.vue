@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { PasswordInput } from '@wod-sdk-beta/fe/presentation/forms';
-import { consoleTexts } from './ConsoleLanguage';
+import { ConnectTexts } from './texts/connect/ConnectTexts';
+import { SharedTexts } from './texts/shared/SharedTexts';
 import { useScfdConsole } from './ScfdConsole';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 
@@ -17,7 +18,7 @@ const props = defineProps<{
 }>();
 const { connecting, connectFailed, connectionManaged, hasConnectionStorage, pending, failure, connect, retryConnect } =
   useScfdConsole();
-const texts = computed(() => consoleTexts().connect);
+const texts = ConnectTexts;
 const key = ref('');
 
 /** The key stays typed, so a connect that failed is sent again as it is; connecting removes the card. */
@@ -57,7 +58,7 @@ async function submit() {
           {{ props.connectionMessage ?? texts.managed }}
         </p>
         <Button v-if="connectFailed" :variant="ButtonVariant.Outline" :is-loading="pending" @click="retryConnect">
-          {{ consoleTexts().shared.retry }}
+          {{ SharedTexts.retry }}
         </Button>
       </div>
       <form v-else-if="!props.signInPath" class="mt-7 space-y-4" @submit.prevent="submit">

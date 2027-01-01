@@ -83,8 +83,8 @@ public TenantRegistrationValidator()
 - a rule across fields sits on the field the caller changes; a rule of the whole object ends with `.OverridePropertyName(string.Empty)`
 - a rule that needs another one to hold goes into its `.DependentRules(...)`, or lets the broken value pass
 - a rule for some cases only: `When(...)` around it, or `.When(..., ApplyConditionTo.CurrentValidator)` after one check
-- an argument of the text is added in the rule: `context.MessageFormatter.AppendArgument("Step", key)`. A word that differs by language is an
-  `ErrorText` without arguments (`WorkTypeTexts.Of(type)`); the answer's `params` carry its key
+- an argument of the text is added in the rule: `context.MessageFormatter.AppendArgument("Step", key)`. A word of its own, such as a work
+  kind's name, is an `ErrorText` without arguments (`WorkTypeTexts.Of(type)`); the answer's `params` carry its key
 
 ## Which text
 
@@ -116,8 +116,8 @@ Standard here means the list of [errors.md](errors.md#give-a-validation-rule-a-t
 4. Give the broker `IValidator<T>`, replace the checks with one `Check`, and drop `!`, `??` and trims the rules made needless.
 5. Let the fake run the same validator (`FakeRegistrationBroker`: `Adapt(new TenantRegistrationValidator())`) and delete its copy of the rules.
 6. Move the file's other errors by [errors.md](errors.md#move-a-file).
-7. Tests: the edges of every rule as path and code (`RequestValidatorTests` in `Scfd.Tests.Unit/{Area}`), one HTTP case per field kind in three
-   languages (`RequestValidationTests` in `Scfd.Tests.E2E`), and the path and code in the conformance suite when a fake shares the rule.
+7. Tests: the edges of every rule as path and code (`RequestValidatorTests` in `Scfd.Tests.Unit/{Area}`), one HTTP case per field kind
+   (`RequestValidationTests` in `Scfd.Tests.E2E`), and the path and code in the conformance suite when a fake shares the rule.
 8. Compare old and new answers over the edges: every verdict that changes stands in the report.
 9. Lower the file's number in `UnmovedErrorTexts.txt`.
 
@@ -126,8 +126,8 @@ Standard here means the list of [errors.md](errors.md#give-a-validation-rule-a-t
 ```json
 {
   "status": 400, "code": "Validation",
-  "detail": "Интервал должен быть не меньше 5 минут.",
-  "errors": [{ "property": "schedules[0].every", "code": "schedules.interval_too_short", "message": "Интервал должен быть не меньше 5 минут.", "params": { "MinMinutes": 5 } }]
+  "detail": "An interval schedule runs every 5 minutes or more.",
+  "errors": [{ "property": "schedules[0].every", "code": "schedules.interval_too_short", "message": "An interval schedule runs every 5 minutes or more.", "params": { "MinMinutes": 5 } }]
 }
 ```
 
@@ -143,4 +143,4 @@ Standard here means the list of [errors.md](errors.md#give-a-validation-rule-a-t
 | `RequestValidatorTests` (architecture) | a body has a validator, unless it holds flags only; something runs it; no message with a target is validated by the mediator |
 | `RequestValidatorTests` (unit) | the path and code of every rule at its edges |
 | `ValidatorRegistrationTests` (unit) | every host shape registers each validator its services ask for; an unregistered one would be skipped in silence |
-| `RequestValidationTests` (E2E) | the answers over HTTP, in three languages |
+| `RequestValidationTests` (E2E) | the answers over HTTP |

@@ -6,7 +6,6 @@ import {
   provide,
   shallowReadonly,
   shallowRef,
-  watch,
   type InjectionKey,
 } from 'vue';
 import type { FeedbackBus } from '@wod-sdk-beta/fe/feedback';
@@ -18,7 +17,8 @@ import { createAccessStore } from './AccessStore';
 import { createActionStore } from './ActionStore';
 import { createConnectionStore } from './ConnectionStore';
 import { createConsoleClientRead } from './ConsoleClientRead';
-import { consoleLanguage, consoleTexts } from './ConsoleLanguage';
+
+import { SharedTexts } from './texts/shared/SharedTexts';
 import { createConsolePool } from './ConsolePool';
 import { createContentSourcesStore } from './ContentSourcesStore';
 import type { ContentSourceTab } from './ContentSourceTab';
@@ -128,7 +128,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     refreshIntervalMs: options.refreshIntervalMs,
     onRefreshed(error) {
       // A failing refresh reports once, until one succeeds.
-      if (error && !hasRefreshFailed) actions.report(error, consoleTexts().shared.workspaceNotRefreshed);
+      if (error && !hasRefreshFailed) actions.report(error, SharedTexts.workspaceNotRefreshed);
       hasRefreshFailed = error !== undefined;
       pipelines.noteRead();
       runs.reportWatchedRuns();
@@ -158,8 +158,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     },
   });
 
-  // The server words its answers by the language they were asked in.
-  watch(consoleLanguage, pool.readAgain);
   onMounted(connection.start);
   onScopeDispose(connection.dispose);
 

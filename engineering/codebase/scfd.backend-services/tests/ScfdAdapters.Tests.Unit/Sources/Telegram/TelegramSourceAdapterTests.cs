@@ -126,8 +126,8 @@ public sealed class TelegramSourceAdapterTests
         var model = Adapter.DescribeConfiguration(ContentSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"));
 
         model.ReadinessType.Should().Be(ContentSourceReadinessType.Ready);
-        model.ScopeSchema.In(null).GetProperty("properties").GetProperty("url").GetProperty("const").GetString().Should().Be("https://t.me/s/demo_channel");
-        model.ScopeSchema.In(null).GetProperty("limits").GetProperty("maxPages").GetProperty("maximum").GetInt32().Should().Be(3);
+        model.ScopeSchema.GetProperty("properties").GetProperty("url").GetProperty("const").GetString().Should().Be("https://t.me/s/demo_channel");
+        model.ScopeSchema.GetProperty("limits").GetProperty("maxPages").GetProperty("maximum").GetInt32().Should().Be(3);
         model.PostView.ShouldShowSourceText.Should().BeTrue();
     }
 

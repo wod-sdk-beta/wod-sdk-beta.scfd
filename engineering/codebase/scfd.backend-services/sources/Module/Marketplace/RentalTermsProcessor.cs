@@ -2,10 +2,8 @@ using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Foundation.Text;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
@@ -21,7 +19,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
     public string Key => ProcessorKey;
 
     /// <inheritdoc />
-    public LocalizedText Label { get; } = ScfdLocalizedText.Of("Rental terms", ru: "Условия аренды", uz: "Ijara shartlari");
+    public string Label => "Rental terms";
 
     /// <inheritdoc />
     public bool IsAiRequired => true;
@@ -40,7 +38,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
     public async Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
     {
         string? model = input.Model;
-        LocalizableText reason = input.ContentSource.IsAiAllowed ? RentalTermsTexts.ModelRouteUnavailable.ToText()
+        string reason = input.ContentSource.IsAiAllowed ? RentalTermsTexts.ModelRouteUnavailable.ToText()
             : RentalTermsTexts.ModelModeClosed.ToText();
         var chat = await input.Trace.RunOperationAsync("resolve-model",
             () => Task.FromResult(input.ContentSource.IsAiAllowed && !string.IsNullOrWhiteSpace(model)

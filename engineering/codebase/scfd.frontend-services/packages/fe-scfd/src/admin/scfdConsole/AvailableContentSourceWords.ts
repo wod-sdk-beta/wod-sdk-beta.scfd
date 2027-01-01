@@ -1,5 +1,5 @@
 import { type CatalogContentSourceModel, CatalogType } from '../../contracts';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { SourcesTexts } from './texts/sources/SourcesTexts';
 import { addressOf } from './WebAddresses';
 import { dateOf } from './DateWords';
 
@@ -11,10 +11,10 @@ export const CatalogKinds: readonly {
 }[] = [CatalogType.Events, CatalogType.Listings].map((kind) => ({
   kind,
   get pill() {
-    return consoleTexts().sources.available.kinds[kind].pill;
+    return SourcesTexts.available.kinds[kind].pill;
   },
   get heading() {
-    return consoleTexts().sources.available.kinds[kind].heading;
+    return SourcesTexts.available.kinds[kind].heading;
   },
 }));
 
@@ -30,12 +30,12 @@ export function catalogHostsText(entry: Pick<CatalogContentSourceModel, 'hosts'>
 
 /** The entry's channel count in words: `3 channels`. */
 export function catalogChannelsText(entry: Pick<CatalogContentSourceModel, 'channels'>) {
-  return consoleTexts().sources.available.channels(entry.channels);
+  return SourcesTexts.available.channels(entry.channels);
 }
 
 /** Says when an off entry was turned off, as a pill label: `turned off 18 Nov 2026`, or `turned off`. */
 export function catalogOffText(entry: Pick<CatalogContentSourceModel, 'updatedAtUtc'>) {
-  const { off, offSince } = consoleTexts().sources.available;
+  const { off, offSince } = SourcesTexts.available;
   return entry.updatedAtUtc ? offSince(dateOf(entry.updatedAtUtc)) : off;
 }
 
@@ -43,8 +43,6 @@ export function catalogOffText(entry: Pick<CatalogContentSourceModel, 'updatedAt
 export function catalogMatches(entry: CatalogContentSourceModel, query: string) {
   return (
     !query ||
-    [entry.name, entry.key, ...entry.hosts.map((host) => host.url)].some((text) =>
-      text.toLocaleLowerCase(consoleLocale()).includes(query),
-    )
+    [entry.name, entry.key, ...entry.hosts.map((host) => host.url)].some((text) => text.toLowerCase().includes(query))
   );
 }

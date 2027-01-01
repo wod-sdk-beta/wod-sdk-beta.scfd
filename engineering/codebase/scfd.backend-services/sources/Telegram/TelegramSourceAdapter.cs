@@ -1,9 +1,7 @@
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Constants;
-using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
-using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -44,45 +42,21 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IContentSourceConfig
         },
     };
 
-    private static readonly LocalizedText Name = ScfdLocalizedText.Of("Telegram channel preview",
-        ru: "Открытая страница канала Telegram",
-        uz: "Telegram kanalining ochiq sahifasi");
-
-    private static readonly LocalizedText Message = ScfdLocalizedText.Of($"Reads the channel's public web preview with no account, bot or proxy. Each post links to its {TelegramConstants.Host} permalink; access is checked on each run.",
-        ru: $"Читает открытую веб-страницу канала без аккаунта, бота и прокси. У каждой публикации есть постоянная ссылка {TelegramConstants.Host}; доступ проверяется при каждом запуске.",
-        uz: $"Kanalning ochiq veb-sahifasini akkaunt, bot va proksisiz o'qiydi. Har bir postning doimiy {TelegramConstants.Host} havolasi bor; kirish har bir ishga tushirishda tekshiriladi.");
-
-    private static readonly LocalizedText PreviewTitle = ScfdLocalizedText.Of("Channel preview URL",
-        ru: "Адрес открытой страницы канала",
-        uz: "Kanalning ochiq sahifasi manzili");
-
-    private static readonly LocalizedText PreviewDescription = ScfdLocalizedText.Of($"Save the public preview page of the channel, https://{TelegramConstants.Host}/s/{{username}}.",
-        ru: $"Укажите открытую страницу канала: https://{TelegramConstants.Host}/s/{{username}}.",
-        uz: $"Kanalning ochiq sahifasini kiriting: https://{TelegramConstants.Host}/s/{{username}}.");
-
-    private static readonly LocalizedText PagesTitle = ScfdLocalizedText.Of("Pages per run",
-        ru: "Страниц за запуск",
-        uz: "Bir ishga tushirishdagi sahifalar");
-
-    private static readonly LocalizedText PagesDescription = ScfdLocalizedText.Of("Reads the newest page, then earlier pages, up to this many.",
-        ru: "Читает самую новую страницу, затем более ранние, не больше указанного числа.",
-        uz: "Avval eng yangi sahifani, keyin oldingilarini o'qiydi, ko'pi bilan shuncha.");
-
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
-        DisplayName = Name,
-        Message = Message,
-        ScopeSchema = new(culture => JsonSerializer.SerializeToElement(new
+        DisplayName = "Telegram channel preview",
+        Message = $"Reads the channel's public web preview with no account, bot or proxy. Each post links to its {TelegramConstants.Host} permalink; access is checked on each run.",
+        ScopeSchema = JsonSerializer.SerializeToElement(new
         {
             schema = ContentSourceScopeSchemas.SchemaId, type = "object",
             properties = new
             {
                 url = new
                 {
-                    type = "string", format = "uri", title = PreviewTitle.In(culture),
+                    type = "string", format = "uri", title = "Channel preview URL",
                     @const = TelegramChannels.TryReadSource(source.Url, out string username) ? TelegramChannels.PreviewUrl(username) : null,
-                    description = PreviewDescription.In(culture),
+                    description = $"Save the public preview page of the channel, https://{TelegramConstants.Host}/s/{{username}}.",
                 },
             },
             required = new[] { "url" }, additionalProperties = false,
@@ -90,11 +64,11 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IContentSourceConfig
             {
                 maxPages = new
                 {
-                    minimum = 1, maximum = MaxPagesPerRun, @default = MaxPagesPerRun, title = PagesTitle.In(culture),
-                    description = PagesDescription.In(culture),
+                    minimum = 1, maximum = MaxPagesPerRun, @default = MaxPagesPerRun, title = "Pages per run",
+                    description = "Reads the newest page, then earlier pages, up to this many.",
                 },
             },
-        })),
+        }),
         PostView = new() { ShouldShowSourceText = true },
     };
 

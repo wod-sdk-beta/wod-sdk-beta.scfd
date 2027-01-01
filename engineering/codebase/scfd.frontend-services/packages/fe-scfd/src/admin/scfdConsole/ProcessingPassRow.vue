@@ -7,7 +7,7 @@ import { type ProcessedAttemptModel, type ProcessedPassModel, AiOutcome, Extract
 import ParkedPassPill from './ParkedPassPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
-import { consoleTexts } from './ConsoleLanguage';
+import { ProcessingTexts } from './texts/processing/ProcessingTexts';
 import { costText, latencyText, markAttrsOf, markLabel, tokensDetail } from './ModelAnswerWords';
 import {
   PassWords,
@@ -28,7 +28,7 @@ import { Glyph } from './PostGlyphs';
 defineOptions({ name: 'ProcessingPassRow' });
 const props = defineProps<{ postId: string; pass: ProcessedPassModel }>();
 
-const texts = computed(() => consoleTexts().processing.passes);
+const texts = ProcessingTexts.passes;
 const answer = computed(() => props.pass.answer);
 const label = computed(() => markLabel(answer.value.provider, answer.value.model, answer.value.rule));
 const calls = computed(() => attemptsOf(props.pass));
@@ -39,7 +39,7 @@ const ranAt = computed(() => final.value?.atUtc ?? answer.value.answeredAt);
 const figures = computed(() => {
   const call = final.value;
   const rule = answer.value.rule;
-  const words = texts.value;
+  const words = texts;
   return [
     { key: 'ran', label: words.ran, value: dateTimeOf(ranAt.value), title: agoOf(ranAt.value) },
     {
@@ -71,7 +71,7 @@ const othersCost = computed(() => totalCostText(calls.value.others));
 const attemptDetail = (attempt: ProcessedAttemptModel) =>
   [errorKindWords(attempt.errorKind), attempt.error].filter(Boolean).join(' · ') ||
   markLabel(attempt.provider, attempt.model);
-const markLines = computed(() => [texts.value.ranAt(dateTimeOf(ranAt.value))]);
+const markLines = computed(() => [texts.ranAt(dateTimeOf(ranAt.value))]);
 </script>
 
 <template>

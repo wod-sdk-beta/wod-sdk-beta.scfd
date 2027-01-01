@@ -1109,7 +1109,6 @@ runs.frozen: selection.section
 runs.frozen: stage
 runs.frozen: stage = schedules.stage_options
 runs.frozen: type
-runs.message_args: (the arguments of a declared text, named by the text)
 runs.steps: (a list of texts)
 schedules.stage_options: batchSize
 schedules.stage_options: catalogUrl
@@ -1148,15 +1147,12 @@ search_snapshots.method: models[].stage
 search_snapshots.method: ranking
 search_snapshots.method: rankingBatches
 search_snapshots.method: sortType
-step_attempts.message_args: (the arguments of a declared text, named by the text)
 step_attempts.operations: [].finishedAtUtc
 step_attempts.operations: [].key
 step_attempts.operations: [].result
 step_attempts.operations: [].result.httpStatus
 step_attempts.operations: [].result.input
 step_attempts.operations: [].result.message
-step_attempts.operations: [].result.messageArgs
-step_attempts.operations: [].result.messageKey
 step_attempts.operations: [].result.output
 step_attempts.operations: [].result.status
 step_attempts.operations: [].startedAtUtc

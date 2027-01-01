@@ -26,13 +26,6 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
         { "ck_content_publishers_key", "UPDATE scfd.content_publishers SET key = 'The-Olx' WHERE key = 'olx'" },
         { "ux_content_publishers_name", "UPDATE scfd.content_publishers SET name = 'AFISHA' WHERE key = 'olx'" },
         { "ux_content_publishers_key", "UPDATE scfd.content_publishers SET key = 'afisha' WHERE key = 'olx'" },
-        // A publisher's texts in other languages: one per language, named by form, within the publisher's own limits.
-        { "pk_content_publisher_texts", "UPDATE scfd.content_publisher_texts SET language = 'uz'" },
-        { "ck_content_publisher_texts_language", "UPDATE scfd.content_publisher_texts SET language = 'russian' WHERE language = 'ru'" },
-        { "ck_content_publisher_texts_language", "UPDATE scfd.content_publisher_texts SET language = 'uz-cyrl' WHERE language = 'uz'" },
-        { "ck_content_publisher_texts_description", "UPDATE scfd.content_publisher_texts SET description = ' '" },
-        { "fk_content_publisher_texts_content_publisher", $"UPDATE scfd.content_publisher_texts SET content_publisher_id = '{Unused}'" },
-        { "22001", "UPDATE scfd.content_publisher_texts SET description = repeat('a', 1001)" },
         // Sources: the publisher each needs, the bounded strings and the native enums.
         { "content_publisher_id", "UPDATE scfd.content_sources SET content_publisher_id = NULL" },
         { "fk_content_sources_content_publisher", "UPDATE scfd.content_sources SET content_publisher_key = 'olx' WHERE key = 'afisha_uz_website'" },
@@ -104,10 +97,6 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
         { "ck_processing_runs_use_cases", "UPDATE scfd.processing_runs SET use_cases = '{}'" },
         { "ck_processing_runs_use_cases", "UPDATE scfd.processing_runs SET use_cases = '{translate}'" },
         { "ck_taxonomy_nodes_parent", "INSERT INTO scfd.taxonomy_nodes (key, parent_key, tier, label, is_extension) VALUES ('textiles', 'style-fashion', 2, 'Textiles', true)" },
-        { "pk_taxonomy_node_labels", "UPDATE scfd.taxonomy_node_labels SET language = 'uz' WHERE node_key = 'pets'" },
-        { "ck_taxonomy_node_labels_language", "UPDATE scfd.taxonomy_node_labels SET language = 'RU' WHERE language = 'ru'" },
-        { "ck_taxonomy_node_labels_label", "UPDATE scfd.taxonomy_node_labels SET label = '' WHERE node_key = 'pets'" },
-        { "fk_taxonomy_node_labels_node", "INSERT INTO scfd.taxonomy_node_labels (node_key, language, label) VALUES ('textiles', 'ru', 'Ткани')" },
         // Catalog entries and source images.
         { "ck_catalog_sources_key", "UPDATE scfd.catalog_sources SET key = ''" },
         { "ck_catalog_sources_updated_by", "UPDATE scfd.catalog_sources SET updated_by = repeat('a', 201)" },
@@ -134,11 +123,6 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
             UPDATE scfd.post_work SET kind = 'extract-event';
             UPDATE scfd.post_work SET kind = 'extract-listing';
             UPDATE scfd.post_work SET kind = 'subject-resolve'
-            """ },
-        { "a text may name a script of its language", """
-            INSERT INTO scfd.content_publisher_texts (content_publisher_id, language, description)
-                SELECT id, 'uz-Cyrl', 'Нашриёт.' FROM scfd.content_publishers WHERE key = 'afisha';
-            INSERT INTO scfd.taxonomy_node_labels (node_key, language, label) VALUES ('pets', 'uz-Cyrl', 'Уй ҳайвонлари')
             """ },
         { "a node of our own goes under its parent",
             "INSERT INTO scfd.taxonomy_nodes (key, parent_key, tier, label, is_extension) VALUES ('style-fashion/textiles', 'style-fashion', 2, 'Textiles', true)" },
@@ -204,24 +188,6 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
             SELECT string_agg(column_name, ',') FROM information_schema.columns
             WHERE table_schema = 'scfd' AND table_name = 'content_source_settings' AND (column_default IS NOT NULL OR is_nullable = 'YES')
             """)).Should().Be("catalog_key");
-
-    [Fact]
-    public async Task Texts_ShouldGoWithTheirOwner_WhenAPublisherAndANodeAreDeleted()
-    {
-        await ExecuteAsync("""
-            INSERT INTO scfd.content_publishers (id, key, name, description, logo_file_id, created_at, updated_at)
-            VALUES ('ff000000-0000-7000-8000-000000000001', 'gone', 'Gone', 'A publisher.', gen_random_uuid(), now(), now());
-            INSERT INTO scfd.content_publisher_texts VALUES ('ff000000-0000-7000-8000-000000000001', 'ru', 'Издатель.');
-            DELETE FROM scfd.content_publishers WHERE key = 'gone';
-            DELETE FROM scfd.taxonomy_nodes WHERE key = 'attractions/bazaars-of-ours'
-            """);
-
-        (await ScalarAsync<string>("""
-            SELECT concat_ws('|',
-                (SELECT count(*) FROM scfd.content_publisher_texts WHERE content_publisher_id = 'ff000000-0000-7000-8000-000000000001'),
-                (SELECT count(*) FROM scfd.taxonomy_node_labels WHERE node_key = 'attractions/bazaars-of-ours'))
-            """)).Should().Be("0|0");
-    }
 
     [Fact]
     public async Task KeyCopies_ShouldFollow_WhenAPublisherAndASourceTakeNewKeys()

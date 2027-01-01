@@ -9,7 +9,7 @@ import PostLanguagePill from './PostLanguagePill.vue';
 import { readMethodOf } from './ContentSourceWords';
 import { PlatformInstanceType } from '../../contracts';
 import { UndeterminedLanguage } from './ContentSourceSections';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { PostsTexts } from './texts/posts/PostsTexts';
 
 /** Post metadata pills for its source or section, language and removal state; a label with no text draws none. */
 defineOptions({ name: 'PostPills' });
@@ -49,7 +49,7 @@ const props = withDefaults(
   },
 );
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().posts);
+const texts = PostsTexts;
 const section = computed(() => (props.pipelineId ? session.sectionParts(props.pipelineId) : undefined));
 const shows = (label: PostLabel) => !props.hidden?.has(label);
 const kind = computed(() => (shows(PostLabel.Kind) ? props.kind : undefined));
@@ -69,7 +69,7 @@ const contentSourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.p
 const tone = computed<InertPillVariant>(
   () => props.tone ?? (props.onImage ? InertPillVariant.Frost : InertPillVariant.Outline),
 );
-const lowerCased = (text: string) => text.toLocaleLowerCase(consoleLocale());
+const lowerCased = (text: string) => text.toLowerCase();
 </script>
 
 <template>

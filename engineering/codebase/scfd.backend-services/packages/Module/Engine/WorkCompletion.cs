@@ -150,7 +150,7 @@ internal sealed class WorkCompletion(
             trace.End(index, isFull ? new(StepOperationStatus.Skipped, Message: RunStepTexts.LimitBeforeSaving.ToText()) : measurement);
         }
         // The item and the run say why a capture was left out, each reason once.
-        LocalizableText? message = saved.Refusals.Select(RefusalMessage).Distinct().Aggregate(result.Message, (said, refusal) =>
+        string? message = saved.Refusals.Select(RefusalMessage).Distinct().Aggregate(result.Message, (said, refusal) =>
             said is null ? refusal : RunStepTexts.Pair.ToText([("first", said), ("second", refusal)]));
         await PostgresWorkItemRepository.RecordResultAsync(connection, transaction, claim, result, new(
             State: deferred ? "queued" : ok ? "done" : refused ? "blocked" : "failed", IsDeferred: deferred, ResumeAt: resumeAt, IsOk: ok,
@@ -365,7 +365,7 @@ internal sealed class WorkCompletion(
         bool isEnded = stopForHost || limit is not null;
         if (isEnded)
             await PostgresRunRepository.EndOpenWorkAsync(connection, transaction, claim.Item.RunId,
-                StoredText.Clean(result.Message?.Text) ?? RunStepTexts.LimitReached.Text, limit ?? RunReasonType.SourceOutcome, now, ct);
+                StoredText.Clean(result.Message) ?? RunStepTexts.LimitReached.Text, limit ?? RunReasonType.SourceOutcome, now, ct);
 
         // The verdict comes with the terminal write, so only the transaction that finished the run judges it.
         string? verdict = null;
@@ -415,8 +415,8 @@ internal sealed class WorkCompletion(
     }
 
     /// <summary>Says why the store refused a result, without any text of the post.</summary>
-    internal static LocalizableText RefusalMessage(Exception refusal) => refusal is StoreRefusalException { Error: var error }
-        ? LocalizableText.Of(error) : RunStepTexts.DataRejected.ToText([("exception", ExceptionNames.NameOf(refusal))]);
+    internal static string RefusalMessage(Exception refusal) => refusal is StoreRefusalException { Error: var error }
+        ? error.Message : RunStepTexts.DataRejected.ToText([("exception", ExceptionNames.NameOf(refusal))]);
 
     /// <summary>Reads the limit the run has reached, null while it may work on, and how many captures it saved.</summary>
     /// <remarks>Time counts while a claim works, at most a lease each, never while the host is waited for.</remarks>

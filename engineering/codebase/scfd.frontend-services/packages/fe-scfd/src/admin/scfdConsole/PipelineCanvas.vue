@@ -14,7 +14,7 @@ import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import { FlowCanvas, FlowNodeKind } from '../../to-extract/presentation/display/flowCanvas';
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import { activeRun } from './ConsoleFormat';
-import { consoleTexts } from './ConsoleLanguage';
+import { PipelinesTexts } from './texts/pipelines/PipelinesTexts';
 import ConsoleLink from './ConsoleLink.vue';
 import { isReadKnown } from './ConsoleRead';
 import { dateTimeOf } from './DateWords';
@@ -63,7 +63,7 @@ const emit = defineEmits<{
   open: [ids: readonly string[]];
 }>();
 const session = useScfdConsole();
-const texts = computed(() => consoleTexts().pipelines);
+const texts = PipelinesTexts;
 
 /** The window from which the details stand beside the canvas. @internal */
 const BesideQuery = '(min-width: 1280px) and (min-height: 500px)';
@@ -160,11 +160,11 @@ const flow = computed(() =>
   pipelineCanvasOf(entries.value, { isUnavailable: !!props.unavailableReason, isPaused: props.isPaused }),
 );
 const name = computed(() => {
-  const { pipelineSteps, stageSteps } = texts.value.canvas;
+  const { pipelineSteps, stageSteps } = texts.canvas;
   return props.stage ? stageSteps(workLabelOf(props.stage)) : pipelineSteps(props.label);
 });
-const labels = computed(() => ({ ...texts.value.canvas.flow, states: texts.value.canvas.states }));
-const words = computed(() => texts.value.canvas.details);
+const labels = computed(() => ({ ...texts.canvas.flow, states: texts.canvas.states }));
+const words = computed(() => texts.canvas.details);
 const failedAudits = computed(() => audits.filter((audit) => audit.failed.value));
 const retrySteps = () => Promise.all(failedAudits.value.map((audit) => audit.retry()));
 
@@ -202,8 +202,8 @@ function close() {
 
 /** The facts of a lane's run in one line; what stopped a run that did not get through comes first. */
 function laneFacts({ stage, run }: CanvasStage) {
-  if (!stage.operationKeys?.length) return texts.value.canvas.noSteps;
-  if (!run) return texts.value.canvas.noRuns;
+  if (!stage.operationKeys?.length) return texts.canvas.noSteps;
+  if (!run) return texts.canvas.noRuns;
   const problem = run.isAttentionNeeded ? runProblem(run) : undefined;
   return [
     problem && (problem.sentence || problem.label),

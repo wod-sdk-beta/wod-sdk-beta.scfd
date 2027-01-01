@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
@@ -12,7 +11,7 @@ internal static class SyntheticResponseFactory
         HttpRequestMessage request,
         FetchOutcomeType outcome,
         HttpStatusCode status,
-        LocalizableText message,
+        string message,
         TimeSpan? retryAfter = null,
         ChallengeType? challenge = null)
     {
@@ -29,7 +28,7 @@ internal static class SyntheticResponseFactory
     internal static HttpResponseMessage NotAsked(
         HttpRequestMessage request,
         TimeSpan wait,
-        LocalizableText message)
+        string message)
     {
         var response = Create(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout, message, wait);
         request.Options.Set(SourceFetchMetadata.ResponseKey, new(FetchOutcomeType.FetchTimeout, RetryAfter: wait, Message: message, IsDeferred: true));
