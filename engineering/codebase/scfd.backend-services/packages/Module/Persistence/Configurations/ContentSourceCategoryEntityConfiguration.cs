@@ -15,6 +15,9 @@ internal sealed class ContentSourceCategoryEntityConfiguration : IEntityTypeConf
     /// <summary>Holds the name of the foreign key to the content sources table.</summary>
     public const string ContentSourceConstraint = "fk_content_source_categories_content_source";
 
+    /// <summary>Holds the name of the deferred unique constraint on a source's final routes.</summary>
+    public const string RouteConstraint = "ux_content_source_categories_source_route";
+
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ContentSourceCategoryEntity> builder)
     {
@@ -23,6 +26,9 @@ internal sealed class ContentSourceCategoryEntityConfiguration : IEntityTypeConf
 
         builder
             .HasKey(row => row.Id);
+
+        builder
+            .Ignore(row => row.Key);
 
         builder
             .Property(row => row.ContentSourceKey)

@@ -1,13 +1,11 @@
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Postgres.Repositories;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -24,10 +22,15 @@ internal sealed class PostgresContentSourceRepository(
     IValidator<ContentSourceEntity> validator,
     IUtcClock clock,
     ILogger<PostgresContentSourceRepository> logger)
-    : PostgresContentUpsertRepository<ContentSourceEntity, ContentSourceKey>(context, validator, clock, logger),
+    : PostgresUpsertRangeRepository<ContentSourceEntity, ContentSourceKey>(
+            context,
+            validator,
+            static exception => exception.ToContentSourceError(),
+            clock,
+            logger),
         IContentSourceRepository
 {
-    private const string PreflightSql =
+    private const string ConflictCheckSql =
         """
         SELECT
             coalesce(s.content_publisher_id <> i.content_publisher_id, false) AS has_new_publisher_id,
@@ -69,7 +72,7 @@ internal sealed class PostgresContentSourceRepository(
                    EXCLUDED.url)
             AND (stored.name, stored.read_method)
                 IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.read_method)
-        RETURNING stored.key, OLD.id IS NULL AS is_inserted
+        RETURNING stored.id, OLD.id IS NULL AS is_inserted
         """;
 
     private const string ReadbackSql =
@@ -87,28 +90,13 @@ internal sealed class PostgresContentSourceRepository(
         """;
 
     /// <inheritdoc />
-    protected override string TableName => ContentSourceEntityConfiguration.TableName;
-
-    /// <inheritdoc />
-    protected override string KeyPropertyName => nameof(ContentSourceEntity.Key);
-
-    /// <inheritdoc />
-    protected override ContentSourceKey KeyOf(ContentSourceEntity row) => row.Key;
-
-    /// <inheritdoc />
-    protected override ContentSourceKey ReadKey(NpgsqlDataReader reader)
+    protected override NpgsqlBatchCommand ConflictCheckCommand(IReadOnlyList<ContentSourceEntity> rows)
     {
-        return new ContentSourceKey(reader.GetString(0));
+        return Command(ConflictCheckSql, [Column(rows, static row => row.Key.Value), .. IdentityOf(rows)]);
     }
 
     /// <inheritdoc />
-    protected override NpgsqlBatchCommand PreflightCommand(IReadOnlyList<ContentSourceEntity> rows)
-    {
-        return Command(PreflightSql, [Column(rows, static row => row.Key.Value), .. IdentityOf(rows)]);
-    }
-
-    /// <inheritdoc />
-    protected override AppError? PreflightError(ContentSourceEntity row, NpgsqlDataReader reader)
+    protected override AppError? ConflictCheckError(ContentSourceEntity row, NpgsqlDataReader reader)
     {
         List<string> changed = [];
         if (reader.GetBoolean(0))
@@ -153,19 +141,6 @@ internal sealed class PostgresContentSourceRepository(
         return Command(
             ReadbackSql,
             [Column(rows, static row => row.Key.Value), .. IdentityOf(rows), .. MutableValuesOf(rows)]);
-    }
-
-    /// <inheritdoc />
-    protected override AppError? ConstraintError(PostgresException exception)
-    {
-        return (exception.SqlState, exception.ConstraintName) switch
-        {
-            (PostgresErrorCodes.UniqueViolation, ContentSourceEntityConfiguration.AddressConstraint) =>
-                ContentSourceSyncErrors.RangeAddressTaken(),
-            (PostgresErrorCodes.ForeignKeyViolation, ContentSourceEntityConfiguration.PublisherConstraint) =>
-                ContentSourceSyncErrors.RangePublisherNotStored(),
-            _ => null,
-        };
     }
 
     /// <summary>Binds the columns no upsert may change, in the order every command lists them.</summary>

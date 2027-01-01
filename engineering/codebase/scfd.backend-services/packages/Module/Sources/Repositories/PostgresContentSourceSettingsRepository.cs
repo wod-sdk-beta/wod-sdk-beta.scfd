@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Repositories;
+using WoD.Sdk.Beta.Be.Data.Postgres.Repositories;
 using WoD.Sdk.Beta.Be.Data.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -15,7 +15,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 /// <param name="context">The module's context.</param>
 /// <param name="validator">The settings' validator, which guards every create.</param>
 internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext context, IValidator<ContentSourceSettingsEntity> validator)
-    : PostgresContentRepository<ContentSourceSettingsEntity>(context), IContentSourceSettingsRepository
+    : PostgresReadRepository<ContentSourceSettingsEntity>(context), IContentSourceSettingsRepository
 {
     private readonly ScfdDbContext _context = context;
 

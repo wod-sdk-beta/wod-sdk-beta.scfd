@@ -67,15 +67,17 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 ## Content repositories
 
 `ScfdModuleServiceCollectionExtensions.AddScfd` wires each feature's repository and validator to
-`ScfdDbContext`. The EF configurations live in `Persistence/Configurations`. The shared read implementation is
-[`PostgresContentRepository<TEntity>`](Repositories/PostgresContentRepository.cs). The publisher, source and category
-repositories add [`PostgresContentUpsertRepository`](Repositories/PostgresContentUpsertRepository.cs); the settings
-repository keeps its own create and update.
+`ScfdDbContext`. The EF configurations live in `Persistence/Configurations`, with the constraint and index names as
+constants. The shared bases are staged for core ([range upserts by key](../../../to-extract/be/packages/Core/README.md#range-upserts-by-key)):
+the settings repository extends `PostgresReadRepository<TEntity>` and keeps its own create and update; the publisher,
+source and category ones extend `PostgresUpsertRangeRepository<TEntity, TKey>`, which adds the range upsert to it.
 
 - The publisher, source and category repositories write only through `UpsertRangeAsync`, which the
-  [startup sync](../ContentPackages/content-packages.md) alone calls. One call checks the stored rows, then writes in one
-  `NpgsqlBatch`: a conditional `INSERT .. ON CONFLICT`, then a readback of every written key. It joins the caller's
-  transaction, else opens its own.
+  [startup sync](../ContentPackages/content-packages.md) alone calls. Each holds its own conflict check, upsert and
+  readback SQL, and the category one the error of an unmapped source.
+- A violated constraint becomes an error in an extension beside the table's errors, such as `ToContentPublisherError()`.
+  It matches the SQLSTATE and the constraint's name; any other violation propagates. The startup sync uses the
+  category one at its own commit, where the deferred route check runs.
 - Pass detached proposals and refer to related rows by foreign key. Finish unrelated tracked changes first; a
   tracked row with a key of the range throws `InvalidOperationException`. The caller owns the transaction for a
   multi-repository operation.

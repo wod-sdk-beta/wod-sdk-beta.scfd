@@ -34,7 +34,7 @@ before its first id, and keep a retired id in its row. `Scfd.Tests.Architecture`
 | 1601-1699 | Subjects (`packages/Module/Subjects`) | - |
 | 1701-1799 | Delivery (`packages/Module/Delivery`) | 1702, 1704, 1705 |
 | 1801-1899 | Source images (`packages/Module/Media`) | - |
-| 2101-2199 | Content package sync and repository range writes | - |
+| 2101-2199 | Content package sync; 2101 is the range upsert of the staged core (`to-extract/be/packages/Core`) | - |
 | 3001-3099 | Hosting (`packages/Hosting`) | - |
 | 4001-4099 | Service hosts (`service/`) | 4001, 4002, 4003 |
 | 5001-5099 | Source collection (`sources/Collection`) | - |

@@ -28,7 +28,6 @@ public sealed partial class ErrorTextTests
         ("/ContentPublisherSyncService.cs", "the content sync at start logs it"),
         ("/ContentSourceCategoryErrors.cs", "the content sync at start logs it"),
         ("/ContentSourceSyncErrors.cs", "the content sync at start logs it"),
-        ("/ContentUpsertErrors.cs", "the content sync at start logs it"),
         ("/StoreMigrationRunnerService.cs", "the migrate verbs print it, and a start refuses with it"),
     ];
 

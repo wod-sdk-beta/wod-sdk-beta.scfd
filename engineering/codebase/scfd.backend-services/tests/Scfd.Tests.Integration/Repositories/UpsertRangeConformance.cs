@@ -247,7 +247,7 @@ internal sealed class UpsertRangeConformance<TRepository, TEntity>
 
         result.Items().Select(item => item.IsSuccess).Should().Equal(true, false, true);
         var statements = sql.Statements;
-        statements.Should().HaveCount(3, "a range takes one preflight, one write and one readback");
+        statements.Should().HaveCount(3, "a range takes one conflict check, one write and one readback");
         statements[1].Values.Should().Contain(OwnValues(rows[0])).And.Contain(OwnValues(rows[2]));
         statements.SelectMany(statement => statement.Values).Should().NotContain(OwnValues(rows[1]));
     }

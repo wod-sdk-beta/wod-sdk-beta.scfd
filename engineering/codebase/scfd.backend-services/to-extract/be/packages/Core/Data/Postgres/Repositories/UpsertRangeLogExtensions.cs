@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
+namespace WoD.Sdk.Beta.Be.Data.Postgres.Repositories;
 
-/// <summary>Extends the logging of content range writes.</summary>
-internal static partial class ContentUpsertLogExtensions
+/// <summary>Extends the logging of range upserts.</summary>
+internal static partial class UpsertRangeLogExtensions
 {
     /// <summary>Logs the summary of one completed range upsert.</summary>
     /// <param name="logger">The repository's logger.</param>

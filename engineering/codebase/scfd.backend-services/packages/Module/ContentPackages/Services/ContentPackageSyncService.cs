@@ -10,7 +10,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
-using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
@@ -122,12 +121,11 @@ internal sealed class ContentPackageSyncService(
         {
             await transaction.CommitAsync(cancellationToken);
         }
-        catch (PostgresException exception) when (exception is
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: PostgresContentSourceCategoryRepository.RouteConstraint })
+        catch (PostgresException exception) when (exception.ToContentSourceCategoryError() is { } commitError)
         {
             // The route check is deferred, so only the commit can find two categories of one source on one route.
             return Result<ContentPackageSyncSummary>.Fail(ContentPackageSyncErrors.CauseFailed(
-                ContentPackageSyncStageType.Commit, ContentSourceCategoryErrors.RangeRouteTaken(), null, null));
+                ContentPackageSyncStageType.Commit, commitError, null, null));
         }
         catch (Exception exception) when (exception is not PostgresException)
         {

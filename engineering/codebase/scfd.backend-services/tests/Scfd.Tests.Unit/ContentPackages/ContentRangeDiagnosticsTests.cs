@@ -69,12 +69,12 @@ public sealed class ContentRangeDiagnosticsTests
         var fields = await RejectAsync<IContentSourceCategoryRepository>(repository => repository.UpsertRangeAsync(range));
 
         fields.Select(row => row.Index).Should().Equal(0, 1, 2, 3, 4, 5);
-        fields[0].Fields.Should().Equal("DuplicateKey:ExternalKey");
-        fields[1].Fields.Should().Equal("DuplicateKey:ExternalKey");
-        fields[2].Fields.Should().Equal("UnmappedCategory:ContentSourceKey", "DuplicateKey:ExternalKey");
-        fields[3].Fields.Should().Equal("UnmappedCategory:ContentSourceKey", "DuplicateKey:ExternalKey");
-        fields[4].Fields.Should().Contain("UnmappedCategory:ContentSourceKey").And.NotContain("DuplicateKey:ExternalKey");
-        fields[5].Fields.Should().Contain("UnmappedCategory:ContentSourceKey").And.NotContain("DuplicateKey:ExternalKey");
+        fields[0].Fields.Should().Equal("DuplicateKey:Key");
+        fields[1].Fields.Should().Equal("DuplicateKey:Key");
+        fields[2].Fields.Should().Equal("UnmappedCategory:ContentSourceKey", "DuplicateKey:Key");
+        fields[3].Fields.Should().Equal("UnmappedCategory:ContentSourceKey", "DuplicateKey:Key");
+        fields[4].Fields.Should().Contain("UnmappedCategory:ContentSourceKey").And.NotContain("DuplicateKey:Key");
+        fields[5].Fields.Should().Contain("UnmappedCategory:ContentSourceKey").And.NotContain("DuplicateKey:Key");
     }
 
     /// <summary>Upserts through the module's repository over no database: a rejected atomic range never connects.</summary>

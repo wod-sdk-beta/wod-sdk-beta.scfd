@@ -17,8 +17,10 @@ public interface IUpsertRangeRepository<TEntity, TStored>
     /// <returns>One result per input in order, or all known failures when the range fails.</returns>
     /// <exception cref="ArgumentOutOfRangeException">A processing method is undefined.</exception>
     /// <exception cref="NotSupportedException">The repository does not support a requested method.</exception>
-    Task<Result<IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
-        IReadOnlyList<RangeWriteFailureModel>>> UpsertRangeAsync(
+    Task<Result<
+        IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
+        IReadOnlyList<RangeWriteFailureModel>
+    >> UpsertRangeAsync(
         IReadOnlyList<TEntity> entities,
         UpsertRangeOptions options = default,
         CancellationToken cancellationToken = default);

@@ -117,7 +117,7 @@ The state this design replaced, kept as the reason for each rule. Its links open
 - Core's `UpsertOutcome<TEntity>` and `UpsertAction` live in `Data.EntityFrameworkCore`.
   Provider-independent contracts belong in `Data.Abstractions`.
 - updates copy every mutable field from a possibly stale copy with no concurrency check --
-  [`PostgresContentRepository.cs`](../../../codebase/scfd.backend-services/packages/Module/Persistence/Repositories/PostgresContentRepository.cs)
+  [`PostgresUpsertRangeRepository.cs`](../../../codebase/scfd.backend-services/to-extract/be/packages/Core/Data/Postgres/Repositories/PostgresUpsertRangeRepository.cs)
 - `content_publishers` holds a second unique index on `lower(name)` that no validator knows
 
 #### Startup failure path
@@ -208,7 +208,7 @@ to satisfy a missing declaration. Preserve [ECA's generic cross-package resoluti
    claims by distinct declarations, even if their values are identical. Re-registering the same declaration
    instance remains idempotent. Registry tests own spec validation. Hosts need no expected package list.
 3. Resolve parents only from accepted inputs. Upsert by canonical key and reuse the stored ID. Verify the
-   immutable publisher ID and key on each source and source ID and key on each category in preflight,
+   immutable publisher ID and key on each source and source ID and key on each category in the conflict check,
    SQL and readback. Route setup through the same sync until [the broker][broker] becomes lookup only.
 4. Hold one transaction-scoped [sync lock](#8-concurrency-decided). Add no concurrency token,
    `owner_registry_key`, owner migration, scoped ownership lookup or extra field on a spec or entity.
@@ -287,7 +287,7 @@ startup.
    accepted source ID map, including unchanged sources. Pass only actual inserts in `AddedContentSourceIds`.
 6. **Categories.** Resolve bindings through the accepted source map. Supply every member, except a retired one
    without a route. Check the CLR type and external enum against the configured source key during
-   [input validation](#processing-rules). Verify the stored source ID and key during database preflight.
+   [input validation](#processing-rules). Verify the stored source ID and key during the conflict check.
    A supplied unmapped row fails validation. No binding and no category input means no write.
 7. **Settings.** Seed defaults only for inserted sources. Preserve existing operator settings. Proposed
    [hook check][settings] — verify settings for all accepted source IDs in one query. If a previously stored
@@ -306,7 +306,7 @@ startup.
 Use two commands in one [NpgsqlBatch](https://www.npgsql.org/doc/basic-usage.html#batching) with error barriers off.
 SCFD submits the entire eligible range in one batch per repository call. Command 1 writes the changes.
 Command 2 reads every eligible key. Use the same connection and `READ COMMITTED` transaction for both.
-Locks, preflight, settings and commit are separate. A PostgreSQL 19 probe swapped 5,000 category routes
+Locks, the conflict check, settings and commit are separate. A PostgreSQL 19 probe swapped 5,000 category routes
 in a single write command. The shared SDK writer may group larger workloads separately.
 
 1. Apply the [processing rules](#processing-rules) first. Build every array from the same ordered
@@ -314,10 +314,10 @@ in a single write command. The shared SDK writer may group larger workloads sepa
 2. Command 1 uses `UNNEST` and `INSERT … ON CONFLICT (…) DO UPDATE … WHERE … IS DISTINCT FROM …`.
    Require matching immutable identity. Compare only mutable columns. Skip unchanged rows, including their
    audit timestamps.
-   Return each changed key with `OLD.id IS NULL AS is_inserted` using a non-null primary key. Avoid `xmax`.
+   Return each changed row's stored id with `OLD.id IS NULL AS is_inserted` using a non-null primary key. Avoid `xmax`.
 3. Command 2 joins **all eligible** input keys `WITH ORDINALITY` to stored rows. Return the actual ID in
    ordinal order and verify immutable identity and final mutable values. Use internal equality flags if needed.
-   Match command 1 by key. Only a verified match with no action is `Unchanged`.
+   Match command 1 by the stored id, which an update keeps. Only a verified match with no action is `Unchanged`.
    Missing, duplicate, unexpected or inconsistent rows fail the range.
 4. Merge both results and validation errors by original input position. With no valid rows, issue no SQL.
 
@@ -339,7 +339,7 @@ SET name = EXCLUDED.name, description = EXCLUDED.description, logo_file_id = EXC
     updated_at = EXCLUDED.updated_at
 WHERE (stored.name, stored.description, stored.logo_file_id)
     IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.description, EXCLUDED.logo_file_id)
-RETURNING stored.key, OLD.id IS NULL AS is_inserted;
+RETURNING stored.id, OLD.id IS NULL AS is_inserted;
 
 SELECT i.position - 1 AS sent_index, s.id,
     (s.name, s.description, s.logo_file_id)
@@ -523,8 +523,8 @@ independent of concrete validators and provider code.
 | SDK runtime | SCFD adapter |
 |---|---|
 | Walk an indexed list, observe cancellation, handle null items and invoke the supplied row validator once. | Supply the publisher, source or category entity validator. Reject unsupported write modes before inspecting the list. |
-| Group repeated IDs and keys across the entire input, the first occurrence included; a default ID or a blank key never repeats. | Define each conflict key, including composite category keys. |
-| Merge field errors by original index, retain all indexed failures and return eligible indices in order for the validation policy. | Supply the key's property name and the row error only the repository knows. Keep SQL preflight, parent resolution, database collation and transactions outside. |
+| Group repeated IDs and keys across the entire input, the first occurrence included; a default ID or a blank key never repeats. | Define each conflict key through `IHasKey<TKey>`, including the composite category key. |
+| Merge field errors by original index, retain all indexed failures and return eligible indices in order for the validation policy. | Supply the row error only the repository knows. Keep the SQL conflict check, parent resolution, database collation and transactions outside. |
 
 `Be.Data.Tests.Unit` proves it with a synthetic entity with a numeric ID and a composite key.
 
@@ -615,7 +615,7 @@ public interface IUpsertRangeRepository<TEntity, TStored>
 
 - `Validation(index, error)` and `Write(error, index)` produce indexed failures. `Write(error)` produces an
   unindexed failure. Use `Validation` for the input guard and `Write` for a proven persistence conflict,
-  including preflight. Preserve the original `ValidationError` with all field errors. Map known constraints
+  including the conflict check. Preserve the original `ValidationError` with all field errors. Map known constraints
   through the owning catalogue.
 - On completion return exactly one result per input, in order. Empty input completes with an empty list.
   Per-item validation can reject everything and return only failed slots. Neither case issues SQL.
@@ -659,7 +659,7 @@ Check bounds, uniqueness, slot agreement and ascending order. Merge field errors
 Reject missing slots, repeated indices, empty failure lists, null errors and undefined failure kinds.
 
 For inputs `[A, B, C, D]`, B has two invalid fields. Only per-item validation may send A, C and D to SQL.
-Their original positions remain 0, 2 and 3. Invalid inputs never enter preflight parameters, SQL arrays,
+Their original positions remain 0, 2 and 3. Invalid inputs never enter conflict check parameters, SQL arrays,
 command bindings or readback, regardless of the database mode.
 
 | Scenario | Outer result | Contents |
@@ -693,7 +693,7 @@ Keep each row's ID, identity and creation time on conflict. Compare only the mut
 | Source | `Name`, `ReadMethod` | Preserve publisher ID and key, platform instance type and URL |
 | Category | `Route` | Preserve source ID, source key and the stored `external_key` derived from the member |
 
-Reject an immutable mismatch as a conflict before updating any mutable field. Enforce this in preflight and
+Reject an immutable mismatch as a conflict before updating any mutable field. Enforce this in the conflict check and
 in the write's SQL. Command 2 must verify the stored identity before classifying a skipped update as `Unchanged`.
 The ID projection can use a SQL equality flag for this check. If the check fails, roll back the write set.
 Keep `external_key` even when no callers display it. Matching on `(content_source_key, external_key)` lets
@@ -760,7 +760,7 @@ conflicting inserts and no-op reads. It cannot decide which of two conflicting d
 
 - Atomic writes join the caller's unit or own a transaction. Never replay inside a caller's transaction.
 - Independent writes own their connection and reject ambient transactions. No automatic replay.
-- A repository that owns the transaction starts it before preflight and the first command. Commit only after
+- A repository that owns the transaction starts it before the conflict check and the first command. Commit only after
   every readback passes. A returned range failure exits the `await using` scope without committing. This
   [rolls the transaction back](https://learn.microsoft.com/en-us/ef/core/saving/transactions) even when
   PostgreSQL would still allow a commit. Preserve earlier indexed rejections, discard all provisional successes.
@@ -927,7 +927,7 @@ included eight upgrade tests. The rehearsal covered neither a full stack start n
   the composite foreign key, then reuse an unchanged source for a new category. Test entity signatures only.
 - Cover all four paths in the [processing rules](#processing-rules) where supported. Check empty and all-invalid
   ranges, duplicate keys across the range, filtered ordinals, mixed failures and SCFD's pre-enumeration guard.
-  Observe bound values for preflight, writes and readback. No invalid row may reach any of them.
+  Observe bound values for the conflict check, writes and readback. No invalid row may reach any of them.
 - Test an unmapped category alone, between valid rows and in a duplicate group. Verify atomic rejection,
   per-item filtering, exact input positions and one diagnostic containing all applicable errors.
 - Replace the retirement-on-absence [sync tests][planners] and the Afisha case in

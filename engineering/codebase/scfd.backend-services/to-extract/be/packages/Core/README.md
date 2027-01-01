@@ -1,7 +1,7 @@
 # Backend SDK additions
 
 `WoD.Sdk.Beta.Be.ToExtract` stages additions to Core. It has no SCFD or ECA dependency. It references the published
-`WoD.Sdk.Beta.Be`, the package it joins, for the OAuth2 options, the service host and EF's update error.
+`WoD.Sdk.Beta.Be`, the package it joins, for the OAuth2 options, the service host and EF Core.
 
 ## Validation rules
 
@@ -13,7 +13,9 @@ names, keys and list bounds, with the helpers that report and read field errors:
 `UpsertRangeValidator` and `RepeatedIndices()` belong in Core's `src/Data/Ranges/`, beside `UpsertRangeResultFactory`.
 
 - `Validate` runs the row validator over a whole range and adds the error only the caller knows about a row. It reports
-  a repeated ID or key at every occurrence, and returns the valid positions and the failures in input order.
+  a repeated ID or key at every occurrence, under `Id` or `Key`, and returns the valid positions and the failures in
+  input order as a `RangeValidationModel`. An entity names its key through `IHasKey<TKey>`; a key whose text is blank is
+  never a repeat.
 - `RepeatedIndices()` alone serves any range that takes an ID or a key once.
 
 ## Error texts and field errors
@@ -157,6 +159,23 @@ Zero is a valid result. The caller owns validation, business keys and interpreta
 The repository owns upsert actions and stored payloads. For a set-based atomic upsert in an existing session, use
 the [two-command design](../../../../../../planning/version-track/v0.4/upsert-range.md#atomic-writes).
 The integration suite exercises a real server, including multiple failures in one group and transaction boundaries.
+
+## Range upserts by key
+
+`PostgresReadRepository<TEntity>` and `PostgresUpsertRangeRepository<TEntity, TKey>` belong in Core's
+`src/Data/Postgres/Repositories/`, and `ChangeTrackerExtensions` in `src/Data/EntityFrameworkCore/ChangeTracking/`. They take
+EF's `DbContext`. A table's repository supplies the conflict check and its error, the upsert and the readback command, a row
+error only it knows, and `mapFailure`.
+
+- One `UpsertRangeAsync` call validates the range, checks the stored rows, then writes in one `NpgsqlBatch`: the upsert,
+  then a readback of every key. It joins the context's open transaction, else opens its own.
+- The upsert returns each written row's stored `id` and `is_inserted`. The readback returns one row per input in order: its
+  position from zero, the stored id and whether the stored row matches.
+- `UpsertRangeResultReader` pairs both results by the stored id, which an update keeps whatever id was proposed. It
+  refuses a written row of no input, an input without its readback row, a position out of order and a row past the last input.
+- `mapFailure` maps an expected `PostgresException`. Check SQLSTATE and the constraint, and return null to propagate it.
+- `RequireNoPendingChanges` and `RequireUntracked` refuse a context whose tracked work the direct write would miss.
+- A completed range logs event 2101 at `Debug`; its id comes from SCFD's table until the move.
 
 ## PostgreSQL commands
 

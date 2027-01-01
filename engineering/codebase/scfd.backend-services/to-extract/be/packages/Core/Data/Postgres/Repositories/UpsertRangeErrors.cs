@@ -1,9 +1,9 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
+namespace WoD.Sdk.Beta.Be.Data.Postgres.Repositories;
 
-/// <summary>Creates the errors of a content range whose write its readback did not confirm.</summary>
-internal static class ContentUpsertErrors
+/// <summary>Creates the errors of a range upsert its readback did not confirm.</summary>
+internal static class UpsertRangeErrors
 {
     /// <summary>Creates the error for a stored row that is missing or differs from its input after the write.</summary>
     /// <param name="entityType">The name of the row's entity type.</param>

@@ -22,7 +22,7 @@ return a different ID from the proposed insert ID. An unchanged row keeps its au
   to one input. Only the indexed subtype carries `InputIndex`. Both preserve the original `AppError`.
 - Use `Validation(inputIndex, error)` for validation, `Write(error, inputIndex)` for an identified item
   and `Write(error)` for an unattributed write failure.
-- Check option support before reading inputs. Validation and writing default to `Atomic` independently.
+- Check option support before reading inputs; `options.RequireAtomicWrite()` does it for an atomic repository. Validation and writing default to `Atomic` independently.
   Validate all inputs and reject every member of a repeated key group before writing. With `PerItem`
   validation, only valid items reach the write stage. An empty set of valid inputs issues no writes.
   SCFD also rejects every occurrence of a repeated nonempty candidate ID, even across distinct keys.

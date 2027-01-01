@@ -2,12 +2,11 @@ using AwesomeAssertions;
 using FluentValidation;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Ranges;
+using WoD.Sdk.Beta.Be.Foundation.Identifiers;
 using WoD.Sdk.Beta.Be.Foundation.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 
 namespace Be.Data.Tests.Unit;
-
-using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<IndexedRangeWriteFailureModel> Failures);
 
 /// <summary>Checks range validation over a sample entity with a numeric ID and a composite key.</summary>
 public sealed class UpsertRangeValidatorTests
@@ -47,9 +46,9 @@ public sealed class UpsertRangeValidatorTests
         result.ValidIndices.Should().Equal(1);
         result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 2, 3);
         Fields(result.Failures[0]).Select(Describe).Should().Equal(
-            "DuplicateId:Id:Supply each row ID once.", "DuplicateKey:Label:Supply each key once.");
+            "DuplicateId:Id:Supply each row ID once.", "DuplicateKey:Key:Supply each key once.");
         Fields(result.Failures[1]).Select(Describe).Should().Equal("DuplicateId:Id:Supply each row ID once.");
-        Fields(result.Failures[2]).Select(Describe).Should().Equal("DuplicateKey:Label:Supply each key once.");
+        Fields(result.Failures[2]).Select(Describe).Should().Equal("DuplicateKey:Key:Supply each key once.");
     }
 
     [Fact]
@@ -126,29 +125,23 @@ public sealed class UpsertRangeValidatorTests
     [Fact]
     public void Validate_ShouldRefuseAMissingArgument()
     {
-        Func<CrateEntity, int> keyOf = static row => row.Id;
         Func<CrateEntity, FieldError?> rowErrorOf = static _ => null;
 
         Assert.Throws<ArgumentNullException>(
-            () => UpsertRangeValidator.Validate<CrateEntity, int, int>(null!, Crates, keyOf, "Id", rowErrorOf));
+            () => UpsertRangeValidator.Validate<CrateEntity, int, CrateKey>(null!, Crates, rowErrorOf));
         Assert.Throws<ArgumentNullException>(
-            () => UpsertRangeValidator.Validate<CrateEntity, int, int>([], null!, keyOf, "Id", rowErrorOf));
+            () => UpsertRangeValidator.Validate<CrateEntity, int, CrateKey>([], null!, rowErrorOf));
         Assert.Throws<ArgumentNullException>(
-            () => UpsertRangeValidator.Validate<CrateEntity, int, int>([], Crates, null!, "Id", rowErrorOf));
-        Assert.Throws<ArgumentNullException>(
-            () => UpsertRangeValidator.Validate<CrateEntity, int, int>([], Crates, keyOf, null!, rowErrorOf));
-        Assert.Throws<ArgumentNullException>(
-            () => UpsertRangeValidator.Validate<CrateEntity, int, int>([], Crates, keyOf, "Id", null!));
+            () => UpsertRangeValidator.Validate<CrateEntity, int, CrateKey>([], Crates, null!));
     }
 
-    private static RangeValidation Validate(
+    private static RangeValidationModel Validate(
         IReadOnlyList<CrateEntity> rows,
         UpsertRangeOptions options = default,
         Func<CrateEntity, FieldError?>? rowErrorOf = null,
         CancellationToken cancellationToken = default) =>
-        UpsertRangeValidator.Validate<CrateEntity, int, (string, string)>(
-            rows, Crates, static row => (row.Shelf, row.Label), nameof(CrateEntity.Label),
-            rowErrorOf ?? (static _ => null), options, cancellationToken);
+        UpsertRangeValidator.Validate<CrateEntity, int, CrateKey>(
+            rows, Crates, rowErrorOf ?? (static _ => null), options, cancellationToken);
 
     private static IReadOnlyList<FieldError> Fields(IndexedRangeWriteFailureModel failure)
     {
@@ -161,7 +154,16 @@ public sealed class UpsertRangeValidatorTests
     private sealed record CrateEntity(
         int Id,
         string Shelf,
-        string Label) : IEntityWithId<int>;
+        string Label) : IEntityWithId<int>, IHasKey<CrateKey>
+    {
+        public CrateKey Key => new(Shelf, Label);
+    }
+
+    /// <summary>Represents a composite key whose text is blank while its shelf is.</summary>
+    private readonly record struct CrateKey(string Shelf, string Label)
+    {
+        public override string ToString() => string.IsNullOrWhiteSpace(Shelf) ? string.Empty : $"{Shelf}/{Label}";
+    }
 
     private sealed class CrateValidator : AbstractValidator<CrateEntity>
     {

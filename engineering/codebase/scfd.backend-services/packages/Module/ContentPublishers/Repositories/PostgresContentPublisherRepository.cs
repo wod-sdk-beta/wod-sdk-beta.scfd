@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Postgres.Repositories;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
@@ -9,8 +9,6 @@ using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
@@ -25,13 +23,15 @@ internal sealed class PostgresContentPublisherRepository(
     IValidator<ContentPublisherEntity> validator,
     IUtcClock clock,
     ILogger<PostgresContentPublisherRepository> logger)
-    : PostgresContentUpsertRepository<ContentPublisherEntity, OrganizationKey>(context, validator, clock, logger),
+    : PostgresUpsertRangeRepository<ContentPublisherEntity, OrganizationKey>(
+            context,
+            validator,
+            static exception => exception.ToContentPublisherError(),
+            clock,
+            logger),
         IContentPublisherRepository
 {
-    /// <summary>Holds the unique index on the publisher's name in lower case.</summary>
-    private const string NameIndex = "ux_content_publishers_name";
-
-    private const string PreflightSql =
+    private const string ConflictCheckSql =
         """
         SELECT
             p.key AS holder_key,
@@ -56,7 +56,7 @@ internal sealed class PostgresContentPublisherRepository(
             updated_at = EXCLUDED.updated_at
         WHERE (stored.name, stored.description, stored.logo_file_id)
             IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.description, EXCLUDED.logo_file_id)
-        RETURNING stored.key, OLD.id IS NULL AS is_inserted
+        RETURNING stored.id, OLD.id IS NULL AS is_inserted
         """;
 
     private const string ReadbackSql =
@@ -71,35 +71,20 @@ internal sealed class PostgresContentPublisherRepository(
         """;
 
     /// <inheritdoc />
-    protected override string TableName => ContentPublisherEntityConfiguration.TableName;
-
-    /// <inheritdoc />
-    protected override string KeyPropertyName => nameof(ContentPublisherEntity.Key);
-
-    /// <inheritdoc />
     public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default) =>
         Rows.SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
 
     /// <inheritdoc />
-    protected override OrganizationKey KeyOf(ContentPublisherEntity row) => row.Key;
-
-    /// <inheritdoc />
-    protected override OrganizationKey ReadKey(NpgsqlDataReader reader)
-    {
-        return new OrganizationKey(reader.GetString(0));
-    }
-
-    /// <inheritdoc />
-    protected override NpgsqlBatchCommand PreflightCommand(IReadOnlyList<ContentPublisherEntity> rows)
+    protected override NpgsqlBatchCommand ConflictCheckCommand(IReadOnlyList<ContentPublisherEntity> rows)
     {
         return Command(
-            PreflightSql,
+            ConflictCheckSql,
             Column(rows, static row => row.Key.Value),
             Column(rows, static row => row.Name));
     }
 
     /// <inheritdoc />
-    protected override AppError? PreflightError(ContentPublisherEntity row, NpgsqlDataReader reader)
+    protected override AppError? ConflictCheckError(ContentPublisherEntity row, NpgsqlDataReader reader)
     {
         if (!reader.IsDBNull(0))
             return RegistrationErrors.ContentPublisherNameTaken(row.Name, reader.GetString(0), row.Key.Value);
@@ -131,15 +116,5 @@ internal sealed class PostgresContentPublisherRepository(
             Column(rows, static row => row.Name),
             Column(rows, static row => row.Description),
             Column(rows, static row => row.LogoFileId));
-    }
-
-    /// <inheritdoc />
-    protected override AppError? ConstraintError(PostgresException exception)
-    {
-        return (exception.SqlState, exception.ConstraintName) switch
-        {
-            (PostgresErrorCodes.UniqueViolation, NameIndex) => ContentPublisherErrors.RangeNameTaken(),
-            _ => null,
-        };
     }
 }

@@ -12,6 +12,9 @@ internal sealed class ContentPublisherEntityConfiguration : IEntityTypeConfigura
     /// <summary>Holds the name of the content publishers table.</summary>
     public const string TableName = "content_publishers";
 
+    /// <summary>Holds the name of the unique index on the publisher's name in lower case.</summary>
+    public const string NameIndex = "ux_content_publishers_name";
+
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ContentPublisherEntity> builder)
     {

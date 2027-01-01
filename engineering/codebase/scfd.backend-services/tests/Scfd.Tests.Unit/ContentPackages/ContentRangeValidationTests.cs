@@ -17,13 +17,12 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Validators;
 
 namespace Scfd.Tests.Unit.ContentPackages;
-
-using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<IndexedRangeWriteFailureModel> Failures);
 
 /// <summary>Checks the input positions and field errors retained by content range validation.</summary>
 public sealed class ContentRangeValidationTests
@@ -188,7 +187,7 @@ public sealed class ContentRangeValidationTests
         result.ValidIndices.Should().Equal(1, 2);
         result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 3);
         foreach (var failure in result.Failures)
-            Fields(failure).Should().ContainSingle().Which.Property.Should().Be("ExternalKey");
+            Fields(failure).Should().ContainSingle().Which.Property.Should().Be("Key");
     }
 
     [Fact]
@@ -408,30 +407,28 @@ public sealed class ContentRangeValidationTests
     private static PostgresContentPublisherRepository Repository() =>
         new(null!, Publishers, new UtcClock(TimeProvider.System), NullLogger<PostgresContentPublisherRepository>.Instance);
 
-    private static RangeValidation Validate(
+    private static RangeValidationModel Validate(
         IReadOnlyList<ContentPublisherEntity> rows,
         IValidator<ContentPublisherEntity> validator,
         UpsertRangeOptions options = default,
         CancellationToken cancellationToken = default) =>
         UpsertRangeValidator.Validate<ContentPublisherEntity, Guid, OrganizationKey>(
-            rows, validator, static row => row.Key, nameof(ContentPublisherEntity.Key), static _ => null, options,
-            cancellationToken);
+            rows, validator, static _ => null, options, cancellationToken);
 
-    private static RangeValidation Validate(
+    private static RangeValidationModel Validate(
         IReadOnlyList<ContentSourceEntity> rows,
         IValidator<ContentSourceEntity> validator,
         UpsertRangeOptions options = default) =>
         UpsertRangeValidator.Validate<ContentSourceEntity, Guid, ContentSourceKey>(
-            rows, validator, static row => row.Key, nameof(ContentSourceEntity.Key), static _ => null, options);
+            rows, validator, static _ => null, options);
 
-    private static RangeValidation Validate(
+    private static RangeValidationModel Validate(
         IReadOnlyList<ContentSourceCategoryEntity> rows,
         IValidator<ContentSourceCategoryEntity> validator,
         Func<ContentSourceCategoryEntity, FieldError?> rowErrorOf,
         UpsertRangeOptions options = default) =>
-        UpsertRangeValidator.Validate<ContentSourceCategoryEntity, Guid, (ContentSourceKey, string)>(
-            rows, validator, static row => (row.ContentSourceKey, row.ExternalKey),
-            nameof(ContentSourceCategoryEntity.ExternalKey), rowErrorOf, options);
+        UpsertRangeValidator.Validate<ContentSourceCategoryEntity, Guid, ContentSourceCategoryKey>(
+            rows, validator, rowErrorOf, options);
 
     private static ContentPublisherEntity Publisher(string key) => new()
     {

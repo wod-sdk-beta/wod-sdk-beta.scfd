@@ -1,13 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
+namespace WoD.Sdk.Beta.Be.Data.Postgres.Repositories;
 
-/// <summary>Reads detached rows of the content tables.</summary>
-/// <typeparam name="TEntity">A retained content row.</typeparam>
-/// <param name="context">The SCFD context.</param>
-internal abstract class PostgresContentRepository<TEntity>(ScfdDbContext context)
-    : IReadRepository<TEntity, Guid>
+/// <summary>Accesses detached rows of one table by their id.</summary>
+/// <typeparam name="TEntity">The table's entity.</typeparam>
+/// <param name="context">The context that maps the table.</param>
+public abstract class PostgresReadRepository<TEntity>(DbContext context) : IReadRepository<TEntity, Guid>
     where TEntity : class, IEntityWithId<Guid>
 {
     /// <summary>Gets whether this host maps any rows of the repository.</summary>

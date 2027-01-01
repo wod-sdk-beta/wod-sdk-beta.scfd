@@ -1,15 +1,21 @@
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Foundation.Identifiers;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 
 /// <summary>Holds what every source's category row shares: the row, its source and its current route.</summary>
 /// <remarks>Create the source's closed <see cref="ContentSourceCategoryEntity{TExternal}"/>.</remarks>
-internal abstract record ContentSourceCategoryEntity : IEntityWithId<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
+internal abstract record ContentSourceCategoryEntity
+    : IEntityWithId<Guid>, IHasKey<ContentSourceCategoryKey>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
     /// <inheritdoc />
     public required Guid Id { get; init; }
+
+    /// <inheritdoc />
+    public ContentSourceCategoryKey Key => new(ContentSourceKey, ExternalKey);
 
     /// <summary>Gets the identifier of the category's source.</summary>
     public required Guid ContentSourceId { get; init; }

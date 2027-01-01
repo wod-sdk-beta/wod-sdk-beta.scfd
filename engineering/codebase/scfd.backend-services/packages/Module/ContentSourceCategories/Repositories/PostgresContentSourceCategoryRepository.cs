@@ -1,19 +1,16 @@
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Postgres.Repositories;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
-
-using MemberKey = (ContentSourceKey ContentSourceKey, string ExternalKey);
 
 /// <summary>Accesses content source categories in the SCFD store.</summary>
 /// <param name="context">The SCFD context, which maps the category root and each source's closed type.</param>
@@ -25,14 +22,16 @@ internal sealed class PostgresContentSourceCategoryRepository(
     IValidator<ContentSourceCategoryEntity> validator,
     IUtcClock clock,
     ILogger<PostgresContentSourceCategoryRepository> logger)
-    : PostgresContentUpsertRepository<ContentSourceCategoryEntity, MemberKey>(context, validator, clock, logger),
+    : PostgresUpsertRangeRepository<ContentSourceCategoryEntity, ContentSourceCategoryKey>(
+            context,
+            validator,
+            static exception => exception.ToContentSourceCategoryError(),
+            clock,
+            logger),
         IContentSourceCategoryRepository
 {
-    /// <summary>Holds the deferred unique constraint on a source's final routes.</summary>
-    internal const string RouteConstraint = "ux_content_source_categories_source_route";
-
     // Routes may move between members of one range, so only the commit decides whether they are unique.
-    private const string PreflightSql =
+    private const string ConflictCheckSql =
         """
         WITH bound AS MATERIALIZED (
             SELECT DISTINCT content_source_key, category_set_key
@@ -63,7 +62,7 @@ internal sealed class PostgresContentSourceCategoryRepository(
         WHERE stored.content_source_id = EXCLUDED.content_source_id
             AND (stored.route, stored.category_set_key)
                 IS DISTINCT FROM (EXCLUDED.route, COALESCE(EXCLUDED.category_set_key, stored.category_set_key))
-        RETURNING stored.content_source_key, stored.external_key, OLD.id IS NULL AS is_inserted
+        RETURNING stored.id, OLD.id IS NULL AS is_inserted
         """;
 
     private const string ReadbackSql =
@@ -83,13 +82,9 @@ internal sealed class PostgresContentSourceCategoryRepository(
         .GetDerivedTypes().ToDictionary(type => type.ClrType, type => (ContentSourceKey)type.GetDiscriminatorValue()!) ?? [];
 
     /// <inheritdoc />
-    protected override string TableName => ContentSourceCategoryEntityConfiguration.TableName;
-
-    /// <inheritdoc />
-    protected override string KeyPropertyName => nameof(ContentSourceCategoryEntity.ExternalKey);
-
     protected override bool IsMapped => _sources.Count > 0;
 
+    /// <inheritdoc />
     protected override IQueryable<ContentSourceCategoryEntity> Rows
     {
         get
@@ -108,26 +103,17 @@ internal sealed class PostgresContentSourceCategoryRepository(
     }
 
     /// <inheritdoc />
-    protected override MemberKey KeyOf(ContentSourceCategoryEntity row) => (row.ContentSourceKey, row.ExternalKey);
-
-    /// <inheritdoc />
-    protected override MemberKey ReadKey(NpgsqlDataReader reader)
-    {
-        return (new ContentSourceKey(reader.GetString(0)), reader.GetString(1));
-    }
-
-    /// <inheritdoc />
-    protected override NpgsqlBatchCommand PreflightCommand(IReadOnlyList<ContentSourceCategoryEntity> rows)
+    protected override NpgsqlBatchCommand ConflictCheckCommand(IReadOnlyList<ContentSourceCategoryEntity> rows)
     {
         return Command(
-            PreflightSql,
+            ConflictCheckSql,
             Column(rows, static row => row.ContentSourceId),
             Column(rows, static row => row.ContentSourceKey.Value),
             Column(rows, static row => row.CategorySetKey));
     }
 
     /// <inheritdoc />
-    protected override AppError? PreflightError(ContentSourceCategoryEntity row, NpgsqlDataReader reader)
+    protected override AppError? ConflictCheckError(ContentSourceCategoryEntity row, NpgsqlDataReader reader)
     {
         if (!reader.GetBoolean(0))
             return ContentSourceCategoryErrors.SourceNotStored(row.ExternalKey, row.ContentSourceKey.Value);
@@ -163,18 +149,5 @@ internal sealed class PostgresContentSourceCategoryRepository(
             Column(rows, static row => row.ExternalKey),
             Column(rows, static row => row.Route),
             Column(rows, static row => row.CategorySetKey));
-    }
-
-    /// <inheritdoc />
-    protected override AppError? ConstraintError(PostgresException exception)
-    {
-        return (exception.SqlState, exception.ConstraintName) switch
-        {
-            (PostgresErrorCodes.UniqueViolation, RouteConstraint) =>
-                ContentSourceCategoryErrors.RangeRouteTaken(),
-            (PostgresErrorCodes.ForeignKeyViolation, ContentSourceCategoryEntityConfiguration.ContentSourceConstraint)
-                => ContentSourceCategoryErrors.RangeSourceNotStored(),
-            _ => null,
-        };
     }
 }

@@ -48,6 +48,7 @@ public sealed class ContentSourceCategoryModelTests
         olx.GetTableName().Should().Be(Table);
         stage.GetTableName().Should().Be(Table);
         root.FindDiscriminatorProperty()!.Name.Should().Be(nameof(ContentSourceCategoryEntity.ContentSourceKey));
+        root.FindMember(nameof(ContentSourceCategoryEntity.Key)).Should().BeNull("the key combines two mapped columns");
         olx.GetDiscriminatorValue().Should().Be(OlxKey);
         stage.GetDiscriminatorValue().Should().Be(StageKey);
     }
