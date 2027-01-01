@@ -13,10 +13,6 @@ internal static class PostPassErrorTexts
     internal static readonly ErrorText PostNotCurrent = new("posts.not_current",
         "Post not found, or merged or purged.");
 
-    /// <summary>Holds the text for a post of a source that refuses model processing.</summary>
-    internal static readonly ErrorText ModelProcessingOff = new("posts.model_processing_off",
-        "A source supplying the post's title or text has model processing off.");
-
     /// <summary>Holds the text for a post without a title or text to tag.</summary>
     internal static readonly ErrorText NothingToTag = new("posts.nothing_to_tag",
         "The post has no title or text to tag.");

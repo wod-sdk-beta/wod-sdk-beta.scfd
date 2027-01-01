@@ -231,7 +231,7 @@ public sealed class ContentSourceOverviewRulesTests
     private static PipelineModel Pipeline(PipelineStatus state, params ScheduleModel[] schedules) => new()
     {
         Id = Guid.NewGuid(), ContentSourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
-        Scope = new PipelineScope(), Status = state, IsPinned = false, AiModeType = AiModeType.Off, Limits = new PipelineLimits(),
+        Scope = new PipelineScope(), Status = state, IsPinned = false, Limits = new PipelineLimits(),
         Steps = new Dictionary<string, StepOverride>(), Schedules = schedules, CreatedAtUtc = Now,
     };
 }

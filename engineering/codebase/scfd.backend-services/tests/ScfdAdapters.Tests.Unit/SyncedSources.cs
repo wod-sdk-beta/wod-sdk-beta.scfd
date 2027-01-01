@@ -26,9 +26,6 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     /// <summary>Gets the sources this host accepted; empty until a sync.</summary>
     internal EligibleContentSources Eligible { get; } = new();
 
-    /// <summary>Gets the operator's mode change, written into the fake registry.</summary>
-    internal IContentSourceModeService Modes { get; } = new FakeModes(registry);
-
     /// <summary>Gets the setups' switch of schedules, written into the fake registry.</summary>
     internal IPipelineScheduleService Schedules { get; } = new FakeSchedules(registry);
 
@@ -78,7 +75,7 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
         IDeliveryBroker delivery,
         IContentSourceCatalogRecords? records = null,
         OcharoRegisteredSources? registered = null) =>
-        new(registry, Eligible, Modes, Schedules, delivery, [AfishaPipelinePlan.Declaration],
+        new(registry, Eligible, Schedules, delivery, [AfishaPipelinePlan.Declaration],
             new FluentValidationAdapter<OcharoSetupRequest>([new OcharoSetupRequestValidator()]), records, registered);
 
     /// <summary>Composes the marketplace provisioner over what this host accepted so far.</summary>
@@ -89,7 +86,7 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
         IDeliveryBroker delivery,
         IContentSourceCatalogRecords? records = null,
         MarketplaceRegisteredSites? registered = null) =>
-        new(registry, Eligible, Modes, Schedules, delivery, [OlxPipelinePlan.Declaration], records, registered);
+        new(registry, Eligible, Schedules, delivery, [OlxPipelinePlan.Declaration], records, registered);
 
     /// <summary>Stores and accepts every source of the registered Ocharo routes, each under its publisher.</summary>
     /// <param name="registered">The sources to store.</param>
@@ -150,7 +147,6 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
         (await registry.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = spec with { ContentPublisherKey = new OrganizationKey(publisherKey) },
-            ModelProcessingModeType = ModelProcessingModeType.Off,
         })).ValueOrThrow();
     }
 
@@ -191,21 +187,5 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
             WorkType type,
             Func<ScheduleDeclaration, ScheduleDeclaration> change,
             CancellationToken cancellationToken = default) => throw new NotSupportedException("No setup changes a schedule's cadence.");
-    }
-
-    /// <summary>Writes the mode into the fake registry and keeps every other column of the source.</summary>
-    private sealed class FakeModes(FakeRegistrationBroker registry) : IContentSourceModeService
-    {
-        public async Task<Result> UpdateModelProcessingModeAsync(
-            Guid contentSourceId,
-            ModelProcessingModeType modelProcessingModeType,
-            CancellationToken cancellationToken = default)
-        {
-            if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
-                return Result.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
-
-            registry.SeedContentSource(source with { ModelProcessingModeType = modelProcessingModeType });
-            return Result.Ok();
-        }
     }
 }

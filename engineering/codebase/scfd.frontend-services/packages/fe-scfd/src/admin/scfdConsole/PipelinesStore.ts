@@ -177,7 +177,7 @@ export function createPipelinesStore(
     if (!contentSources.canCapture(contentSourceId)) return undefined;
     const schedules = withSchedule([], WorkType.Capture, true, DefaultCaptureEvery);
     return declare(
-      { contentSourceId, scope: { url, isRestrictedToPath }, isPinned: true, aiModeType: 'off', schedules },
+      { contentSourceId, scope: { url, isRestrictedToPath }, isPinned: true, schedules },
       storeWords.turnedOn,
     );
   }
@@ -204,7 +204,6 @@ export function createPipelinesStore(
       scope: { url: profileUrl, isRestrictedToPath: false, parameters: {} },
       limits,
       isPinned: true,
-      aiModeType: 'off',
       schedules: [],
     };
     return declare(input, storeWords.profileSaved);

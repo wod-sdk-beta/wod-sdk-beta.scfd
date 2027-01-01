@@ -7,8 +7,6 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
-using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Errors;
-using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
@@ -62,23 +60,5 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
             foreach (var row in entities)
                 _context.Entry(row).State = EntityState.Detached;
         }
-    }
-
-    /// <inheritdoc />
-    public async Task<Result> UpdateModelProcessingModeAsync(
-        Guid contentSourceId,
-        ModelProcessingModeType modelProcessingModeType,
-        DateTimeOffset updatedAt,
-        CancellationToken cancellationToken = default)
-    {
-        if (!Enum.IsDefined(modelProcessingModeType))
-            return Result.Fail(ContentSourceSettingsErrors.ModeUndefined());
-
-        // One statement over the operator's columns: writing a read row back would undo a concurrent catalog stamp.
-        var written = await Rows.Where(settings => settings.ContentSourceId == contentSourceId).ExecuteUpdateAsync(setters => setters
-            .SetProperty(settings => settings.ModelProcessingModeType, modelProcessingModeType)
-            .SetProperty(settings => settings.UpdatedAt, updatedAt), cancellationToken);
-
-        return written == 0 ? Result.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId)) : Result.Ok();
     }
 }

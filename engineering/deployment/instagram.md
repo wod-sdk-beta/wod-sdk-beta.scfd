@@ -34,8 +34,8 @@ Collection policy is persisted through the normal SCFD registry; fixed provider 
 ## Profiles and limits in tables
 
 Such a host's startup sync stores one source per Instagram account from its content packages (`ocharo setup`, below, looks it
-up; no API call creates a source) with `type=instagram`, `url=https://www.instagram.com/teplofest/`, `readMethod=api` and
-`modelProcessing=off`, and no check schedule. Each source names its code-declared publisher; the registry declares the publisher
+up; no API call creates a source) with `type=instagram`, `url=https://www.instagram.com/teplofest/`, `readMethod=api`, and
+no check schedule. Each source names its code-declared publisher; the registry declares the publisher
 name and account URL. Teplo Fest (`teplofest`) and Teplo Store (`teplostore_2022`) are distinct sources under the Teplo Store
 publisher, using the same Instagram adapter and Meta connection. A source's Pipelines view manages only its declared publisher
 profile. Its ordinary pipeline row uses `POST /api/pipelines`, for example (replace the identifiers):
@@ -47,8 +47,7 @@ profile. Its ordinary pipeline row uses `POST /api/pipelines`, for example (repl
   "scope": { "url": "https://www.instagram.com/teplofest/", "isRestrictedToPath": false },
   "limits": { "maxItems": 1 },
   "schedules": [],
-  "isPinned": true,
-  "aiModeType": "off"
+  "isPinned": true
 }
 ```
 
@@ -152,8 +151,8 @@ subscription reads the whole pool, across pipelines.
 
 An Instagram source's Pipelines tab shows **Capture** and **Post Content Processing**. Capture pages through the publisher's
 posts and saves the details returned with each page. Use **Capture now** to collect within the saved post limit. The
-processing card shows the source's model-processing mode and links to its processed posts. The engine supports `capture`
-schedules through ordinary pipeline updates.
+processing card links to the source's processed posts. The engine supports `capture` schedules through ordinary pipeline
+updates.
 
 The shared Ocharo work precedes further Instagram acceptance:
 

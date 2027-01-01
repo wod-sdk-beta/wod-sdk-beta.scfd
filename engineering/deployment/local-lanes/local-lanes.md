@@ -15,7 +15,7 @@ same origin, port 8080 inside, loopback outside.
 | Database | `scfd_ocharo`, volume `scfd-lane-ocharo_sources-database` | `scfd_haven`, volume `scfd-lane-haven_sources-database` |
 | Worker | on; no schedule, so it runs only what a verb queues | off, always |
 | Data | live: one bounded capture per Afisha pipeline | a snapshot of the `harvest-haven-olx` database, taken once |
-| Model processing | `off`, no AI key | the snapshot's stored AI answers only, no AI key |
+| AI | off, no AI key | the snapshot's stored AI answers only, no AI key |
 
 ## Commands
 

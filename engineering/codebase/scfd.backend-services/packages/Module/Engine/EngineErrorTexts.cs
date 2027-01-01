@@ -13,14 +13,6 @@ internal static class EngineErrorTexts
     internal static readonly ErrorText ProcessorUnsupported = new("capture_processors.source_unsupported",
         "This processor does not support the selected source.");
 
-    /// <summary>Holds the text for a source without model processing.</summary>
-    internal static readonly ErrorText ModelProcessingOff = new("content_sources.model_processing_off",
-        "Model processing is disabled for this source.");
-
-    /// <summary>Holds the text for a source whose model processing starts by hand.</summary>
-    internal static readonly ErrorText ModelProcessingManual = new("content_sources.model_processing_manual",
-        "Model processing is manual for this source: start the Post Content Processing stage by hand.");
-
     /// <summary>Holds the text for a host the engine never planned work for.</summary>
     internal static readonly ErrorText HostUnknown = new("hosts.not_found",
         "No host '{host}': the engine has planned no work for it.");

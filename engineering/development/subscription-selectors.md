@@ -21,9 +21,8 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
 `real-estate` node), so a post is **pending**, delivered nowhere, until those tags exist:
 
 - `Scfd__Processing__Ai__Enabled` and `Scfd__Processing__Tags__Enabled` are on (`post-tags.md` § Host settings).
-- The sources it follows are Model processing `auto` (`ai-operations.md`): `sources processing --list`
-  shows the mode, which each source's package declaration sets. Ocharo's selector follows every registry publisher
-  the instance provisions (`followRegistry`), so each provisioned source needs it, not only the four its file lists.
+- The sources it follows are turned on (`source-catalog.md`). Ocharo's selector follows every registry publisher the
+  instance provisions (`followRegistry`), so each provisioned source needs it, not only the four its file lists.
 - `post-tags backfill` has queued the posts stored before tagging was on, and `post-tags report` shows the queue empty.
 - Extraction is the operators' alone: `Scfd__Processing__Extraction__Wanted__N__*` lists the (subject type, domain) pairs a host
   extracts for the whole pool (`extraction.md`). A selector adds no pair, and creating, changing, suspending or resuming one
@@ -109,7 +108,7 @@ tenant is not active and judges each post of the shared pool as delivery does.
   source clause admits is in `considered` and in no source row.
 - `unextracted`: the matched events and listings a tenant gets without extracted fields because no operator asked for them. Such
   a post has no done extraction of its current content, and either no wanted pair names its topic or a source of its text is
-  not `auto`. Above zero, stderr says so in a line of its own; at zero every match is extracted or waits for the worker or for
+  turned off. Above zero, stderr says so in a line of its own; at zero every match is extracted or waits for the worker or for
   `extract backfill`.
 - `clauses`: per subject term (`domain:…`, `topic:…`) the matched posts that stop matching without it (`adds`), per
   exclusion (`except:…`, `exclude-domain:…`, `exclude-topic:…`, `exclude-timeframe:…`, `type`) the posts that would match
@@ -199,7 +198,7 @@ is not provisioned is skipped; an instance with no registry publisher refuses, a
 flag. Without it the file lists the publishers it binds and refuses one that is missing. `ocharo-selector.json` lists CAEx's calendar, a selected channel the default setup lacks. A consumer's cutover to
 a selector subscription runs in this order:
 
-1. Provision the selector once the sources are `auto` and tagged (§ What the selector needs); a second `ocharo setup …
+1. Provision the selector once the sources are on and tagged (§ What the selector needs); a second `ocharo setup …
    --selector` prints the same id and version.
 2. `preview` it over the window the tags cover and read coverage, counts, clause counts, near misses and `unextracted`: above
    zero, an operator adds the missing pairs (§ What the selector needs) before the cutover.

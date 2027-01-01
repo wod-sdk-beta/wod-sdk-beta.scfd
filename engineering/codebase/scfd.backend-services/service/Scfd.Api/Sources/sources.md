@@ -1,15 +1,13 @@
 # Sources/
 
-The `sources` host verb (`ContentSourcesVerb`) supports processing mode reports and catalog switches. The `processing` and `catalog` commands mirror `GET api/content-sources` and
-`GET|PUT api/content-sources/catalog` without an operator token. Package sync initializes each new source's
-processing mode from the host's `DefaultModelProcessingMode` and preserves existing source settings. No verb or
-route changes a stored mode. See `engineering/development/source-catalog.md` for the catalog gates.
+The `sources` host verb (`ContentSourcesVerb`) lists the source catalog and turns its entries on and off. It mirrors
+`GET|PUT api/content-sources/catalog` without an operator token. See `engineering/development/source-catalog.md` for the
+catalog gates.
 
 ## Rules
 
 - the sources are one shared pool, so the verb takes no tenant
-- a `key` that matches several sources is refused, and nothing is listed until every selector has resolved
-- exit codes: `0` done, `1` refused or nothing selected, `2` usage
+- exit codes: `0` done, `1` refused, `2` usage
 
 ## catalog
 
@@ -21,12 +19,3 @@ route changes a stored mode. See `engineering/development/source-catalog.md` for
 - each writes one JSON line to stdout: `{"entries":[…]}` for the list, `{"entry":{…}}` for a switch
 - a switch is recorded as changed by `operator-key`; an unknown key or a set-up that fails exits `1` with the reason on
   stderr, and the record stays as it was
-
-## processing
-
-- `sources processing --list [--source …]... [--publisher …]...` writes nothing; with no `--source` or `--publisher` it lists
-  every source
-- a source is an id or a `key` (`afisha_website`); a publisher is a content publisher's name without regard to case; a source
-  named by both is listed once
-- stdout carries one line per source: `<id> <key> <mode>`
-- stderr carries the refusals

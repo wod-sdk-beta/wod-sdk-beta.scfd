@@ -47,7 +47,6 @@ internal sealed partial class PostgresPostSearchRepository(
         l.retired_at IS NULL AND l.status IN ('live', 'relisted')
         AND l.url ~* '^https?://[^/?#[:space:]]+[^[:space:]]*$'
         AND s.status <> 'retired' AND NOT {CatalogGate.ContentSourceOff}
-        AND (NOT @modelOnly OR s.model_processing_mode_type = 'auto' OR (@allowManual AND s.model_processing_mode_type = 'manual'))
         AND (cardinality(@includeContentSources) = 0 OR s.content_source_id = ANY(@includeContentSources))
         AND (cardinality(@includePublishers) = 0 OR cs.content_publisher_id = ANY(@includePublishers))
         AND s.content_source_id <> ALL(@excludeContentSources)
@@ -104,7 +103,7 @@ internal sealed partial class PostgresPostSearchRepository(
 
     private static string BuildEligibleSql(bool content) => $"""
         p.status = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
-        AND (NOT @modelOnly OR {PostgresPostTagsRepository.ModeSql} IN ('auto', CASE WHEN @allowManual THEN 'manual' ELSE 'auto' END))
+        AND (NOT @modelOnly OR {PostgresPostTagsRepository.ContentSourcesOnSql})
         AND NOT EXISTS (
             SELECT 1 FROM jsonb_each_text(p.field_prov) f
             WHERE (f.key IN ({EvidenceFields}) OR (@listingType IS NOT NULL AND f.key = 'extras'))
@@ -224,7 +223,6 @@ internal sealed partial class PostgresPostSearchRepository(
     internal async Task<IReadOnlyList<SearchMatch>> SearchKeywordsAsync(
         PostSearchCriteria query,
         bool modelOnly,
-        bool allowManual,
         int? limit,
         CancellationToken ct)
     {
@@ -242,7 +240,7 @@ internal sealed partial class PostgresPostSearchRepository(
         long? pool = limit is null || sort == PostSearchSortType.EventDate ? null : PoolSize;
         while (true)
         {
-            await using var command = BuildCommand(sql, query, modelOnly, allowManual, limit);
+            await using var command = BuildCommand(sql, query, modelOnly, limit);
             command.Parameters.AddWithValue("query", query.SearchText);
             command.Parameters.AddWithValue("words", terms.Words);
             command.Parameters.AddWithValue("phrase", terms.Phrase);
@@ -347,12 +345,10 @@ internal sealed partial class PostgresPostSearchRepository(
         string sql,
         PostSearchCriteria query,
         bool modelOnly,
-        bool allowManual,
         int? limit)
     {
         var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("modelOnly", modelOnly);
-        command.Parameters.AddWithValue("allowManual", allowManual);
         command.Parameters.AddWithValue("includeContentSources", query.IncludeContentSourceIds.ToArray());
         command.Parameters.AddWithValue("excludeContentSources", query.ExcludeContentSourceIds.ToArray());
         command.Parameters.AddWithValue("includePublishers", query.IncludeContentPublisherIds.ToArray());

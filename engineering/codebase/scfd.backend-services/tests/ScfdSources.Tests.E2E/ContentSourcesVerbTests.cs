@@ -1,103 +1,24 @@
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
-using System.Text.RegularExpressions;
 using AwesomeAssertions;
-using Scfd.Tests.Shared;
 using Scfd.Api.Configurations;
-using Scfd.Api.Ocharo;
 using Scfd.Api.Sources;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Scfd.Registration;
-using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Meta;
 
 namespace ScfdSources.Tests.E2E;
 
-public sealed partial class ContentSourcesVerbTests
+public sealed class ContentSourcesVerbTests
 {
-    private const string AfishaPublisher = "Afisha Uzbekistan";
-
-    [Fact]
-    public async Task List_ShouldPrintEachSourcesIdKeyAndModeAndWriteNothing()
-    {
-        await using var host = await StartAsync();
-        await Ocharo(host.Services, "setup");
-        var sources = await OcharoContentSources(host.Services);
-
-        var list = await Run(host.Services, "processing", "--list");
-        var again = await Run(host.Services, "processing", "--list");
-
-        list.Exit.Should().Be(0, list.Error);
-        var lines = Lines(list.Output);
-        lines.Should().HaveCount(sources.Count).And.OnlyContain(line => ListLine().IsMatch(line));
-        lines.Should().OnlyContain(line => line.EndsWith(" off"), "Ocharo setup registers sources closed to models");
-        var afishaKey = sources.Single(source => source.Url.IdnHost == "www.afisha.uz").Key;
-        lines.Should().Contain(line => line.Contains($" {afishaKey} "));
-        lines.Select(line => Guid.Parse(line.Split(' ')[0])).Should().BeEquivalentTo(sources.Select(source => source.Id));
-        again.Output.Should().Be(list.Output, "listing reads and never writes");
-    }
-
-    [Fact]
-    public async Task List_ShouldPrintOnlyThatPublishersSourcesAndModes_WhenAPublisherIsNamed()
-    {
-        await using var host = await StartAsync();
-        await Ocharo(host.Services, "setup");
-        await Declare(host.Services, "afisha", ModelProcessingModeType.Auto);
-        var afisha = (await OcharoContentSources(host.Services)).Single(source => source.Url.IdnHost == "www.afisha.uz");
-
-        var run = await Run(host.Services, "processing", "--list", "--publisher", AfishaPublisher.ToUpperInvariant());
-
-        run.Exit.Should().Be(0, run.Error);
-        Lines(run.Output).Should().Equal($"{afisha.Id:D} {afisha.Key} auto");
-        var modes = (await OcharoContentSources(host.Services)).ToDictionary(source => source.Id, source => source.ModelProcessingModeType);
-
-        modes[afisha.Id].Should().Be(ModelProcessingModeType.Auto);
-        modes.Where(item => item.Key != afisha.Id).Should().OnlyContain(item => item.Value == ModelProcessingModeType.Off);
-    }
-
-    [Fact]
-    public async Task List_ShouldNameEachSourceOnce_WhenSelectedByIdKeyAndPublisher()
-    {
-        await using var host = await StartAsync();
-        await Ocharo(host.Services, "setup");
-        await Declare(host.Services, "afisha", ModelProcessingModeType.Manual);
-        var sources = await OcharoContentSources(host.Services);
-        var afisha = sources.Single(source => source.Url.IdnHost == "www.afisha.uz");
-        var other = sources.First(source => source.Id != afisha.Id);
-
-        var run = await Run(host.Services, "processing", "--list", "--source", afisha.Key!.ToUpperInvariant(), "--source", other.Id.ToString("D"),
-            "--publisher", AfishaPublisher);
-
-        run.Exit.Should().Be(0, run.Error);
-        Lines(run.Output).Should().BeEquivalentTo($"{afisha.Id:D} {afisha.Key} manual", $"{other.Id:D} {other.Key ?? other.Id.ToString("D")} off");
-    }
-
     [Theory]
-    [InlineData("--source", "nothing/here")]
-    [InlineData("--publisher", "No such publisher")]
-    public async Task List_ShouldRefuseTheWholeList_WhenASelectorMatchesNothing(string option, string value)
-    {
-        await using var host = await StartAsync();
-        await Ocharo(host.Services, "setup");
-
-        var run = await Run(host.Services, "processing", "--list", "--source", "page/www.afisha.uz", option, value);
-
-        run.Exit.Should().Be(1);
-        run.Error.Should().Contain("sources processing:");
-        run.Output.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task SourcesProcessing_ShouldAnswerItsUsageWithoutServing_WhenArgumentsAreMissing()
+    [InlineData("")]
+    [InlineData("processing")]
+    [InlineData("processing --list")]
+    public async Task Sources_ShouldAnswerItsUsageWithoutServing_WhenTheCommandIsUnknown(string commandLine)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int exit = await ServiceHost.RunAsync(["sources", "processing"],
+        int exit = await ServiceHost.RunAsync(["sources", .. commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries)],
             builder =>
             {
                 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -114,57 +35,7 @@ public sealed partial class ContentSourcesVerbTests
             output, error, CancellationToken.None);
 
         exit.Should().Be(2, error.ToString());
-        error.ToString().Should().Contain("Usage: sources processing");
+        error.ToString().Should().Contain("Usage: sources catalog");
         output.ToString().Should().BeEmpty();
     }
-
-    private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    private static async Task<List<ContentSourceModel>> OcharoContentSources(IServiceProvider services)
-    {
-        using var scope = services.CreateScope();
-        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(
-            await registry.GetAllTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
-        var sources = new List<ContentSourceModel>();
-                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<ContentSourceModel>>.Success>(await registry.GetAllContentSourcesAsync()).Value);
-
-        return sources;
-    }
-
-    private static async Task Declare(
-        IServiceProvider services,
-        string publisherId,
-        ModelProcessingModeType mode)
-    {
-        await using var scope = services.CreateAsyncScope();
-        var setup = await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>()
-            .EnsureAsync(contentPublisherIds: [publisherId], modelProcessing: mode);
-
-        Assert.IsType<Result<OcharoSetup>.Success>(setup);
-    }
-
-    private static async Task Ocharo(IServiceProvider services, params string[] arguments)
-    {
-        var run = await VerbOutput.CaptureAsync((output, error) => OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
-
-        run.Exit.Should().Be(0, run.Error);
-    }
-
-    private static async Task<WebApplication> StartAsync()
-    {
-        var database = await ContentSourcePostgres.NewDatabaseAsync();
-        var builder = TestHostBuilder.Compose(new() { ["DatabaseSettings:ConnectionString"] = database });
-        builder.Services.AddEveryRegisteredSourceWithoutPackages(builder.Configuration).AddSourcePackages(EverySource.OcharoDefaultSpecs);
-        var host = builder.BuildOwning(database);
-        await host.ConfigureAsync();
-
-        return host;
-    }
-
-    private static Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, params string[] arguments) =>
-        VerbOutput.CaptureAsync((output, error) => ContentSourcesVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
-
-    [GeneratedRegex(@"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} \S+ (off|manual|auto)$")]
-    private static partial Regex ListLine();
 }

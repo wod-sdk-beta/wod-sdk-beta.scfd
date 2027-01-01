@@ -19,7 +19,7 @@ public sealed class PostSectionsTests
         Key = "test_source", Name = "Test source", ReadMethod = ContentSourceReadMethod.Page, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://example.com/"),
         ContentPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(),
-        IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
+        RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "default", CapabilityPolicy = new(), Status = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

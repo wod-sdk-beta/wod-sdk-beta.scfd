@@ -1503,7 +1503,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var saved = new PipelineModel
         {
             Id = pipelineId, ContentSourceId = Guid.NewGuid(), Name = "Gone row", ScopeKey = "s", Scope = new(), Status = PipelineStatus.Active,
-            IsPinned = false, AiModeType = default, Limits = new(), Steps = new Dictionary<string, StepOverride>(), Schedules = [], CreatedAtUtc = default,
+            IsPinned = false, Limits = new(), Steps = new Dictionary<string, StepOverride>(), Schedules = [], CreatedAtUtc = default,
         };
         var registry = BrokerStub.Of<IRegistrationBroker>(_ => Task.FromResult(Result<PipelineModel>.Ok(saved)));
         await using var services = Stubbed(registry, BrokerStub.Of<IRunBroker>(method => throw new NotSupportedException(method)),

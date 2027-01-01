@@ -38,11 +38,9 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
     public async Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
     {
         string? model = input.Model;
-        string reason = input.ContentSource.IsAiAllowed ? RentalTermsTexts.ModelRouteUnavailable.ToText()
-            : RentalTermsTexts.ModelModeClosed.ToText();
+        string reason = RentalTermsTexts.ModelRouteUnavailable.ToText();
         var chat = await input.Trace.RunOperationAsync("resolve-model",
-            () => Task.FromResult(input.ContentSource.IsAiAllowed && !string.IsNullOrWhiteSpace(model)
-                ? services.GetKeyedService<IChatClient>(model) : null),
+            () => Task.FromResult(string.IsNullOrWhiteSpace(model) ? null : services.GetKeyedService<IChatClient>(model)),
             route => route is null ? new(StepOperationStatus.Failed, Message: reason) : new());
 
         if (chat is null)

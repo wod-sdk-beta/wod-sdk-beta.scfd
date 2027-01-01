@@ -73,12 +73,11 @@ public sealed class OcharoContentSourcesTests
 
         var sources = (await registry.GetAllContentSourcesAsync()).ValueOrThrow();
 
-        sources.Should().OnlyContain(source => !source.IsAiAllowed
-            && source.RobotsPolicyType == RobotsPolicyType.Obey);
+        sources.Should().OnlyContain(source => source.RobotsPolicyType == RobotsPolicyType.Obey);
 
         var pipelines = (await registry.GetAllPipelinesAsync()).ValueOrThrow();
 
-        pipelines.Should().OnlyContain(pipeline => pipeline.AiModeType == AiModeType.Off && pipeline.Schedules.All(schedule => !schedule.IsEnabled));
+        pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.All(schedule => !schedule.IsEnabled));
 
         var subscriptions = (await delivery.GetAllSubscriptionsAsync(first.TenantId)).ValueOrThrow();
 
@@ -225,27 +224,6 @@ public sealed class OcharoContentSourcesTests
             ("www.afisha.uz", "Afisha"), ("anons.uz", "ANONS"), ("caexuzbekistan.com", "CAEx Calendar"),
             ("caex-barakafriday.com", "CAEx Baraka Friday"), ("www.uzexpocentre.uz", "Uzexpocentre"),
         ]);
-    }
-
-    [Fact]
-    public async Task EnsureAsync_ShouldApplyRequestedModelProcessingAndOtherwiseKeepIt()
-    {
-        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
-        var delivery = new FakeDeliveryBroker(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
-        var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo, publisherIds: ["afisha"]);
-
-        OcharoSetup manual = (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Manual)).ValueOrThrow();
-
-        (await registry.GetAllContentSourcesAsync()).ValueOrThrow().Should().ContainSingle().Which.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
-
-        (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Auto)).ValueOrThrow().Should().BeEquivalentTo(manual);
-        (await registry.GetAllContentSourcesAsync()).ValueOrThrow().Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
-
-        (await provisioner.EnsureAsync(enableSchedules: true, contentPublisherIds: ["afisha"])).ValueOrThrow().Should().BeEquivalentTo(manual);
-        (await registry.GetAllContentSourcesAsync()).ValueOrThrow().Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
-
-        (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Off)).ValueOrThrow().Should().BeEquivalentTo(manual);
-        (await registry.GetAllContentSourcesAsync()).ValueOrThrow().Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }
 
     private static PostEnvelope Envelope(string title, string text) => new()

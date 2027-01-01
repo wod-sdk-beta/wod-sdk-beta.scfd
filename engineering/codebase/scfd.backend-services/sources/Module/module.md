@@ -30,9 +30,6 @@ await provisioner.EnsureAsync(enableSchedules: false);
 await provisioner.EnsureAsync(selector: true);
 ```
 
-`MarketplaceProvisioner.EnsureAsync` takes the collected sources' model-processing mode (`off|manual|auto`; `allowAi` is the alias that opens `off` sources to
-`auto`) and sets it on them; the setup verb and route pass none; import-only sources stay `off`.
-
 `selector: true` creates `ocharo-events` once and keeps it as it is afterwards, so a client's edits survive;
 `selectorReset: true` puts the file's selector back as a selector change by `ocharo setup`, and a file equal to the stored
 selector keeps the version. The per-pipeline `ocharo-fashion-v1` subscriptions keep being created beside it until they retire.
@@ -50,7 +47,7 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   when one is not stored or its package is not loaded on this host. A target without a stored pipeline answers `Conflict` too,
   before any write. Run it through one operator host at a time.
 - DI builds the provisioner (internal) from the registry, the host's `EligibleContentSources`, the internal
-  `IContentSourceModeService` and `IPipelineScheduleService`, `IDeliveryBroker`, the host's `PipelinePlanDeclaration`s, the instance's
+  `IPipelineScheduleService`, `IDeliveryBroker`, the host's `PipelinePlanDeclaration`s, the instance's
   `IContentSourceCatalogRecords` (or none) and `OcharoRegisteredSources` (or `Current`).
 - Cadences start disabled unless `enableSchedules`, which on a planned pipeline only turns on the capture and check rows it
   holds and its plan declares. On an unplanned one a request also switches on the registry cadences of pipelines that
@@ -59,9 +56,6 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   profile declares one, runs every 24 hours.
 - `tenantSlug` names the owning tenant, `ocharo` by default; another slug gives that tenant its own subscriptions over the
   same shared pool, such as an isolation probe.
-- `modelProcessing` sets the mode of every selected source, through `IContentSourceModeService`, which updates the mode and
-  `updated_at` of its settings row and nothing else. Without it a source keeps its stored mode (the sync seeds a new one with
-  the configured default), so a source an operator switched to `manual` or `auto` never makes a later setup refuse.
 - `selector` binds the shipped selector file to the instance's content publishers and creates the tenant's `ocharo-events`
   subscription over it, live from now on; one that exists, whatever its state, is kept as it is so a
   client's edits survive. A file that lists its publishers needs every one to have a content publisher, so a selected setup
@@ -145,17 +139,13 @@ Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleP
   declares, and the profile's cadences of an unplanned one that already exists, keeping an operator-tuned interval.
 - Repeat calls reuse identities and issue no key unless `keys` asks. Run it through one operator host at a time: the registry
   rejects conflicting creates.
-- Collected sources start closed to models (`Off`); `modelProcessing` sets the mode of every collected source as `OcharoContentSourceProvisioner.EnsureAsync` does, and without it an existing source keeps its mode. `allowAi` alone is
-  the older switch: it opens a closed collected source to `Auto` and never changes a `manual` or `auto` one; with
-  `modelProcessing` it is refused unless that is `Auto`. Import-only sources keep their mode.
 - `siteKey` names one site as the catalog names an entry: only that site's searches, wherever the profile lists them, and
   its entry turns on even when it was off; none sets up the whole profile. A whole-profile setup skips the entries the
   instance turned off and lists them in `MarketplaceSetup.Skipped`.
 - `recordCatalog` stamps the instance's catalog key on the sources setup sets up and turns their entries on (`setup`); false
   leaves both to the caller, as the catalog's own set-up does. Without the catalog records setup neither stamps nor skips.
-- A site's source is the one with its key among the accepted ones; a collected source takes the requested model-processing
-  mode. Status and catalog reads fall back to the web source at the site's host that is read the same way and is import-only
-  exactly when the site is.
+- A site's source is the one with its key among the accepted ones. Status and catalog reads fall back to the web source at
+  the site's host that is read the same way and is import-only exactly when the site is.
 - An import-only site's source sits at `/import`, so it does not share an address with the collection source of the same host;
   setup tells the two apart by that path.
 - Status reads what setup owns for a profile and writes nothing: a tenant setup has not created answers `NotFound`; a search

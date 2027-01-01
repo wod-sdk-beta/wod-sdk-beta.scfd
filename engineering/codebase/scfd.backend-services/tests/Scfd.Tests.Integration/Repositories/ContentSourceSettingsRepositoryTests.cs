@@ -24,8 +24,7 @@ public sealed class ContentSourceSettingsRepositoryTests
         typeof(IContentSourceSettingsRepository).GetMethods().Select(method => method.Name).Should().BeEquivalentTo(
             nameof(IContentSourceSettingsRepository.GetByContentSourceIdAsync),
             nameof(IContentSourceSettingsRepository.GetContentSourceIdsWithoutSettingsAsync),
-            nameof(IContentSourceSettingsRepository.CreateRangeAsync),
-            nameof(IContentSourceSettingsRepository.UpdateModelProcessingModeAsync));
+            nameof(IContentSourceSettingsRepository.CreateRangeAsync));
     }
 
     [Fact]
@@ -213,50 +212,6 @@ public sealed class ContentSourceSettingsRepositoryTests
         await transaction.CommitAsync();
 
         (await ReadAsync(host, source.Id))!.Id.Should().Be(settings.Id);
-    }
-
-    [Fact]
-    public async Task UpdateModelProcessingModeAsync_ShouldReapplyTheSameChangeAfterRollback_AndKeepItAfterCommit()
-    {
-        await using var host = await RepositoryHost.StartAsync();
-        var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
-        await StoreAsync(host, RepositoryRows.Settings(source));
-        await using var scope = host.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
-        var repository = scope.ServiceProvider.GetRequiredService<IContentSourceSettingsRepository>();
-        var update = () => repository.UpdateModelProcessingModeAsync(source.Id, ModelProcessingModeType.Manual, host.Clock.GetUtcNow());
-        await using (var transaction = await context.Database.BeginTransactionAsync())
-        {
-            (await update()).IsSuccess.Should().BeTrue();
-            (await repository.GetByContentSourceIdAsync(source.Id))!.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
-            await transaction.RollbackAsync();
-        }
-
-        (await repository.GetByContentSourceIdAsync(source.Id))!.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
-        await using (var transaction = await context.Database.BeginTransactionAsync())
-        {
-            (await update()).IsSuccess.Should().BeTrue();
-            await transaction.CommitAsync();
-        }
-
-        (await ReadAsync(host, source.Id))!.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
-    }
-
-    [Fact]
-    public async Task UpdateModelProcessingModeAsync_ShouldReturnTheValidationErrorAndWriteNothing_WhenTheModeIsUndefined()
-    {
-        await using var host = await RepositoryHost.StartAsync();
-        var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
-        await StoreAsync(host, RepositoryRows.Settings(source));
-
-        var refused = await host.RunAsync<IContentSourceSettingsRepository, Result>(repository =>
-            repository.UpdateModelProcessingModeAsync(source.Id, (ModelProcessingModeType)99, host.Clock.GetUtcNow()));
-
-        var failure = refused.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>()
-            .Which.Failures.Should().ContainSingle().Subject;
-        failure.Property.Should().Be(nameof(ContentSourceSettingsEntity.ModelProcessingModeType));
-        failure.Code.Should().Be("ModeUndefined");
-        (await ReadAsync(host, source.Id))!.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }
 
     private static async Task StoreAsync(RepositoryHost host, ContentSourceSettingsEntity settings) =>

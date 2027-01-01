@@ -47,7 +47,6 @@ public sealed class RentalTermsProcessingTests
         var source = (await registry.Declarer(host.Provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("rentals.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("rentals.example") },
-            ModelProcessingModeType = ModelProcessingModeType.Auto,
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null))).ValueOrThrow();
 
@@ -70,7 +69,7 @@ public sealed class RentalTermsProcessingTests
     }
 
     [Fact]
-    public async Task Process_ShouldRunRentalTermsOnAHavenContentSource_OnlyAfterSetupAllowsAi()
+    public async Task Process_ShouldRunRentalTermsOnAHavenContentSource_OnlyWhileItIsOn()
     {
         await using var host = await StartAsync();
         await using var scope = host.Provider.CreateAsyncScope();
@@ -78,24 +77,22 @@ public sealed class RentalTermsProcessingTests
         var provisioner = scope.ServiceProvider.GetRequiredService<MarketplaceProvisioner>();
         var setup = (await provisioner.EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
         var apartments = setup.Searches.Single(search => search.Key == "apartments-rent");
-        var imports = setup.Searches.Single(search => search.Key == "domtut-apartments-rent");
-        (await registry.GetContentSourceAsync(apartments.ContentSourceId)).ValueOrThrow().IsAiAllowed.Should().BeFalse("collected sources start closed to models");
+        (await registry.GetContentSourceAsync(apartments.ContentSourceId)).ValueOrThrow().IsTurnedOn.Should().BeTrue();
         const string listing = "https://www.olx.uz/d/obyavlenie/fixture-flat-ID00001.html";
         var pipeline = (await registry.DeclarePipelineAsync(ProcessPipeline(apartments.ContentSourceId, listing))).ValueOrThrow();
         var capture = await SaveAsync(scope.ServiceProvider, host.Clock, apartments.ContentSourceId, listing);
 
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        (await ContentSourceRunControls.SetAsync(scope.ServiceProvider, apartments.ContentSourceId, isTurnedOn: false)).ValueOrThrow();
+
         var blocked = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
 
-        blocked.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
-        host.Chat.Input.Should().BeNull("a source closed to models never reaches the model");
+        blocked.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("turned off");
+        host.Chat.Input.Should().BeNull("a turned-off source never reaches the model");
         (await StoredAsync(host.Connection, capture)).Should().BeNull();
 
-        (await provisioner.EnsureAsync(MarketplaceProfiles.Haven, allowAi: true)).ValueOrThrow();
-        (await provisioner.EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
+        (await ContentSourceRunControls.SetAsync(scope.ServiceProvider, apartments.ContentSourceId, isTurnedOn: true)).ValueOrThrow();
 
-        (await registry.GetContentSourceAsync(apartments.ContentSourceId)).ValueOrThrow().IsAiAllowed.Should().BeTrue("a later setup keeps the source open");
-        (await registry.GetContentSourceAsync(imports.ContentSourceId)).ValueOrThrow().IsAiAllowed.Should().BeFalse("imports keep their consent posture");
         (await RunAsync(scope.ServiceProvider, pipeline.Id)).Should().Be(RunStatus.Completed);
         host.Chat.Input.Should().Be(Text);
 

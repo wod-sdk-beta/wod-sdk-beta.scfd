@@ -28,7 +28,6 @@ public sealed class OcharoContentSourceProvisioner
 
     private readonly IRegistrationBroker _registry;
     private readonly EligibleContentSources _eligible;
-    private readonly IContentSourceModeService _modes;
     private readonly IPipelineScheduleService _schedules;
     private readonly IDeliveryBroker _delivery;
     private readonly IEnumerable<PipelinePlanDeclaration> _plans;
@@ -39,7 +38,6 @@ public sealed class OcharoContentSourceProvisioner
     /// <summary>Composes setup over the registry, the host's accepted sources, delivery and the catalog records.</summary>
     /// <param name="registry">The registry setup writes to.</param>
     /// <param name="eligible">The sources this host's sync accepted.</param>
-    /// <param name="modes">The operator's change of a source's model processing mode.</param>
     /// <param name="schedules">The switch of a stored pipeline's schedules.</param>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="plans">The host's pipeline plans, which say what a planned pipeline still collects.</param>
@@ -49,7 +47,6 @@ public sealed class OcharoContentSourceProvisioner
     internal OcharoContentSourceProvisioner(
         IRegistrationBroker registry,
         EligibleContentSources eligible,
-        IContentSourceModeService modes,
         IPipelineScheduleService schedules,
         IDeliveryBroker delivery,
         IEnumerable<PipelinePlanDeclaration> plans,
@@ -59,7 +56,6 @@ public sealed class OcharoContentSourceProvisioner
     {
         _registry = registry;
         _eligible = eligible;
-        _modes = modes;
         _schedules = schedules;
         _delivery = delivery;
         _plans = plans;
@@ -79,7 +75,6 @@ public sealed class OcharoContentSourceProvisioner
         bool includeInstagram = false,
         IReadOnlyList<string>? contentPublisherIds = null,
         string tenantSlug = DefaultTenantSlug,
-        ModelProcessingModeType? modelProcessing = null,
         bool selector = false,
         bool selectorReset = false,
         bool recordCatalog = true,
@@ -160,14 +155,6 @@ public sealed class OcharoContentSourceProvisioner
                 if (source.RobotsPolicyType != RobotsPolicyType.Obey)
                     return Result<OcharoSetup>.Fail(OcharoErrorTexts.SourcePostureDiffers.ToError(AppErrorType.Conflict));
 
-                if (modelProcessing is { } mode && source.ModelProcessingModeType != mode)
-                {
-                    Require(await _modes.UpdateModelProcessingModeAsync(source.Id, mode, cancellationToken));
-                    int modeIndex = sources.IndexOf(source);
-                    source = Value(await _registry.GetContentSourceAsync(source.Id, cancellationToken));
-                    sources[modeIndex] = source;
-                }
-
                 PipelineModel? pipeline = SetupLookup.Pipeline(pipelines, source.Id, channel.TargetKey, seed);
                 // The startup sync wrote a planned pipeline with its values; setup only turns its schedules on.
                 var cadence = pipeline?.TargetKey is not null ? ScheduleProvisioning.Planned(pipeline, source.Key, _plans) :
@@ -202,15 +189,12 @@ public sealed class OcharoContentSourceProvisioner
                         ContentSourceId = source.Id, Scope = new() { Url = seed },
                         Name = profile.Name + (instagram ? " · @" + uri.AbsolutePath.Trim('/')
                             : telegram ? " · @" + address.AbsolutePath.Trim('/') : "") + " · Ocharo",
-                        AiModeType = AiModeType.Off, IsPinned = false, Schedules = cadence,
+                        IsPinned = false, Schedules = cadence,
                         Limits = new() { MaxPages = profile.MaxPages, MaxItems = instagramHourly is true ? 50 : 150, MaxRequests = 180,
                             MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10), MaxProbes = 100 },
                     }, cancellationToken));
                     pipelines.Add(pipeline);
                 }
-
-                if (pipeline.AiModeType != AiModeType.Off)
-                    return Result<OcharoSetup>.Fail(OcharoErrorTexts.PipelineEnablesAi.ToError(AppErrorType.Conflict));
 
                 SubscriptionModel? subscription = SetupLookup.Subscription(subscriptions, item =>
                     item.PipelineId == pipeline.Id && item.FilterKey == OcharoFashionFilter.FilterKey

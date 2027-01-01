@@ -31,7 +31,6 @@ import { SettingsTexts } from './texts/settings/SettingsTexts';
 import { SharedTexts } from './texts/shared/SharedTexts';
 import { useScfdConsole, type SectionCheck } from './ScfdConsole';
 import { useContentSourceCapabilities } from './UseContentSourceCapabilities';
-import { useContentSourceModelProcessing } from './UseContentSourceModelProcessing';
 import {
   isCollected,
   isCollectedByStages,
@@ -162,9 +161,6 @@ function pageChoices(row: SectionRow) {
 const checkChoices = computed(() => Object.values(CheckChoice).map((value) => ({ value, label: texts.checks[value] })));
 
 const readingReason = computed(() => contentSourcePauseReason(props.source.contentSourceStatus));
-const { mode: modelProcessing, label: modelProcessingLabel } = useContentSourceModelProcessing(
-  () => props.source.contentSourceId,
-);
 const pace = computed(() => String(Math.round(props.source.health.minDelayMs / 1000)));
 /* What holds the reading back: a pause still running, failures in a row, the newest refusal. */
 const pause = computed(() => {
@@ -469,10 +465,6 @@ const publisherName = computed(() => {
                 </span>
               </dd>
             </template>
-            <dt class="text-muted-foreground">{{ texts.modelProcessing }}</dt>
-            <dd class="font-semibold" v-bind="{ 'data-setting': 'model-processing' }">
-              {{ modelProcessingLabel ?? texts.modelUnavailable }}
-            </dd>
             <template v-if="catalogKey">
               <dt class="text-muted-foreground">{{ texts.instance }}</dt>
               <dd class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -483,12 +475,7 @@ const publisherName = computed(() => {
               </dd>
             </template>
           </dl>
-          <div class="mt-3 grid gap-2 text-xs text-muted-foreground">
-            <p v-if="readingReason">{{ readingReason }}</p>
-            <p>
-              {{ modelProcessing ? texts.modelNotes[modelProcessing] : texts.modelNoteUnknown }}
-            </p>
-          </div>
+          <p v-if="readingReason" class="mt-3 text-xs text-muted-foreground">{{ readingReason }}</p>
           <AlertModal v-if="catalogKey" v-model:open="confirmOff">
             <AlertModalContent>
               <ModalHeader>

@@ -62,7 +62,7 @@ class VerificationWireTests(unittest.TestCase):
         answers = {
             "/api/tenants": [{"id": "t1", "slug": "olx-verification"}],
             "/api/content-sources": [{"id": "s1", "platformInstanceType": "other", "url": "https://www.olx.uz/",
-                                      "isAiAllowed": False, "robotsPolicyType": "obey"}],
+                                      "robotsPolicyType": "obey"}],
             "/api/pipelines": [],
             "/api/subscriptions?tenantId=t1": [],
             "/api/posts?limit=100": [{"base": {"type": "listing", "prices": [{"amount": 1}]},
@@ -110,7 +110,7 @@ class VerificationWireTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=2)
 
-        self.assertEqual(posted["/api/pipelines"]["aiModeType"], "off")
+        self.assertEqual(posted["/api/pipelines"]["schedules"], [])
         self.assertEqual(posted["/api/runs"], {"pipelineId": "p1", "type": "capture"})
         summary = json.loads(printed.getvalue())
         self.assertEqual((summary["reason"], summary["records"], summary["deliveryEvents"]), ("itemLimit", 1, 1))

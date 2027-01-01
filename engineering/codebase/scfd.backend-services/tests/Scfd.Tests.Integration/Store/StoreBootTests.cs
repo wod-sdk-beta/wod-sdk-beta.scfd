@@ -342,9 +342,9 @@ public sealed class StoreBootTests
                             VALUES (gen_random_uuid(), 'mstar_uz_website', 'mstar.uz', (SELECT id FROM publisher), 'mstar_uz',
                      'other', 'https://mstar.uz/', 'sitemap', now(), now()) RETURNING id),
                  source AS (INSERT INTO scfd.content_source_settings (id, content_source_id, state_since, created_at, updated_at,
-                     robots_policy_type, retention_class, capability_policy, status, model_processing_mode_type)
+                     robots_policy_type, retention_class, capability_policy, status)
                             VALUES (uuidv7(), (SELECT id FROM content_source), now(), now(), now(),
-                     'obey', 'standard', jsonb_build_object(), 'active', 'off') RETURNING content_source_id AS id),
+                     'obey', 'standard', jsonb_build_object(), 'active') RETURNING content_source_id AS id),
                  capture AS (INSERT INTO scfd.captures (id, content_source_id, captured_at, request_url, final_url, raw_hash, content_hash, retention_class)
                              SELECT gen_random_uuid(), id, now(), 'https://mstar.uz/e/1', 'https://mstar.uz/e/1',
                                     sha256('raw'), sha256('content'), 'standard' FROM source RETURNING tableoid)

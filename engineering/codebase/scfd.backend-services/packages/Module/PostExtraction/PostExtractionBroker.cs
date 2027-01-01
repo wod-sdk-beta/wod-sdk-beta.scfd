@@ -19,6 +19,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -56,10 +57,10 @@ internal sealed partial class PostExtractionBroker(
 
         if (subject is null || !subject.IsCurrent)
             return Result<PostExtractionRunModel>.Fail(PostPassErrors.PostNotCurrent());
-        if (!subject.IsExplicit)
-            return Result<PostExtractionRunModel>.Fail(PostPassErrors.ModelProcessingOff());
         if (!PostTagsContent.HasContent(subject.Post.Base))
             return Result<PostExtractionRunModel>.Fail(PostPassErrorTexts.NothingToExtract.ToError(AppErrorType.Validation));
+        if (!subject.HasContentSourcesOn)
+            return Result<PostExtractionRunModel>.Fail(ContentSourceCatalogConstants.TurnedOff());
 
         var hash = PostTagsContent.Hash(subject.Post.Base);
 
@@ -166,7 +167,7 @@ internal sealed partial class PostExtractionBroker(
                     ? await PostgresPostExtractionRepository.ReadTagsAsync(dataSource, claim.PostId, hash, cancellationToken) : null;
 
                 // A re-run's row needs only its subject type's tags; any other row needs a wanted pair.
-                if (subject is not { IsCurrent: true } || !subject.IsAllowed(claim.IsExplicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
+                if (subject is not { IsCurrent: true, HasContentSourcesOn: true } || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
                     || claim.RunId is not null && PostExtractionConstants.UseCaseFor(tags.SubjectType) != claim.Kind)
                 {
                     await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);

@@ -162,7 +162,6 @@ internal sealed class PipelinePlanSyncService(
             Status = PipelineStatus.Active,
             StateSince = now,
             IsPinned = false,
-            AiModeType = AiModeType.Off,
             Limits = StoreJson.Write(target.Limits),
             StepOverrides = "{}",
             CreatedAt = now,

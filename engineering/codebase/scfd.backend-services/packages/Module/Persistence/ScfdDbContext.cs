@@ -96,7 +96,6 @@ internal sealed class ScfdDbContext(
             .HasConstraintName("fk_pipelines_content_source");
         pipeline.Property(row => row.Status).HasConversion(ScfdValueConverters.Text<PipelineStatus>());
         pipeline.Property(row => row.PauseReasonType).HasConversion(ScfdValueConverters.Text<PipelinePauseReasonType>());
-        pipeline.Property(row => row.AiModeType).HasConversion(ScfdValueConverters.Text<AiModeType>());
         Jsonb(pipeline.Property(row => row.Scope));
         Jsonb(pipeline.Property(row => row.Limits));
         Jsonb(pipeline.Property(row => row.StepOverrides));

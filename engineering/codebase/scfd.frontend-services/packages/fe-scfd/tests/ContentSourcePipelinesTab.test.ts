@@ -31,7 +31,6 @@ function show() {
     pending: shallowRef(false),
     can: () => false,
     sectionLabel: () => '',
-    contentSourceOf: () => ({ modelProcessingModeType: 'auto' }),
   } as unknown as ScfdConsole;
   const wrapper = mount(ContentSourcePipelinesTab, {
     props: { source },

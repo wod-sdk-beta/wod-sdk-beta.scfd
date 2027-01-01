@@ -131,12 +131,10 @@ internal sealed class PostSearchService(
         int pageSize,
         CancellationToken ct)
     {
-        bool allowManual = PostgresPostSearchRepository.IsManualAllowed(query);
-
         if (mode == PostSearchModeType.Text)
         {
             // The one match asked past the cap tells that more posts matched.
-            var matches = await repository.SearchKeywordsAsync(query, modelOnly: false, allowManual, MaxSavedMatches + 1, ct);
+            var matches = await repository.SearchKeywordsAsync(query, modelOnly: false, MaxSavedMatches + 1, ct);
 
             var algorithm = query.SearchText.Length == 0 ? "listingBrowse" : "weightedFullText";
 
@@ -146,7 +144,7 @@ internal sealed class PostSearchService(
 
         int candidateLimit = Math.Max(64, 2 * pageSize);
         // The keyword ranking selects the candidates. The model supplies the final scores.
-        var found = await repository.SearchKeywordsAsync(query, modelOnly: true, allowManual, candidateLimit + 1, ct);
+        var found = await repository.SearchKeywordsAsync(query, modelOnly: true, candidateLimit + 1, ct);
         bool isLimited = found.Count > candidateLimit;
         var selected = found.Take(candidateLimit).ToArray();
 

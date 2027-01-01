@@ -252,13 +252,14 @@ it, and every gate reads it when it acts, not when the work was queued.
 | Manual runs, setup `--run`, run resume | `RunPlanner.QueueAsync`, `ModuleRunBroker` resume | refused with `source-turned-off` |
 | Capture | the work claim (`ScfdEngine.ClaimAsync`) | leaves its queued work queued and unclaimed |
 | Capture writes and imports | `ModulePostBroker.SaveCaptureAsync` | refused |
-| AI: tags, extraction, subjects, re-runs, the Post Content Processing stage | the model-processing fragments (`PostgresPostTagsRepository.AutoSql`, `ModeSql`), re-checked at claim | reads as `off`: queues nothing, and drops queued work at claim as mode `off` does; `processing rerun` restores it |
+| AI: tags, extraction, re-runs | every source of the post is on (`PostgresPostTagsRepository.ContentSourcesOnSql`), re-checked at claim | queues nothing and drops queued rows at claim; `processing rerun` counts its posts as `refused` |
+| Event matching (`resolve-event-match`) | the same condition | asks no model; the resolver decides alone |
+| Post Content Processing stage | the run planner, the work claim and the processor call | starts no run, its queued items wait, and one already claimed reaches no model |
 | Image copies and favicons | the source-asset worker (`PostgresContentSourceAssetRepository`) | gets no favicon queued or claimed; a copy whose post every linking source is off stays queued and unfetched |
 | Delivery | the event writes and the selector scope | writes no event for a post whose every link is an off source |
 
 - Turning off takes the scheduler lock; a step already in flight may finish.
-- Turning on again resumes the source as it was: neither switch changes its status, schedules, sections or
-  model-processing mode.
+- Turning on again resumes the source as it was: neither switch changes its status, schedules or sections.
 - Nothing is deleted: rows, posts, captures, runs, subscriptions and their logs stay; events delivered before stay
   delivered, and turning off emits no `post.unmatched`.
 - Eval runs over stored posts still run: they score a prompt and change no post and deliver nothing.
@@ -299,8 +300,8 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 ## Setting up on turn on
 
-- A `new` entry turned on is set up through its catalog's provisioner with schedules off and model processing `off`,
-  the defaults `ocharo setup` and `marketplace setup` use without `--schedules`.
+- A `new` entry turned on is set up through its catalog's provisioner with schedules off, the default `ocharo setup` and
+  `marketplace setup` use without `--schedules`.
 - An Ocharo publisher lands in the pool (tenant `ocharo` follows it); a marketplace site lands in each
   profile that lists it, with that profile's searches on the site as pipelines.
 - The source then reads Manual on Sources until its schedules are switched on in its Settings, or a setup with

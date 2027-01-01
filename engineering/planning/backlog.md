@@ -55,7 +55,7 @@ Shape: wod-ws/conventions/planning/version-track/version-track.md
 ### Iteration 29 — Listing route
 
 - [ ] Ability to run the listing route on harvest-dev
-  - apply `Wanted__1__*` and `marketplace setup --model-processing auto`; read one OLX ad's `post.extracted` back
+  - apply `Wanted__1__*` and `marketplace setup`; read one OLX ad's `post.extracted` back
 
 ### Iteration 30 — Spend guard
 
@@ -91,7 +91,7 @@ Shape: wod-ws/conventions/planning/version-track/version-track.md
 ### Iteration 42 — Ocharo Wave 5: unranked publishers
 
 - [ ] Ability to provision Wave 5 on harvest-dev
-  - run `ocharo setup --model-processing auto --schedules --selector --selector-reset`
+  - run `ocharo setup --schedules --selector --selector-reset`
   - then `ocharo status` and `post-tags report`
 - [ ] Ability to read a dated, AI-classified post per Wave 5 source
   - at least 1 from each of the 21 sources in a bounded run
@@ -395,7 +395,7 @@ ChatGPT builds these in the pull order of wod-ws `system/sessions/events-integra
 | Pipeline tooling → SDK | engineering | the schedule calculator, queue claim, step trace and auto-off; its own Adoption version, validated on Haven first |
 | xunit v3 for the conformance skips | engineering | when core moves to xunit v3 (core and SCFD are both on xunit 2.9.2 now), `Assert.Skip` replaces the custom skip sink in `tests/Scfd.Tests.Conformance/Skipping/` (ana, 2026-12-06) |
 | Seed a running image for the client conformance suites | engineering | waits on the startup registry-sync design (v0.4 § Left for the later build): a case that declares a source through `IContentSourceDeclarer` is skipped while `CONFORMANCE_BASE_URL` is set, because sources are declared in code and no route seeds an image; once the sync exists, give the client fixtures a declarer that reaches it and drop `tests/Scfd.Tests.Conformance/Skipping` |
-| AI processing as an operator switch | engineering | replace `Scfd:Processing:Extraction:Wanted`, an operator's list in the deployment, by switches an operator turns on per source and category (decisions.md, 2026-11-28); a subscription's selector asks for nothing since v0.4 Iteration 32 |
+| AI processing as an operator switch | engineering | replace `Scfd:Processing:Extraction:Wanted`, an operator's list in the deployment, by what an operator turns on: the source or the pipeline, with no separate AI switch (developer, 2027-01-01; before that, switches per source and category, decisions.md, 2026-11-28); a subscription's selector asks for nothing since v0.4 Iteration 32 |
 | Subject-type architecture | feature | a basic collector (sources, pipelines, posts) with subject-type modules on top, each with its own logic: events link recurring editions, marketplace dedups and researches prices, news gets its own components; other source wrappers may feed it too (developer, 2026-11-18: "we need entity type based architecture and we'll break it down as such later"). Deadline 2026-11-30, wod-ws `pln-tasks.md` `app-t-010`. Build plan in wod-ws `ideas/scfd-entity-model.md`: step A shipped in v0.2 iteration 10 — the Layer 1 `post-tags` pass, the IAB 3.1 taxonomy, tags written back as revisions, unsure flags and the `scfd:post:` eval subject (`development/post-tags.md`); step B shipped in iteration 11 — Layer 2 `extract-event` and `extract-listing`, gated by
 wanted (subject type, domain) pairs until the selector supplies demand, evidence-checked into `scfd.post_extractions`
 (`development/extraction.md`); step C shipped in iteration 12 — the subject layer: events with occurrences, cadence and a

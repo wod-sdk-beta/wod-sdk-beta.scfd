@@ -116,12 +116,6 @@ public sealed class OcharoSetupVerbTests
         manual.Exit.Should().Be(0, manual.Error);
         Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value.Schedules
             .Should().OnlyContain(schedule => !schedule.IsEnabled);
-
-        var contentSourceRows = Assert.IsType<Result<IReadOnlyList<ContentSourceModel>>.Success>(
-            await registry.GetAllContentSourcesAsync()).Value;
-
-        contentSourceRows.Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off,
-            "setup takes no model option, so each source keeps the declared mode");
     }
 
     [Fact]
@@ -269,20 +263,6 @@ public sealed class OcharoSetupVerbTests
         other.GetProperty("subscriptions").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetGuid())
             .Should().NotIntersectWith(owner.GetProperty("subscriptions").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetGuid()));
         (await Run(host.Services, ["setup", "--tenant", "Not A Slug"])).Exit.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task Setup_ShouldKeepSourcesClosed_WhenRegisteringAndRepeating()
-    {
-        await using var host = await StartAsync();
-
-        (await Run(host.Services, ["setup", "--publisher", "afisha"])).Exit.Should().Be(0);
-        (await ModesAsync(host)).Should().NotBeEmpty().And.OnlyContain(mode => mode == ModelProcessingModeType.Off);
-
-        var again = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
-
-        again.Exit.Should().Be(0, again.Error);
-        (await ModesAsync(host)).Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
     }
 
     /// <summary>Holds the publishers <c>ocharo-selector.json</c> lists; the default setup lacks CAEx's calendar.</summary>
@@ -460,13 +440,6 @@ public sealed class OcharoSetupVerbTests
         var publishers = Assert.IsType<Result<IReadOnlyList<ContentPublisherDto>>.Success>(await registry.GetAllContentPublishersAsync()).Value;
 
         return [.. ids.Select(id => publishers.Single(publisher => publisher.Id == id).Name)];
-    }
-
-    private static async Task<List<ModelProcessingModeType>> ModesAsync(WebApplication host)
-    {
-        using var scope = host.Services.CreateScope();
-
-        return (await ContentSourcesAsync(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>())).Select(source => source.ModelProcessingModeType).ToList();
     }
 
     private static async Task<List<ContentSourceModel>> ContentSourcesAsync(IRegistrationBroker registry)

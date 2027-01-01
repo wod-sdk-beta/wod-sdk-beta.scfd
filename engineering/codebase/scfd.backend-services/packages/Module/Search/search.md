@@ -75,7 +75,7 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
   with no evidenced type stay out of category search.
 
 - Source discovery includes eligible registered sources with no posts and only publishers represented by those
-  sources. Catalog-off and retired sources are omitted. Each source also reports its availability and model processing setting.
+  sources. Catalog-off and retired sources are omitted. Each source also reports its availability.
 - `includeContentSourceIds` and `includeContentPublisherIds` intersect when both are supplied. For example,
   include the Afisha publisher and the Afisha Instagram source to search that channel alone.
   Repeat the query parameter to send more than one ID. `excludeContentSourceIds` and `excludeContentPublisherIds` remove matching sources.
@@ -145,5 +145,4 @@ else `Scfd.Api@{DEPLOY_ENVIRONMENT}`, `@local` when not deployed), so either hos
 There are no embeddings until search and RAG are designed, and
 `ai` search takes its shortlist from keywords alone.
 
-Model calls honor the sources' processing modes. A search includes a manual source in a model call by naming it in
-`includeContentSourceIds`.
+A model call takes only posts whose title and text come from sources that are on (`ai-operations.md`).

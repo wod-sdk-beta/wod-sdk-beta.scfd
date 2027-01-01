@@ -46,7 +46,7 @@ public sealed class RentalTermsReuseTests
         await using var scope = host.Provider.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
-        var setup = (await services.GetRequiredService<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven, allowAi: true)).ValueOrThrow();
+        var setup = (await services.GetRequiredService<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
         var apartments = setup.Searches.Single(search => search.Key == "apartments-rent");
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {

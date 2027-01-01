@@ -66,7 +66,7 @@ public sealed class ContentSourceSettingsValidatorTests
 
     private static ContentSourceSettingsEntity Settings() => new()
     {
-        Id = Guid.CreateVersion7(), ContentSourceId = Guid.CreateVersion7(), ModelProcessingModeType = ModelProcessingModeType.Off,
+        Id = Guid.CreateVersion7(), ContentSourceId = Guid.CreateVersion7(),
         RobotsPolicyType = Enum.GetValues<RobotsPolicyType>()[0], RetentionClass = "standard", CapabilityPolicy = "{}",
         Status = ContentSourceStatus.Active, StateSince = DateTimeOffset.UnixEpoch, CreatedAt = DateTimeOffset.UnixEpoch,
     };

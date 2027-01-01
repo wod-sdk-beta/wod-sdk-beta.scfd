@@ -35,7 +35,7 @@ public sealed class OcharoContentSourceCatalog(IRegistrationBroker registry, Och
             return Result<CatalogSetUp>.Fail(OcharoErrorTexts.CatalogEntryNotFound.ToError(AppErrorType.NotFound, [("key", entryKey)]));
 
         var setup = await provisioner.EnsureAsync(enableSchedules: false, cancellationToken, includeInstagram: true,
-            contentPublisherIds: [entryKey[Prefix.Length..]], modelProcessing: null, recordCatalog: false);
+            contentPublisherIds: [entryKey[Prefix.Length..]], recordCatalog: false);
 
         return setup is Result<OcharoSetup>.Success { Value: var value }
             ? Result<CatalogSetUp>.Ok(new CatalogSetUp([.. value.ContentSources.Select(source => source.ContentSourceId).Distinct()]))

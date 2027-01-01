@@ -18,7 +18,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
-using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -64,7 +63,7 @@ public sealed class ContentPackageSyncAbsenceTests
         }
 
         var absentBefore = await ContentStoreProbe.RowVersionsOwnedByAsync(connectionString, absentPublisher, absentSource, CatalogKey);
-        absentBefore.Should().Contain(row => row.StartsWith("content_source_settings|") && row.Contains("\"manual\""), "the operator's setting is stored");
+        absentBefore.Should().Contain(row => row.StartsWith("content_source_settings|") && row.Contains(CatalogKey), "the source's catalog key is stored");
         absentBefore.Should().Contain(row => row.StartsWith("catalog_sources|"), "the operator's switch is stored");
         var everythingBefore = await ContentStoreProbe.SchemaRowVersionsAsync(connectionString);
         everythingBefore.Select(row => row.Split("|")[0]).Distinct().Should()
@@ -152,8 +151,6 @@ public sealed class ContentPackageSyncAbsenceTests
             "INSERT INTO scfd.catalog_sources (key, is_turned_on, updated_at, updated_by) VALUES (@key, true, now(), 'operator')", ("key", CatalogKey));
         var id = await ContentStoreProbe.ScalarAsync<Guid>(connectionString,
             "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", sourceKey));
-        (await host.RunAsync<IContentSourceSettingsRepository, Result>(repository =>
-            repository.UpdateModelProcessingModeAsync(id, ModelProcessingModeType.Manual, _clock.GetUtcNow()))).IsSuccess.Should().BeTrue();
         await ContentStoreProbe.ExecuteAsync(connectionString,
             "UPDATE scfd.content_source_settings SET catalog_key = @key WHERE content_source_id = @id", ("key", CatalogKey), ("id", id));
     }

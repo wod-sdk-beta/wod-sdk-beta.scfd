@@ -58,7 +58,6 @@ internal sealed class ConsoleContractSeed(
             ContentSourceSpecs.Web(ConsoleFixtureAdapter.Host, ContentSourceReadMethod.Page), ConsoleFixtureAdapter.Host)).Id;
         var absent = (await declarer.DeclareSiteAsync("absent.example.test")).Id;
         catalog.Link(events, listings);
-        await host.Services.SetModelProcessingAsync(events, ModelProcessingModeType.Auto);
         await RegisterPromptsAsync();
         var tenant = await PostAsync("/api/tenants", new { slug = "console-pages", name = "Console pages" });
 

@@ -10,10 +10,6 @@ internal static class RentalTermsTexts
     internal static readonly ErrorText ModelRouteUnavailable = new("rental_terms.model_route_unavailable",
         "The configured model route is unavailable.");
 
-    /// <summary>Holds the text for a source whose declared model mode keeps models off.</summary>
-    internal static readonly ErrorText ModelModeClosed = new("rental_terms.model_mode_closed",
-        "Model processing is disabled for this source; its declared model mode opens it.");
-
     /// <summary>Holds the text for a capture without a description.</summary>
     internal static readonly ErrorText DescriptionMissing = new("rental_terms.description_missing",
         "No description to process.");

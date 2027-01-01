@@ -7,8 +7,6 @@ namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Represents a registered content source.</summary>
 public sealed record ContentSourceModel : IHasId<Guid>
 {
-    private readonly ModelProcessingModeType? _modelProcessingModeType;
-
     /// <inheritdoc />
     public required Guid Id { get; init; }
 
@@ -29,21 +27,6 @@ public sealed record ContentSourceModel : IHasId<Guid>
 
     /// <summary>Gets the source's publisher identifier.</summary>
     public required Guid ContentPublisherId { get; init; }
-
-    /// <summary>Gets whether the source allows model processing.</summary>
-    /// <remarks>Init reads the switch of old stored runs; <see cref="ModelProcessingModeType"/> wins over it.</remarks>
-    public bool IsAiAllowed
-    {
-        get => ModelProcessingModeType != ModelProcessingModeType.Off;
-        init => _modelProcessingModeType ??= value ? ModelProcessingModeType.Auto : ModelProcessingModeType.Off;
-    }
-
-    /// <summary>Gets the source's model processing mode.</summary>
-    public ModelProcessingModeType ModelProcessingModeType
-    {
-        get => _modelProcessingModeType ?? ModelProcessingModeType.Off;
-        init => _modelProcessingModeType = value;
-    }
 
     /// <summary>Gets the source's policy for <c>robots.txt</c>.</summary>
     public required RobotsPolicyType RobotsPolicyType { get; init; }

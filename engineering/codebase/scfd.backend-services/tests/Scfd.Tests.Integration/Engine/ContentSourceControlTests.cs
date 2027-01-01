@@ -116,7 +116,7 @@ public sealed class ContentSourceControlTests
         var source = EngineHost.Data(await registry.Declarer().DeclareContentSourceAsync(declaration)).Id;
         await host.ExecuteAsync("UPDATE scfd.content_source_settings SET status=@state::scfd.content_source_status WHERE content_source_id=@id", ("state", state), ("id", source));
 
-        EngineHost.Data(await registry.Declarer().DeclareContentSourceAsync(declaration with { ModelProcessingModeType = ModelProcessingModeType.Off })).Id.Should().Be(source);
+        EngineHost.Data(await registry.Declarer().DeclareContentSourceAsync(declaration)).Id.Should().Be(source);
         (await host.ScalarAsync<string>("SELECT status FROM scfd.content_source_settings WHERE content_source_id=@id", ("id", source))).Should().Be(state);
     }
 }

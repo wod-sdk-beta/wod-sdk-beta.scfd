@@ -2,7 +2,6 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
@@ -16,7 +15,7 @@ internal sealed record RerunScope(
     /// <summary>Gets whether an operator named the posts: extraction takes any post tagged with its type.</summary>
     internal bool IsNamed => PostIds is { Count: > 0 };
 
-    /// <summary>Gets whether an operator named the posts or sources: a <c>manual</c> source's posts run.</summary>
+    /// <summary>Gets whether an operator named the posts or sources: no section rule then tags them.</summary>
     internal bool IsExplicit => IsNamed || ContentSourceIds is { Count: > 0 };
 
     /// <summary>Gets the scope's name: <c>posts</c>, <c>sources</c> or <c>all</c>.</summary>
@@ -24,12 +23,12 @@ internal sealed record RerunScope(
         : ContentSourceIds is { Count: > 0 } ? PostReprocessingConstants.ContentSourcesScope : PostReprocessingConstants.AllScope;
 }
 
-/// <summary>Represents one post a run's scope holds: its revision and content as found, and its sources' mode.</summary>
+/// <summary>Represents one post a run's scope holds: revision and content as found, and whether sources are on.</summary>
 internal sealed record ScopedPost(
     Guid PostId,
     int Revision,
     byte[] ContentHash,
-    ModelProcessingModeType ModeType);
+    bool HasContentSourcesOn);
 
 /// <summary>Represents one post a sample drew: its id, revision and, when asked for, its current done answer.</summary>
 internal sealed record SampledPost(
@@ -99,7 +98,7 @@ internal static class PostgresReprocessingRepository
         connection.ExecuteAsync(transaction, "UPDATE scfd.processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
             ("run", runId), ("counts", PostgresPostTagsRepository.ToJson(counts)));
 
-    /// <summary>Finds the posts a run's scope holds for one use case, whatever their sources' mode; no lock.</summary>
+    /// <summary>Finds the posts a run's scope holds for one use case, their sources on or off; no lock.</summary>
     internal static async Task<IReadOnlyList<ScopedPost>> ReadScopedPostsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -147,7 +146,7 @@ internal static class PostgresReprocessingRepository
         }
 
         return await connection.ReadAllAsync(transaction, $"""
-            SELECT p.id,p.revision,{hash},{PostgresPostTagsRepository.ModeSql} FROM scfd.posts p {join}
+            SELECT p.id,p.revision,{hash},{PostgresPostTagsRepository.ContentSourcesOnSql} FROM scfd.posts p {join}
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
               AND (CAST(@posts AS uuid[]) IS NULL OR p.id=ANY(CAST(@posts AS uuid[])))
@@ -155,7 +154,7 @@ internal static class PostgresReprocessingRepository
                    WHERE l.post_id=p.id AND l.content_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
               {demand} {before}
-            """, reader => new ScopedPost(reader.GetGuid(0), reader.GetInt32(1), reader.GetFieldValue<byte[]>(2), PostgresPostTagsRepository.ToProcessingMode(reader.GetString(3))),
+            """, reader => new ScopedPost(reader.GetGuid(0), reader.GetInt32(1), reader.GetFieldValue<byte[]>(2), reader.GetBoolean(3)),
             ct, [.. parameters]);
     }
 
@@ -172,7 +171,7 @@ internal static class PostgresReprocessingRepository
         DateTimeOffset now,
         CancellationToken ct)
     {
-        var eligible = found.Where(post => post.ModeType == ModelProcessingModeType.Auto || post.ModeType == ModelProcessingModeType.Manual && scope.IsExplicit).ToList();
+        var eligible = found.Where(post => post.HasContentSourcesOn).ToList();
         var queued = await connection.ReadAllAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,is_explicit)
             SELECT p.id,@kind,CASE WHEN p.revision=f.revision THEN f.hash ELSE {PostTagsContent.SqlHash("p.base")} END,@now,@now,@run,@explicit
@@ -185,13 +184,12 @@ internal static class PostgresReprocessingRepository
             RETURNING post_id
             """, reader => reader.GetGuid(0), ct, ("kind", useCase), ("run", runId), ("explicit", scope.IsExplicit), ("now", now),
             ("posts", eligible.Select(post => post.PostId).ToArray()), ("revisions", eligible.Select(post => post.Revision).ToArray()), ("hashes", eligible.Select(post => post.ContentHash).ToArray()));
-        long inFlight = eligible.Count - queued.Count, refused = found.Count(post => post.ModeType == ModelProcessingModeType.Off);
-        long manual = found.Count - eligible.Count - refused, notEligible = scope.IsNamed ? Math.Max(0, scope.PostIds!.Count - found.Count) : 0;
+        long inFlight = eligible.Count - queued.Count, refused = found.Count - eligible.Count;
+        long notEligible = scope.IsNamed ? Math.Max(0, scope.PostIds!.Count - found.Count) : 0;
 
         return (new PostRerunCounts
         {
-            Queued = queued.Count, InFlight = inFlight, Manual = manual, NotEligible = notEligible,
-            Skipped = inFlight + manual + notEligible, Refused = refused,
+            Queued = queued.Count, InFlight = inFlight, NotEligible = notEligible, Skipped = inFlight + notEligible, Refused = refused,
         }, queued);
     }
 
@@ -329,7 +327,7 @@ internal static class PostgresReprocessingRepository
             SELECT p.id,p.revision,{expected} FROM scfd.posts p {join}
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
-              AND {PostgresPostTagsRepository.ModeSql}<>'off'
+              AND {PostgresPostTagsRepository.ContentSourcesOnSql}
               AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
                    WHERE l.post_id=p.id AND l.content_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)

@@ -67,9 +67,7 @@ internal static class SubjectMatchLookup
             if (saved is null || PostExtractionDefinitions.Parse<ExtractEventAnswer>(saved.Json) is not { } extract)
                 return null;
 
-            // Only an operator who names the post may send a manual source's text.
-            var mode = await PostgresEventMatchRepository.ReadModeAsync(connection, postId, ct);
-            if (mode != ModelProcessingModeType.Auto && (expectedHash is not null || mode != ModelProcessingModeType.Manual))
+            if (!await PostgresEventMatchRepository.HasContentSourcesOnAsync(connection, postId, ct))
                 return null;
 
             if (await CanResolveAloneAsync(connection, options, clock.UtcNow, post, extract, tags?.Domains ?? [], ct))

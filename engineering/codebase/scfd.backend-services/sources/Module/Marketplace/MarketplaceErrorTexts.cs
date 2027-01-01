@@ -49,10 +49,6 @@ internal static class MarketplaceErrorTexts
     internal static readonly ErrorText SourceUnavailable = new("marketplace.source_unavailable",
         "The marketplace source is unavailable for imports.");
 
-    /// <summary>Holds the text for two model processing wishes that disagree.</summary>
-    internal static readonly ErrorText AiModeConflict = new("marketplace.ai_mode_conflict",
-        "allowAi means model processing auto; ask for one or the other.");
-
     /// <summary>Holds the text for a profile without searches or with a repeated search key.</summary>
     internal static readonly ErrorText SearchesNotDistinct = new("marketplace.searches_not_distinct",
         "A marketplace profile needs one or more searches with distinct keys.");
@@ -65,13 +61,9 @@ internal static class MarketplaceErrorTexts
     internal static readonly ErrorText SiteWithoutSearches = new("marketplace.site_without_searches",
         "The profile {profile} has no registered searches on the site {site}.");
 
-    /// <summary>Holds the text for a search whose pipeline uses AI.</summary>
-    internal static readonly ErrorText PipelineEnablesAi = new("marketplace.pipeline_enables_ai",
-        "The existing {search} pipeline enables AI. Review it before applying this profile.");
-
-    /// <summary>Holds the text for a source with another AI or robots posture than the profile needs.</summary>
+    /// <summary>Holds the text for a source with another robots posture than the profile needs.</summary>
     internal static readonly ErrorText SourcePostureDiffers = new("marketplace.source_posture_differs",
-        "The existing {site} content source has a different AI or robots posture. Review it before applying this profile.");
+        "The existing {site} content source has a different robots posture. Review it before applying this profile.");
 
     /// <summary>Holds the text for an import-only site whose source reads it instead.</summary>
     internal static readonly ErrorText SourceNotImport = new("marketplace.source_not_import",

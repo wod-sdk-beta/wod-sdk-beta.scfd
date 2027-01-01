@@ -19,7 +19,7 @@ public sealed class ContentSourceAddressTests
         Id = Guid.NewGuid(), Key = "teplofest_instagram", PlatformInstanceType = PlatformInstanceType.Instagram, Url = new Uri("https://www.instagram.com/teplofest/"),
         ReadMethod = ContentSourceReadMethod.Api,
 
-        IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
+        RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "default", CapabilityPolicy = new(), Status = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

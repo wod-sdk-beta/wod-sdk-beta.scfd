@@ -101,17 +101,6 @@ internal static class PostgresProcessingRepository
             ("processor", processor), ("run", run), ("now", now));
     }
 
-    internal static async Task<bool> IsScheduledAsync(
-        NpgsqlDataSource database,
-        Guid runId,
-        CancellationToken ct)
-    {
-        await using var connection = await database.OpenConnectionAsync(ct);
-        await using var command = connection.Command(null, "SELECT trigger_type='schedule' FROM scfd.runs WHERE id=@run", ("run", runId));
-
-        return await command.ExecuteScalarAsync(ct) is true;
-    }
-
     internal static async Task<(Guid PostId, string Fields)?> ReadReadingAsync(
         NpgsqlDataSource database,
         FrozenRun frozen,

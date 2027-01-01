@@ -33,8 +33,6 @@ internal sealed class PipelineEntity
 
     public required bool IsPinned { get; set; }
 
-    public required AiModeType AiModeType { get; set; }
-
     /// <summary>Gets or sets the jsonb per-run limits.</summary>
     public required string Limits { get; set; }
 

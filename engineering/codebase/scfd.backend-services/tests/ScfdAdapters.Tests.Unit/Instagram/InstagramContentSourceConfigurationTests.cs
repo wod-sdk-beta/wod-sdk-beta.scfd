@@ -167,7 +167,7 @@ public sealed class InstagramContentSourceConfigurationTests
     {
         ContentPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Instagram, Url = new Uri($"https://www.instagram.com/{handle}/"), ReadMethod = ContentSourceReadMethod.Api,
-        IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
+        RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "standard", CapabilityPolicy = new(),
         Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

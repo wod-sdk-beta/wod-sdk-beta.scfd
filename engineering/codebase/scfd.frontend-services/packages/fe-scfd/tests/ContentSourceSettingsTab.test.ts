@@ -43,7 +43,7 @@ beforeEach(() => {
     sectionsOf: () => [],
     sectionLabel: (id: string) => id,
     canCapture: () => false,
-    contentSourceOf: () => ({ modelProcessingModeType: 'off', status: 'active' }),
+    contentSourceOf: () => ({ status: 'active' }),
     publisherOf: () => ({ id: 'group-1', name: 'Afisha' }),
   } as unknown as ScfdConsole;
 });
@@ -97,7 +97,7 @@ describe('settings layout', () => {
 });
 
 describe('settings read-only source facts', () => {
-  it('offers no control for the source switch, model processing, publisher or name', () => {
+  it('offers no control for the source switch, publisher or name', () => {
     const wrapper = mount(ContentSourceSettingsTab, {
       props: { source: { ...source, contentSourceStatus: 'active' } },
     });
@@ -109,7 +109,6 @@ describe('settings read-only source facts', () => {
       .map((picker: { props: () => unknown }) => (picker.props() as { label: string }).label);
     expect(pickers).toEqual(['Reading pace']);
     expect(wrapper.get('[data-setting="source-state"]').text()).toBe('Enabled');
-    expect(wrapper.get('[data-setting="model-processing"]').text()).toBe('Off');
     expect(wrapper.get('[data-setting="publisher"]').text()).toBe('Afisha');
     expect(wrapper.get('[data-setting="name"]').text()).toBe(source.name);
     expect(panels.text()).not.toContain('Disabling the source');
@@ -131,9 +130,9 @@ describe('settings reading facts', () => {
     expect(terms).toEqual(
       expect.arrayContaining(['Paused until', 'Pause reason', 'Failures in a row', 'Last refusal']),
     );
-    // The facts follow the pace, before the model processing row.
+    // The facts follow the pace and end the list.
     expect(terms.indexOf('Paused until')).toBe(terms.indexOf('Reading pace') + 1);
-    expect(terms.indexOf('Last refusal')).toBe(terms.indexOf('Model processing') - 1);
+    expect(terms.indexOf('Last refusal')).toBe(terms.length - 1);
 
     const until = fact(wrapper, 'paused-until');
     expect(until.text()).toContain('2099');

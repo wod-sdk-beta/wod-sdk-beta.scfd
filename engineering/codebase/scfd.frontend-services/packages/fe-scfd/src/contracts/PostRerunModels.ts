@@ -22,12 +22,11 @@ export interface PostRerunStatusModel {
 /** Mirrors `PostRerunCounts`: one use case's share of a re-run. */
 export interface PostRerunCounts {
   readonly queued: number;
-  /** The posts left out: manual, in-flight and not-eligible ones together. */
+  /** The posts left out: in-flight and not-eligible ones together. */
   readonly skipped: number;
-  readonly manual: number;
   readonly inFlight: number;
   readonly notEligible: number;
-  /** The posts refused because a source supplying their title or text is `off`. */
+  /** The posts refused because a source supplying their title or text is turned off. */
   readonly refused: number;
   readonly model?: string;
   readonly costPerPostMicroUsd?: number;

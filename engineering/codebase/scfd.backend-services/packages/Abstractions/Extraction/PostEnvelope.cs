@@ -64,7 +64,7 @@ public sealed record PostEnvelope
     /// <summary>Gets the event's format type, if known.</summary>
     public string? FormatType { get; init; }
 
-    /// <summary>Gets the flags, such as <c>low_confidence</c> or <c>ai_skipped:{gate}</c>.</summary>
+    /// <summary>Gets the flags, such as <c>low_confidence</c>.</summary>
     public IReadOnlyList<string> Flags { get; init; } = [];
 
     /// <summary>Gets what extraction ran.</summary>

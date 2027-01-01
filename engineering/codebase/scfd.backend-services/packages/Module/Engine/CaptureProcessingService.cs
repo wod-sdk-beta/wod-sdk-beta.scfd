@@ -32,17 +32,18 @@ internal static class CaptureProcessingService
         if (processor is null)
             return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = EngineErrorTexts.ProcessorMissing.ToText() });
 
-        // Source opt-out applies to already queued work too; the frozen run is provenance, not the current switch.
         var registry = services.GetRequiredService<IRegistrationBroker>();
 
         if (await registry.GetContentSourceAsync(frozen.ContentSource.Id, ct) is not Result<ContentSourceModel>.Success { Value: var source })
             return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = RunStepTexts.SourceMissing.ToText() });
 
-        // A manual source keeps a run started by hand, but no longer a scheduled one queued before the switch.
-        bool automatic = source.ModelProcessingModeType == ModelProcessingModeType.Manual
-            && await PostgresProcessingRepository.IsScheduledAsync(database, item.RunId, ct);
-
-        if (CaptureProcessors.Preflight(processor, source, frozen.Stage!, automatic) is { } error)
+        // A source turned off since the claim reaches no model; the frozen run is provenance, not the current switch.
+        if (processor.IsAiRequired && !source.IsTurnedOn)
+            return new(new StepResult
+            {
+                OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = ContentSourceCatalogErrorTexts.TurnedOff.ToText(),
+            });
+        if (CaptureProcessors.Preflight(processor, source, frozen.Stage!) is { } error)
             return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = error.Message });
 
         var (capture, link) = PostgresProcessingRepository.ReadInputIds(item);

@@ -197,10 +197,7 @@ public sealed class RulesPostExtractorTests
             <html lang="uz"><main><h1>Toshkent tadbiri</h1><p>Narxi 150 000 so'm. Sana 03.11.2026.</p>
             <p>Telefon +998 (90) 123-45-67, 91 765 43 21. Email INFO@example.uz.</p></main></html>
             """, "https://voyage.uz/event/1"));
-        var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new()
-        {
-            AiModeType = AiModeType.Full, IsAiAllowed = false, IsAiWithinBudget = false,
-        });
+        var result = await new RulesPostExtractor().ExtractAsync(read.Data().Captures[0], new());
         var post = result.Data();
         post.Contacts.Should().Contain(contact => contact.Type == ContactType.Phone && contact.Value == "+998901234567");
         post.Contacts.Should().Contain(contact => contact.Type == ContactType.Phone && contact.Value == "+998917654321");
@@ -212,7 +209,6 @@ public sealed class RulesPostExtractorTests
         post.Language!.Code.Should().Be("uz");
         post.Extraction.TiersRun.Should().Equal(ExtractionTierLevel.Deterministic, ExtractionTierLevel.Rules);
         post.Extraction.Ai.Should().BeNull();
-        post.Flags.Should().Contain("ai_skipped:capability_unavailable");
     }
 
     [Fact]

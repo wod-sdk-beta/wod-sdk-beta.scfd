@@ -37,7 +37,7 @@ internal static class EverySource
             services.AddTestContentPackage(key, name, specs);
 
         return services.BindEveryGenericReader().Replace(ServiceDescriptor.Scoped(provider => new OcharoContentSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
-            provider.GetRequiredService<EligibleContentSources>(), provider.GetRequiredService<IContentSourceModeService>(),
+            provider.GetRequiredService<EligibleContentSources>(),
             provider.GetRequiredService<IPipelineScheduleService>(), provider.GetRequiredService<IDeliveryBroker>(),
             provider.GetServices<PipelinePlanDeclaration>(), provider.GetRequiredService<IValidator<OcharoSetupRequest>>(),
             provider.GetService<IContentSourceCatalogRecords>(), Ocharo)));
@@ -52,7 +52,7 @@ internal static class EverySource
             services.AddTestContentPackage(key, name, specs);
 
         return services.BindEveryGenericReader().Replace(ServiceDescriptor.Scoped(provider => new MarketplaceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
-            provider.GetRequiredService<EligibleContentSources>(), provider.GetRequiredService<IContentSourceModeService>(),
+            provider.GetRequiredService<EligibleContentSources>(),
             provider.GetRequiredService<IPipelineScheduleService>(), provider.GetRequiredService<IDeliveryBroker>(),
             provider.GetServices<PipelinePlanDeclaration>(),
             provider.GetService<IContentSourceCatalogRecords>(), Marketplace)));

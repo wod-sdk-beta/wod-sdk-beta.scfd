@@ -22,10 +22,10 @@ type `event`.
   any resolve whose content already has done tags — keyed by the same title-and-text hash, so the tag-only revision
   queues nothing and a changed text queues again once its new tags are done. The price is not in the hash: a price that
   changes alone queues `extract-listing` over its done answer (`ReadContentUpdateAsync`). `extract backfill` queues stored posts for
-  pairs added later. Automatic queueing needs every source supplying the title and text in `auto` mode; an explicit row
-  (named posts, listed sources, `run --post` tags) also serves `manual`. The worker re-checks the post, its hash, its tags, the mode and
-  the demand before each call; a re-run's row (`run_id`) skips the demand and needs only tags of the use case's subject
-  type. `QueueAsync` queues nothing for content that has a done answer or a source refusing the row, and a waiting row takes newer
+  pairs added later. Queueing needs every source supplying the title and text to be on. The worker re-checks the post, its
+  hash, its tags, that switch and the demand before each call; a re-run's row (`run_id`) skips the demand and needs only
+  tags of the use case's subject type. `QueueAsync` queues nothing for content that has a done answer or a turned-off
+  source, and a waiting row takes newer
   content; `force` (a re-run, a repriced listing) queues over a done answer and re-arms the row for the same content, even one a
   worker holds, since the claim's fence keeps the re-armed row (`../Tagging/tagging.md` § Claim and settle);
   `runId` marks the row with its re-run, and a row keeps its run and explicit mark when automatic work takes it over. A done
@@ -99,7 +99,8 @@ type `event`.
   The record carries the wait's
   `CostMicroUsd` for that, the sum of every route it paid (zero for a cached answer alone); the table does not store it.
 - Section-implied route: a post whose tags a section implied (`Tagging/tagging.md`) has its rule tags in the write, so the
-  Posts lane queues this lane's use case in the same transaction, in `auto` mode, without a `post-tags` answer.
+  Posts lane queues this lane's use case in the same transaction, while every source of the post is on, without a
+  `post-tags` answer.
 - Subjects: a done answer queues the post's `subject-resolve` row in the same transaction while `Scfd:Subjects:Enabled`
   is set (`PostExtractionGate.IsResolvingSubjects`); the Subjects lane (`../Subjects/subjects.md`) reads the answer, never this lane.
 - Write-back: the answer is stored through the Posts lane (`ModulePostBroker.WriteExtractionAsync`), which resolves the

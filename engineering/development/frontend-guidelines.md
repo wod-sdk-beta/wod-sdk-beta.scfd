@@ -592,9 +592,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   downward only, so they take nothing from the link above: the target is 24px high, 4px of it below their box. In the
   card layout the finding's targets sit 6px lower, under that reach.
 - `ContentSourceSettingsTab`, for operators only, holds every section the adapter lists (collecting on or off, how often it
-  is collected and checked for changes, where it stops), how the source is read (on or off and its model processing mode
-  as text, its pace, and the pause, failures in a row and last refusal that hold it back), and its publisher and name as
-  text.
+  is collected and checked for changes, where it stops), how the source is read (on or off as text, its pace,
+  and the pause, failures in a row and last refusal that hold it back), and its publisher and name as text.
   Catalog sections use the adapter's URLs; custom profiles use its URL schema and run bounds. A source its catalog
   entry set up also reads "Turned on for this instance" with **Turn off**, after a confirm naming every source the
   entry covers. A capture schedule the choices cannot name -- a calendar, an adaptive interval -- shows in its own words

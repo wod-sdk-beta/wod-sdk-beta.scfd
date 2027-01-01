@@ -40,7 +40,7 @@ public static class OcharoServiceCollectionExtensions
         // Setup refuses through these rules, in a composition without the host's mediator too.
         services.AddSingletonValidatorsFromAssemblies(typeof(OcharoServiceCollectionExtensions).Assembly);
         services.TryAddScoped(provider => new OcharoContentSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
-            provider.GetRequiredService<EligibleContentSources>(), provider.GetRequiredService<IContentSourceModeService>(),
+            provider.GetRequiredService<EligibleContentSources>(),
             provider.GetRequiredService<IPipelineScheduleService>(), provider.GetRequiredService<IDeliveryBroker>(),
             provider.GetServices<PipelinePlanDeclaration>(),
             provider.GetRequiredService<IValidator<OcharoSetupRequest>>(),

@@ -1,52 +1,24 @@
 # AI operations
 
 Operator controls over SCFD's AI passes — `post-tags` (`post-tags.md`), `extract-event` and `extract-listing`
-(`extraction.md`) — so a prompt can change and its answers be re-run and re-evaluated safely: a model-processing mode
-per source, re-runs over named posts, listed sources or every source, and eval sets built from stored posts.
+(`extraction.md`) — so a prompt can change and its answers be re-run and re-evaluated safely: which posts reach a model,
+re-runs over named posts, listed sources or every source, and eval sets built from stored posts.
 Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend guard in `packages/Module/Budget/` (lead doc
-`budget.md`) over `to-extract/ai/`; routes and verb in `service/Scfd.Api/Processing/`; the `sources processing` verb in
-`service/Scfd.Api/Sources/`.
+`budget.md`) over `to-extract/ai/`; routes and verb in `service/Scfd.Api/Processing/`.
 
-## Model processing per source
+## Which posts reach a model
 
-A source's **Model processing** is a mode (`ModelProcessingModeType`) stored in its settings. Content package
-sync gives a new source `Scfd:ContentSources:DefaultModelProcessingMode` (default `off`):
+SCFD has no AI setting of its own for a source or a pipeline: without AI it processes nothing. An operator turns the
+source off (`source-catalog.md`), or pauses a pipeline to stop its runs.
 
-| Mode | Queues on its own | Re-runs naming posts or listing sources · eval items | Scheduled Post Content Processing stage · Post Content Processing stage started by hand |
-|---|---|---|---|
-| `off` | no | refused | refused · refused |
-| `manual` | no | yes | refused · yes |
-| `auto` | yes, on every write | yes | yes · yes |
-
-- A post takes the strictest mode of the sources supplying its title and text.
-- Every worker reads the mode when it claims a row, not when the row was queued: a row nobody named needs `auto`; a
-  row an operator named — by post, or by listing its source — needs any mode but `off`. Switching a source to `manual` or `off` stops its queued automatic
-  work; a call already in flight may finish.
-- `post-tags run --post` and `extract run --post` name the post: they run under `manual`, and the extraction or subject
-  resolution that follows them does too.
-- The OLX `rental-terms@2` processor follows the same mode: `manual` keeps **Run now** and refuses a scheduled Process
-  run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch.
-- The column has no default, so every insert states a mode. The wire keeps `isAiAllowed` (true unless `off`); one that carries only `isAiAllowed` reads as
-  `auto` or `off`, and `modelProcessingModeType` wins when both are present; no verb or route changes a stored mode. Only the
-  mode is stored.
-
-### Reading the mode from the host
-
-`sources processing --list` reads the mode on the deployed host through Wheelhouse Run, with no listener and no
-operator token, for any source of any tenant.
-
-```sh
-dotnet Scfd.Api.dll sources processing --list
-dotnet Scfd.Api.dll sources processing --list --source <id|key> [--source …]
-dotnet Scfd.Api.dll sources processing --list --publisher "Afisha Uzbekistan"
-```
-
-- A **source** is its id or `key` (`afisha_website`; case ignored); a **publisher** is a content publisher's name
-  (`Afisha Uzbekistan`, case ignored; quote a name with spaces). Both repeat and combine; a source named twice is listed once.
-- `--list` prints `<id> <key> <mode>` for the sources selected, or for every source with no selector, and
-  writes nothing.
-- Every selector resolves before anything prints: an unknown source or an unknown or empty publisher
-  refuses the call (exit `1`); bad usage exits `2`.
+- A post may go to a model when every source that supplies its title and text is on.
+- Post writes and backfills queue such a post by themselves.
+- A post with a turned-off source is refused, also when an operator names it: `post-tags run --post` and
+  `extract run --post` answer that the source is turned off.
+- Every worker reads the switch when it claims a row, not when the row was queued, so turning a source off drops its
+  queued rows; a call already in flight may finish.
+- A Post Content Processing stage with a model processor, `rental-terms@2` among them, runs on its schedule or by hand
+  like every other stage, while its source is on and its pipeline is not paused.
 
 ## Shared AI on the host
 
@@ -67,7 +39,7 @@ dotnet Scfd.Api.dll sources processing --list --publisher "Afisha Uzbekistan"
 
 ## Re-runs
 
-A re-run queues posts through the passes' own work queue (`scfd.post_work`), so the workers, the retries and the source modes
+A re-run queues posts through the passes' own work queue (`scfd.post_work`), so the workers, the retries and the source switch
 apply as to any queued post; the passes' own workers (`AddScfdPostTagsWorker`, `AddScfdPostExtractionWorker`,
 `AddScfdSubjectsWorker`) drain the rows. It needs shared AI (`Scfd:Processing:Ai:Enabled`); one that covers `post-tags`, as one
 naming no use case does, needs `Scfd:Processing:Tags:Enabled` as well.
@@ -98,10 +70,9 @@ spend on model calls and rewrite stored answers that every tenant shares; a tena
 - **Which posts**: current posts with a title or text; for extraction, posts whose done tags name the use case's subject type,
   and, over listed or all sources, a pair the demand wants (`extraction.md`) — named posts extract whatever the demand. An
   extraction in the same run leaves out the posts it re-tags: theirs follows the tags.
-- **Modes**: named posts and listed sources are explicit operator choices and run under `manual`; only a run over all
-  sources skips a `manual` source's posts (`manual`). A post with an `off` source is refused in every scope, and
-  `refused` counts it. A row a worker holds is skipped (`inFlight`); a named post the
-  use case cannot take — missing, merged, empty, untagged — is skipped (`notEligible`).
+- **Turned-off sources**: a post with a turned-off source is refused in every scope, and `refused` counts it. A row a
+  worker holds is skipped (`inFlight`); a named post the use case cannot take — missing, merged, empty, untagged — is
+  skipped (`notEligible`).
 - **Dry run**: the same queueing in a transaction that is rolled back, so the counts are what a run would queue;
   nothing is written. Each use case is priced from the inference log: the newest production calls of the last 30 days
   on the use case's first configured route, summed per post and averaged (`costPerPostMicroUsd`, `costBasis`), times
@@ -136,14 +107,13 @@ an SCFD operator holds them all, a tenant key none. Without shared AI the routes
 
 `scfd:post:{id}@{revision}` subjects resolve the inputs of all three use cases exactly as the passes build them:
 `post-tags` its variables and taxonomy, `extract-event` and `extract-listing` the post fields with prices and the done
-tags for that revision's title and text. A subject whose tags name another subject type, or whose source is `off`,
+tags for that revision's title and text. A subject whose tags name another subject type, or whose source is turned off,
 resolves to nothing.
 
 - The input is resolved once, when the item is added: the current post answers its own revision, or a subject with no revision;
   an older revision answers from a delivered snapshot when one exists.
 - `post-tags` takes its variables as the pass builds them (title and text phone-scrubbed and cut, category hint, language,
   dates, place, publication date, taxonomy); `extract-listing` also takes the post's `attributes`, `section` and `seller`.
-- A post whose sources are `manual` resolves, as an operator adding an item names the post.
 - The AI module's eval bench resolves the items through the `scfd:post:` subject source `AddScfdPostTags` registers.
 
 ```sh
@@ -228,7 +198,7 @@ for every state including `off`, and works through Wheelhouse Run (no listener, 
 four places (`limitUsd`, `softUsd`, `spentUsd`, `projectedUsd`), `unpricedCalls` (no value when the host composes no price list
 or could not read it) and `rows`: `{ useCase, model, attempts, costMicroUsd }` per use case and model. The route reuses a reading for `RefreshInterval`; `readAtUtc` says when it was summed, and `spentMicroUsd` also holds the calls that ended since.
 
-- **Event matching follows the guard and the modes.** The match advisor (`resolve-event-match`) logs each call; at `hard`
+- **Event matching follows the guard and the source switch.** The match advisor (`resolve-event-match`) logs each call; at `hard`
   it is not asked and the resolver decides alone (`subjects.md` § Model assistance).
 - **Evals are outside the guard.** Eval runs execute inside the AI module (`ModuleEvalsBroker`, the AI API's run routes
   and the eval worker), which the guard does not stop; their cost still counts toward `spent` and can push the host to
@@ -243,7 +213,7 @@ or could not read it) and `rows`: `{ useCase, model, attempts, costMicroUsd }` p
 
 ## Rollout
 
-1. Deploy; every source keeps its mode.
+1. Deploy; every source keeps its on or off switch.
 2. After a prompt change, run `processing rerun … --prompt-before <new version> --dry-run`, read the counts and the
    estimate, then run it without `--dry-run` and follow `processing status`.
 3. Build an eval set from stored posts, label its expected answers, and compare prompt versions with the AI API's eval

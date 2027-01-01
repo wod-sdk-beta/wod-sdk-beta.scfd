@@ -640,18 +640,19 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task Search_ShouldKeepMatchingWords_WhenTheContentSourceTurnsModelProcessingOff()
+    public async Task Search_ShouldLeaveOutAPost_WhenItsContentSourceIsTurnedOff()
     {
         using var scope = fixture.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
         var work = await RegisterAsync(services);
         await SaveAsync(services, work, "Watercolor workshop", "Learn to paint landscapes.");
-        await fixture.Host.Services.SetModelProcessingAsync(work.ContentSourceId, ModelProcessingModeType.Off);
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var request = Request(work, "watercolor") with { ContentSourceFilter = new() { IncludeContentSourceIds = [work.ContentSourceId] } };
-
         Hits(await DataAsync(await SearchAsync(admin, request))).Should().ContainSingle();
-        Hits(await DataAsync(await SearchAsync(admin, request with { SearchText = "pottery" }))).Should().BeEmpty();
+
+        (await ContentSourceRunControls.SetAsync(fixture.Host.Services, work.ContentSourceId, isTurnedOn: false)).ValueOrThrow();
+
+        Hits(await DataAsync(await SearchAsync(admin, request with { SearchText = "landscapes" }))).Should().BeEmpty();
     }
 
     [Fact]
@@ -686,7 +687,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         caller.Requests.Should().HaveCount(3);
         caller.Requests[^1].User.Should().StartWith("Question:");
 
-        await host.Services.SetModelProcessingAsync(work.ContentSourceId, ModelProcessingModeType.Off);
+        (await ContentSourceRunControls.SetAsync(host.Services, work.ContentSourceId, isTurnedOn: false)).ValueOrThrow();
         var insufficient = (await DataAsync(await SearchAsync(admin, request))).GetProperty("answer");
 
         insufficient.GetProperty("claims").GetArrayLength().Should().Be(0);

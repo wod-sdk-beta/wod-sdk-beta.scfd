@@ -530,7 +530,7 @@ public sealed class GenericStepBrokerTests
         Key = "test_source", Name = "Test source", ReadMethod = readMethod, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://example.com/"),
             ContentPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(),
-            IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
+            RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "default", CapabilityPolicy = new(), Status = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

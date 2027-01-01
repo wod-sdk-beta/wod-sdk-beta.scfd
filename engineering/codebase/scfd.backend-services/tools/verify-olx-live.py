@@ -77,19 +77,19 @@ def main():
         raise SystemExit("The host has no declared source on olx.uz or www.olx.uz. Sources are declared in code and "
                          "this script creates none: load the OLX content package in the host, restart it and run the "
                          "script again.")
-    if source["isAiAllowed"] or source["robotsPolicyType"] != "obey":
+    if source["robotsPolicyType"] != "obey":
         raise RuntimeError("Existing source settings differ from the verification setup.")
     pipeline = next((row for row in request("/api/pipelines")
                      if row["contentSourceId"] == source["id"] and row["scope"].get("url") == target), None)
     if pipeline is None:
         pipeline = request("/api/pipelines", {
             "contentSourceId": source["id"], "name": "OLX · Tashkent · verification",
-            "scope": {"url": target, "parameters": {}}, "schedules": [], "aiModeType": "off",
+            "scope": {"url": target, "parameters": {}}, "schedules": [],
             "limits": {"maxPages": 3, "maxItems": 2, "maxRequests": 8, "maxBytes": 12582912,
                        "maxDuration": "PT2M", "maxProbes": 2},
         })
-    if any(schedule["isEnabled"] for schedule in pipeline["schedules"]) or pipeline["aiModeType"] != "off":
-        raise RuntimeError("Verification requires manual schedules and AI off.")
+    if any(schedule["isEnabled"] for schedule in pipeline["schedules"]):
+        raise RuntimeError("Verification requires manual schedules.")
     if pipeline["limits"].get("maxItems") != 2 or pipeline["limits"].get("maxPages") != 3:
         raise RuntimeError("Existing pipeline limits differ; verify another URL.")
     subscription = next((row for row in request("/api/subscriptions?tenantId=" + tenant["id"])

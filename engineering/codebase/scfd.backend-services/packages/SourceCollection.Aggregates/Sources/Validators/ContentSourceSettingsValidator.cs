@@ -19,9 +19,6 @@ internal sealed class ContentSourceSettingsValidator : AbstractValidator<Content
         RuleFor(settings => settings.ContentSourceId)
             .NotEmpty();
 
-        RuleFor(settings => settings.ModelProcessingModeType)
-            .IsInEnum();
-
         RuleFor(settings => settings.RobotsPolicyType)
             .IsInEnum();
 

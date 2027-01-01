@@ -73,7 +73,7 @@ public sealed class PostTagsTests
     }
 
     [Fact]
-    public async Task Write_ShouldQueueNothing_WhenTaggingOrAiIsOffOrTheContentSourceDisallowsAi()
+    public async Task Write_ShouldQueueNothing_WhenTaggingOrAiOrTheContentSourceIsOff()
     {
         await using (var off = await TagsHost.StartAsync(enabled: false))
         {
@@ -91,12 +91,14 @@ public sealed class PostTagsTests
         }
 
         await using var host = await TagsHost.StartAsync();
-        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, isAiAllowed: false)).ValueOrThrow();
         var closed = await host.SaveAsync("closed", "A fair", "A textile fair.");
+        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, isTurnedOn: false)).ValueOrThrow();
+
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
         (await host.ScalarAsync<long>(WorkCount, ("post", closed.Post.Id))).Should().Be(0);
         (await host.Tags.RunAsync(closed.Post.Id)).Should().BeOfType<Result<PostTagsRunModel>.Failure>()
-            .Which.Error.Type.Should().Be(WoD.Sdk.Beta.Be.Foundation.Errors.AppErrorType.Forbidden);
+            .Which.Error.Message.Should().Be(ContentSourceCatalogConstants.TurnedOff().Message);
         (await host.Tags.BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow().Should().Be(0);
         host.Caller.Requests.Should().BeEmpty();
     }

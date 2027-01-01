@@ -80,10 +80,10 @@ public sealed record PostRerunModel
     /// <summary>Gets the posts queued over every use case; for a dry run, the posts that would be.</summary>
     public long Queued { get; init; }
 
-    /// <summary>Gets the posts skipped over every use case: manual-source, in-flight and not-eligible ones.</summary>
+    /// <summary>Gets the posts skipped over every use case: in-flight and not-eligible ones.</summary>
     public long Skipped { get; init; }
 
-    /// <summary>Gets the posts refused over every use case because a source of theirs is <c>off</c>.</summary>
+    /// <summary>Gets the posts refused over every use case because a source of theirs is turned off.</summary>
     public long Refused { get; init; }
 
     /// <summary>Gets the estimated micro-USD cost of the queued posts, over use cases with a cost history.</summary>
@@ -105,11 +105,8 @@ public sealed record PostRerunCounts
     /// <summary>Gets the posts queued; for a dry run, the posts that would be.</summary>
     public long Queued { get; init; }
 
-    /// <summary>Gets the posts skipped: manual, in-flight and not-eligible ones together.</summary>
+    /// <summary>Gets the posts skipped: in-flight and not-eligible ones together.</summary>
     public long Skipped { get; init; }
-
-    /// <summary>Gets the posts of a <c>manual</c> source left out of a run over every source.</summary>
-    public long Manual { get; init; }
 
     /// <summary>Gets the posts a worker holds right now.</summary>
     public long InFlight { get; init; }
@@ -117,7 +114,7 @@ public sealed record PostRerunCounts
     /// <summary>Gets the named posts the use case cannot take: missing, merged, purged, empty or untagged.</summary>
     public long NotEligible { get; init; }
 
-    /// <summary>Gets the posts refused because a source supplying their title or text is <c>off</c>.</summary>
+    /// <summary>Gets the posts refused because a source supplying their title or text is turned off.</summary>
     public long Refused { get; init; }
 
     /// <summary>Gets the model route the estimate prices: the first configured route of the use case.</summary>

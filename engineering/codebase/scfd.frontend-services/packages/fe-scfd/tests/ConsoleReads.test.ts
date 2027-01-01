@@ -55,7 +55,6 @@ function pipelineOf(id: string, change: object = {}) {
     name: id,
     status: 'active',
     isPinned: true,
-    aiModeType: 'off',
     limits: {},
     steps: {},
     schedules: [],

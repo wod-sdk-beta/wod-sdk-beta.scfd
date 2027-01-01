@@ -72,7 +72,7 @@ tree (`engineering/deployment/local-lanes/`; lead doc `local-lanes/local-lanes.m
 
 | Lane | Project | URL | Env file | Data |
 |---|---|---|---|---|
-| Ocharo (Afisha) | `scfd-lane-ocharo` | `http://127.0.0.1:18451/` | `local-lanes/ocharo/.env` | live: worker on, no schedule, one bounded capture per pipeline from `ocharo setup … --run`; model processing `off` |
+| Ocharo (Afisha) | `scfd-lane-ocharo` | `http://127.0.0.1:18451/` | `local-lanes/ocharo/.env` | live: worker on, no schedule, one bounded capture per pipeline from `ocharo setup … --run`; no AI key |
 | Haven (listings) | `scfd-lane-haven` | `http://127.0.0.1:18452/` | `local-lanes/haven/.env` | a SNAPSHOT of the `harvest-haven-olx` database, taken once; worker off always, no AI key |
 
 - `engineering/scripts/lanes.sh rebuild` after any change builds the image and recreates both lanes (volumes kept);
@@ -196,10 +196,9 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
     row nobody turned off, are turned on by `--schedules`.
 - Schedules stay off unless `--schedules` is given; the flag turns on the capture and check rows of Afisha's planned
   pipelines (capture on the cron `0 1,7,13,19 * * *` in `Asia/Tashkent`, four windows a day, and a 24 h check).
-- Setup takes no model option: a new source is declared `off` and an existing one keeps whatever mode it has, so setup
-  never refuses a source an operator opened (a different robots posture still refuses). The mode is the source's
-  declaration's (`engineering/development/ai-operations.md`); `sources processing --list` reads it
-  (`ai-operations.md` § Reading the mode from the host).
+- Setup takes no AI option: while shared AI is on, every source that is on is processed
+  (`engineering/development/ai-operations.md`). An existing source keeps its settings; one with a different robots posture
+  is refused.
 - `--selector` also provisions Ocharo's one selector subscription, `ocharo-events` (schema `wod.event.v1`, context
   `catalog=ocharo-fashion`, live from now on), from the file the image ships, `ocharo-selector.json`: the type, domain,
   topic and timeframe clauses and `followRegistry: true`: the selector follows every registry publisher the instance
@@ -441,14 +440,13 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
 - `--schedules` enables capture every 2 h and the daily link check, keeping tuned intervals and leaving off what an
   operator turned off, as `ocharo setup` does. A suspended or archived subscription stays as it is.
   A run reads at most 60 ads over at most 50 catalog pages.
-- Setup takes no model option, as `ocharo setup` does: a new source is declared `off` and
-  an existing one keeps its mode. `auto` lets the AI passes run on every write, `manual` only on a
-  named run (`extract run --post`, `processing`), `off` never (`ai-operations.md`). The HTTP form takes no model option either.
+- Setup takes no AI option, as `ocharo setup` does: while shared AI is on, the AI passes run for every source that is on
+  (`ai-operations.md`). The HTTP form takes none either.
 - AI results for Haven (`development/extraction.md`, `architecture/contract.md` § Listing delivery): set the host's
   `Scfd__Processing__Ai__Enabled`, the provider key, `Scfd__Processing__Tags__Enabled` and Haven's wanted pair beside
   Ocharo's, `Scfd__Processing__Extraction__Wanted__1__SubjectType` `listing` and `Scfd__Processing__Extraction__Wanted__1__Domain`
   `real-estate` (`deploy.yml` declares `:1`; `:0` and `:2` are Ocharo's, § Provisioning Ocharo on a target), register the listing prompt with
-  `extract prompt --use-case listing --file …`, with the OLX source declared `auto`. The three
+  `extract prompt --use-case listing --file …`, with the OLX source turned on. The three
   OLX searches skip `post-tags`: their sections imply `listing` and `real-estate/apartments`,
   `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`, which the write stores in code (tier `Rules`), and `extract-listing` queues on
   the write, on Haiku by the default `Extraction:Models:0`. Each done
@@ -720,7 +718,7 @@ settings and all, whatever the seed says. `WalkType` is `Resume`, `Full` or `New
 ```
 
 Post Content Processing uses saved readings. Its `Processor` defaults to `saved-reading@1`, which takes no model. For rental terms,
-select `rental-terms@1`, set `Model` to a registered route and open the source to models (its declaration's mode `auto`; `manual` allows Post Content Processing runs started by hand only). Configure `Scfd:Processing:OpenAi:Models` with model IDs and
+select `rental-terms@1` and set `Model` to a registered route; the source must be turned on. Configure `Scfd:Processing:OpenAi:Models` with model IDs and
 provide `Scfd__Processing__OpenAi__ApiKey` through the environment or secret store. A model processor's results are
 stored under `{processor}:{model}`; a model without a model processor is refused.
 Stages can filter saved captures by title and publication time.
@@ -728,8 +726,7 @@ Stages can filter saved captures by title and publication time.
 ## Operations
 
 Run operator verbs through Wheelhouse Run as `dotnet Scfd.Api.dll <verb> …` with the target's settings, no listener
-and no operator token. Most verbs write one JSON object on the last stdout line; `sources processing --list` writes
-text. The built-in `migrate` and `config` write one `migrate-result {json}` or `config-result {json}` line.
+and no operator token. Most verbs write one JSON object on the last stdout line. The built-in `migrate` and `config` write one `migrate-result {json}` or `config-result {json}` line.
 
 ### Verb index
 
@@ -739,7 +736,7 @@ text. The built-in `migrate` and `config` write one `migrate-result {json}` or `
 | `pipelines` | `active`, `hosts`, `show` | no | § Provisioning Haven on a target |
 | `ocharo` | `setup` · `status` | yes · no | § Provisioning Ocharo on a target |
 | `marketplace` | `setup` · `status` | yes · no | § Provisioning Haven on a target |
-| `sources` | `catalog on\|off` · `processing --list`, `catalog` | yes · no | [ai-operations.md](../development/ai-operations.md), [source-catalog.md](../development/source-catalog.md) |
+| `sources` | `catalog on\|off` · `catalog` | yes · no | [source-catalog.md](../development/source-catalog.md) |
 | `subscriptions` | `selector --set`, `state`, `adopt` · `list`, `show`, `selector`, `preview`, `diff`, `explain` | yes · no | [subscription-selectors.md](../development/subscription-selectors.md) |
 | `processing` | `rerun`, `eval-set` · `status`, `budget` | yes · no | [ai-operations.md](../development/ai-operations.md) |
 | `post-tags` | `prompt`, `run`, `backfill` · `report` | yes · no | [post-tags.md](../development/post-tags.md) |

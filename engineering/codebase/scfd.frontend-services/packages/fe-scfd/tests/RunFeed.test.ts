@@ -47,7 +47,6 @@ const pipeline = {
   name: 'p1',
   status: 'active',
   isPinned: true,
-  aiModeType: 'off',
   limits: {},
   steps: {},
   schedules: [],

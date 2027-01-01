@@ -10,7 +10,6 @@ CREATE TABLE IF NOT EXISTS scfd.pipelines (
     scope             jsonb       NOT NULL DEFAULT '{}',
     limits            jsonb       NOT NULL DEFAULT '{}',
     step_overrides    jsonb       NOT NULL DEFAULT '{}',
-    ai_mode_type      text        NOT NULL DEFAULT 'off',
     is_pinned         boolean     NOT NULL DEFAULT false,
     status            text        NOT NULL,
     state_since       timestamptz NOT NULL,
@@ -31,7 +30,6 @@ CREATE TABLE IF NOT EXISTS scfd.pipelines (
     CONSTRAINT ck_pipelines_target CHECK (
         (target_key IS NULL) = (plan IS NULL)
         AND (target_key IS NULL OR target_key ~ '^[a-z0-9]+(_[a-z0-9]+)*$' AND char_length(target_key) <= 64)),
-    CONSTRAINT ck_pipelines_ai CHECK (ai_mode_type IN ('off', 'gaps', 'full')),
     CONSTRAINT ck_pipelines_status CHECK (status IN ('proposed', 'active', 'paused', 'archived')),
     CONSTRAINT ck_pipelines_pause CHECK (
         (status = 'paused') = (pause_reason_type IS NOT NULL)

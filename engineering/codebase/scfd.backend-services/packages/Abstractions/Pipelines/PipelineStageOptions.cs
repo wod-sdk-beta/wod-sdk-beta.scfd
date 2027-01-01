@@ -36,6 +36,6 @@ public sealed record PipelineStageOptions
     /// <summary>Gets the configured model route, when the processor calls a model.</summary>
     public string? Model { get; init; }
 
-    /// <summary>Gets the prompt version for model processing.</summary>
+    /// <summary>Gets the prompt version a model processor reads.</summary>
     public int? PromptVersion { get; init; }
 }

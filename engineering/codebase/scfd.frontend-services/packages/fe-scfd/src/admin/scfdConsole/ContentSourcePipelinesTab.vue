@@ -16,7 +16,6 @@ import PipelineStageCard from './PipelineStageCard.vue';
 import ContentSourceProfilePipelines from './ContentSourceProfilePipelines.vue';
 import { contentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { useContentSourceCapabilities } from './UseContentSourceCapabilities';
-import { useContentSourceModelProcessing } from './UseContentSourceModelProcessing';
 import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
@@ -31,7 +30,6 @@ const { capabilities } = useContentSourceCapabilities(() => props.source.content
 const profileSchema = computed(() => contentSourceProfileSchema(capabilities.value?.configuration.scopeSchema));
 const usesPublisherProfile = computed(() => isInstagram.value || !!profileSchema.value?.fixedUrl);
 const unavailableReason = computed(() => contentSourceUnavailableReason(props.source));
-const { mode, label: processLabel } = useContentSourceModelProcessing(() => props.source.contentSourceId);
 const sections = computed(() => props.source.sections);
 const choices = computed(() =>
   sections.value.map(({ pipelineId }) => ({ value: pipelineId, label: session.sectionLabel(pipelineId) })),
@@ -58,13 +56,8 @@ function stageUpdated() {
     <ContentSourceProfilePipelines :source="source" :schema="profileSchema" :pipeline-id="profilePipelineId" />
     <article v-if="isInstagram" class="min-w-0">
       <Card :padding="Padding.Xl" :radius="Radius.Xxl" class="grid min-w-0 gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-sm font-semibold">{{ stageName }}</h2>
-          <span v-if="processLabel" class="text-sm font-medium">{{ processLabel }}</span>
-        </div>
-        <p class="text-sm text-muted-foreground">
-          {{ mode ? texts.stages.processNotes[mode] : texts.stages.modeUnknown }}
-        </p>
+        <h2 class="text-sm font-semibold">{{ stageName }}</h2>
+        <p class="text-sm text-muted-foreground">{{ texts.stages.processNote }}</p>
         <ConsoleLink
           :to="{ kind: PlaceKind.Source, id: source.contentSourceId, tab: ContentSourceTab.Processed }"
           class="text-sm text-primary underline-offset-2 hover:underline"

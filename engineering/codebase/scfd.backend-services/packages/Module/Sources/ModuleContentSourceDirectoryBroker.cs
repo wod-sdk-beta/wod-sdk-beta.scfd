@@ -18,7 +18,7 @@ internal sealed class ModuleContentSourceDirectoryBroker(IRegistrationBroker reg
 
         var sources = ((Result<IReadOnlyList<ContentSourceModel>>.Success)contentSourcesResult).Value
             .Where(source => source.IsTurnedOn && source.Status != ContentSourceStatus.Retired)
-            .Select(source => new PostSearchSource(source.Id, source.ContentPublisherId, source.Name, source.Key, source.PlatformInstanceType, source.Status, source.ModelProcessingModeType))
+            .Select(source => new PostSearchSource(source.Id, source.ContentPublisherId, source.Name, source.Key, source.PlatformInstanceType, source.Status))
             .ToArray();
         var visiblePublisherIds = sources.Select(source => source.ContentPublisherId).ToHashSet();
 

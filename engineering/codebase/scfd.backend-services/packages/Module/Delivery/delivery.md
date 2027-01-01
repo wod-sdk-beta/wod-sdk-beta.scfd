@@ -191,4 +191,4 @@ selectors.
 - Extraction: no write here queues an AI pass, whatever the selector names (`ExtractionDemandTests`). A preview and a diff
   count the matched events and listings no operator asks to extract
   (`PostgresSubscriptionPreviewReadRepository.ReadUnaskedAsync`): no done answer about their content, and no wanted pair for
-  their tags or a source of their text that is not `auto`.
+  their tags or a source of their text that is turned off.

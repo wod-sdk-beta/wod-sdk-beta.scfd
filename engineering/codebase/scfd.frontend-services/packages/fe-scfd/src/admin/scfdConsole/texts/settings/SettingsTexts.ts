@@ -56,19 +56,6 @@ export const SettingsTexts = {
   pauseReason: 'Pause reason',
   failuresInRow: 'Failures in a row',
   lastRefusal: 'Last refusal',
-  modelProcessing: 'Model processing',
-  /** The model processing of a source whose setting is not read. */
-  modelUnavailable: 'Unavailable',
-  /** A source's model processing mode. */
-  modes: { off: 'Off', manual: 'Manual', auto: 'Automatic' },
-  /** What a source's model processing mode lets happen. */
-  modelNotes: {
-    off: 'Nothing from this source is sent to a model, not even on an operator run.',
-    manual:
-      'Nothing queues on its own; operator runs that name its posts or list this source, and Post Content Processing stages started by hand, may use a model.',
-    auto: 'New posts queue model processing, and scheduled Post Content Processing stages send saved text to their configured model.',
-  },
-  modelNoteUnknown: 'Model processing is unavailable until the source loads.',
   instance: 'Instance',
   turnedOn: 'Turned on for this instance',
   turnOff: 'Turn off',
@@ -112,13 +99,8 @@ export const SettingsTexts = {
   },
   /** The pipelines tab. */
   stages: {
-    /** What an Instagram source's Post Content Processing does, by its mode. */
-    processNotes: {
-      auto: 'New posts are queued for tagging automatically.',
-      manual: 'Posts are processed when an operator requests it.',
-      off: 'Model processing is off for this source.',
-    },
-    modeUnknown: 'Model processing status is unavailable.',
+    /** What an Instagram source's Post Content Processing does. */
+    processNote: 'New posts are queued for tagging automatically.',
     viewProcessed: 'View processed posts',
     noConnection: 'Source stages are unavailable for this connection.',
     noSections: 'Add a source section to configure its stages.',

@@ -37,10 +37,6 @@ internal static class OcharoErrorTexts
     internal static readonly ErrorText SourcePostureDiffers = new("ocharo.source_posture_differs",
         "An existing content source has a different robots posture. Review it before applying this registry.");
 
-    /// <summary>Holds the text for an existing Ocharo pipeline that uses AI.</summary>
-    internal static readonly ErrorText PipelineEnablesAi = new("ocharo.pipeline_enables_ai",
-        "An existing Ocharo pipeline enables AI. Review it before using this registry.");
-
     /// <summary>Holds the text for a tenant setup has not created.</summary>
     internal static readonly ErrorText TenantMissing = new("ocharo.tenant_missing",
         "Tenant {slug} does not exist yet; run ocharo setup first.");

@@ -19,7 +19,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
@@ -35,31 +34,22 @@ public sealed class ReprocessingTests
     private const string WorkCount = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
-    public async Task Workers_ShouldSkipManualAndOffContentSources_WhileANamedRunStillServesManual()
+    public async Task Workers_ShouldSkipATurnedOffContentSource_WhetherAnOperatorNamedThePostOrNot()
     {
         await using var host = await StartAsync();
         var queued = await host.SaveAsync("queued", Title, Text);
 
-        (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(1, "the source is automatic");
+        (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(1, "a post of a source that is on queues by itself");
 
-        await ModeAsync(host, host.ContentSourceId, ModelProcessingModeType.Manual);
+        await TurnAsync(host, host.ContentSourceId, false);
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
-        (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(0, "the worker reads the mode now and drops the row");
+        (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(0, "the worker reads the switch now and drops the row");
+        (await host.Tags.BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow().Should().Be(0, "a turned-off source queues nothing");
 
-        var later = await host.SaveAsync("later", "A fair", "A textile fair.");
-
-        (await WorkAsync(host, later.Post.Id, "post-tags")).Should().Be(0, "a manual source queues nothing on a write");
-        (await host.Tags.BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow().Should().Be(0);
-        host.Caller.Requests.Should().BeEmpty();
-
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
-        (await host.Tags.RunAsync(later.Post.Id)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done, "an operator names the post");
-
-        await ModeAsync(host, host.ContentSourceId, ModelProcessingModeType.Off);
-
-        (await host.Tags.RunAsync(later.Post.Id)).Should().BeOfType<Result<PostTagsRunModel>.Failure>()
-            .Which.Error.Type.Should().Be(AppErrorType.Forbidden);
+        (await host.Tags.RunAsync(queued.Post.Id)).Should().BeOfType<Result<PostTagsRunModel>.Failure>()
+            .Which.Error.Should().Match<AppError>(error => error.Type == AppErrorType.Forbidden
+                && error.Message == ContentSourceCatalogConstants.TurnedOff().Message);
 
         await host.ExecuteAsync("""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,is_explicit)
@@ -67,24 +57,28 @@ public sealed class ReprocessingTests
             """, ("post", queued.Post.Id), ("now", host.Clock.GetUtcNow()));
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
-        (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(0, "even a named row never runs under off");
-        host.Caller.Requests.Should().ContainSingle();
+        (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(0, "even a named row never runs while its source is off");
+        host.Caller.Requests.Should().BeEmpty();
+
+        await TurnAsync(host, host.ContentSourceId, true);
+
+        (await host.Tags.BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow().Should().Be(1);
+        (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(1);
     }
 
     [Fact]
-    public async Task Rerun_ShouldRunNamedPostsAndListedContentSourcesUnderManual_RefuseOff_AndLeaveManualOutOfAllContentSources()
+    public async Task Rerun_ShouldCountATurnedOffContentSourcesPostsAsRefused_WhateverItsScope()
     {
         await using var host = await StartAsync();
-        var manualContentSource = await host.ContentSourceAsync("manual.example");
+        var onContentSource = await host.ContentSourceAsync("on.example");
         var offContentSource = await host.ContentSourceAsync("off.example");
-        await ModeAsync(host, manualContentSource, ModelProcessingModeType.Manual);
-        await ModeAsync(host, offContentSource, ModelProcessingModeType.Off);
-        var manual = await host.SaveAsync("m", Title, Text, manualContentSource, "manual.example");
+        var on = await host.SaveAsync("n", Title, Text, onContentSource, "on.example");
         var off = await host.SaveAsync("o", "Bridal show", "Kelinlik liboslari ko'rgazmasi.", offContentSource, "off.example");
+        await TurnAsync(host, offContentSource, false);
 
         var named = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
-            PostIds = [manual.Post.Id, off.Post.Id, Guid.NewGuid()], UseCases = [PostTagsConstants.UseCase], RequestedBy = "test",
+            PostIds = [on.Post.Id, off.Post.Id, Guid.NewGuid()], UseCases = [PostTagsConstants.UseCase], RequestedBy = "test",
         })).ValueOrThrow();
 
         named.Scope.Should().Be("posts");
@@ -94,35 +88,30 @@ public sealed class ReprocessingTests
         named.ByUseCase[PostTagsConstants.UseCase].NotEligible.Should().Be(1, "the third post does not exist");
         named.Skipped.Should().Be(1);
         (await host.ScalarAsync<string>("SELECT run_id::text || '|' || is_explicit FROM scfd.post_work WHERE post_id=@post",
-            ("post", manual.Post.Id))).Should().Be($"{named.RunId:D}|true");
+            ("post", on.Post.Id))).Should().Be($"{named.RunId:D}|true");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
-        (await host.Tags.ProcessDueAsync()).Should().Be(1);
-        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", manual.Post.Id))).Should().Be("done");
+        (await host.Tags.ProcessDueAsync()).Should().Be(2, "the row the off source's post already had is dropped unasked");
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", on.Post.Id))).Should().Be("done");
 
         var byContentSource = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
-            ContentSourceIds = [manualContentSource, offContentSource], UseCases = [PostTagsConstants.UseCase],
+            ContentSourceIds = [onContentSource, offContentSource], UseCases = [PostTagsConstants.UseCase],
         })).ValueOrThrow();
 
         byContentSource.Scope.Should().Be("sources");
-        byContentSource.Queued.Should().Be(1, "listing a manual source is an explicit choice, like naming its posts");
-        byContentSource.ByUseCase[PostTagsConstants.UseCase].Manual.Should().Be(0);
+        byContentSource.Queued.Should().Be(1);
         byContentSource.Refused.Should().Be(1, "an off source is refused whatever the scope");
-        (await host.ScalarAsync<string>("SELECT run_id::text || '|' || is_explicit FROM scfd.post_work WHERE post_id=@post",
-            ("post", manual.Post.Id))).Should().Be($"{byContentSource.RunId:D}|true");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
-        (await WorkAsync(host, manual.Post.Id, "post-tags")).Should().Be(0, "the worker runs the listed source's explicit row");
-        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", manual.Post.Id))).Should().Be("done");
 
         var everything = (await Reruns(host).RerunAsync(new PostRerunRequest { ShouldIncludeAllContentSources = true, UseCases = [PostTagsConstants.UseCase] }))
             .ValueOrThrow();
 
         everything.Scope.Should().Be("all");
-        everything.Queued.Should().Be(0);
-        everything.ByUseCase[PostTagsConstants.UseCase].Manual.Should().Be(1, "only a run over every source leaves manual out");
-        everything.Skipped.Should().Be(1);
+        everything.Queued.Should().Be(1);
+        everything.Skipped.Should().Be(0);
         everything.Refused.Should().Be(1);
+        host.Caller.Requests.Should().ContainSingle("the on post's answer is reused, and no post of the off source is ever asked about");
     }
 
     [Fact]
@@ -442,11 +431,7 @@ public sealed class ReprocessingTests
             .Should().BeNull("the post is tagged an event");
         (await source.ResolveAsync(PostTagsConstants.UseCase, $"scfd:post:{saved.Post.Id:D}"))!["title"].Should().Be(Title);
 
-        await ModeAsync(host, host.ContentSourceId, ModelProcessingModeType.Manual);
-
-        (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}")).Should().NotBeNull();
-
-        await ModeAsync(host, host.ContentSourceId, ModelProcessingModeType.Off);
+        await TurnAsync(host, host.ContentSourceId, false);
 
         (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}")).Should().BeNull();
     }
@@ -546,11 +531,11 @@ public sealed class ReprocessingTests
             UseCase = useCase, SystemTemplate = system, UserTemplate = user, By = "test",
         })).ValueOrThrow();
 
-    private static async Task ModeAsync(
+    private static async Task TurnAsync(
         TagsHost host,
         Guid contentSourceId,
-        ModelProcessingModeType mode) =>
-        (await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, mode: mode)).ValueOrThrow().ModelProcessingModeType.Should().Be(mode);
+        bool isOn) =>
+        (await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, isTurnedOn: isOn)).ValueOrThrow().IsTurnedOn.Should().Be(isOn);
 
     private static IPostReprocessingBroker Reruns(TagsHost host) => host.Scoped.GetRequiredService<IPostReprocessingBroker>();
 

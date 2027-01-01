@@ -317,13 +317,11 @@ table scfd.content_source_settings
   column content_source_id uuid not null
   column created_at timestamp with time zone not null
   column id uuid not null
-  column model_processing_mode_type text not null
   column retention_class text not null
   column robots_policy_type scfd.robots_policy_type not null
   column state_since timestamp with time zone not null
   column status scfd.content_source_status not null
   column updated_at timestamp with time zone not null
-  constraint ck_content_source_settings_model_processing CHECK ((model_processing_mode_type = ANY (ARRAY['off'::text, 'manual'::text, 'auto'::text])))
   constraint fk_content_source_settings_content_source FOREIGN KEY (content_source_id) REFERENCES scfd.content_sources(id)
   constraint fk_content_source_settings_retention FOREIGN KEY (retention_class) REFERENCES scfd.retention_policies(key)
   constraint pk_content_source_settings PRIMARY KEY (id)
@@ -478,7 +476,6 @@ table scfd.link_schedule with (fillfactor=70, autovacuum_vacuum_scale_factor=0.0
   constraint pk_link_schedule PRIMARY KEY (link_id)
   index CREATE INDEX ix_link_schedule_is_due ON scfd.link_schedule USING btree (next_check_at) WHERE is_due
 table scfd.pipelines
-  column ai_mode_type text not null default 'off'::text
   column auto_off_after integer
   column auto_off_at timestamp with time zone
   column auto_off_failures integer
@@ -500,7 +497,6 @@ table scfd.pipelines
   column status text not null
   column step_overrides jsonb not null default '{}'::jsonb
   column target_key text
-  constraint ck_pipelines_ai CHECK ((ai_mode_type = ANY (ARRAY['off'::text, 'gaps'::text, 'full'::text])))
   constraint ck_pipelines_auto_off_after CHECK (((auto_off_after >= 0) AND (auto_off_after <= 1000)))
   constraint ck_pipelines_pause CHECK ((((status = 'paused'::text) = (pause_reason_type IS NOT NULL)) AND ((pause_reason_type IS NULL) OR (pause_reason_type = ANY (ARRAY['operator'::text, 'budget_hard'::text, 'idle'::text])))))
   constraint ck_pipelines_status CHECK ((status = ANY (ARRAY['proposed'::text, 'active'::text, 'paused'::text, 'archived'::text])))

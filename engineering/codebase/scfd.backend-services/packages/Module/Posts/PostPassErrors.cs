@@ -10,7 +10,4 @@ internal static class PostPassErrors
 
     /// <summary>Builds the error of a post that is unknown, merged or purged.</summary>
     internal static AppError PostNotCurrent() => PostPassErrorTexts.PostNotCurrent.ToError(AppErrorType.NotFound);
-
-    /// <summary>Builds the refusal of a post whose source has model processing off.</summary>
-    internal static AppError ModelProcessingOff() => PostPassErrorTexts.ModelProcessingOff.ToError(AppErrorType.Forbidden);
 }

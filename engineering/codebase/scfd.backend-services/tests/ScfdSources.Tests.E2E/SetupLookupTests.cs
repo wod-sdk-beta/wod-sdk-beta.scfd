@@ -17,7 +17,8 @@ namespace ScfdSources.Tests.E2E;
 public sealed class SetupLookupTests
 {
     private static readonly string[] SourceTables = ["content_publishers", "content_sources", "content_source_categories"];
-    private static readonly string[] OperatorTables = ["tenants", "content_source_settings", "pipelines", "schedules", "subscriptions"];
+    private static readonly string[] OperatorTables =
+        ["tenants", "catalog_sources", "content_source_settings", "pipelines", "schedules", "subscriptions"];
 
     [Theory]
     [InlineData("marketplace")]
@@ -96,7 +97,7 @@ public sealed class SetupLookupTests
         var asSetUp = await StoreSnapshot.TakeAsync(host);
         await ChangeAsAnOperatorAsync(host);
         var changed = await StoreSnapshot.TakeAsync(host);
-        changed.ChangedSince(asSetUp).Should().Contain(["content_source_settings", "pipelines", "schedules", "subscriptions"]);
+        changed.ChangedSince(asSetUp).Should().Contain(["catalog_sources", "pipelines", "schedules", "subscriptions"]);
         SetupHost.ClockOf(host).Advance(TimeSpan.FromDays(2));
 
         var second = await SetupHost.RunAsync(host, verb, withSchedules);
@@ -111,13 +112,12 @@ public sealed class SetupLookupTests
         await using var scope = host.Services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
-        var modes = scope.ServiceProvider.GetRequiredService<IContentSourceModeService>();
         // Not every pipeline a setup subscribes to has a schedule to turn off.
         var scheduled = (await registry.GetAllPipelinesAsync()).ValueOrThrow().Where(item => item.Schedules.Any(row => row.IsEnabled)).ToDictionary(item => item.Id);
         var subscription = (await delivery.GetAllSubscriptionsAsync(null)).ValueOrThrow().First(item => item.PipelineId is { } id && scheduled.ContainsKey(id));
         var pipeline = scheduled[subscription.PipelineId!.Value];
 
-        Assert.IsType<Result.Success>(await modes.UpdateModelProcessingModeAsync(pipeline.ContentSourceId, ModelProcessingModeType.Manual));
+        (await ContentSourceRunControls.SetAsync(host.Services, pipeline.ContentSourceId, isTurnedOn: false)).ValueOrThrow();
         (await registry.UpdatePipelineAsync(pipeline.Id, new() { Name = "Renamed by the operator", Scope = pipeline.Scope, Schedules = [] }))
             .ValueOrThrow();
         (await delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).ValueOrThrow();
@@ -137,59 +137,6 @@ public sealed class SetupLookupTests
 
         setup.Exit.Should().Be(0, setup.Error);
         (await StoreSnapshot.TakeAsync(host)).ChangedSince(before).Should().NotContain(SourceTables);
-    }
-
-    [Fact]
-    public async Task OcharoSetup_ShouldUpdateOnlyTheModeAndTimeOfSourceSettings_WhenAProcessingModeIsGiven()
-    {
-        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
-        await using var host = await SetupHost.StartAsync(database, EverySource.OcharoSpecsOf("anons"));
-        await using var scope = host.Services.CreateAsyncScope();
-        var provisioner = scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>();
-        Assert.IsType<Result<OcharoSetup>.Success>(await provisioner.EnsureAsync(contentPublisherIds: ["anons"], recordCatalog: false));
-        var before = await StoreSnapshot.TakeAsync(host);
-        SetupHost.ClockOf(host).Advance(TimeSpan.FromDays(1));
-
-        var setup = await provisioner.EnsureAsync(contentPublisherIds: ["anons"], modelProcessing: ModelProcessingModeType.Auto, recordCatalog: false);
-
-        Assert.IsType<Result<OcharoSetup>.Success>(setup);
-        AssertOnlyTheModeChanged(before, await StoreSnapshot.TakeAsync(host), EverySource.OcharoSpecsOf("anons").Single().Key.Value);
-    }
-
-    [Fact]
-    public async Task MarketplaceSetup_ShouldUpdateOnlyTheModeAndTimeOfSourceSettings_WhenAProcessingModeIsGiven()
-    {
-        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
-        await using var host = await SetupHost.StartAsync(database, Packages("marketplace"));
-        await using var scope = host.Services.CreateAsyncScope();
-        var provisioner = scope.ServiceProvider.GetRequiredService<MarketplaceProvisioner>();
-        var site = MarketplaceSite.Joymee;
-        Assert.IsType<Result<MarketplaceSetup>.Success>(
-            await provisioner.EnsureAsync(MarketplaceProfiles.Haven, siteKey: site.Key, recordCatalog: false));
-        var before = await StoreSnapshot.TakeAsync(host);
-        SetupHost.ClockOf(host).Advance(TimeSpan.FromDays(1));
-
-        var setup = await provisioner.EnsureAsync(MarketplaceProfiles.Haven, modelProcessing: ModelProcessingModeType.Auto,
-            siteKey: site.Key, recordCatalog: false);
-
-        Assert.IsType<Result<MarketplaceSetup>.Success>(setup);
-        AssertOnlyTheModeChanged(before, await StoreSnapshot.TakeAsync(host), MarketplaceProvisioner.SpecOf(site).Key.Value);
-    }
-
-    /// <summary>Checks that one source's settings row changed its mode and time, and nothing else in the store did.</summary>
-    private static void AssertOnlyTheModeChanged(
-        StoreSnapshot before,
-        StoreSnapshot after,
-        string sourceKey)
-    {
-        after.ChangedSince(before).Should().Equal(["content_source_settings"], "the source and its publisher keep their rows");
-        string id = after.Rows("content_sources").Single(row => row.Text("key") == sourceKey).Text("id");
-        var earlier = before.Rows("content_source_settings").ToDictionary(row => row.Text("content_source_id"));
-        var changed = after.Rows("content_source_settings").Where(row => row.Signature != earlier[row.Text("content_source_id")].Signature).ToArray();
-
-        after.Rows("content_source_settings").Should().HaveSameCount(earlier);
-        changed.Should().ContainSingle().Which.Text("content_source_id").Should().Be(id);
-        changed[0].ChangedColumns(earlier[id]).Should().BeEquivalentTo(["model_processing_mode_type", "updated_at"]);
     }
 
     private static string Unavailable(string key) => $"The content source '{key}' is not available: its package is not loaded on this host.";

@@ -27,8 +27,8 @@ public sealed class StoredEnumColumnTests
             .ToList();
 
         converted.Select(column => column.Type.Name).Should().BeEquivalentTo(
-            "PipelineStatus", "PipelinePauseReasonType", "AiModeType", "WorkType", "ScheduleModeType", "TenantStatus",
-            "ModelProcessingModeType", nameof(HallExternalType));
+            "PipelineStatus", "PipelinePauseReasonType", "WorkType", "ScheduleModeType", "TenantStatus",
+            nameof(HallExternalType));
 
         foreach (var (type, converter) in converted)
         foreach (object member in Enum.GetValues(type))

@@ -41,7 +41,7 @@ public sealed class MarketplaceContentSourceCatalog(IRegistrationBroker registry
         var contentSourceIds = new List<Guid>();
         foreach (MarketplaceProfile profile in MarketplaceProfiles.All.Where(profile => profile.Searches.Any(search => search.Site.Key == siteKey && Registered.Includes(search.Site))))
         {
-            var setup = await provisioner.EnsureAsync(profile, enableSchedules: false, MarketplaceKeyActionType.None, allowAi: false, modelProcessing: null,
+            var setup = await provisioner.EnsureAsync(profile, enableSchedules: false, MarketplaceKeyActionType.None,
                 cancellationToken, siteKey: siteKey, recordCatalog: false);
 
             if (setup is not Result<MarketplaceSetup>.Success { Value: var value })

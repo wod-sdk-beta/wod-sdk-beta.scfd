@@ -28,8 +28,6 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace ScfdSources.Tests.E2E;
@@ -54,10 +52,10 @@ public sealed class ListingRouteTests
     }
 
     [Fact]
-    public async Task SaveAd_ShouldTagInCodeAndQueueExtraction_WhenHavenProcessingIsAuto()
+    public async Task SaveAd_ShouldTagInCodeAndQueueExtraction_WhenItsSourceIsOn()
     {
         await using var stack = await StartAsync();
-        var haven = await SetupHavenAsync(stack, "auto");
+        var haven = await SetupHavenAsync(stack);
 
         var expected = new Dictionary<string, string>
         {
@@ -86,7 +84,7 @@ public sealed class ListingRouteTests
     public async Task PostExtracted_ShouldReachOnlyTheSubscriptionHoldingTheAd_WhenTheAnswerIsDone()
     {
         await using var stack = await StartAsync();
-        var haven = await SetupHavenAsync(stack, "auto");
+        var haven = await SetupHavenAsync(stack);
         var apartments = await SaveAdAsync(stack, haven, "apartments-rent", "IDflat");
         var houses = await SaveAdAsync(stack, haven, "houses-rent", "IDhome");
         stack.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()), ScriptedAiModelCaller.Error(AiErrorKind.RateLimited));
@@ -122,20 +120,19 @@ public sealed class ListingRouteTests
         stored.Base.Extras.Keys.Should().NotContain("listingAi");
     }
 
-    [Theory]
-    [InlineData("manual")]
-    [InlineData("off")]
-    public async Task SaveAd_ShouldTagInCodeButQueueNothing_WhenProcessingIsManualOrOff(string mode)
+    [Fact]
+    public async Task ProcessDue_ShouldAskNoModel_WhenTheAdsSourceIsTurnedOff()
     {
         await using var stack = await StartAsync();
-        var haven = await SetupHavenAsync(stack, mode);
-
-        var ad = await SaveAdAsync(stack, haven, "apartments-rent", "IDmode");
-
-        ad.Post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:real-estate/apartments", "domain:real-estate");
-        (await ScalarAsync<long>(stack, "SELECT count(*) FROM scfd.post_work WHERE post_id=@post", ("post", ad.Post.Id))).Should().Be(0);
+        var haven = await SetupHavenAsync(stack);
+        var ad = await SaveAdAsync(stack, haven, "apartments-rent", "IDoff0");
         await using var scope = stack.Host.Services.CreateAsyncScope();
-        (await scope.ServiceProvider.GetRequiredService<IPostExtractionBroker>().ProcessDueAsync()).Should().Be(0);
+        Guid source = haven.Searches["apartments-rent"].GetProperty("contentSourceId").GetGuid();
+        (await ContentSourceRunControls.SetAsync(scope.ServiceProvider, source, isTurnedOn: false)).ValueOrThrow();
+
+        (await scope.ServiceProvider.GetRequiredService<IPostExtractionBroker>().ProcessDueAsync()).Should().Be(1);
+
+        (await ScalarAsync<long>(stack, "SELECT count(*) FROM scfd.post_work WHERE post_id=@post", ("post", ad.Post.Id))).Should().Be(0);
         stack.Caller.Requests.Should().BeEmpty();
     }
 
@@ -143,7 +140,7 @@ public sealed class ListingRouteTests
     public async Task Selector_ShouldSwitchNoExtractionOn_WhenNoOperatorAsksForItsTopic()
     {
         await using var stack = await StartWantingAsync(("event", "style-fashion"));
-        var haven = await SetupHavenAsync(stack, "auto");
+        var haven = await SetupHavenAsync(stack);
         await SaveAdAsync(stack, haven, "apartments-rent", "IDbefore");
         var tenant = await ScalarAsync<Guid>(stack, "SELECT tenant_id FROM scfd.subscriptions WHERE id=@id", ("id", haven.SubscriptionId("apartments-rent")));
         var flats = new SubscriptionSelector { SubjectTypes = [SubjectType.Listing], Domains = [new SelectorDomain { Key = "real-estate" }] };
@@ -175,7 +172,7 @@ public sealed class ListingRouteTests
     public async Task PostChanged_ShouldSkipOnlyTheMarketplaceSubscription_WhenARevisionChangesOnlyTags()
     {
         await using var stack = await StartAsync();
-        var haven = await SetupHavenAsync(stack, "auto");
+        var haven = await SetupHavenAsync(stack);
         var marketplace = haven.SubscriptionId("apartments-rent");
         (await ScalarAsync<string>(stack, "SELECT filter_key FROM scfd.subscriptions WHERE id=@id", ("id", marketplace))).Should().Be("marketplace-listing-v1");
         Guid pipeline = haven.Searches["apartments-rent"].GetProperty("pipelineId").GetGuid();
@@ -214,9 +211,6 @@ public sealed class ListingRouteTests
     public async Task SaveAfishaPost_ShouldStillQueueItsTaggingCall()
     {
         await using var stack = await StartAsync();
-        await using (var declare = stack.Host.Services.CreateAsyncScope())
-            (await declare.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>()
-                .EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Auto)).ValueOrThrow();
 
         var run = await RunOcharoAsync(stack, ["setup", "--publisher", "afisha", "--run"]);
         var channel = run.GetProperty("subscriptions").EnumerateArray().First();
@@ -266,13 +260,9 @@ public sealed class ListingRouteTests
         return new Stack(host, caller, database);
     }
 
-    /// <summary>Declares Haven's sources with a mode, then applies its profile with one capture run per search.</summary>
-    private static async Task<Haven> SetupHavenAsync(Stack stack, string mode)
+    /// <summary>Applies Haven's profile with one capture run per search.</summary>
+    private static async Task<Haven> SetupHavenAsync(Stack stack)
     {
-        await using (var declare = stack.Host.Services.CreateAsyncScope())
-            (await declare.ServiceProvider.GetRequiredService<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Find("haven")!,
-                modelProcessing: Enum.Parse<ModelProcessingModeType>(mode, ignoreCase: true))).ValueOrThrow();
-
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await MarketplaceSetupVerb.RunAsync(stack.Host.Services, ["setup", "--profile", "haven", "--run"],

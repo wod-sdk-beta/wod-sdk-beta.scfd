@@ -225,7 +225,7 @@ public abstract class RegistrationBrokerConformance
     public async Task GetContentSource_ShouldReturnNotFound_WhenTheContentSourceIsUnknown() =>
         Error(await Broker.GetContentSourceAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
 
-    /// <summary>A read gives the settings the source's row holds, and the older switch reads true unless off.</summary>
+    /// <summary>A read gives the settings the source's row holds.</summary>
     [Fact]
     public async Task GetContentSource_ShouldReadBackTheSettings_TheSourceHolds()
     {
@@ -238,26 +238,19 @@ public abstract class RegistrationBrokerConformance
             },
             MonthUsd = 30m,
         };
-        var declaration = await ContentSource($"closed-{Unique()}.example", ContentSourceReadMethod.Sitemap);
-        var closed = (await Declarer.DeclareContentSourceAsync(declaration with
+        var declaration = await ContentSource($"limited-{Unique()}.example", ContentSourceReadMethod.Sitemap);
+        var limited = (await Declarer.DeclareContentSourceAsync(declaration with
         {
-            Spec = declaration.Spec with { Name = "Closed" },
-            ModelProcessingModeType = ModelProcessingModeType.Off,
+            Spec = declaration.Spec with { Name = "Limited" },
             RetentionClass = "telegram",
             CapabilityPolicy = policy,
         })).ValueOrThrow();
-        var manual = (await Declarer.DeclareContentSourceAsync(
-            await ContentSource($"manual-{Unique()}.example") with { ModelProcessingModeType = ModelProcessingModeType.Manual })).ValueOrThrow();
 
-        var stored = (await Broker.GetContentSourceAsync(closed.Id)).ValueOrThrow();
+        var stored = (await Broker.GetContentSourceAsync(limited.Id)).ValueOrThrow();
 
-        stored.Should().Match<ContentSourceModel>(model => model.Name == "Closed" && model.Status == ContentSourceStatus.Active
-            && model.ModelProcessingModeType == ModelProcessingModeType.Off && !model.IsAiAllowed
+        stored.Should().Match<ContentSourceModel>(model => model.Name == "Limited" && model.Status == ContentSourceStatus.Active
             && model.RobotsPolicyType == RobotsPolicyType.Obey && model.RetentionClass == "telegram");
         stored.CapabilityPolicy.Should().BeEquivalentTo(policy);
-        (await Broker.GetContentSourceAsync(manual.Id)).ValueOrThrow().Should().Match<ContentSourceModel>(
-            model => model.ModelProcessingModeType == ModelProcessingModeType.Manual && model.IsAiAllowed,
-            "a manual content source may still reach a model on an operator run");
     }
 
     /// <summary>A whole-site pipeline keys on <c>*</c> and starts active over an open source.</summary>
@@ -285,14 +278,13 @@ public abstract class RegistrationBrokerConformance
                 ["contact"] = new() { IsEnabled = true, Lane = "contact", MaxUsdPerMonth = 5m },
             },
             Limits = new PipelineLimits { MaxRequests = 5000, MaxDuration = TimeSpan.FromHours(2) },
-            AiModeType = AiModeType.Gaps,
             IsPinned = true,
         };
 
         var pipeline = (await Broker.DeclarePipelineAsync(declaration)).ValueOrThrow();
 
         pipeline.Should().Match<PipelineModel>(model => model.ScopeKey == PipelineConstants.WholeScopeKey && model.Status == PipelineStatus.Active
-            && model.PauseReasonType == null && model.Name == "mstar sweep" && model.IsPinned && model.AiModeType == AiModeType.Gaps);
+            && model.PauseReasonType == null && model.Name == "mstar sweep" && model.IsPinned);
         pipeline.Schedules.Select(schedule => schedule.Type).Should().Equal(WorkType.PostPreviewCapture, WorkType.Refresh, WorkType.Check);
         pipeline.Schedules[0].Every.Should().Be(TimeSpan.FromHours(1));
         pipeline.Schedules[1].Should().Match<ScheduleModel>(schedule => schedule.Cron == "0 2 * * 1"
@@ -780,7 +772,6 @@ public abstract class RegistrationBrokerConformance
         var after = (await Broker.GetContentSourceAsync(source.Id)).ValueOrThrow();
         after.Status.Should().Be(ContentSourceStatus.Active).And.Be(before.Status);
         after.ContentPublisherId.Should().Be(before.ContentPublisherId);
-        after.ModelProcessingModeType.Should().Be(before.ModelProcessingModeType);
         after.CatalogKey.Should().Be(before.CatalogKey);
         after.IsTurnedOn.Should().Be(before.IsTurnedOn);
         after.Should().BeEquivalentTo(before, "the refused declaration changed nothing on the source");
@@ -793,7 +784,7 @@ public abstract class RegistrationBrokerConformance
         var host = $"held-{Unique()}.example";
         var spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
         var held = (await Declarer.DeclareContentSourceAsync(
-            new ContentSourceRegistration { Spec = spec, ModelProcessingModeType = ModelProcessingModeType.Manual })).ValueOrThrow();
+            new ContentSourceRegistration { Spec = spec, RetentionClass = "telegram" })).ValueOrThrow();
         var pipeline = (await Broker.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = held.Id,

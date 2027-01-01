@@ -83,7 +83,7 @@ public sealed class ContentSourceCatalogSetupTests
         await using var host = await StartAsync();
         var scope = host.Scope;
         var before = new OcharoContentSourceProvisioner(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>(),
-            scope.ServiceProvider.GetRequiredService<EligibleContentSources>(), scope.ServiceProvider.GetRequiredService<IContentSourceModeService>(),
+            scope.ServiceProvider.GetRequiredService<EligibleContentSources>(),
             scope.ServiceProvider.GetRequiredService<IPipelineScheduleService>(), scope.ServiceProvider.GetRequiredService<IDeliveryBroker>(),
             scope.ServiceProvider.GetServices<PipelinePlanDeclaration>(), scope.ServiceProvider.GetRequiredService<IValidator<OcharoSetupRequest>>());
         (await before.EnsureAsync()).ValueOrThrow();
@@ -121,7 +121,7 @@ public sealed class ContentSourceCatalogSetupTests
     }
 
     [Fact]
-    public async Task TurningOnANewOcharoEntry_ShouldSetItUpWithSchedulesAndModelProcessingOff()
+    public async Task TurningOnANewOcharoEntry_ShouldSetItUpOnWithItsSchedulesOff()
     {
         await using var host = await StartAsync();
         var broker = host.Scoped<ContentSourceCatalogBroker>();
@@ -138,8 +138,7 @@ public sealed class ContentSourceCatalogSetupTests
         var stamped = sources.Where(source => source.CatalogKey is not null).ToArray();
 
         stamped.Select(source => source.Url.AbsoluteUri).Should().BeEquivalentTo(new[] { "https://www.afisha.uz/" }, "Afisha's Instagram channel is not registered");
-        stamped.Should().OnlyContain(source => source.CatalogKey == "ocharo.afisha" && source.IsTurnedOn
-            && source.ModelProcessingModeType == ModelProcessingModeType.Off);
+        stamped.Should().OnlyContain(source => source.CatalogKey == "ocharo.afisha" && source.IsTurnedOn);
         sources.Single(source => source.Url.AbsoluteUri == "https://www.olx.uz/").CatalogKey.Should().BeNull("the sync stored the OLX source, and this entry leaves it alone");
 
         var pipelines = (await registry.GetAllPipelinesAsync()).ValueOrThrow();
@@ -165,7 +164,7 @@ public sealed class ContentSourceCatalogSetupTests
         {
             var source = (await registry.GetContentSourceAsync(created.ContentSourceId)).ValueOrThrow();
 
-            (source.Url.IdnHost, source.CatalogKey, source.ModelProcessingModeType).Should().Be(("www.olx.uz", "marketplace.olx_uz", ModelProcessingModeType.Off));
+            (source.Url.IdnHost, source.CatalogKey).Should().Be(("www.olx.uz", "marketplace.olx_uz"));
 
             var pipelines = (await registry.GetAllPipelinesAsync()).ValueOrThrow();
 

@@ -4,18 +4,12 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a content source registration in an SCFD host.</summary>
-/// <remarks>Declaring a held key again updates its name and read method; status, model mode and pipelines stay.</remarks>
+/// <remarks>Declaring a held key again updates its name and read method; status and pipelines stay.</remarks>
 public sealed record ContentSourceRegistration
 {
     /// <summary>Gets the content source's specification.</summary>
     /// <remarks>Registration refuses an undeclared <see cref="ContentSourceSpec.ContentPublisherKey"/>.</remarks>
     public required ContentSourceSpec Spec { get; init; }
-
-    /// <summary>Gets whether a model may read the source's text: any mode but off.</summary>
-    public bool IsAiAllowed => ModelProcessingModeType != ModelProcessingModeType.Off;
-
-    /// <summary>Gets how a model may access the source's posts.</summary>
-    public ModelProcessingModeType ModelProcessingModeType { get; init; } = ModelProcessingModeType.Auto;
 
     /// <summary>Gets the source's policy for <c>robots.txt</c>.</summary>
     public RobotsPolicyType RobotsPolicyType { get; init; } = RobotsPolicyType.Obey;

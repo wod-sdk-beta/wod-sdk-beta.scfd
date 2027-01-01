@@ -269,7 +269,6 @@ public sealed class ContentPackageSyncVerbTests
     [InlineData("catalog on ocharo.afisha ocharo.afisha", 2)]
     [InlineData("catalog sideways ocharo.afisha", 2)]
     [InlineData("catalog --state sometimes", 2)]
-    [InlineData("processing", 2)]
     public async Task SourcesCatalog_ShouldNeverSync_ToListSwitchOffOrAnswerUsage(string commandLine, int expectedExit)
     {
         var sync = new FakeContentPackageSync { FailureText = RawText };

@@ -149,7 +149,7 @@ public sealed class ContentSourceCatalogTests
         unknown.Error.Should().Contain("No catalog entry has the key 'ocharo.nothing'");
         unknown.Output.Should().BeEmpty();
         usage.Exit.Should().Be(2);
-        usage.Error.Should().Contain("Usage: sources processing").And.Contain("sources catalog");
+        usage.Error.Should().Contain("Usage: sources catalog");
     }
 
     private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

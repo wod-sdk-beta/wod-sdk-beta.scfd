@@ -178,10 +178,8 @@ internal sealed partial class PostgresPostSearchRepository
             WHERE {Eligible} {BuildDateFilterSql(sort)} {(realEstate ? RealEstateMatch : "")}
             ORDER BY saved.position
             LIMIT @limit
-            """, query, query.ModeType == PostSearchModeType.Ai, IsManualAllowed(query), limit);
+            """, query, query.ModeType == PostSearchModeType.Ai, limit);
     }
-
-    internal static bool IsManualAllowed(PostSearchCriteria query) => query.IncludeContentSourceIds.Count > 0;
 
     private static void AddScope(NpgsqlCommand command, Guid? tenant)
     {

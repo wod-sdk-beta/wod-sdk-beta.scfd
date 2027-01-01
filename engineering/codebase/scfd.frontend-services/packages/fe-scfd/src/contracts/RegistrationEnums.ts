@@ -43,17 +43,6 @@ export const ContentSourceReadMethod = {
 } as const;
 
 export type ContentSourceReadMethod = (typeof ContentSourceReadMethod)[keyof typeof ContentSourceReadMethod];
-/** Defines how a model may process a source's posts: never, on operator runs only, or automatically. */
-export const ModelProcessingModeType = {
-  /** Refers to the off mode. */
-  Off: 'off',
-  /** Refers to the manual mode. */
-  Manual: 'manual',
-  /** Refers to the auto mode. */
-  Auto: 'auto',
-} as const;
-
-export type ModelProcessingModeType = (typeof ModelProcessingModeType)[keyof typeof ModelProcessingModeType];
 /** Defines the robots policy. */
 export const RobotsPolicyType = {
   /** Refers to the obey policy. */
@@ -140,14 +129,3 @@ export const ScheduleModeType = {
 } as const;
 
 export type ScheduleModeType = (typeof ScheduleModeType)[keyof typeof ScheduleModeType];
-/** Defines the ai mode. */
-export const AiModeType = {
-  /** Refers to the off mode. */
-  Off: 'off',
-  /** Refers to the gaps mode. */
-  Gaps: 'gaps',
-  /** Refers to the full mode. */
-  Full: 'full',
-} as const;
-
-export type AiModeType = (typeof AiModeType)[keyof typeof AiModeType];

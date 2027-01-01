@@ -46,8 +46,7 @@ internal sealed partial class ModuleRegistrationBroker
             if ((options.IsDisabled ?? old?.IsDisabled) is true || CaptureProcessors.ResolveKey(options) == ICaptureProcessor.DefaultKey)
                 continue;
 
-            if (await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, options), source.ToModel(), options, ct,
-                    automatic: true) is { } error)
+            if (await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, options), source.ToModel(), options, ct) is { } error)
                 return error;
         }
 
@@ -89,7 +88,6 @@ internal sealed partial class ModuleRegistrationBroker
             Status = PipelineStatus.Active,
             StateSince = now,
             IsPinned = declaration.IsPinned,
-            AiModeType = declaration.AiModeType,
             Limits = StoreJson.Write(declaration.Limits),
             StepOverrides = StoreJson.Write(declaration.Steps),
             CreatedAt = now,

@@ -73,8 +73,8 @@ until an operator configures them; Instagram ships there too, unregistered. A co
 origin; rotating proxy pools to get past a site's limits stay out
 (events-integration #50, #63). Generic fetching never changes routes automatically or submits a challenge; the
 service neither creates accounts nor logs in. JavaScript-only pages report the unbound rendering capability. AI passes
-(tagging, extraction, rental terms) run only where an operator turns on shared AI (`Scfd:Processing:Ai:Enabled`) and a
-source's model processing (`off` · `manual` · `auto`).
+(tagging, extraction, rental terms) run only where an operator turns on shared AI (`Scfd:Processing:Ai:Enabled`), for the
+sources that are on.
 
 ## Boundaries
 

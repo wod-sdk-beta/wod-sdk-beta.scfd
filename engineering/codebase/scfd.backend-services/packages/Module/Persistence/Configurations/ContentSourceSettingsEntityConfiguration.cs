@@ -34,10 +34,6 @@ internal sealed class ContentSourceSettingsEntityConfiguration : IEntityTypeConf
             .HasDatabaseName(ContentSourceIndex);
 
         builder
-            .Property(row => row.ModelProcessingModeType)
-            .HasConversion(ScfdValueConverters.Text<ModelProcessingModeType>());
-
-        builder
             .Property(row => row.CapabilityPolicy)
             .HasColumnType("jsonb");
 

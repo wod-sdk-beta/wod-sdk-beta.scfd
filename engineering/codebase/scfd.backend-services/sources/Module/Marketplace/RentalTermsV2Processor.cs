@@ -163,8 +163,6 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
     private AppError? ValidateInput(CaptureProcessInput input)
     {
-        if (!input.ContentSource.IsAiAllowed)
-            return EngineErrorTexts.ModelProcessingOff.ToError(AppErrorType.Forbidden);
         if (!CanServe(input.ContentSource) || IsExplicitNonRental(input))
             return RentalTermsTexts.RentalReadingRequired.ToError(AppErrorType.Validation);
 

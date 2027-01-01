@@ -1,5 +1,4 @@
 import type {
-  ModelProcessingModeType,
   PlatformInstanceType,
   RobotsPolicyType,
   ContentSourceReadMethod,
@@ -25,10 +24,6 @@ export interface ContentSourceModel {
   readonly catalogKey?: string | null;
   /** False while its catalog entry is off on this instance: the source collects, processes and delivers nothing. */
   readonly isTurnedOn: boolean;
-  /** Whether a model may read the source's text at all: `modelProcessingModeType` is not `off`. */
-  readonly isAiAllowed: boolean;
-  /** How a model may process the source's posts: `off`, `manual` (operator runs only) or `auto`. */
-  readonly modelProcessingModeType: ModelProcessingModeType;
   readonly robotsPolicyType: RobotsPolicyType;
   readonly retentionClass: string;
   readonly capabilityPolicy: Readonly<Record<string, unknown>>;

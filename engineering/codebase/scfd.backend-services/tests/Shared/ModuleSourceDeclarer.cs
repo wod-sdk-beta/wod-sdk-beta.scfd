@@ -83,7 +83,6 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
             {
                 Id = Guid.CreateVersion7(now),
                 ContentSourceId = storedId,
-                ModelProcessingModeType = registration.ModelProcessingModeType,
                 RobotsPolicyType = registration.RobotsPolicyType,
                 RetentionClass = registration.RetentionClass,
                 CapabilityPolicy = StoreJson.Write(registration.CapabilityPolicy ?? new CapabilityPolicy()),

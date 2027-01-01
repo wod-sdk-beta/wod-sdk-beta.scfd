@@ -28,37 +28,27 @@ internal static class CaptureProcessors
         return options?.PromptVersion is { } version ? $"{key}:prompt-{version}" : key;
     }
 
-    /// <summary>Checks a processor against the source's current mode and its stage settings.</summary>
+    /// <summary>Checks a processor against the source and its stage settings.</summary>
     /// <param name="processor">The stage's processor; none when unregistered.</param>
     /// <param name="source">The source as it stands now.</param>
     /// <param name="options">The stage settings.</param>
-    /// <param name="automatic">Whether a schedule, not a person, started the work.</param>
     internal static AppError? Preflight(
         ICaptureProcessor? processor,
         ContentSourceModel source,
-        PipelineStageOptions options,
-        bool automatic = false) =>
-        ContentSourceError(processor, source, automatic) ?? processor!.ValidateConfiguration(options);
+        PipelineStageOptions options) =>
+        ContentSourceError(processor, source) ?? processor!.ValidateConfiguration(options);
 
-    private static AppError? ContentSourceError(
-        ICaptureProcessor? processor,
-        ContentSourceModel source,
-        bool automatic) =>
+    private static AppError? ContentSourceError(ICaptureProcessor? processor, ContentSourceModel source) =>
         processor is null ? EngineErrorTexts.ProcessorMissing.ToError(AppErrorType.Conflict)
         : !processor.CanServe(source) ? EngineErrorTexts.ProcessorUnsupported.ToError(AppErrorType.Validation)
-        : processor.IsAiRequired && source.ModelProcessingModeType == ModelProcessingModeType.Off
-            ? EngineErrorTexts.ModelProcessingOff.ToError(AppErrorType.Forbidden)
-        : processor.IsAiRequired && automatic && source.ModelProcessingModeType != ModelProcessingModeType.Auto
-            ? EngineErrorTexts.ModelProcessingManual.ToError(AppErrorType.Forbidden)
         : null;
 
     internal static async Task<AppError?> PreflightAsync(
         ICaptureProcessor? processor,
         ContentSourceModel source,
         PipelineStageOptions options,
-        CancellationToken ct,
-        bool automatic = false) =>
-        ContentSourceError(processor, source, automatic) ?? await processor!.ValidateConfigurationAsync(options, ct);
+        CancellationToken ct) =>
+        ContentSourceError(processor, source) ?? await processor!.ValidateConfigurationAsync(options, ct);
 
     /// <summary>Lists the registered processors by key, each once, with the name the console shows.</summary>
     internal static IReadOnlyDictionary<string, string> PublicLabels(IServiceProvider services, ContentSourceModel source) =>

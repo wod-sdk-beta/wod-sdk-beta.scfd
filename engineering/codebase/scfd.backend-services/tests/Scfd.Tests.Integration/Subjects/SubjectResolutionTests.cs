@@ -199,31 +199,13 @@ public sealed class SubjectResolutionTests
         """;
 
     [Theory]
-    [InlineData(ModelProcessingModeType.Auto, ModelProcessingModeType.Auto, 1)]
-    [InlineData(ModelProcessingModeType.Off, ModelProcessingModeType.Auto, 0)]
-    [InlineData(ModelProcessingModeType.Auto, ModelProcessingModeType.Off, 0)]
-    [InlineData(ModelProcessingModeType.Auto, ModelProcessingModeType.Manual, 0)]
-    public async Task Advice_ShouldNeverSeeAPostOrACandidate_WhoseSourceRefusesTheModel(
-        ModelProcessingModeType post,
-        ModelProcessingModeType candidate,
+    [InlineData(true, true, 1)]
+    [InlineData(false, true, 0)]
+    [InlineData(true, false, 0)]
+    public async Task Advice_ShouldNeverSeeAPostOrACandidate_WhoseSourceIsTurnedOff(
+        bool isPostSourceOn,
+        bool isCandidateSourceOn,
         int calls)
-    {
-        var advisor = new RecordingAdvisor();
-        await using var host = await StartAdvisedAsync(advisor);
-        var other = await host.ContentSourceAsync("moda.uz");
-        await host.EventAsync("poetry-invite", Event("She'riyat Kechasi", null, [Run("2026-11-13")], venue: "Teplo Store"), other, "moda.uz");
-        await SetModeAsync(host, host.ContentSourceId, post);
-        await SetModeAsync(host, other, candidate);
-
-        await host.EventAsync("recap", Event("Poetry Evening at Teplo Store", null, [Run("2026-11-13")], role: "report", status: "held",
-            venue: "Teplo Store"));
-
-        advisor.Seen.Should().HaveCount(calls);
-        advisor.Offered.Should().HaveCount(calls);
-    }
-
-    [Fact]
-    public async Task Advice_ShouldServeAManualSource_OnlyWhenAnOperatorNamesThePost()
     {
         var advisor = new RecordingAdvisor();
         await using var host = await StartAdvisedAsync(advisor);
@@ -232,23 +214,31 @@ public sealed class SubjectResolutionTests
         var post = await host.PostAsync("recap", "Recap of the evening.");
         await host.ExtractAsync(post, "extract-event", Event("Poetry Evening at Teplo Store", null, [Run("2026-11-13")], role: "report",
             status: "held", venue: "Teplo Store"), "style-fashion/womens-fashion");
-        await SetModeAsync(host, host.ContentSourceId, ModelProcessingModeType.Manual);
+        await SwitchAsync(host, host.ContentSourceId, isPostSourceOn);
+        await SwitchAsync(host, other, isCandidateSourceOn);
+
+        (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
+
+        advisor.Seen.Should().HaveCount(calls);
+        advisor.Offered.Should().HaveCount(calls);
+    }
+
+    [Fact]
+    public async Task Advice_ShouldNotBeAsked_ForAQueuedPostOfATurnedOffSource()
+    {
+        var advisor = new RecordingAdvisor();
+        await using var host = await StartAdvisedAsync(advisor);
+        var other = await host.ContentSourceAsync("moda.uz");
+        await host.EventAsync("poetry-invite", Event("She'riyat Kechasi", null, [Run("2026-11-13")], venue: "Teplo Store"), other, "moda.uz");
+        var post = await host.PostAsync("recap", "Recap of the evening.");
+        await host.ExtractAsync(post, "extract-event", Event("Poetry Evening at Teplo Store", null, [Run("2026-11-13")], role: "report",
+            status: "held", venue: "Teplo Store"), "style-fashion/womens-fashion");
+        await SwitchAsync(host, host.ContentSourceId, false);
         (await host.Subjects().BackfillAsync(new SubjectBackfillRequest())).ValueOrThrow().Should().Be(1);
 
         (await host.Subjects().ProcessDueAsync()).Should().Be(1);
 
-        advisor.Seen.Should().BeEmpty("the worker's row names nobody's choice");
-
-        (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
-
-        advisor.Seen.Should().BeEmpty("the worker already bound the post, so the resolver decides alone");
-
-        await host.ExecuteAsync("DELETE FROM scfd.subject_relations WHERE post_id=@post; DELETE FROM scfd.subjects s WHERE NOT EXISTS("
-            + "SELECT 1 FROM scfd.subject_relations r WHERE r.subject_id=s.id)", ("post", post));
-        (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
-
-        advisor.Seen.Should().ContainSingle().Which.Text.Should().Be("Recap of the evening.");
-        advisor.Offered.Should().ContainSingle();
+        advisor.Seen.Should().BeEmpty();
     }
 
     [Fact]
@@ -417,11 +407,11 @@ public sealed class SubjectResolutionTests
     private static Task<string> RelationsAsync(TagsHost host, Guid post) => host.ScalarAsync<string>(
         "SELECT string_agg(use_case,',' ORDER BY use_case) FROM scfd.subject_relations WHERE post_id=@post", ("post", post));
 
-    private static async Task SetModeAsync(
+    private static async Task SwitchAsync(
         TagsHost host,
         Guid contentSourceId,
-        ModelProcessingModeType mode) =>
-        (await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, mode: mode)).ValueOrThrow();
+        bool isOn) =>
+        (await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, isTurnedOn: isOn)).ValueOrThrow();
 
     private static Task<TagsHost> StartAdvisedAsync(IEventMatchAdvisor advisor, Action<IServiceCollection>? configure = null) =>
         TagsHost.StartAsync(enabled: false, ai: false, configure: services =>

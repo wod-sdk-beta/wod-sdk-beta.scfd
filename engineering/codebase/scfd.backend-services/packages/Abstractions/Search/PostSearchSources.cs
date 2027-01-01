@@ -15,15 +15,13 @@ public sealed record PostSearchSources(IReadOnlyList<PostSearchSource> ContentSo
 /// <param name="Key">The source's unique key.</param>
 /// <param name="PlatformInstanceType">The platform the source publishes on, such as Instagram.</param>
 /// <param name="Status">The source's current availability.</param>
-/// <param name="ModelProcessingModeType">The source's model processing policy.</param>
 public sealed record PostSearchSource(
     Guid Id,
     Guid ContentPublisherId,
     string Name,
     string Key,
     PlatformInstanceType PlatformInstanceType,
-    ContentSourceStatus Status,
-    ModelProcessingModeType ModelProcessingModeType);
+    ContentSourceStatus Status);
 
 /// <summary>Represents a content publisher available as a search filter.</summary>
 /// <param name="Id">The UUID used in the publisher filters.</param>

@@ -18,6 +18,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts.Models;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -54,10 +55,10 @@ internal sealed partial class PostTagsBroker(
 
         if (subject is null || !subject.IsCurrent)
             return Result<PostTagsRunModel>.Fail(PostPassErrors.PostNotCurrent());
-        if (!subject.IsExplicit)
-            return Result<PostTagsRunModel>.Fail(PostPassErrors.ModelProcessingOff());
         if (!PostTagsContent.HasContent(subject.Post.Base))
             return Result<PostTagsRunModel>.Fail(PostPassErrorTexts.NothingToTag.ToError(AppErrorType.Validation));
+        if (!subject.HasContentSourcesOn)
+            return Result<PostTagsRunModel>.Fail(ContentSourceCatalogConstants.TurnedOff());
 
         return Result<PostTagsRunModel>.Ok(await TagAsync(subject, null, options.Value.Models, dryRun, cancellationToken));
     }
@@ -145,8 +146,8 @@ internal sealed partial class PostTagsBroker(
 
                 var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
 
-                // Read now, not at queue time: any row needs auto, one an operator named any mode but off.
-                if (subject is null || !subject.IsCurrent || !subject.IsAllowed(claim.IsExplicit) || !PostTagsContent.HasContent(subject.Post.Base)
+                // Read now, not at queue time: a source turned off since stops its queued rows.
+                if (subject is null || !subject.IsCurrent || !subject.HasContentSourcesOn || !PostTagsContent.HasContent(subject.Post.Base)
                     || await IsAnsweredAsync(subject, claim, cancellationToken))
                 {
                     await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);

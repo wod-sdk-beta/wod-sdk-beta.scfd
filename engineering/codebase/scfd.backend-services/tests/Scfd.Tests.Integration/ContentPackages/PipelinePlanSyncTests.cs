@@ -50,7 +50,7 @@ public sealed class PipelinePlanSyncTests
         var stalls = pipelines.Single(row => row.TargetKey == "stalls");
         stalls.Should().BeEquivalentTo(new
         {
-            Name = "Market · stalls", Status = PipelineStatus.Active, IsPinned = false, AiModeType = AiModeType.Off,
+            Name = "Market · stalls", Status = PipelineStatus.Active, IsPinned = false,
             Scope = new { Url = PlanSamples.Origin + "stalls", IsRestrictedToPath = false }, PlanSamples.Stalls.Limits,
         });
         stalls.Schedules.Select(row => (row.Type, row.ModeType, row.Every, row.Cron, row.TimeZone, row.IsEnabled)).Should().Equal(
@@ -870,7 +870,7 @@ public sealed class PipelinePlanSyncTests
 
     /// <summary>Reads what the sync never writes on a standing row: ids, switches, threshold and due times.</summary>
     private static Task<string> ColumnsAsync(string connectionString, string filter = "true") => ScalarAsync<string>(connectionString, $"""
-        SELECT string_agg(concat_ws(' ', p.id, p.status, p.pause_reason_type, p.state_since, p.is_pinned, p.ai_mode_type, p.step_overrides, p.auto_off_after,
+        SELECT string_agg(concat_ws(' ', p.id, p.status, p.pause_reason_type, p.state_since, p.is_pinned, p.step_overrides, p.auto_off_after,
             p.failures_since, p.created_at, s.id, s.type, s.is_enabled, s.last_queued_at, s.next_due_at, s.created_at), E'\n' ORDER BY s.type)
         FROM scfd.pipelines p JOIN scfd.schedules s ON s.pipeline_id = p.id WHERE {filter}
         """);

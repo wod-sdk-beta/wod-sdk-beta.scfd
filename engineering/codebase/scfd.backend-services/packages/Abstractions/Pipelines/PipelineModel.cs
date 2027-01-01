@@ -32,9 +32,6 @@ public sealed record PipelineModel
     /// <summary>Gets whether the pipeline keeps running with no subscriber.</summary>
     public required bool IsPinned { get; init; }
 
-    /// <summary>Gets the AI switch.</summary>
-    public required AiModeType AiModeType { get; init; }
-
     /// <summary>Gets the per-run limits.</summary>
     public required PipelineLimits Limits { get; init; }
 

@@ -67,7 +67,7 @@ public sealed class ContentSourceSummaryRulesTests
     private static PipelineModel Pipeline() => new()
     {
         Id = Guid.NewGuid(), ContentSourceId = Guid.NewGuid(), ScopeKey = PipelineConstants.WholeScopeKey,
-        Scope = new PipelineScope(), Status = PipelineStatus.Active, IsPinned = false, AiModeType = AiModeType.Off, Limits = new PipelineLimits(),
+        Scope = new PipelineScope(), Status = PipelineStatus.Active, IsPinned = false, Limits = new PipelineLimits(),
         Steps = new Dictionary<string, StepOverride>(), Schedules = [], CreatedAtUtc = Now,
     };
 }

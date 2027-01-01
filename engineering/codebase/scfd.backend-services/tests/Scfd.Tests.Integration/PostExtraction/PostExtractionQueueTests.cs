@@ -190,12 +190,15 @@ public sealed class PostExtractionQueueTests
     {
         await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
         host.Caller.Respond = request => ScriptedAiModelCaller.Answer(request.System == "Extract." ? Refused() : TagsHost.Answer());
-        // An operator's direct tagging under a manual source marks the extraction as asked for, with no re-run behind it.
-        await SetModeAsync(host, isAskedByAnOperator ? ModelProcessingModeType.Manual : ModelProcessingModeType.Auto);
         var post = (await SaveAsync(host, "fw", Text)).Post.Id;
         (await host.Tags.RunAsync(post)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done);
+        if (isAskedByAnOperator)
+        {
+            // Tagged again with its row gone, the post does not change, so only the operator's call queues the extraction.
+            await host.ScalarAsync<int>("DELETE FROM scfd.post_work WHERE kind='extract-event' RETURNING 1");
+            (await host.Tags.RunAsync(post)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done);
+        }
         (await host.ScalarAsync<bool>("SELECT is_explicit FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(isAskedByAnOperator);
-        await SetModeAsync(host, ModelProcessingModeType.Auto);
         await PassDaysAsync(host, 1);
 
         // Each text is asked about once per turn, so no turn alone reaches the cap.
@@ -465,9 +468,6 @@ public sealed class PostExtractionQueueTests
             host.Clock.Advance(TimeSpan.FromDays(1.1));
         }
     }
-
-    private static async Task SetModeAsync(TagsHost host, ModelProcessingModeType mode) =>
-        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: mode)).ValueOrThrow();
 
     /// <summary>Counts the extraction calls; the tagging calls use the other system prompt.</summary>
     private static int Asked(TagsHost host) => host.Caller.Requests.Count(request => request.System == "Extract.");

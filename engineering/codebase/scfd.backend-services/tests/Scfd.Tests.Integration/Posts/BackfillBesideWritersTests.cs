@@ -205,14 +205,14 @@ public sealed class BackfillBesideWritersTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'")).Should().Be(2);
     }
 
-    // Each row is a post whose answers do not follow the text it has and the mode its sources have at the end.
+    // Each row is a post whose sources are on at the end and whose answers do not follow the text it has.
     private static readonly string Unanswered = $"""
-        WITH current AS (SELECT p.id,p.base->>'title' AS title,{PostTagsContent.SqlHash("p.base")} AS hash,{PostgresPostTagsRepository.ModeSql} AS mode
+        WITH current AS (SELECT p.id,p.base->>'title' AS title,{PostTagsContent.SqlHash("p.base")} AS hash,{PostgresPostTagsRepository.ContentSourcesOnSql} AS is_on
             FROM scfd.posts p WHERE p.merged_into IS NULL AND p.purged_at IS NULL)
-        SELECT ARRAY(SELECT 'no tags: '||title FROM current c WHERE mode='auto'
+        SELECT ARRAY(SELECT 'no tags: '||title FROM current c WHERE is_on
               AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=c.id AND t.content_hash=c.hash AND t.status='done')
           UNION ALL SELECT 'no '||t.subject_type||': '||title FROM current c JOIN scfd.post_tags t ON t.post_id=c.id AND t.content_hash=c.hash AND t.status='done'
-            WHERE mode='auto' AND t.subject_type IN ('event','listing') AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e
+            WHERE is_on AND t.subject_type IN ('event','listing') AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e
               WHERE e.post_id=c.id AND e.content_hash=c.hash AND e.use_case='extract-'||t.subject_type AND e.status='done')
           UNION ALL SELECT 'still queued: '||kind||' '||COALESCE(last_error,'-') FROM scfd.post_work)
         """;
@@ -238,8 +238,8 @@ public sealed class BackfillBesideWritersTests
                     await Task.Delay(5);
         })).ToList();
 
-        // The modes turn while posts are written; then they stand, and one backfill of each kind runs beside more writes.
-        await Task.WhenAll([.. Enumerable.Range(0, 3).Select(writer => WriteAsync(host, sources, new Random(seed * 100 + writer), writes / 3)), TurnModesAsync()]);
+        // The second source turns off and on while posts are written; then it stays on, and backfills run beside writes.
+        await Task.WhenAll([.. Enumerable.Range(0, 3).Select(writer => WriteAsync(host, sources, new Random(seed * 100 + writer), writes / 3)), SwitchAsync()]);
         await using var beside = host.Scoped.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
         await Task.WhenAll([.. Enumerable.Range(3, 3).Select(writer => WriteAsync(host, sources, new Random(seed * 100 + writer), writes / 3)),
             Task.Run(async () =>
@@ -255,12 +255,12 @@ public sealed class BackfillBesideWritersTests
         host.Caller.Requests.GroupBy(request => (request.System, request.User)).Where(asked => asked.Count() > 1).Should().BeEmpty("no text is paid for twice, seed {0}", seed);
         (await host.ScalarAsync<long>("SELECT count(DISTINCT use_case) FROM scfd.post_extractions WHERE status='done'")).Should().Be(2, "the seed reaches both extractions");
 
-        async Task TurnModesAsync()
+        async Task SwitchAsync()
         {
             var random = new Random(seed);
-            foreach (var mode in new[] { ModelProcessingModeType.Off, ModelProcessingModeType.Manual, ModelProcessingModeType.Off, ModelProcessingModeType.Auto })
+            foreach (bool isOn in new[] { false, true, false, true })
             {
-                (await ContentSourceRunControls.SetAsync(host.Scoped, sources[1], mode: mode)).ValueOrThrow();
+                (await ContentSourceRunControls.SetAsync(host.Scoped, sources[1], isTurnedOn: isOn)).ValueOrThrow();
                 await Task.Delay(random.Next(100));
             }
         }
@@ -292,11 +292,18 @@ public sealed class BackfillBesideWritersTests
             {
                 string url = $"https://{(link % 2 == 0 ? "mstar.uz" : "other.uz")}/{link}", title = $"Number {link}";
                 string text = new[] { "A show in the park.", "A flat for rent.", "A show in the hall.", "Nothing to see." }[random.Next(4)] + $" It is number {link}.";
-                (await posts.SaveCaptureAsync(sources[link % 2], null, new Capture
+                var saved = await posts.SaveCaptureAsync(sources[link % 2], null, new Capture
                 {
                     ExternalKey = $"{link}", Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = host.Clock.GetUtcNow(), Body = "x"u8.ToArray(),
                     ContentProjection = text, HttpStatus = 200, ContentType = "text/html",
-                }, PostStoreTests.Envelope(title, text))).ValueOrThrow();
+                }, PostStoreTests.Envelope(title, text));
+
+                // A turned-off source takes no capture, so a write that meets the switch is left out.
+                if (saved is Result<CaptureSaveResult>.Failure { Error.Message: var message }
+                    && message == ContentSourceCatalogConstants.TurnedOff().Message)
+                    continue;
+
+                saved.ValueOrThrow();
             }
             else if (roll < 80)
                 await posts.ObserveLinkAsync(sources[link % 2], new LinkObservation { ExternalKey = $"{link}", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410" });

@@ -203,7 +203,6 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
                 ReadMethod = spec.ReadMethod,
                 Name = spec.Name,
                 ContentPublisherId = publisher.Id,
-                ModelProcessingModeType = registration.ModelProcessingModeType,
                 RobotsPolicyType = registration.RobotsPolicyType,
                 RetentionClass = registration.RetentionClass,
                 CapabilityPolicy = registration.CapabilityPolicy ?? new CapabilityPolicy(),
@@ -340,7 +339,6 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
                 Name = declaration.Name?.Trim() ?? PipelineNames.OfSection(source, SectionCatalog?.Sections(source) ?? [], scope),
                 Status = PipelineStatus.Active,
                 IsPinned = declaration.IsPinned,
-                AiModeType = declaration.AiModeType,
                 Limits = declaration.Limits,
                 Steps = declaration.Steps,
                 Schedules = [.. declaration.Schedules.OrderBy(schedule => schedule.Type).Select(schedule => new ScheduleModel
@@ -473,7 +471,6 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
                     Name = target.Name,
                     Status = PipelineStatus.Active,
                     IsPinned = false,
-                    AiModeType = AiModeType.Off,
                     Limits = target.Limits,
                     Steps = new Dictionary<string, StepOverride>(),
                     Schedules = [.. target.Operations.OrderBy(operation => operation.Type).Select(operation => new ScheduleModel

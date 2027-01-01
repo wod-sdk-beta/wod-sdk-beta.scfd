@@ -59,10 +59,10 @@ A host with `MatchModel` set asks one model question for an event post, under th
   its own asks no model. A post with no candidate asks none either.
 - **Spend.** At the guard's `hard` state no model is asked and the resolver decides alone, so the queue keeps moving.
   `AddScfdSubjects` adds the guard (`AddScfdProcessingBudget`).
-- **Source mode.** The post's strictest source mode applies (`ai-operations.md`): `off` asks none, and `manual` asks only
-  for `subjects resolve --post`, where an operator names the post. A candidate's names, places and excerpt come from its
-  other posts, so every one of their sources must be `auto`; if one candidate fails this, no model is asked, because a
-  partial list could turn a known event into a new one.
+- **Turned-off sources.** Every source of the post's title and text must be on, also for `subjects resolve --post`
+  (`ai-operations.md`). A candidate's names, places and excerpt come from its other posts, so every one of their sources
+  must be on too; if one candidate fails this, no model is asked, because a partial list could turn a known event into a
+  new one.
 - **Log.** The call goes through the AI module's runner (`IAiRunner`), the only writer of the inference log, so it has a
   row with its tokens and cost and counts toward the guard. The host composes the advisor only while shared AI is on.
 - **Pace.** An advised host claims one row at a time, because a call may take most of a lease. A call and its retries end

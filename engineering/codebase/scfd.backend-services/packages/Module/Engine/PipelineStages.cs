@@ -168,7 +168,7 @@ public sealed class PipelineStages(
             if (seedOnly && isKept)
                 return Result<bool>.Ok(false);
             if (!disabled && await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, schedule.Stage),
-                    source, schedule.Stage, ct, automatic: true) is { } processingError)
+                    source, schedule.Stage, ct) is { } processingError)
                 return Result<bool>.Fail(processingError);
         }
         if ((schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture) && schedule.IsEnabled && schedule.ModeType != ScheduleModeType.Manual)

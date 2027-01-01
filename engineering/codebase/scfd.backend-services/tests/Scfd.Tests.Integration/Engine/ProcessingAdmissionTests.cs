@@ -17,13 +17,11 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Exercises model processing admission and frozen prompt versions without a provider call.</summary>
+/// <summary>Exercises which stage runs reach a model, and frozen prompt versions, without a provider call.</summary>
 public sealed class ProcessingAdmissionTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task DisabledAutomaticStage_ShouldRemainEditableWithoutAiReadiness(bool isAiAllowed)
+    [Fact]
+    public async Task DisabledStage_ShouldRemainEditableWithoutAiReadiness()
     {
         var processor = new RecordingProcessor(unavailablePromptVersion: 9);
         await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
@@ -32,7 +30,7 @@ public sealed class ProcessingAdmissionTests
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await ContentSourceRunControls.SetAsync(services, pipeline.ContentSourceId, isAiAllowed: isAiAllowed)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
         var stages = services.GetRequiredService<PipelineStages>();
 
         ScheduleDeclaration Settings(bool? disabled, int batch) => new()
@@ -63,7 +61,7 @@ public sealed class ProcessingAdmissionTests
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await ContentSourceRunControls.SetAsync(services, pipeline.ContentSourceId, isAiAllowed: true)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
         var schedule = new ScheduleDeclaration
         {
             Type = WorkType.PostContentProcessing, IsEnabled = true, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
@@ -155,45 +153,7 @@ public sealed class ProcessingAdmissionTests
     }
 
     [Fact]
-    public async Task ContentSourceOptOut_ShouldRefuseNewWorkAndStopAnAlreadyQueuedCall()
-    {
-        var processor = new RecordingProcessor();
-        await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
-        var registration = await host.RegisterAsync();
-        await using var scope = host.Services.CreateAsyncScope();
-        var services = scope.ServiceProvider;
-        var registry = services.GetRequiredService<IRegistrationBroker>();
-        var runs = services.GetRequiredService<IRunBroker>();
-        var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
-        var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
-        await SetPromptAsync(services, pipeline, source, processor.Key, 1);
-
-        (await ContentSourceRunControls.SetAsync(services, source.Id, isAiAllowed: false)).ValueOrThrow().IsAiAllowed.Should().BeFalse();
-
-        var refused = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
-
-        refused.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
-        (await runs.GetAllAsync([pipeline.Id], RunListConstants.DefaultLimit)).ValueOrThrow().Should().BeEmpty();
-
-        (await ContentSourceRunControls.SetAsync(services, source.Id, isAiAllowed: true)).ValueOrThrow().IsAiAllowed.Should().BeTrue();
-
-        var queued = (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
-
-        queued.Status.Should().Be(RunStatus.Queued);
-        (await ContentSourceRunControls.SetAsync(services, source.Id, isAiAllowed: false)).ValueOrThrow().IsAiAllowed.Should().BeFalse();
-
-        (await host.DrainAsync()).Should().Be(1);
-        processor.Calls.Should().BeEmpty();
-
-        var results = (await services.GetRequiredService<IPostProcessingBroker>()
-            .GetAllAsync(capture.Post.Id)).ValueOrThrow();
-
-        results.Should().ContainSingle().Which.Output.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task ManualContentSource_ShouldRunAProcessStageStartedByHand_ButNoScheduledOne()
+    public async Task TurnedOffContentSource_ShouldRefuseNewWorkAndReachNoModelForQueuedWork()
     {
         var processor = new RecordingProcessor();
         await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
@@ -203,37 +163,58 @@ public sealed class ProcessingAdmissionTests
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var runs = services.GetRequiredService<IRunBroker>();
         var engine = services.GetRequiredService<ScfdEngine>();
-        var stages = services.GetRequiredService<PipelineStages>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
         var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
-        var every = TimeSpan.FromHours(1);
-        await SetPromptAsync(services, pipeline, source, processor.Key, 1, every);
+        await SetPromptAsync(services, pipeline, source, processor.Key, 1);
 
-        (await engine.QueueDueAsync()).Should().Be(1, "a scheduled run queued while the source was automatic");
+        async Task TurnAsync(bool isOn) =>
+            (await ContentSourceRunControls.SetAsync(services, source.Id, isTurnedOn: isOn)).ValueOrThrow().IsTurnedOn.Should().Be(isOn);
 
-        source = (await ContentSourceRunControls.SetAsync(services, source.Id, mode: ModelProcessingModeType.Manual)).ValueOrThrow();
+        await TurnAsync(false);
+        var refused = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
 
-        source.IsAiAllowed.Should().BeTrue();
-        (await host.DrainAsync()).Should().Be(1);
-        processor.Calls.Should().BeEmpty("a manual source no longer runs a scheduled Post Content Processing stage");
-        var automatic = new ScheduleDeclaration
-        {
-            Type = WorkType.PostContentProcessing, IsEnabled = true, ModeType = ScheduleModeType.Interval, Every = every,
-            Stage = new() { BatchSize = 5, Processor = processor.Key, Model = "fixture/model", PromptVersion = 1 },
-        };
-        (await stages.SaveAsync(pipeline, source, automatic, false, CancellationToken.None))
-            .Should().BeOfType<Result<bool>.Failure>().Which.Error.Message.Should().Contain("manual for this source");
+        refused.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("turned off");
+        (await runs.GetAllAsync([pipeline.Id], RunListConstants.DefaultLimit)).ValueOrThrow().Should().BeEmpty();
 
-        host.Clock.Advance(TimeSpan.FromMinutes(6)); // past the refused item's retry delay
+        await TurnAsync(true);
         (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow().Status.Should().Be(RunStatus.Queued);
-        (await host.DrainAsync()).Should().Be(1);
-        processor.Calls.Should().Equal((capture.CaptureId!.Value, (int?)1));
+        await TurnAsync(false);
 
-        (await ContentSourceRunControls.SetAsync(services, source.Id, mode: ModelProcessingModeType.Off)).ValueOrThrow();
-        host.Clock.Advance(TimeSpan.FromMinutes(1));
-        (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).Should().BeOfType<Result<RunModel>.Failure>()
-            .Which.Error.Message.Should().Contain("disabled for this source");
+        (await host.DrainAsync()).Should().Be(0, "no work of a turned-off source is claimed");
+
+        await TurnAsync(true);
+        var calling = await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None);
+        await TurnAsync(false);
+        await engine.ExecuteAsync(calling!, CancellationToken.None);
+
+        processor.Calls.Should().BeEmpty("a source turned off after the claim reaches no model");
+        var results = (await services.GetRequiredService<IPostProcessingBroker>()
+            .GetAllAsync(capture.Post.Id)).ValueOrThrow();
+
+        results.Should().ContainSingle().Which.Output.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ScheduledProcessStage_ShouldReachTheModel_WhenItsContentSourceIsOn()
+    {
+        var processor = new RecordingProcessor();
+        await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
+        var registration = await host.RegisterAsync();
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var registry = services.GetRequiredService<IRegistrationBroker>();
+        var engine = services.GetRequiredService<ScfdEngine>();
+        var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
+        var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
+        await SetPromptAsync(services, pipeline, source, processor.Key, 1, TimeSpan.FromHours(1));
+
+        processor.IsAiRequired.Should().BeTrue();
+        (await engine.QueueDueAsync()).Should().Be(1);
+        (await host.DrainAsync()).Should().Be(1);
+
+        processor.Calls.Should().Equal((capture.CaptureId!.Value, (int?)1));
     }
 
     [Fact]

@@ -25,20 +25,20 @@ namespace Scfd.Tests.E2E;
 public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
 {
     [Theory]
-    [InlineData("\"off,gaps\"")]
-    [InlineData("\"gaps,full\"")]
+    [InlineData("\"manual,interval\"")]
+    [InlineData("\"interval,cron\"")]
     [InlineData("1")]
-    public async Task DeclarePipeline_ShouldAnswerBadRequestAndStoreNothing_WhenTheAiSwitchHoldsNoSingleName(string ai)
+    public async Task DeclarePipeline_ShouldAnswerBadRequestAndStoreNothing_WhenAScheduleModeHoldsNoSingleName(string mode)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var contentSourceId = await DeclareContentSourceAsync();
 
-        await ExpectAsync(PostRawAsync(client, "/api/pipelines", Pipeline(contentSourceId, ai)), HttpStatusCode.BadRequest);
+        await ExpectAsync(PostRawAsync(client, "/api/pipelines", Pipeline(contentSourceId, mode)), HttpStatusCode.BadRequest);
 
-        var response = await PostRawAsync(client, "/api/pipelines", Pipeline(contentSourceId, "\"gaps\""));
+        var response = await PostRawAsync(client, "/api/pipelines", Pipeline(contentSourceId, "\"interval\""));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var declared = await DataAsync(response);
-        declared.GetProperty("aiModeType").GetString().Should().Be("gaps");
+        declared.GetProperty("schedules")[0].GetProperty("modeType").GetString().Should().Be("interval");
     }
 
     [Theory]
@@ -104,7 +104,8 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         await ExpectAsync(reader.GetAsync("/api/apartments/search?transactionType=sale"), HttpStatusCode.OK);
     }
 
-    private static string Pipeline(string contentSourceId, string ai) => $$"""{"contentSourceId":"{{contentSourceId}}","aiModeType":{{ai}}}""";
+    private static string Pipeline(string contentSourceId, string mode) =>
+        $$"""{"contentSourceId":"{{contentSourceId}}","schedules":[{"type":"capture","modeType":{{mode}},"every":"PT1H"}]}""";
 
     private static string Capture(
         string contentSourceId,

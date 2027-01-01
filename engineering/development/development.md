@@ -13,7 +13,7 @@ Repository-specific development guidance:
 - [Post tags](post-tags.md): AI post tagging (Layer 1): prompt, verbs, rollout.
 - [Extraction](extraction.md): AI extraction (Layer 2): use cases, demand, evidence, verbs.
 - [Subjects](subjects.md): events, listings, roles, cadence, reads, the change feed, verbs.
-- [AI operations](ai-operations.md): model-processing mode per source, re-runs, status, evals, the `api/ai` mount.
+- [AI operations](ai-operations.md): which posts reach a model, re-runs, status, evals, the `api/ai` mount.
 - [Subscription selectors](subscription-selectors.md): the `subscriptions` host verb and the shadow procedure.
 - [OLX AI](olx-ai.md): OLX rental-terms processing.
 - [Repository](#repository): how the repo was created, its GitHub settings and its rollout state.

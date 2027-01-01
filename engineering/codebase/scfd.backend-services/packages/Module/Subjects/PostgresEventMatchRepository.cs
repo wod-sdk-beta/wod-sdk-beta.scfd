@@ -3,7 +3,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
-using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -18,17 +17,17 @@ internal static class PostgresEventMatchRepository
     /// <summary>Holds the name similarity that makes an event a candidate with no other evidence.</summary>
     private const double NameFloor = 0.45;
 
-    /// <summary>Reads the strictest model processing mode of the sources supplying a post's title and text.</summary>
+    /// <summary>Reads whether every source supplying a post's title and text is on.</summary>
     /// <param name="connection">The open connection.</param>
     /// <param name="postId">The post.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    /// <returns>The mode; off for a post no source supplies.</returns>
-    internal static async Task<ModelProcessingModeType> ReadModeAsync(
+    /// <returns>Whether they are; false for a post no source supplies.</returns>
+    internal static async Task<bool> HasContentSourcesOnAsync(
         NpgsqlConnection connection,
         Guid postId,
         CancellationToken ct) =>
-        PostgresPostTagsRepository.ToProcessingMode(await connection.ScalarAsync(null,
-            $"SELECT {PostgresPostTagsRepository.ModeSql} FROM scfd.posts p WHERE p.id=@post", ct, ("post", postId)) as string ?? "off");
+        await connection.ScalarAsync(null,
+            $"SELECT {PostgresPostTagsRepository.ContentSourcesOnSql} FROM scfd.posts p WHERE p.id=@post", ct, ("post", postId)) is true;
 
     /// <summary>Reads the start of a post's text, the length of two evidence texts.</summary>
     /// <param name="connection">The open connection.</param>
@@ -49,7 +48,7 @@ internal static class PostgresEventMatchRepository
     /// <param name="alternate">A further name to match, or null.</param>
     /// <param name="today">The day a candidate's nearest run is counted from when the evidence names no date.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    /// <returns>At most three subjects; none without a name key or if a source of one is not <c>auto</c>.</returns>
+    /// <returns>At most three subjects; none without a name key or if a source of one is turned off.</returns>
     internal static async Task<EventMatchModel[]> ReadMatchesAsync(
         NpgsqlConnection connection,
         Guid postId,
@@ -112,7 +111,7 @@ internal static class PostgresEventMatchRepository
                 WHERE b.subject_id=q.id AND p.merged_into IS NULL AND p.purged_at IS NULL)
               AND NOT EXISTS (SELECT 1 FROM scfd.subject_relations b JOIN scfd.posts p ON p.id=b.post_id
                 WHERE b.subject_id=q.id AND b.post_id<>@post AND p.merged_into IS NULL AND p.purged_at IS NULL
-                  AND NOT ({PostgresPostTagsRepository.AutoSql}))
+                  AND NOT ({PostgresPostTagsRepository.ContentSourcesOnSql}))
             FROM ranked q WHERE q.name_score>=@floor OR (q.exact_dates AND (q.same_venue OR q.same_organizer)) OR q.same_registration
             ORDER BY COALESCE(q.same_registration,false) DESC,(q.name_score>=.9) DESC,
                 COALESCE((q.exact_dates AND (q.same_venue OR q.same_organizer)),false) DESC,

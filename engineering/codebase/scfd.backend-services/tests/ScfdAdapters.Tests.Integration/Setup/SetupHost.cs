@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -244,13 +243,6 @@ internal sealed class SetupHost : IAsyncDisposable
             SELECT t.xmin::text || t::text AS line FROM scfd.content_publishers t WHERE t.key = '{UnrelatedPublisher}'
             UNION ALL
             SELECT t.xmin::text || t::text FROM scfd.content_sources t WHERE t.content_publisher_key = '{UnrelatedPublisher}') AS stored
-        """);
-
-    /// <summary>Reads the settings row of a stored source, column by column.</summary>
-    /// <param name="sourceKey">The source's key.</param>
-    internal Task<JsonObject> SettingsOfAsync(string sourceKey) => SchemaSnapshot.RowAsync(ConnectionString, $"""
-        SELECT to_jsonb(t)::text FROM scfd.content_source_settings t
-        JOIN scfd.content_sources s ON s.id = t.content_source_id WHERE s.key = '{sourceKey}'
         """);
 
     /// <inheritdoc />

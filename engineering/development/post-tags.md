@@ -23,9 +23,9 @@ Tagging needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal audie
 | `Scfd__Processing__Tags__BatchSize` · `PollInterval` · `RetryDelay` · `LeaseDuration` | `10` · `5s` · `15m` · `10m` | worker pace; a failure retries after `RetryDelay` × attempts, at most a day, and one that may have been charged parks the row at its 12th attempt; the host refuses to start with a lease shorter than one route's longest call |
 | `Scfd__Processing__Tags__MaxInvalidAnswers` | `3` | invalid, empty or refused answers to one text per prompt version, over all routes; from there on only a route with none of them is asked, and with none left nothing asks again until the text, the prompt or the model changes or an operator re-runs it |
 
-- **Model processing** is a mode per source (`ai-operations.md`): post writes and `backfill` queue only posts whose every
-  source supplying the title and text is `auto`; `run --post` and a re-run naming posts or listing sources also serve `manual`; `off`
-  sends nothing. The worker reads the mode again when it claims a row.
+- **Turned-off sources** send nothing: post writes and `backfill` queue only posts whose every source supplying the
+  title and text is on, and `run --post` and a re-run refuse the others. The worker reads the switch again when it claims
+  a row (`ai-operations.md`).
 - `Scfd:Worker:Enabled=false` stops this worker with the engine's.
 - A host that filters routes adds its own post-configuration of `PostTagsOptions` after `AddScfdPostTags`.
 

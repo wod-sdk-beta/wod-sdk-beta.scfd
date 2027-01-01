@@ -60,7 +60,7 @@ public sealed class OlxPipelineTests
         {
             Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { Key = new(OlxConstants.SourceKey), ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             // OLX's robots.txt disallows the filter this test follows across pages.
-            ModelProcessingModeType = ModelProcessingModeType.Off, RobotsPolicyType = RobotsPolicyType.Ignore,
+            RobotsPolicyType = RobotsPolicyType.Ignore,
         })).ValueOrThrow().Id;
         Guid pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -156,7 +156,6 @@ public sealed class OlxPipelineTests
         Guid source = (await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { Key = new(OlxConstants.SourceKey), ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
-            ModelProcessingModeType = ModelProcessingModeType.Off,
         })).ValueOrThrow().Id;
         Guid pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {

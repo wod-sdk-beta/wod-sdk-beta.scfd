@@ -12,13 +12,13 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   our slug path (`style-fashion/womens-fashion`), English labels; `Events`, `Genres` and `Sensitive Topics` stay out.
   The seed was generated once from the 3.1 TSV; neither the TSV nor the script is committed. Our own nodes join
   as `extension` rows. The prompt's taxonomy text, and so its hash, is pinned (`TaxonomyPromptTests`).
-- Queue: a post write whose title or text has no `done` answer queues `post-tags` in `scfd.post_work`, inside the
-  write's transaction — only when `Scfd:Processing:Tags:Enabled` is set, the host composes the AI module, and every
-  source supplying the title and text is in `auto` mode (`PostgresPostTagsRepository.AutoSql`; a source the instance's catalog turned off counts as not `auto`). A waiting row takes
-  the newer content and starts its attempts over. `post-tags backfill` queues stored posts the same way. A re-run's row (Reprocessing lane) carries `run_id` and `is_explicit`; an explicit row (named posts,
-  listed sources, `run --post`) also runs under `manual`. The worker reads the strictest mode (`ModeSql`: `off` when no source supplies the title and text or any is off by its mode or
-  the catalog, `manual` when any is manual, else `auto`) when it claims a row; a row that no longer applies (post gone,
-  merged, empty, its mode refuses it, or nobody named it and its text went back to one with a done answer) is dropped.
+- Queue: a post write whose title or text has no `done` answer queues `post-tags` in `scfd.post_work`, inside the write's
+  transaction — only when `Scfd:Processing:Tags:Enabled` is set, the host composes the AI module, and every source
+  supplying the title and text is on (`PostgresPostTagsRepository.ContentSourcesOnSql`, the instance's catalog switch). A
+  waiting row takes the newer content and starts its attempts over. `post-tags backfill` queues stored posts the same way.
+  A re-run's row (Reprocessing lane) carries `run_id` and `is_explicit`; the worker reads the switch again when it claims
+  a row; a row that no longer applies (post gone, merged, empty, a source of it turned off, or nobody named it and its
+  text went back to one with a done answer) is dropped.
 - Claim and settle (`PostgresPostWorkRepository`, shared by `post-tags`, `extract-event`, `extract-listing` and
   `subject-resolve`): a claim takes due rows under a lease and returns each row's lease owner and `queued_at`; the two fence
   every later write of that claim.

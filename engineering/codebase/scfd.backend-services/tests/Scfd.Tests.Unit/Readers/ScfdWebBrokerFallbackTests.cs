@@ -152,7 +152,7 @@ public sealed class ScfdWebBrokerFallbackTests
             ContentPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Key = "test_source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://named.example/"), ReadMethod = ContentSourceReadMethod.Page,
 
-            IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
+            RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "default", CapabilityPolicy = new(), Status = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

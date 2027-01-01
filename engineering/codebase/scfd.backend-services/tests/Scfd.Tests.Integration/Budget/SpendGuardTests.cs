@@ -124,22 +124,22 @@ public sealed class SpendGuardTests
     }
 
     [Fact]
-    public async Task Tags_ShouldKeepTheSourcesModeAndTheBudget_WhenTheSavedPostsPipelineIsPaused()
+    public async Task Tags_ShouldKeepTheSourcesSwitchAndTheBudget_WhenTheSavedPostsPipelineIsPaused()
     {
         await using var host = await StartAsync();
         var waiting = await host.SaveAsync("waiting", Title, "Moda haftaligi dekabrda bo'ladi.");
         await host.ScalarAsync<int>("UPDATE scfd.pipelines SET status='paused', pause_reason_type='operator' WHERE id=@pipeline RETURNING 1",
             ("pipeline", host.PipelineId));
-        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: ModelProcessingModeType.Manual)).ValueOrThrow();
+        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, isTurnedOn: false)).ValueOrThrow();
 
         await host.Tags.ProcessDueAsync();
 
-        host.Caller.Requests.Should().BeEmpty("a manual source's saved post is not processed on its own");
+        host.Caller.Requests.Should().BeEmpty("a turned-off source's saved post is not processed");
+        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, isTurnedOn: true)).ValueOrThrow();
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(), inputTokens: 1_000_000));
         (await host.Tags.RunAsync(waiting.Post.Id)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done, "a hand run is allowed");
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         (await Budget(host).ReadAsync()).Status.Should().Be(BudgetStatus.Hard);
-        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: ModelProcessingModeType.Auto)).ValueOrThrow();
         await host.SaveAsync("held", Title, "Moda haftaligi fevralda bo'ladi.");
 
         (await host.Tags.ProcessDueAsync()).Should().Be(0, "a hard guard claims nothing while collection is paused");

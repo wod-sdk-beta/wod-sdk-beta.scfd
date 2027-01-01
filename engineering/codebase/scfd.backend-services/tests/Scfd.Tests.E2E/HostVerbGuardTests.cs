@@ -26,7 +26,7 @@ public sealed class HostVerbGuardTests
         "subjects calendar --from 2027-01-01 --to 2027-02-01", "subjects report",
         "processing rerun --all-sources", "processing status", "processing status --run {id}", "processing budget",
         "processing eval-set --set synthetic --use-case post-tags",
-        "sources processing --list", "sources catalog", "sources catalog on olx", "sources catalog off olx",
+        "sources catalog", "sources catalog on olx", "sources catalog off olx",
         "pipelines active", "pipelines hosts", "pipelines show --pipeline {id}", "pipelines run --pipeline {id}", "pipelines cancel --run {id}",
         "pipelines pause --pipeline {id}", "pipelines resume --pipeline {id}", "pipelines unpause-host example.test",
         "pipelines pace --source olx --ms 1000", "pipelines schedule --pipeline {id} --kind capture --off",
@@ -220,7 +220,7 @@ public sealed class HostVerbGuardTests
     [InlineData("processing rerun --posts nope")]
     [InlineData("processing budget --extra x")]
     [InlineData("processing eval-set")]
-    [InlineData("sources processing")]
+    [InlineData("sources nope")]
     [InlineData("sources catalog on")]
     [InlineData("pipelines run")]
     [InlineData("subscriptions show")]

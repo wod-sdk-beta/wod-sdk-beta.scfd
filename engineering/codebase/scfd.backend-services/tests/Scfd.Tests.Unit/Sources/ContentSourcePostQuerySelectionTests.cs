@@ -22,7 +22,7 @@ public sealed class ContentSourcePostQuerySelectionTests
         Key = "test_source", Name = "Test source", ReadMethod = ContentSourceReadMethod.Page, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://example.com/"),
         ContentPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(),
-        IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
+        RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "default", CapabilityPolicy = new(), Status = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
@@ -107,7 +107,7 @@ public sealed class ContentSourcePostQuerySelectionTests
         var pipeline = new PipelineModel
         {
             Id = Guid.NewGuid(), ContentSourceId = ContentSource.Id, ScopeKey = "events", Scope = new() { Url = "https://example.com/events/" },
-            Status = default, IsPinned = false, AiModeType = default, Limits = new(), Steps = new Dictionary<string, StepOverride>(),
+            Status = default, IsPinned = false, Limits = new(), Steps = new Dictionary<string, StepOverride>(),
             Schedules = [], CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         var post = Post("e", PostType.Event, null, hours: 1) with { PipelineId = pipeline.Id };

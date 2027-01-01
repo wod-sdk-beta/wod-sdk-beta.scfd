@@ -36,8 +36,7 @@
   `ScheduleModel.turnedOffAtUtc` is when an operator turned the schedule off; null when no operator did. `PUT
   /api/pipelines/{id}/stages` sets it for every stage it saves off, `PUT /api/pipelines/{id}` only for a row that was on. No
   setup verb and no stage seed turns such a schedule on. `packages/Module/Registration/registration.md`.
-- A new source obeys robots and takes the configured model processing mode (below); a ban or a takedown is one row's
-  update.
+- A new source obeys robots; a ban or a takedown is one row's update.
 - No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): only the startup sync
   writes publishers, sources and categories, from the content packages the host loads, through the repositories'
   `UpsertRangeAsync`. A source spec's `ContentPublisherKey` is required and the sync stores the source only under the
@@ -51,20 +50,15 @@
   names its publisher (`../development/source-catalog.md` § Every source has a publisher).
 - The declaration gates run in the package's own tests, not at run time: the Testing package's
   `ContentSourceRegistrationChecks` holds `robots-ignore` (every declaration keeps `RobotsPolicyType` at Obey; no operator waives it),
-  `capability-policy` (the shape of a capability policy), `model-processing-mode` and `content-source-spec`, and each failure names the
-  source key and the rule: `The content source 'olx_uz_source' breaks the declaration rule 'robots-ignore': ...`. The sync's
+  `capability-policy` (the shape of a capability policy) and `content-source-spec`, and each failure names the source key
+  and the rule: `The content source 'olx_uz_source' breaks the declaration rule 'robots-ignore': ...`. The sync's
   range validators and the database keep the key, URL, read method and retention class checks. A sync seeds a new source's
-  settings with `robotsPolicyType` obey, the standard retention class, an empty capability policy and the mode of
-  `Scfd:ContentSources:DefaultModelProcessingMode` (`off` unless set).
-- `modelProcessingModeType` (`ModelProcessingModeType`): `off` sends nothing to a model; `manual` queues nothing on
-  its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
-  every write and lets scheduled Post Content Processing stages run. `ContentSourceModel.isAiAllowed` stays on the wire, true unless the mode is
-  `off`; a test declaration states the mode, and its `isAiAllowed` only reads it. A stored run that holds the switch without the
-  mode reads as `auto` or `off`; a stated mode wins over the switch, whatever the property order.
-  A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
+  settings with `robotsPolicyType` obey, the standard retention class and an empty capability policy.
+- No source or pipeline holds an AI setting: a post may go to a model when every source supplying its title and text is
+  on (`../development/ai-operations.md` § Which posts reach a model).
 - An operator pauses pipelines, never a source: `ContentSourceStatus` says whether the source answers, and holds no pause. While
   a source is not `active`, the scheduler queues nothing, a manual start is refused (`Forbidden`) and the work of its runs,
-  started or not, stays queued; stopping one still cancels it. The setup mode change takes no scheduler lock. A challenge, block or rate limit pauses the host or its lane (`scfd.host_state`,
+  started or not, stays queued; stopping one still cancels it. A challenge, block or rate limit pauses the host or its lane (`scfd.host_state`,
   `scfd.host_lane`), never the source, and holds every run's work, a started run's included, until the pause ends.
   `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` host verb) is a Module-only operator write, not an
   `IRunBroker` member: under the host's fetch lock and the scheduler lock it clears a host's lane pauses and failure
@@ -187,7 +181,7 @@ contract.
 - `IStepContext`: the engine builds one per claim; `Http` is a direct client under SCFD's user agent with no cookie jar,
   which the caller does not dispose. `RequestsLeft` is what the run's request budget leaves the step: a broker hands it to its
   fetch as `FetchRequest.MaxRequests`.
-- Pacing, destinations and a source's model mode are never left to a default: `IStepContext` and
+- Pacing, destinations and whether a processor needs AI are never left to a default: `IStepContext` and
   `IContentSourceRequestLease` have none, nor does `ICaptureProcessor.IsAiRequired`.
   `InterfaceDefaultTests` names the defaults that remain.
 - `IStepContext.AcquireRequestAsync` serves SDK or provider calls outside SCFD's already-paced HTTP client: it reserves one
@@ -637,7 +631,7 @@ Access is as for subscribing: an active tenant, else `NotFound`.
 - Counts by verdict (`matched`, `noMatch`, `pending`), `tagged` (posts with any `SmallModel` or `Rules` tag) and a row per source of
   each post's context link.
 - `unextracted`: the matched events and listings that arrive without extracted fields because no operator asked for them: their
-  content has no done extraction, and no wanted pair names their topic or a source of their text is not `auto`.
+  content has no done extraction, and no wanted pair names their topic or a source of their text is turned off.
 - Per clause: for each subject term (`domain:{key}`, `topic:{term}`) `adds` counts matched posts that no other subject
   term admits; for each exclusion (`except:{key}`, `exclude-domain:{key}`, `exclude-topic:{term}`,
   `exclude-timeframe:{value}`, `type`) `removes` counts posts that match once it alone is removed (for `type`:
@@ -1133,8 +1127,8 @@ since changed, and one that read an older revision than the stored answer raise 
   takes the same suffix and the write's time, so it is never dropped as one a write or an earlier answer sent; a `post.new`
   takes none. A consumer dedupes by `itemId` and applies an answer by `(postId, listingAi.revision)`, the newest event
   winning; applying one twice changes nothing.
-- **When it runs.** Per source mode (`development/extraction.md` § When it runs): `auto` queues extraction on the write,
-  `manual` only a named run, `off` never. The demand must want the pair: Haven's `listing` + `real-estate`.
+- **When it runs.** Extraction queues on the write while every source of the post is on (`development/extraction.md`
+  § When it runs). The demand must want the pair: Haven's `listing` + `real-estate`.
 
 ---
 

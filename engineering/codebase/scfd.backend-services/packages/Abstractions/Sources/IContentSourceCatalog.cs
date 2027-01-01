@@ -13,7 +13,7 @@ public interface IContentSourceCatalog
     /// <summary>Lists every entry of the catalog, in the order the console shows them.</summary>
     IReadOnlyList<CatalogEntry> Entries();
 
-    /// <summary>Provisions the sources of an entry that has none, with schedules and model processing off.</summary>
+    /// <summary>Provisions the sources of an entry that has none, with schedules off.</summary>
     /// <param name="entryKey">The entry's key.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The entry's sources after the call; a failure carries the reason and records nothing.</returns>

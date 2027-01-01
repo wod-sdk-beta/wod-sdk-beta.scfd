@@ -1,7 +1,6 @@
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
-using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
@@ -27,16 +26,4 @@ internal interface IContentSourceSettingsRepository : IReadRepository<ContentSou
     /// <param name="cancellationToken">The token that cancels the write.</param>
     /// <returns>Success, or the validation failure of a row that is invalid, repeated or tracked.</returns>
     Task<Result> CreateRangeAsync(IReadOnlyList<ContentSourceSettingsEntity> entities, CancellationToken cancellationToken = default);
-
-    /// <summary>Updates a source's model processing mode and update time, and no other column.</summary>
-    /// <param name="contentSourceId">The content source's identifier.</param>
-    /// <param name="modelProcessingModeType">The mode to store.</param>
-    /// <param name="updatedAt">The update time to store (UTC).</param>
-    /// <param name="cancellationToken">The token that cancels the write.</param>
-    /// <returns>Success; <c>NotFound</c> without a settings row; a validation failure for an undefined mode.</returns>
-    Task<Result> UpdateModelProcessingModeAsync(
-        Guid contentSourceId,
-        ModelProcessingModeType modelProcessingModeType,
-        DateTimeOffset updatedAt,
-        CancellationToken cancellationToken = default);
 }

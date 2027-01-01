@@ -101,7 +101,6 @@ CREATE TABLE IF NOT EXISTS scfd.content_source_settings (
     catalog_key                varchar(200)               NULL,
     retention_class            text                       NOT NULL,
     robots_policy_type         scfd.robots_policy_type    NOT NULL,
-    model_processing_mode_type text                       NOT NULL,
     capability_policy          jsonb                      NOT NULL,
     status                     scfd.content_source_status NOT NULL,
     state_since                timestamptz                NOT NULL,
@@ -111,8 +110,7 @@ CREATE TABLE IF NOT EXISTS scfd.content_source_settings (
     CONSTRAINT pk_content_source_settings PRIMARY KEY (id),
     CONSTRAINT ux_content_source_settings_content_source UNIQUE (content_source_id),
     CONSTRAINT fk_content_source_settings_content_source FOREIGN KEY (content_source_id) REFERENCES scfd.content_sources (id),
-    CONSTRAINT fk_content_source_settings_retention FOREIGN KEY (retention_class) REFERENCES scfd.retention_policies (key),
-    CONSTRAINT ck_content_source_settings_model_processing CHECK (model_processing_mode_type IN ('off', 'manual', 'auto'))
+    CONSTRAINT fk_content_source_settings_retention FOREIGN KEY (retention_class) REFERENCES scfd.retention_policies (key)
 );
 
 CREATE INDEX IF NOT EXISTS ix_content_source_settings_catalog_key ON scfd.content_source_settings (catalog_key)

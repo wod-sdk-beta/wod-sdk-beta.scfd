@@ -41,7 +41,6 @@ internal static class RepositoryRows
     {
         Id = Guid.CreateVersion7(),
         ContentSourceId = source.Id,
-        ModelProcessingModeType = ModelProcessingModeType.Off,
         RobotsPolicyType = Enum.GetValues<RobotsPolicyType>()[0],
         RetentionClass = RegistrationConstants.StandardRetentionClass,
         CapabilityPolicy = "{}",

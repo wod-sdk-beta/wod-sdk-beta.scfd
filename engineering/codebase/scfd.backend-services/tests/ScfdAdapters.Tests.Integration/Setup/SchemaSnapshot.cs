@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Npgsql;
 
 namespace ScfdAdapters.Tests.Integration.Setup;
@@ -27,27 +26,6 @@ internal static class SchemaSnapshot
 
         return snapshot;
     }
-
-    /// <summary>Reads one row as the database renders it, column by column.</summary>
-    /// <param name="connectionString">The test database.</param>
-    /// <param name="sql">A query of one row, selecting <c>to_jsonb(t)</c> from a table aliased <c>t</c>.</param>
-    internal static async Task<JsonObject> RowAsync(string connectionString, string sql)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
-
-        return JsonNode.Parse((string)(await command.ExecuteScalarAsync())!)!.AsObject();
-    }
-
-    /// <summary>Names the columns whose value differs between two reads of one row.</summary>
-    /// <param name="before">The row before.</param>
-    /// <param name="after">The row after.</param>
-    internal static string[] ChangedColumns(JsonObject before, JsonObject after) =>
-    [
-        .. before.Select(column => column.Key).Union(after.Select(column => column.Key))
-            .Where(name => !JsonNode.DeepEquals(before[name], after[name])).Order(StringComparer.Ordinal),
-    ];
 
     private static async Task<string[]> GetAllTablesAsync(NpgsqlConnection connection)
     {

@@ -15,9 +15,6 @@ internal sealed record ContentSourceSettingsEntity : IEntityWithId<Guid>, ICreat
     /// <summary>Gets or sets the content source the settings belong to.</summary>
     public ContentSourceEntity? ContentSource { get; set; }
 
-    /// <summary>Gets or sets the source's model processing mode.</summary>
-    public required ModelProcessingModeType ModelProcessingModeType { get; set; }
-
     /// <summary>Gets or sets the source's policy for <c>robots.txt</c>.</summary>
     public required RobotsPolicyType RobotsPolicyType { get; set; }
 
@@ -48,7 +45,6 @@ internal sealed record ContentSourceSettingsEntity : IEntityWithId<Guid>, ICreat
         other is not null
         && Id == other.Id
         && ContentSourceId == other.ContentSourceId
-        && ModelProcessingModeType == other.ModelProcessingModeType
         && RobotsPolicyType == other.RobotsPolicyType
         && RetentionClass == other.RetentionClass
         && CapabilityPolicy == other.CapabilityPolicy

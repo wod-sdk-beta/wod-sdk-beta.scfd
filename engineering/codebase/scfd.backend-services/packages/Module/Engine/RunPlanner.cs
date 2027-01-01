@@ -75,8 +75,7 @@ internal static class RunPlanner
         if (stage?.IsDisabled is true)
             return Result<Guid>.Fail(RunErrors.StageDisabled());
         if (kind == WorkType.PostContentProcessing
-            && await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, stage), source, stage!, ct,
-                automatic: scheduleId is not null) is { } processingError)
+            && await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, stage), source, stage!, ct) is { } processingError)
             return Result<Guid>.Fail(processingError);
 
         if (await PostgresRunRepository.ReadActiveIdAsync(

@@ -22,9 +22,6 @@ public sealed record PipelineDeclaration
     /// <summary>Gets the per-run limits.</summary>
     public PipelineLimits Limits { get; init; } = new();
 
-    /// <summary>Gets the AI switch.</summary>
-    public AiModeType AiModeType { get; init; } = AiModeType.Off;
-
     /// <summary>Gets whether the pipeline keeps running with no subscriber.</summary>
     public bool IsPinned { get; init; }
 }

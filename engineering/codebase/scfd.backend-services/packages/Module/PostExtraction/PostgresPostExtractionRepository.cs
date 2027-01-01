@@ -142,7 +142,7 @@ internal static class PostgresPostExtractionRepository
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND (@force OR NOT EXISTS(SELECT 1 FROM scfd.post_extractions e
                   WHERE e.post_id=p.id AND e.content_hash=@hash AND e.use_case=@kind AND e.status='done'))
-              AND (@explicit AND {PostgresPostTagsRepository.ModeSql}<>'off' OR NOT @explicit AND {PostgresPostTagsRepository.AutoSql})
+              AND {PostgresPostTagsRepository.ContentSourcesOnSql}
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
                 queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id),
@@ -196,7 +196,7 @@ internal static class PostgresPostExtractionRepository
     private static readonly string WantedPostsSql = $"""
         FROM scfd.posts p JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={PostTagsContent.SqlHash("p.base")} AND t.status='done'
         WHERE p.merged_into IS NULL AND p.purged_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
-          AND {PostgresPostTagsRepository.AutoSql}
+          AND {PostgresPostTagsRepository.ContentSourcesOnSql}
           AND EXISTS(SELECT 1 FROM wanted w,jsonb_array_elements(t.domains) d WHERE w.subject_type=t.subject_type
               AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
           AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=t.content_hash

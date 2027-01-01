@@ -232,7 +232,6 @@ public sealed class MarketplaceSetupVerbTests
             .Should().BeEquivalentTo(new[] { OlxConstants.SourceKey, "joymee_uz_website", "birbir_uz_collection" });
         haven.Where(source => source.Url.AbsolutePath == "/import").Select(source => source.Key)
             .Should().BeEquivalentTo(new[] { "birbir_uz_website", "domtut_uz_website" });
-        haven.Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off);
     }
 
     private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();

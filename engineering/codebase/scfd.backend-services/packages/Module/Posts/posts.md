@@ -116,7 +116,7 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 - `QueueExtractionAsync` runs inside the write's transaction once the tags are done: the use case of the tagged subject
   type, when the demand gate wants a pair the tags match and the content
   has no done answer for it; a host that neither extracts nor resolves subjects skips it before any
-  query; tags an operator asked for (`explicitRow`) queue extraction under a `manual` source too
+  query; tags an operator asked for (`explicitRow`) mark the extraction row as asked for
 - `QueueFollowUpAsync` reads what the new revision changed (`updated_fields`): a price that changed alone queues
   `extract-listing` over its done answer; a text set back to one with a done extraction queues `subject-resolve` for that
   answer, or `extract-listing` when the price moved after the answer and is not the one it states; nothing else about an

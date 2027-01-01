@@ -20,11 +20,11 @@ VALUES ('04000000-0000-7000-8000-000000000001', 'afisha_uz_website', '03000000-0
        ('04000000-0000-7000-8000-000000000002', 'olx_uz_website', '03000000-0000-7000-8000-000000000002', 'olx', 'OLX.uz',
         'other', 'https://www.olx.uz/', 'page', '2026-12-01Z', '2026-12-01Z');
 
-INSERT INTO scfd.content_source_settings (id, content_source_id, catalog_key, retention_class, robots_policy_type, model_processing_mode_type,
+INSERT INTO scfd.content_source_settings (id, content_source_id, catalog_key, retention_class, robots_policy_type,
     capability_policy, status, state_since, created_at, updated_at)
-VALUES ('05000000-0000-7000-8000-000000000001', '04000000-0000-7000-8000-000000000001', 'example.afisha', 'standard', 'obey', 'manual',
+VALUES ('05000000-0000-7000-8000-000000000001', '04000000-0000-7000-8000-000000000001', 'example.afisha', 'standard', 'obey',
         '{}', 'active', '2026-12-01Z', '2026-12-01Z', '2026-12-01Z'),
-       ('05000000-0000-7000-8000-000000000002', '04000000-0000-7000-8000-000000000002', NULL, 'standard', 'obey', 'off',
+       ('05000000-0000-7000-8000-000000000002', '04000000-0000-7000-8000-000000000002', NULL, 'standard', 'obey',
         '{}', 'active', '2026-12-01Z', '2026-12-01Z', '2026-12-01Z');
 
 INSERT INTO scfd.content_source_categories (id, content_source_id, content_source_key, category_set_key, external_key, route, created_at, updated_at)
@@ -52,14 +52,14 @@ VALUES ('www.olx.uz', 'static', 1, 'captcha', '2026-12-02Z', '2026-12-01Z', '202
 INSERT INTO scfd.fetch_validators (url, etag, last_modified, content_type, body, updated_at)
 VALUES ('https://www.olx.uz/', '"v1"', '2026-12-01Z', 'text/html', '\x3c68', '2026-12-01Z');
 
-INSERT INTO scfd.pipelines (id, content_source_id, scope_key, target_key, plan, name, scope, limits, step_overrides, ai_mode_type, is_pinned,
+INSERT INTO scfd.pipelines (id, content_source_id, scope_key, target_key, plan, name, scope, limits, step_overrides, is_pinned,
     status, state_since, pause_reason_type, auto_off_after, failures_since, auto_off_at, auto_off_failures, auto_off_reason, auto_off_run_id,
     created_at, created_by)
 VALUES ('08000000-0000-7000-8000-000000000001', '04000000-0000-7000-8000-000000000002', 'flats', 'flats', '{"key": "flats"}', 'Flats',
-        '{"url": "https://www.olx.uz/flats/"}', '{}', '{}', 'gaps', true, 'active', '2026-12-01Z', NULL, 3, '2026-12-01Z', NULL, NULL, NULL, NULL,
+        '{"url": "https://www.olx.uz/flats/"}', '{}', '{}', true, 'active', '2026-12-01Z', NULL, 3, '2026-12-01Z', NULL, NULL, NULL, NULL,
         '2026-12-01Z', 'operator'),
        ('08000000-0000-7000-8000-000000000002', '04000000-0000-7000-8000-000000000001', '*', NULL, NULL, 'Posters',
-        '{}', '{}', '{}', 'off', false, 'paused', '2026-12-01Z', 'operator', 5, '2026-12-01Z', '2026-12-02Z', 5, 'refused',
+        '{}', '{}', '{}', false, 'paused', '2026-12-01Z', 'operator', 5, '2026-12-01Z', '2026-12-02Z', 5, 'refused',
         '13000000-0000-7000-8000-000000000001', '2026-12-01Z', 'operator');
 
 INSERT INTO scfd.schedules (id, pipeline_id, type, mode_type, every_interval, max_interval, cron, time_zone, window_start, window_end,

@@ -1,10 +1,4 @@
-import type {
-  AiModeType,
-  PipelinePauseReasonType,
-  PipelineStatus,
-  ScheduleModeType,
-  WorkType,
-} from './RegistrationEnums';
+import type { PipelinePauseReasonType, PipelineStatus, ScheduleModeType, WorkType } from './RegistrationEnums';
 import type { PipelineStageOptions } from './PipelineStagesModel';
 import type { FetchOutcomeType } from './WireVocabularies';
 
@@ -71,7 +65,6 @@ export interface PipelineModel {
   readonly status: PipelineStatus;
   readonly pauseReasonType?: PipelinePauseReasonType;
   readonly isPinned: boolean;
-  readonly aiModeType: AiModeType;
   readonly limits: PipelineLimits;
   readonly steps: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   readonly schedules: readonly ScheduleModel[];

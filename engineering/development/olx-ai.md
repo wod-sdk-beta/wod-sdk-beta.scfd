@@ -51,8 +51,7 @@ before a model call.
 
 ## First operator trial
 
-1. In OLX **Settings**, check that **Model processing** reads **Automatic**, or **Manual** to allow only Process runs started
-   by hand. The console shows the mode and does not change it (`ai-operations.md` § Model processing per source).
+1. Check that the OLX source is turned on (`source-catalog.md`): a turned-off source reaches no model.
 2. On the intended section's Post Content Processing stage, select **Rental terms with evidence**, the configured
    `provider/model` route and the saved positive prompt version.
 3. Keep scheduling on demand and start with a small batch of saved captures. **Run now** starts processing in place.
@@ -61,9 +60,8 @@ before a model call.
 5. Review a labeled Russian/Uzbek sample before enabling unattended processing. Record accuracy, rejected outputs,
    tokens, priced cost and latency; `isPriced=false` means no price was configured, not a free call.
 
-The worker reads the source's mode when it starts a queued item: `off` refuses every run, and `manual` refuses a scheduled run,
-enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch, while **Run now** still
-processes. An already started processing operation may finish; opting out does not cancel a request already in progress.
+A turned-off source starts no run, scheduled or by hand, and its queued items wait. An already started processing
+operation may finish; turning the source off does not cancel a request already in progress.
 Successful results are keyed by capture, processor, model route and prompt version. The same successful configuration is
 skipped; a new capture or prompt pin is eligible. A new capture whose description is unchanged (same SHA-256) reuses the link's
 earlier done answer without a model call.
@@ -71,7 +69,7 @@ earlier done answer without a model call.
 The shared SDK handles bounded provider retries within one execution. Once a version-2 model execution fails or
 its output fails evidence validation, that capture/configuration requires review and is not automatically
 resubmitted by later runs. The console marks this state; inspect the error and its safe inference ID. After fixing
-the prompt, save and select a new version to process again. Failures before a model call, such as a source opt-out,
+the prompt, save and select a new version to process again. Failures before a model call, such as a turned-off source,
 remain eligible after configuration is repaired. A reading that finds no room under the spend limit within a third of its step
 is no failure: it stays queued in its run and is asked about 5 minutes later.
 

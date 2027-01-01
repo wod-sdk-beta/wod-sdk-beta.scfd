@@ -47,11 +47,8 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 - a target declares one or more operations, one per kind: capture, check, refresh, Post Preview Capture or Post FollowUp Capture, on a manual, interval or cron cadence
 - names, limits and cadences pass the rules `DeclarePipelineAsync` applies, each cadence as if it were turned on
 
-### Model processing and implied tags
+### Implied tags
 
-- `ModelProcessingModeType.Off`: nothing from the source is ever sent to a model -- no queue, no operator run, no eval item
-- `Manual`: nothing queues on its own; an operator run that names the posts or lists the source, an eval item, or a Post Content Processing stage started by hand may send its posts to a model
-- `Auto`: post writes queue model processing, and scheduled Post Content Processing stages may use a model
 - `IContentSourceSectionCatalog` implied tags are written by the host in code on every post the section supplies, so a post whose title and text come only from such sections needs no tagging call
 - an implied tag's node is a key of the host's taxonomy; a host whose taxonomy lacks it ignores the declaration and tags the post as usual
 

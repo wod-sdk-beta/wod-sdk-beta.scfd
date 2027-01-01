@@ -3,14 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, shallowRef } from 'vue';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
-import { ChoicePicker } from '../src/to-extract/presentation/forms/choicePicker';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
 import ContentSourceSettingsTab from '../src/admin/scfdConsole/ContentSourceSettingsTab.vue';
 import ContentSourcePipelinesTab from '../src/admin/scfdConsole/ContentSourcePipelinesTab.vue';
 import ContentSourceHeader from '../src/admin/scfdConsole/ContentSourceHeader.vue';
 import ContentSourceProfileForm from '../src/admin/scfdConsole/ContentSourceProfileForm.vue';
 import { profileLimitValue, contentSourceProfileSchema } from '../src/admin/scfdConsole/ContentSourceProfileSchema';
-import type { ModelProcessingModeType, PipelineModel, ContentSourceOverviewModel } from '../src/contracts';
+import type { PipelineModel, ContentSourceOverviewModel } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
 
 const wrappers: ReturnType<typeof mount>[] = [];
@@ -66,7 +65,6 @@ const existing: PipelineModel = {
   name: 'Saved publisher',
   status: 'active',
   isPinned: true,
-  aiModeType: 'off',
   scope: { url: 'https://www.instagram.com/example/', isRestrictedToPath: false, parameters: {} },
   limits: { maxPages: 4, pageSize: 25 },
   steps: {},
@@ -93,7 +91,6 @@ function mountProfiles(
   } = {},
 ) {
   let pipelines = [...initial];
-  const modelProcessing: ModelProcessingModeType = 'auto';
   let capabilitiesUnavailable = options.capabilitiesUnavailable;
   const shownContentSource = {
     ...source,
@@ -184,7 +181,6 @@ function mountProfiles(
               url: shownContentSource.url,
               readMethod: 'api',
               name: shownContentSource.name,
-              modelProcessingModeType: modelProcessing,
             },
           ]
         : path === '/api/content-sources/overview'
@@ -250,7 +246,6 @@ describe('stored source profiles', () => {
           scope: { url: existing.scope.url, isRestrictedToPath: false, parameters: {} },
           limits: { pageSize: 25, maxPages: 4 },
           isPinned: true,
-          aiModeType: 'off',
           schedules: [],
         },
       },
@@ -465,12 +460,6 @@ describe('stored source profiles', () => {
     await retry.trigger('click');
     await flushPromises();
     expect(wrapper.get('[aria-label="Capture Saved publisher now"]').attributes('disabled')).toBeUndefined();
-
-    const labels = wrapper
-      .findAllComponents(ChoicePicker)
-      .map((item: { props: () => unknown }) => (item.props() as { label: string }).label);
-    expect(labels).not.toContain('Model processing for Teplo Store');
-    expect(wrapper.text()).toContain('Automatic');
     expect(writes).toEqual([]);
   });
 

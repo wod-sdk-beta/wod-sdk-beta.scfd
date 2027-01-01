@@ -19,9 +19,6 @@ public static class ContentSourceRegistrationChecks
     /// <summary>Names the rule that keeps a declared capability policy well formed.</summary>
     public const string CapabilityPolicyRule = "capability-policy";
 
-    /// <summary>Names the rule that keeps a declared model mode one of off, manual or auto.</summary>
-    public const string ModelProcessingModeRule = "model-processing-mode";
-
     /// <summary>Checks every declaration a package ships.</summary>
     /// <param name="declarations">The package's content source declarations.</param>
     /// <returns>One failure per broken rule, each naming its source's key and the rule.</returns>
@@ -32,7 +29,7 @@ public static class ContentSourceRegistrationChecks
         return [.. declarations.SelectMany(DeclarationValid)];
     }
 
-    /// <summary>Checks one declaration: its specification, model mode, robots policy and capability policy.</summary>
+    /// <summary>Checks one declaration: its specification, robots policy and capability policy.</summary>
     /// <param name="declaration">The content source declaration.</param>
     /// <returns>One failure per broken rule, naming the source's key and the rule; empty when it passes.</returns>
     public static IReadOnlyList<string> DeclarationValid(ContentSourceRegistration declaration)
@@ -42,8 +39,6 @@ public static class ContentSourceRegistrationChecks
         var key = declaration.Spec?.Key.Value;
         List<string> failures = [.. ContentSourceSpecChecks.SpecValid(declaration.Spec!).Select(failure => Breaks(key, ContentSourceSpecRule, failure))];
 
-        if (!Enum.IsDefined(declaration.ModelProcessingModeType))
-            failures.Add(Breaks(key, ModelProcessingModeRule, "Model processing is off, manual or auto."));
         if (declaration.RobotsPolicyType != RobotsPolicyType.Obey)
             failures.Add(Breaks(key, RobotsIgnoreRule,
                 $"A declared content source reads inside robots.txt, so its robots policy is {RobotsPolicyType.Obey}, not {declaration.RobotsPolicyType}."));

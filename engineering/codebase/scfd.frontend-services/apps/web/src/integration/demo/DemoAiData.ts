@@ -468,7 +468,7 @@ export function demoRerunStatus(say: DemoSay, posts: readonly DemoPost[]): PostR
     tags.isParked && tags.errorType ? [{ postId, failureCount: tags.failureCount, reason: tags.errorType }] : [],
   );
   const progress = { waiting: 0, running: 0, retrying: 0, errors: {}, parked: parkedPosts.length, parkedPosts };
-  const counts = { queued: processed.length, skipped: 0, manual: 0, inFlight: 0, notEligible: 0, refused: 0 };
+  const counts = { queued: processed.length, skipped: 0, inFlight: 0, notEligible: 0, refused: 0 };
 
   return {
     runId: '00000000-0000-4000-8000-000000009000',

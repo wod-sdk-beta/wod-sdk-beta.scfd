@@ -64,7 +64,7 @@ run-attributed ingest.
 
 ## Fakes
 
-- `FakeRegistrationBroker.SeedContentSource` replaces a stored source, for a pause or a model mode that no call sets.
+- `FakeRegistrationBroker.SeedContentSource` replaces a stored source, for a pause or a switch that no call sets.
 - `FakeRegistrationBroker` refuses a cron it cannot read and keeps a schedule row's due time until an update changes when
   the row runs; whether a readable cron ever falls due is the module's alone to judge.
 - `FakeRunBroker` seeds history as a worker would have left it — finished, failed or partial, at its own queue times;
@@ -108,10 +108,9 @@ run-attributed ingest.
 - Registry: a whole-site pipeline reads back with its rows; an address is refused, never rewritten, and stores nothing.
 - Registry: a content source files under the publisher its specification's key names, whatever its handle; the key alone
   resolves it, so a key no declared publisher holds is refused and the refusal names it, and none is derived from a handle.
-- Registry: declaring a held key again updates the name and read method and keeps the status, the model mode and the
+- Registry: declaring a held key again updates the name and read method and keeps the status, the settings and the
   pipelines; a publisher declared again keeps its row and takes the new words, with a new file for a changed logo.
 - Registry: an update keeps a schedule row's next due time unless it changes when the row runs.
-- Registry: `isAiAllowed` reads true unless the processing mode is off; the older switch maps to auto or off.
 - Runs: an import source, one at `/import`, starts no run.
 - Runs: a store gives each seeded run its own schedule slot; at most one run per pipeline and kind is queued, running or
   paused.

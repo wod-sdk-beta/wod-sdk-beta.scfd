@@ -98,12 +98,7 @@ internal sealed partial class WorkExecutor(
                 {
                     foreach (Capture capture in captures)
                     {
-                        Result<PostEnvelope> extraction = await extractor.ExtractAsync(capture, new ExtractionRequest
-                        {
-                            AiModeType = AiModeType.Off,
-                            IsAiAllowed = false,
-                            IsAiWithinBudget = false,
-                        }, lifetime.Token);
+                        Result<PostEnvelope> extraction = await extractor.ExtractAsync(capture, new ExtractionRequest(), lifetime.Token);
                         if (extraction is Result<PostEnvelope>.Success success)
                             readings.Add((capture, success.Value));
                         else

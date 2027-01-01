@@ -7,9 +7,8 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 |---|---|
 | `IRegistrationBroker` → `ModuleRegistrationBroker` (scoped, `AddScfd`) | `ScfdDbContext` (`Persistence/`) and the [publisher repository](../ContentPublishers/content-publishers.md), for reads |
 
-- A source's status and model mode are not set here: the startup sync seeds a new source's settings with the configured default
-  mode, and an operator's mode change is `IContentSourceModeService`'s (below). A source row no loaded package names keeps
-  what it holds.
+- A source's status is not set here: the startup sync seeds a new source's settings. A source row no loaded package names
+  keeps what it holds.
 - No API creates a source: the contract has no register-source operation and no route carries one. Sources and their
   publishers come only from the [startup sync](../ContentPackages/content-packages.md) of the content packages the host loads,
   through the repositories' `UpsertRangeAsync`; the Ocharo and marketplace provisioners look the stored source up by key among
@@ -17,9 +16,6 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   own tests check its specs before it ships (`ContentSourceSpecChecks`, `ContentPublisherSpecChecks` and
   `ContentSourceRegistrationChecks`), so the database-state rules are the sync's: the publisher is stored, the key and address are not held
   and the retention class is seeded.
-- `IContentSourceModeService` (internal, `Sources/Services`) updates only a source's model processing mode and
-  `updated_at`, in one statement without the scheduler lock: a processing run reads the mode again when it executes.
-  Setup calls it when `modelProcessing` is asked, and a source without settings answers `NotFound`.
 
 - Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.pipelines` and `scfd.schedules` (migrations `001-access` and `006-pipelines`), and a new
   source's `scfd.content_source_settings` row (`ScfdContentPackageSyncHook`). Reads only: `scfd.content_publishers`
@@ -59,7 +55,7 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 
 - A refused request names every broken field with its first broken rule; a source's address is not normalized and the
   registry stores the declared one.
-- Source gate: `ContentSourceRegistrationChecks` (package tests) checks the processing mode and the robots and capability
+- Source gate: `ContentSourceRegistrationChecks` (package tests) checks the robots and capability
   policies; the publisher is held by the source range (`PublisherNotStored`), and the retention class is left to the store's
   retention policies: the sync fails when it seeds an unseeded class.
 - Pipeline rules: `PipelineDeclarationValidator` and `PipelineUpdateValidator` share the rules of the scope, the schedules and the

@@ -280,16 +280,16 @@ public sealed class ContentPackageSyncTests
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock);
         await host.SyncedAsync();
         var afishaId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", AfishaContentPackage.SourceKey));
-        (await host.RunAsync<IContentSourceSettingsRepository, Result>(repository =>
-            repository.UpdateModelProcessingModeAsync(afishaId, ModelProcessingModeType.Manual, _clock.GetUtcNow()))).IsSuccess.Should().BeTrue();
+        await ContentStoreProbe.ExecuteAsync(connectionString,
+            "UPDATE scfd.content_source_settings SET catalog_key = 'test.operator' WHERE content_source_id = @id", ("id", afishaId));
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
         _clock.Advance(TimeSpan.FromHours(1));
 
         await host.SyncedAsync();
 
         (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
-        (await host.RunAsync<IContentSourceSettingsRepository, ModelProcessingModeType?>(
-            async repository => (await repository.GetByContentSourceIdAsync(afishaId))?.ModelProcessingModeType)).Should().Be(ModelProcessingModeType.Manual);
+        (await host.RunAsync<IContentSourceSettingsRepository, string?>(
+            async repository => (await repository.GetByContentSourceIdAsync(afishaId))?.CatalogKey)).Should().Be("test.operator");
     }
 
     [Fact]

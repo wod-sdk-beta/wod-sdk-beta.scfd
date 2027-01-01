@@ -65,7 +65,7 @@ public sealed class NativeEnumLabelTests
 
         checkedColumns.Should().BeEquivalentTo(
             "content_sources.platform_instance_type", "content_sources.read_method",
-            "content_source_settings.model_processing_mode_type", "content_source_settings.robots_policy_type",
+            "content_source_settings.robots_policy_type",
             "content_source_settings.status");
     }
 

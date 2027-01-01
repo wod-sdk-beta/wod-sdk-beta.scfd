@@ -33,7 +33,7 @@ internal sealed class PostTagsSubjectSource(
 
         var post = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
 
-        if (post is not { IsExplicit: true })
+        if (post is not { HasContentSourcesOn: true })
             return null;
 
         var envelope = revision is null || revision == post.Post.Revision ? post.Post.Base

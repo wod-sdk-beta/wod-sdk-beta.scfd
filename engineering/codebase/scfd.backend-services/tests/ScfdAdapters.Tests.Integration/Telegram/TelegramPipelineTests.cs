@@ -172,7 +172,6 @@ public sealed class TelegramPipelineTests
             var source = (await registry.Declarer(provider).DeclareContentSourceAsync(new()
             {
                 Spec = ContentSourceSpecs.Telegram("demo_channel") with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("demo_channel") },
-                ModelProcessingModeType = ModelProcessingModeType.Off,
                 RobotsPolicyType = RobotsPolicyType.Obey,
             })).ValueOrThrow();
 

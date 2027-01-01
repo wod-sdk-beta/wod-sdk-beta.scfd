@@ -170,9 +170,7 @@ public sealed class RulesPostExtractor : IPostExtractor
             Dates = dates, Prices = prices, Location = location, Contacts = contacts, SourceTags = sourceTags,
             Media = media.DistinctBy(item => item.Url).ToList(), Links = links.DistinctBy(item => item.Url).ToList(),
             Extras = extras, FieldSources = fieldSources,
-            Flags = capture.Warnings.Select(warning => "source_warning:" + warning)
-                .Concat(request.AiModeType != AiModeType.Off ? ["ai_skipped:capability_unavailable"] : Array.Empty<string>())
-                .Distinct(StringComparer.Ordinal).ToArray(),
+            Flags = capture.Warnings.Select(warning => "source_warning:" + warning).Distinct(StringComparer.Ordinal).ToArray(),
             Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@5", TiersRun = [ExtractionTierLevel.Deterministic, ExtractionTierLevel.Rules] },
         };
         if (EventSchemaMapper.Map(envelope, _deadlineMappers) is { } mapped) extras["event"] = mapped;

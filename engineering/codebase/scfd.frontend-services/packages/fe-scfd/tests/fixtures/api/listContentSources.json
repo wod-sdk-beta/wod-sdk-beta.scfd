@@ -10,8 +10,6 @@
         "readMethod": "sitemap",
         "name": "absent.example.test",
         "contentPublisherId": "00000000-0000-7000-8000-000000000002",
-        "isAiAllowed": true,
-        "modelProcessingModeType": "auto",
         "robotsPolicyType": "obey",
         "retentionClass": "standard",
         "capabilityPolicy": {
@@ -30,8 +28,6 @@
         "readMethod": "sitemap",
         "name": "events.example.test",
         "contentPublisherId": "00000000-0000-7000-8000-000000000004",
-        "isAiAllowed": true,
-        "modelProcessingModeType": "auto",
         "robotsPolicyType": "obey",
         "retentionClass": "standard",
         "capabilityPolicy": {
@@ -48,11 +44,9 @@
         "key": "listings_example_test_source",
         "platformInstanceType": "other",
         "url": "https://listings.example.test/",
-        "readMethod": "sitemap",
+        "readMethod": "page",
         "name": "listings.example.test",
         "contentPublisherId": "00000000-0000-7000-8000-000000000006",
-        "isAiAllowed": true,
-        "modelProcessingModeType": "auto",
         "robotsPolicyType": "obey",
         "retentionClass": "standard",
         "capabilityPolicy": {

@@ -31,9 +31,8 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
 - The list is the operators' alone: a subscription's selector adds no pair to it and queues nothing. A tenant whose selector names
   a topic outside the list receives its posts without extracted fields, and `subscriptions preview` and `diff` count them as
   `unextracted` (`subscription-selectors.md` § Preview).
-- **Model processing** is a mode per source (`ai-operations.md`): automatic extraction needs every source supplying the
-  title and text to be `auto`; `run --post`, a re-run naming posts or listing sources and the extraction that follows them serve `manual`
-  too; `off` sends nothing. The worker reads the mode again when it claims a row.
+- **Turned-off sources** send nothing: extraction needs every source supplying the title and text to be on, also for
+  `run --post` and a re-run. The worker reads the switch again when it claims a row (`ai-operations.md`).
 - `Scfd:Worker:Enabled=false` stops this worker with the engine's.
 
 ## When it runs
@@ -44,10 +43,9 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
   implied tags (`ContentSourceSectionDefinition.ImpliedTags`; `post-tags.md` § Which posts skip it lists them), the post write
   stores those tags itself (tier `Rules`, version `section-implied@1`, row `prompt_hash` `rule:section-implied@1`, no `titleEn`)
   and queues no `post-tags` call. It then queues the use case of the subject type, in the same transaction, when a wanted pair
-  matches (`Wanted:1` is Haven's `listing` + `real-estate`) and the source mode allows it: `auto` queues on write, `manual` only
-  a named re-run or `run --post`, `off` nothing. The tags land in the write that stores the post, so there is no extra revision.
-  A stored tag naming a taxonomy node that is missing or inactive is never written; the post then takes the model path. Posts of
-  any other section keep the rule above, untouched.
+  matches (`Wanted:1` is Haven's `listing` + `real-estate`) and every source of the post is on. The tags land in the write
+  that stores the post, so there is no extra revision. A stored tag naming a taxonomy node that is missing or inactive is
+  never written; the post then takes the model path. Posts of any other section keep the rule above, untouched.
 - On a content change: a new title or text queues tagging first; once its tags are done, extraction queues for the new
   content. The tag-only revision keeps its content hash and queues nothing.
 - On a new wanted pair: `extract backfill` queues the stored posts whose current tags match it; nothing else looks back.
@@ -252,8 +250,8 @@ readable. Register an updated event prompt through the command above to start as
   `extras.postTags.titleEn`. A product breaks the fields down its own way.
 - `PostEnvelope.Extras` holds one namespace per source or pass: `source`, `schemaOrg`, `openGraph`, `feed`, `event`,
   `listing`, `postTags`.
-- `ExtractionRequest` carries the model gates: the pipeline switch, the source's `isAiAllowed` and the budget. The engine
-  passes all three closed, so a capture is read by the deterministic and rule tiers only.
+- `ExtractionRequest` carries what an extractor needs beside the capture: the default kind. A capture is read by the
+  deterministic and rule tiers only.
 - `DateCertaintyType.Estimated` is the model's reading of the post, such as from a weekday or "next month".
 - `PostDate.Status`: for a `DateRoleType.Deadline`, whether the call it closes is open, closed or unknown, as the source
   states it.

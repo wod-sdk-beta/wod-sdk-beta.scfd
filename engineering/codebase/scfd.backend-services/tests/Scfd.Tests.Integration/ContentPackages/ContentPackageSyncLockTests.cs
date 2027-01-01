@@ -4,11 +4,11 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
-using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
-using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 
 namespace Scfd.Tests.Integration.ContentPackages;
@@ -18,6 +18,7 @@ public sealed class ContentPackageSyncLockTests
 {
     private const string StaleName = "Old OLX name";
     private const string ExtraSourceKey = "extra_site";
+    private const string CatalogKey = "test.olx";
 
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
@@ -65,39 +66,41 @@ public sealed class ContentPackageSyncLockTests
     }
 
     [Fact]
-    public async Task ModeChangeAndSync_ShouldKeepOneIdentityPerKeyAndTheOperatorsMode_WhenTheModeChangesWhileTheSyncWaits()
+    public async Task TurnOffAndSync_ShouldKeepOneIdentityPerKeyAndTheOperatorsSwitch_WhenTheSourceIsTurnedOffWhileTheSyncWaits()
     {
         await using var world = await WorldAsync();
         await using var rival = await SyncLockHolder.AcquireAsync(world.ConnectionString);
         var syncing = world.Second.SyncAsync();
         await rival.WaitForWaitersAsync(1, syncing);
 
-        var change = await ChangeModeAsync(world).WaitAsync(TimeSpan.FromSeconds(30));
+        await TurnOffAsync(world).WaitAsync(TimeSpan.FromSeconds(30));
 
-        syncing.IsCompleted.Should().BeFalse("the mode change completed while the sync still waited");
+        syncing.IsCompleted.Should().BeFalse("the switch completed while the sync still waited");
         await rival.ReleaseAsync();
-        await AssertOutcomeAsync(world, change, await syncing);
+        await AssertOutcomeAsync(world, await syncing);
     }
 
     [Fact]
-    public async Task ModeChangeAndSync_ShouldKeepOneIdentityPerKeyAndTheOperatorsMode_WhenTheyRunInParallel()
+    public async Task TurnOffAndSync_ShouldKeepOneIdentityPerKeyAndTheOperatorsSwitch_WhenTheyRunInParallel()
     {
         await using var world = await WorldAsync();
 
-        var changing = ChangeModeAsync(world);
+        var turningOff = TurnOffAsync(world);
         var syncing = world.Second.SyncAsync();
-        await Task.WhenAll(changing, syncing);
+        await Task.WhenAll(turningOff, syncing);
 
-        await AssertOutcomeAsync(world, await changing, await syncing);
+        await AssertOutcomeAsync(world, await syncing);
     }
 
-    private static Task<Result> ChangeModeAsync(World world) =>
-        world.First.RunAsync<IContentSourceModeService, Result>(
-            service => service.UpdateModelProcessingModeAsync(world.OlxSourceId, ModelProcessingModeType.Manual));
+    /// <summary>Turns the OLX source off the way an operator does: its key is stamped, then switched.</summary>
+    private async Task TurnOffAsync(World world)
+    {
+        var catalog = new PostgresContentSourceCatalogRepository(
+            world.First.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), new UtcClock(_clock));
 
-    private static Task<ModelProcessingModeType?> ModeOfAsync(SyncHost host, Guid contentSourceId) =>
-        host.RunAsync<IContentSourceSettingsRepository, ModelProcessingModeType?>(
-            async repository => (await repository.GetByContentSourceIdAsync(contentSourceId))?.ModelProcessingModeType);
+        await catalog.StampRangeAsync(CatalogKey, [world.OlxSourceId]);
+        await catalog.SetAsync(CatalogKey, false, "operator");
+    }
 
     private static async Task<string[]> IdentitiesAsync(string connectionString) => (await ContentStoreProbe.ScalarAsync<string>(connectionString, """
         SELECT string_agg(identity, ',' ORDER BY identity) FROM (
@@ -113,8 +116,7 @@ public sealed class ContentPackageSyncLockTests
         await first.SyncedAsync();
         var olxSourceId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey));
         var identities = await IdentitiesAsync(connectionString);
-        (await ModeOfAsync(first, olxSourceId)).Should().NotBe(ModelProcessingModeType.Manual, "the sync seeded the default");
-        // The sync has a publisher to write back and a package to insert while the operator changes the mode.
+        // The sync has a publisher to write back and a package to insert while the operator turns the source off.
         await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_publishers SET name = @name WHERE key = @key",
             ("name", StaleName), ("key", OlxConstants.OrganizationKey));
         var second = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, _clock, first.Parts.Files, services =>
@@ -123,22 +125,22 @@ public sealed class ContentPackageSyncLockTests
         return new World(database, first, second, olxSourceId, identities);
     }
 
-    private static async Task AssertOutcomeAsync(
-        World world,
-        Result change,
-        Result<ContentPackageSyncSummary> sync)
+    private static async Task AssertOutcomeAsync(World world, Result<ContentPackageSyncSummary> sync)
     {
         var connectionString = world.ConnectionString;
 
-        change.Should().BeOfType<Result.Success>();
         var summary = sync.Should().BeOfType<Result<ContentPackageSyncSummary>.Success>().Subject.Value;
         summary.ContentPublishersUpdated.Should().Be(1, "the stale name is written back, whichever came first");
         (summary.ContentPublishersAdded, summary.ContentSourcesAdded).Should().Be((1, 1));
-        (await ModeOfAsync(world.First, world.OlxSourceId)).Should().Be(ModelProcessingModeType.Manual, "the operator's mode survives the sync");
-        var extraId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", ExtraSourceKey));
-        (await ModeOfAsync(world.First, extraId)).Should().Be(ModelProcessingModeType.Off, "the sync seeds the default for the source it inserted");
+        (await ContentStoreProbe.ScalarAsync<bool>(connectionString, """
+            SELECT NOT c.is_turned_on FROM scfd.content_source_settings s JOIN scfd.catalog_sources c ON c.key = s.catalog_key
+            WHERE s.content_source_id = @id
+            """, ("id", world.OlxSourceId))).Should().BeTrue("the operator's switch survives the sync");
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString, """
+            SELECT count(*) FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id = s.content_source_id WHERE c.key = @key
+            """, ("key", ExtraSourceKey))).Should().Be(1, "the sync seeds settings for the source it inserted");
         (await ContentStoreProbe.ScalarAsync<string>(connectionString, "SELECT name FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey)))
-            .Should().NotBe(StaleName, "the sync's own write is not lost to the mode change");
+            .Should().NotBe(StaleName, "the sync's own write is not lost to the switch");
         (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) - count(DISTINCT key) FROM scfd.content_publishers")).Should().Be(0);
         (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) - count(DISTINCT key) FROM scfd.content_sources")).Should().Be(0);
         var after = await IdentitiesAsync(connectionString);

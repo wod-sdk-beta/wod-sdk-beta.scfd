@@ -421,5 +421,5 @@ write, takes the locks in order and commits.
   result of another capture of the same link under that key with the same `descriptionHash`, none on a host without the store
 - a reading is due when it is the current one of an in-scope link (the pipeline's scope and the stage's filters) with no result under
   the stage's key, or a retryable attempt whose wait is over, and no queued, running or paused run of an active pipeline holds it
-- `automatic` preflight (a schedule queued the work or is being enabled): a model processor needs `ModelProcessingModeType.Auto`; a
-  run started by hand needs a mode other than `Off`
+- a model processor's stage runs on its schedule or by hand like any stage; a turned-off source starts no run, and one
+  turned off after the claim reaches no model

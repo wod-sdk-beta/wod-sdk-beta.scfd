@@ -32,23 +32,6 @@ public sealed class ContentSourceRegistrationChecksTests
     }
 
     [Theory]
-    [InlineData(ModelProcessingModeType.Off)]
-    [InlineData(ModelProcessingModeType.Manual)]
-    [InlineData(ModelProcessingModeType.Auto)]
-    public void DeclarationValid_ShouldPass_WhenTheModelModeIsDefined(ModelProcessingModeType mode)
-    {
-        ContentSourceRegistrationChecks.DeclarationValid(Declared() with { ModelProcessingModeType = mode }).Should().BeEmpty();
-    }
-
-    [Fact]
-    public void DeclarationValid_ShouldNameTheSourceAndTheModelProcessingModeRule_WhenTheModelModeIsUndefined()
-    {
-        ContentSourceRegistrationChecks.DeclarationValid(Declared() with { ModelProcessingModeType = (ModelProcessingModeType)99 })
-            .Should().ContainSingle().Which.Should().Contain("'olx_uz_source'").And.Contain("'model-processing-mode'")
-            .And.Contain("Model processing is off, manual or auto.");
-    }
-
-    [Theory]
     [InlineData("month")]
     [InlineData("defaults")]
     [InlineData("lane")]

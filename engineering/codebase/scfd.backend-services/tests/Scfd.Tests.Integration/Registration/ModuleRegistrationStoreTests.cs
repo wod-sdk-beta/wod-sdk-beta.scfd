@@ -87,7 +87,6 @@ public sealed class ModuleRegistrationStoreTests
         var after = (await Broker(host).GetContentSourceAsync(source.Id)).ValueOrThrow();
         after.Status.Should().Be(ContentSourceStatus.Active).And.Be(before.Status);
         after.ContentPublisherId.Should().Be(before.ContentPublisherId).And.Be(source.ContentPublisherId);
-        after.ModelProcessingModeType.Should().Be(before.ModelProcessingModeType);
         after.CatalogKey.Should().Be(before.CatalogKey);
         after.IsTurnedOn.Should().Be(before.IsTurnedOn);
         after.Should().BeEquivalentTo(before, "the refused declaration changed nothing on the source");
@@ -126,12 +125,6 @@ public sealed class ModuleRegistrationStoreTests
         var declaredAt = host.Clock.GetUtcNow().UtcDateTime;
         (await host.ScalarAsync<DateTime>(sourceCreationTime)).Should().Be(declaredAt);
         (await host.ScalarAsync<DateTime>(sourceTime)).Should().Be(declaredAt);
-
-        host.Clock.Advance(TimeSpan.FromHours(1));
-        using (var scope = host.Services.CreateScope())
-            (await scope.ServiceProvider.GetRequiredService<IContentSourceModeService>()
-                .UpdateModelProcessingModeAsync(source.Id, ModelProcessingModeType.Manual)).Should().BeOfType<Result.Success>();
-        (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
 
         host.Clock.Advance(TimeSpan.FromHours(1));
         using (var scope = host.Services.CreateScope())
@@ -177,8 +170,8 @@ public sealed class ModuleRegistrationStoreTests
             Schedules = [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
         })).ValueOrThrow();
 
-        (await host.ScalarAsync<string>($"SELECT status || '|' || scope_key || '|' || ai_mode_type FROM scfd.pipelines WHERE id = '{pipeline.Id}'"))
-            .Should().Be("active|*|off");
+        (await host.ScalarAsync<string>($"SELECT status || '|' || scope_key FROM scfd.pipelines WHERE id = '{pipeline.Id}'"))
+            .Should().Be("active|*");
         (await host.ScalarAsync<string>($"SELECT type || '|' || mode_type || '|' || every_interval::text FROM scfd.schedules WHERE pipeline_id = '{pipeline.Id}'"))
             .Should().Be("post_preview_capture|interval|01:00:00");
     }

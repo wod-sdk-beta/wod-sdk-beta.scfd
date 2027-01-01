@@ -16,8 +16,8 @@ access; developer acceptance stays in the version track.
 
 The dev SCFD runs this image. Ocharo pipelines capture on their profile cadence (cron windows for new pipelines; existing ones keep 6 hours
 until reset), with a daily link check for individual-link sources. Events pulls their `wod.event.v1` subscriptions.
-Tagging and extraction run on dev where an operator turned on shared AI (`Scfd:Processing:Ai:Enabled`) and a source's
-model processing (v0.2 Iteration 19), and subjects where `Scfd:Subjects:Enabled` is set. harvest-prod serves Haven's listing
+Tagging and extraction run on dev for every source that is on, where an operator turned on shared AI
+(`Scfd:Processing:Ai:Enabled`), and subjects where `Scfd:Subjects:Enabled` is set. harvest-prod serves Haven's listing
 searches (OLX, the one marketplace site the host registers; `engineering/deployment/deployment.md`). No proxy, CAPTCHA,
 session or Instagram provider is configured; no account login or application has been made.
 
@@ -110,6 +110,10 @@ requires durable data-protection keys. The image serves the console at `/` besid
     `texts` in `fe-scfd/src/admin/scfdConsole/`
   - the API's translated errors: `ErrorTranslation` and `Localization` in the staged SDK core's `Web/`
   - texts stored beside rows: the tables `content_publisher_texts` and `taxonomy_node_labels` (migrations 002 and 015)
+- 2027-01-01 — no source or pipeline has an AI mode: without AI nothing gets processed, so AI runs wherever the source or
+  the pipeline is on, and an operator turns those off instead (developer).
+- 2027-01-01 — AI cost is no concern yet: a $200 monthly credit went unused two months in a row. The spend cap
+  (`Scfd:Processing:Budget:LimitUsd`) may stay empty, and cost alone is no reason for another switch (developer).
 
 ## Acceptance
 

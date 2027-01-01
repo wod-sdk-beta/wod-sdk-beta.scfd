@@ -1013,7 +1013,6 @@ processing_runs.counts: {}.costBasis
 processing_runs.counts: {}.costPerPostMicroUsd
 processing_runs.counts: {}.estimatedCostMicroUsd
 processing_runs.counts: {}.inFlight
-processing_runs.counts: {}.manual
 processing_runs.counts: {}.model
 processing_runs.counts: {}.notEligible
 processing_runs.counts: {}.queued
@@ -1048,10 +1047,8 @@ runs.frozen: contentSource.catalogKey
 runs.frozen: contentSource.contentPublisherId
 runs.frozen: contentSource.createdAtUtc
 runs.frozen: contentSource.id
-runs.frozen: contentSource.isAiAllowed
 runs.frozen: contentSource.isTurnedOn
 runs.frozen: contentSource.key
-runs.frozen: contentSource.modelProcessingModeType
 runs.frozen: contentSource.name
 runs.frozen: contentSource.platformInstanceType
 runs.frozen: contentSource.readMethod
@@ -1061,7 +1058,6 @@ runs.frozen: contentSource.stateSinceUtc
 runs.frozen: contentSource.status
 runs.frozen: contentSource.url
 runs.frozen: pipeline
-runs.frozen: pipeline.aiModeType
 runs.frozen: pipeline.autoOff
 runs.frozen: pipeline.autoOff.atUtc
 runs.frozen: pipeline.autoOff.failures

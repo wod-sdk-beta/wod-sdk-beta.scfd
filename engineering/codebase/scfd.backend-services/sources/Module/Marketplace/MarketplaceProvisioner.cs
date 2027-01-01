@@ -22,7 +22,6 @@ public sealed class MarketplaceProvisioner
 
     private readonly IRegistrationBroker _registry;
     private readonly EligibleContentSources _eligible;
-    private readonly IContentSourceModeService _modes;
     private readonly IPipelineScheduleService _schedules;
     private readonly IDeliveryBroker _delivery;
     private readonly IEnumerable<PipelinePlanDeclaration> _plans;
@@ -32,7 +31,6 @@ public sealed class MarketplaceProvisioner
     /// <summary>Composes setup over the registry, the host's accepted sources, delivery and the catalog records.</summary>
     /// <param name="registry">The registry setup writes to.</param>
     /// <param name="eligible">The sources this host's sync accepted.</param>
-    /// <param name="modes">The operator's change of a source's model processing mode.</param>
     /// <param name="schedules">The switch of a stored pipeline's schedules.</param>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="plans">The host's pipeline plans, which say what a planned pipeline still collects.</param>
@@ -41,7 +39,6 @@ public sealed class MarketplaceProvisioner
     internal MarketplaceProvisioner(
         IRegistrationBroker registry,
         EligibleContentSources eligible,
-        IContentSourceModeService modes,
         IPipelineScheduleService schedules,
         IDeliveryBroker delivery,
         IEnumerable<PipelinePlanDeclaration> plans,
@@ -50,7 +47,6 @@ public sealed class MarketplaceProvisioner
     {
         _registry = registry;
         _eligible = eligible;
-        _modes = modes;
         _schedules = schedules;
         _delivery = delivery;
         _plans = plans;
@@ -63,8 +59,6 @@ public sealed class MarketplaceProvisioner
     /// <param name="profile">The profile to apply.</param>
     /// <param name="enableSchedules">Whether the capture and check cadences run.</param>
     /// <param name="keys">Whether to issue or rotate the consumer's key.</param>
-    /// <param name="allowAi">The older switch that opens closed collected sources to <c>auto</c>.</param>
-    /// <param name="modelProcessing">The declared mode for the collected sources, or none to keep each.</param>
     /// <param name="cancellationToken">The token that cancels setup.</param>
     /// <param name="siteKey">The one site to set up, as the catalog names an entry, or none for the profile.</param>
     /// <param name="recordCatalog">Whether setup stamps the catalog key and turns the entries on.</param>
@@ -73,18 +67,11 @@ public sealed class MarketplaceProvisioner
         MarketplaceProfile profile,
         bool enableSchedules = false,
         MarketplaceKeyActionType keys = MarketplaceKeyActionType.None,
-        bool allowAi = false,
-        ModelProcessingModeType? modelProcessing = null,
         CancellationToken cancellationToken = default,
         string? siteKey = null,
         bool recordCatalog = true)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        if (allowAi && modelProcessing is { } other && other != ModelProcessingModeType.Auto)
-            return Result<MarketplaceSetup>.Fail(MarketplaceErrorTexts.AiModeConflict.ToError(AppErrorType.Validation));
-
-        bool opensOnly = allowAi && modelProcessing is null;
-        modelProcessing ??= allowAi ? ModelProcessingModeType.Auto : null;
 
         if (profile.Searches.Count == 0 || profile.Searches.Select(search => search.Key).Distinct(StringComparer.Ordinal).Count() != profile.Searches.Count)
             return Result<MarketplaceSetup>.Fail(MarketplaceErrorTexts.SearchesNotDistinct.ToError(AppErrorType.Validation));
@@ -139,7 +126,7 @@ public sealed class MarketplaceProvisioner
             foreach (MarketplaceSearch search in selected)
             {
                 if (!sources.TryGetValue(search.Site, out var source))
-                    sources[search.Site] = source = await EnsureContentSourceAsync(search.Site, modelProcessing, opensOnly, cancellationToken);
+                    sources[search.Site] = source = await EnsureContentSourceAsync(search.Site, cancellationToken);
                 bool canCapture = !search.Site.IsImportOnly && source.Status == ContentSourceStatus.Active;
                 PipelineModel? pipeline = SetupLookup.Pipeline(pipelines, source.Id, search.TargetKey, search.Url);
                 // The startup sync wrote a planned pipeline with its values; setup only turns its schedules on.
@@ -157,14 +144,10 @@ public sealed class MarketplaceProvisioner
                     pipeline = Value(await _registry.DeclarePipelineAsync(new()
                     {
                         ContentSourceId = source.Id, Scope = new() { Url = search.Url }, Name = search.Name,
-                        AiModeType = AiModeType.Off, IsPinned = false, Schedules = cadence, Limits = profile.Limits,
+                        IsPinned = false, Schedules = cadence, Limits = profile.Limits,
                     }, cancellationToken));
                     pipelines.Add(pipeline);
                 }
-
-                if (pipeline.AiModeType != AiModeType.Off)
-                    return Result<MarketplaceSetup>.Fail(MarketplaceErrorTexts.PipelineEnablesAi.ToError(AppErrorType.Conflict,
-                        [("search", search.Key)]));
 
                 SubscriptionModel? subscription = SetupLookup.Subscription(subscriptions, item => IsOwn(item, pipeline.Id, profile));
                 if (subscription is null)
@@ -243,32 +226,18 @@ public sealed class MarketplaceProvisioner
         && subscription.Schema == PostEnvelopeConstants.Schema
         && subscription.Context.TryGetValue("catalog", out string? catalog) && catalog == profile.Catalog;
 
-    /// <summary>Finds the accepted source of a marketplace site and applies the requested model processing mode.</summary>
-    private async Task<ContentSourceModel> EnsureContentSourceAsync(
-        MarketplaceSite site,
-        ModelProcessingModeType? modelProcessing,
-        bool opensOnly,
-        CancellationToken cancellationToken)
+    /// <summary>Finds the accepted source of a marketplace site and refuses one set up another way.</summary>
+    private async Task<ContentSourceModel> EnsureContentSourceAsync(MarketplaceSite site, CancellationToken cancellationToken)
     {
         var source = Value(AcceptedContentSources.Find(Value(await _registry.GetAllContentSourcesAsync(cancellationToken)), SpecOf(site).Key, _eligible));
 
-        ModelProcessingModeType? requested = site.IsImportOnly ? null : modelProcessing;
-
-        if (source.RobotsPolicyType != RobotsPolicyType.Obey || (site.IsImportOnly && source.IsAiAllowed))
+        if (source.RobotsPolicyType != RobotsPolicyType.Obey)
             throw new ProvisioningFailure(MarketplaceErrorTexts.SourcePostureDiffers.ToError(AppErrorType.Conflict, [("site", site.Name)]));
         if (site.IsImportOnly != IsImport(source))
             throw new ProvisioningFailure((site.IsImportOnly ? MarketplaceErrorTexts.SourceNotImport : MarketplaceErrorTexts.SourceIsImport)
                 .ToError(AppErrorType.Conflict, [("site", site.Name)]));
 
-        bool setsMode = requested is { } mode && source.ModelProcessingModeType != mode
-            && (!opensOnly || source.ModelProcessingModeType == ModelProcessingModeType.Off);
-
-        if (!setsMode)
-            return source;
-
-        Require(await _modes.UpdateModelProcessingModeAsync(source.Id, requested!.Value, cancellationToken));
-
-        return Value(await _registry.GetContentSourceAsync(source.Id, cancellationToken));
+        return source;
     }
 
     /// <summary>Finds the stored source of a marketplace site by key, else by address, for status and catalog reads.</summary>

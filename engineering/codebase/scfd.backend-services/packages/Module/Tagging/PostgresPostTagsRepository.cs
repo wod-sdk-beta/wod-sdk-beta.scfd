@@ -13,51 +13,24 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Represents a post as the pass reads it: the post, its strictest source mode and the section hint.</summary>
+/// <summary>Represents a post as the pass reads it: the post, whether its sources are on and the section hint.</summary>
 internal sealed record PostTagsSubject(
     PostModel Post,
     bool IsCurrent,
-    ModelProcessingModeType ModeType,
+    bool HasContentSourcesOn,
     string? Section,
     string? SectionUrl = null,
-    Guid? ContentSourceId = null)
-{
-    /// <summary>Gets whether work nobody named may send the post to a model: every source is <c>auto</c>.</summary>
-    internal bool IsAutomatic => ModeType == ModelProcessingModeType.Auto;
-
-    /// <summary>Gets whether an operator who names the post may send it to a model: no source is <c>off</c>.</summary>
-    internal bool IsExplicit => ModeType != ModelProcessingModeType.Off;
-
-    /// <summary>Gets whether a queued row may run, given whether an operator named its post.</summary>
-    internal bool IsAllowed(bool explicitRow) => explicitRow ? IsExplicit : IsAutomatic;
-}
+    Guid? ContentSourceId = null);
 
 /// <summary>Accesses post tags, the tagging work and the taxonomy's nodes.</summary>
 internal static class PostgresPostTagsRepository
 {
-    /// <summary>The condition, over alias <c>p</c>, that every source of the title and text is <c>auto</c>.</summary>
-    internal const string AutoSql = $"""
+    /// <summary>The condition, over alias <c>p</c>, that every source of the title and text is on.</summary>
+    internal const string ContentSourcesOnSql = $"""
         EXISTS(SELECT 1 FROM scfd.post_links l WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
         AND NOT EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
-            WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text')
-              AND (s.model_processing_mode_type<>'auto' OR {CatalogGate.ContentSourceOff}))
+            WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text') AND {CatalogGate.ContentSourceOff})
         """;
-
-    /// <summary>The strictest mode, over alias <c>p</c>, of the sources supplying the title and text.</summary>
-    internal const string ModeSql = $"""
-        (SELECT CASE WHEN count(*)=0 OR bool_or(s.model_processing_mode_type='off' OR {CatalogGate.ContentSourceOff}) THEN 'off'
-                     WHEN bool_or(s.model_processing_mode_type='manual') THEN 'manual' ELSE 'auto' END
-         FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
-         WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
-        """;
-
-    /// <summary>Reads a mode <see cref="ModeSql"/> returns.</summary>
-    internal static ModelProcessingModeType ToProcessingMode(string mode) => mode switch
-    {
-        "auto" => ModelProcessingModeType.Auto,
-        "manual" => ModelProcessingModeType.Manual,
-        _ => ModelProcessingModeType.Off,
-    };
 
     /// <summary>Reads the active taxonomy as <c>key — label</c> lines in key order, byte-identical per call.</summary>
     internal static async Task<(IReadOnlySet<string> Keys, string Rendered)> ReadTaxonomyAsync(NpgsqlDataSource dataSource, CancellationToken ct)
@@ -102,12 +75,11 @@ internal static class PostgresPostTagsRepository
         CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        bool current;
-        ModelProcessingModeType mode;
+        bool current, isOn;
         string? section, sectionUrl;
         Guid? contentSourceId;
         await using (var command = connection.Command(null, $"""
-                         SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{ModeSql},section.name,section.url,section.content_source_id
+                         SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{ContentSourcesOnSql},section.name,section.url,section.content_source_id
                          FROM scfd.posts p
                          LEFT JOIN LATERAL (
                              SELECT pl.name,pl.scope->>'url' AS url,l.content_source_id FROM scfd.post_links l
@@ -125,14 +97,14 @@ internal static class PostgresPostTagsRepository
                 return null;
 
             current = reader.GetBoolean(0);
-            mode = ToProcessingMode(reader.GetString(1));
+            isOn = reader.GetBoolean(1);
             section = reader.IsDBNull(2) ? null : reader.GetString(2);
             sectionUrl = reader.IsDBNull(3) ? null : reader.GetString(3);
             contentSourceId = reader.IsDBNull(4) ? null : reader.GetGuid(4);
         }
         var post = await PostgresPostRepository.ReadPostAsync(maps, connection, null, postId, ct);
 
-        return post is null ? null : new PostTagsSubject(post, current, mode, section, sectionUrl, contentSourceId);
+        return post is null ? null : new PostTagsSubject(post, current, isOn, section, sectionUrl, contentSourceId);
     }
 
     /// <summary>Reads the base of a post revision from a delivered snapshot; null when none was delivered.</summary>
@@ -170,7 +142,7 @@ internal static class PostgresPostTagsRepository
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
               AND (CAST(@source AS uuid) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
                    WHERE l.post_id=p.id AND l.content_source_id=@source AND l.retired_at IS NULL))
-              AND {AutoSql}
+              AND {ContentSourcesOnSql}
               AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash={hash} AND t.status='done')
             ORDER BY p.last_updated_at DESC,p.id LIMIT @limit
             """, reader => new MissingPostWork(reader.GetGuid(0), reader.GetInt32(1), PostTagsConstants.WorkKind, reader.GetFieldValue<byte[]>(2)), ct,
@@ -371,7 +343,7 @@ internal static class PostgresPostTagsRepository
             SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule
             """, ct, ("post", postId), ("hash", contentHash), ("rule", PostTagsConstants.RuleHashPrefix)) is not null;
 
-    /// <summary>Queues post-tags for a post with no done answer, when every source is <c>auto</c>.</summary>
+    /// <summary>Queues post-tags for a post with no done answer, when every source is on.</summary>
     internal static Task<int> QueueAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -384,7 +356,7 @@ internal static class PostgresPostTagsRepository
             SELECT p.id,@kind,@hash,@now,@now FROM scfd.posts p
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash=@hash AND t.status='done')
-              AND {AutoSql}
+              AND {ContentSourcesOnSql}
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
                 queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL

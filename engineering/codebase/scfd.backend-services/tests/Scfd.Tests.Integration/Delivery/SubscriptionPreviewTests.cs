@@ -282,7 +282,7 @@ public sealed class SubscriptionPreviewTests
         const string Apparel = "business-and-finance/industries/apparel-industry";
         await using var host = await PostExtractionTests.StartAsync(true, services => services.AddScfdSubscriptionPreview().AddScfdSubscriptionOperations(),
             PostExtractionTests.Want("event", "style-fashion"));
-        var manual = await host.ContentSourceAsync("manual.uz");
+        var closed = await host.ContentSourceAsync("closed.uz");
         async Task<Guid> TaggedAsync(
             string key,
             string type,
@@ -299,26 +299,30 @@ public sealed class SubscriptionPreviewTests
         await TaggedAsync("queued", "event", "style-fashion/high-fashion", host.ContentSourceId, "mstar.uz");
         await TaggedAsync("news", "other", "style-fashion/high-fashion", host.ContentSourceId, "mstar.uz");
         await TaggedAsync("unwanted", "event", Apparel, host.ContentSourceId, "mstar.uz");
-        var unasked = await TaggedAsync("manual", "event", "style-fashion/high-fashion", manual, "manual.uz");
-        (await ContentSourceRunControls.SetAsync(host.Scoped, manual, mode: ModelProcessingModeType.Manual)).ValueOrThrow();
+        var named = await TaggedAsync("named", "event", Apparel, host.ContentSourceId, "mstar.uz");
+        await TaggedAsync("closed", "event", "style-fashion/high-fashion", closed, "closed.uz");
+        (await ContentSourceRunControls.SetAsync(host.Scoped, closed, isTurnedOn: false)).ValueOrThrow();
         var selector = new SubscriptionSelector { Domains = [new SelectorDomain { Key = "style-fashion" }, new SelectorDomain { Key = Apparel }] };
         var subscription = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "fashion", Selector = selector })).ValueOrThrow();
         async Task CountsAsync(int unextracted, string because)
         {
             var preview = (await host.Scoped.GetRequiredService<ISubscriptionPreviewBroker>().PreviewAsync(new() { TenantId = host.TenantId, Selector = selector })).ValueOrThrow();
             var diff = (await host.Scoped.GetRequiredService<ISubscriptionOperationsBroker>().DiffAsync(new() { SubscriptionId = subscription.Id, FilterKey = "tag:concert" })).ValueOrThrow();
-            (preview.Matched, preview.Unextracted).Should().Be((4, unextracted), because);
-            (diff.SelectorOnly, diff.Unextracted).Should().Be((4, unextracted), because);
+            (preview.Matched, preview.Unextracted).Should().Be((5, unextracted), because);
+            (diff.SelectorOnly, diff.Unextracted).Should().Be((5, unextracted), because);
         }
 
-        await CountsAsync(2, "one topic is on no operator's list and one source is not automatic; the queued post and the one that is no event do not count");
+        await CountsAsync(3, "two posts' topic is on no operator's list and one source is off; the queued post and the one that is no event do not count");
+
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer()));
+        (await PostExtractionTests.Extraction(host).RunAsync(named)).ValueOrThrow().IsStored.Should().BeTrue();
+        await CountsAsync(2, "an operator extracted the post by name");
 
         host.Scoped.GetRequiredService<IOptionsMonitor<PostExtractionOptions>>().CurrentValue.Wanted.Add(PostExtractionTests.Want("event", Apparel));
         await CountsAsync(1, "an operator asks for the topic now");
 
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer()));
-        (await PostExtractionTests.Extraction(host).RunAsync(unasked)).ValueOrThrow().IsStored.Should().BeTrue();
-        await CountsAsync(0, "an operator extracted the post by name");
+        (await ContentSourceRunControls.SetAsync(host.Scoped, closed, isTurnedOn: true)).ValueOrThrow();
+        await CountsAsync(0, "the source is on again");
     }
 
     /// <summary>Seeds five posts, oldest to newest, tagged as Layer 1 would: events and a listing.</summary>

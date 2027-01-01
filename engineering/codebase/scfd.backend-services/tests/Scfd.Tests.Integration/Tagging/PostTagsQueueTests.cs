@@ -7,7 +7,6 @@ using Npgsql;
 using Scfd.Tests.Integration.Budget;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Subjects;
-using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Ai.Module;
 using WoD.Sdk.Beta.Be.Ai.Prices;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
@@ -82,7 +81,6 @@ public sealed class PostTagsQueueTests
     public async Task Process_ShouldBackOffAndThenSettle_WhenARerunsPostWasEditedAndTheModelFails()
     {
         await using var host = await StartRerunsAsync();
-        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: ModelProcessingModeType.Manual)).ValueOrThrow();
         var saved = await host.SaveAsync("fw", Title, First);
         var run = await RerunAsync(host.Scoped, saved.Post.Id);
         run.Queued.Should().Be(1);

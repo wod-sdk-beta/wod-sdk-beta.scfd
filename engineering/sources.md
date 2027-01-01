@@ -61,9 +61,8 @@ holds the steps and counts. The host runs them after the store migration and ver
    as one set; a broken rule stops the sync before Files or any SQL.
 2. Upload or reuse each publisher's logo in Files, outside the transaction.
 3. Begin the transaction and take the sync's own lock, then upsert publishers, sources and categories in that order.
-4. Seed default settings for each inserted source and check that every accepted source has a settings row. Model
-   processing starts at `Scfd:ContentSources:DefaultModelProcessingMode`, and at `off` for an import source (`/import`),
-   which marketplace setup refuses otherwise. A stored row keeps its mode.
+4. Seed default settings for each inserted source and check that every accepted source has a settings row. A stored row
+   keeps its values.
 5. Write the declared [pipeline plans](codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md#pipeline-plans):
    new targets start with their schedules off, and every value or switch an operator set stays.
 6. Commit, then publish the accepted source ids as the host's eligible set.

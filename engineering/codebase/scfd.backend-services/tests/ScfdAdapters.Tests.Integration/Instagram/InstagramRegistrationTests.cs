@@ -36,7 +36,6 @@ public sealed class InstagramRegistrationTests
         var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Instagram(host) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
-            ModelProcessingModeType = ModelProcessingModeType.Off,
         })).ValueOrThrow();
 
         (await registry.GetAllPipelinesAsync()).ValueOrThrow().Should().BeEmpty();
@@ -51,7 +50,6 @@ public sealed class InstagramRegistrationTests
         first.Status.Should().Be(PipelineStatus.Active);
         first.Scope.IsRestrictedToPath.Should().BeFalse();
         first.Schedules.Should().BeEmpty();
-        first.AiModeType.Should().Be(AiModeType.Off);
         first.IsPinned.Should().BeFalse();
 
         (await registry.UpdatePipelineAsync(first.Id, new()

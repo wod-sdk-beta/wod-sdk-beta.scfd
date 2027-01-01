@@ -6,8 +6,7 @@ Deterministic and rule tiers implement `IPostExtractor` without model or provide
 |---|---|
 | `Extraction.IPostExtractor` | `Extraction.PostEnvelope` (`wod.post.v1`) for every capture, plus the `wod.event.v1` mapping from `extras.schemaOrg` |
 
-- Tiers run D → R → E → S → L; `RulesPostExtractor` runs D and R alone, whatever the request says about a model
-  (`ExtractionRequest.AiModeType`, `IsAiAllowed`, `IsAiWithinBudget`).
+- Tiers run D → R → E → S → L; `RulesPostExtractor` runs D and R alone.
 - Normalization `norm@1`; dates keep their precision; prices as published, never zero for unknown.
 - Contact numbers are stored as plain text, normalized (phone to E.164), and matched directly for dedup.
 - Writes: `scfd.link_readings.fields` and `tier_map` for the Posts lane to resolve.

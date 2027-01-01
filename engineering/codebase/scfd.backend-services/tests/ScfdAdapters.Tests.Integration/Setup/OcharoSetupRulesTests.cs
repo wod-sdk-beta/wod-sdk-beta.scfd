@@ -7,8 +7,6 @@ using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
-using WoD.Sdk.Beta.Be.Scfd.Registration;
-using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -104,34 +102,6 @@ public sealed class OcharoSetupRulesTests
         (await returned.UnrelatedRowsAsync()).Should().Be(stored);
     }
 
-    [Fact]
-    public async Task Setup_ShouldChangeOnlyTheModelProcessingModeAndUpdatedAtOfThatSourcesSettings_WhenAModeIsGiven()
-    {
-        await using var host = await SetupHost.StartAsync(SetupHost.NewClock(), Loaded);
-        (await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync())).ValueOrThrow();
-        var settings = await host.SettingsOfAsync(Key);
-        var rest = await RestOfSettingsAsync(host);
-        var rows = await SchemaSnapshot.TakeAsync(host.ConnectionString, "content_publishers", "content_sources");
-        host.Clock.Advance(TimeSpan.FromHours(6));
-
-        var result = (await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync(modelProcessing: ModelProcessingModeType.Manual))).ValueOrThrow();
-
-        var changed = await host.SettingsOfAsync(Key);
-        SchemaSnapshot.ChangedColumns(settings, changed).Should().Equal("model_processing_mode_type", "updated_at");
-        changed["model_processing_mode_type"]!.GetValue<string>().Should().NotBe(settings["model_processing_mode_type"]!.GetValue<string>());
-        DateTimeOffset.Parse(changed["updated_at"]!.GetValue<string>()).Should().Be(host.Clock.GetUtcNow(), "the change is stamped with the moved-on clock");
-        (await RestOfSettingsAsync(host)).Should().Be(rest, "no other source's settings row was written");
-        (await SchemaSnapshot.TakeAsync(host.ConnectionString, "content_publishers", "content_sources")).Should().Equal(rows, "the source and publisher rows stay as they were");
-        result.ContentSources.Should().NotBeEmpty();
-        (await host.RunAsync<IRegistrationBroker, Result<ContentSourceModel>>(registry => registry.GetContentSourceAsync(result.ContentSources[0].ContentSourceId))).ValueOrThrow()
-            .ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
-
-        host.Clock.Advance(TimeSpan.FromHours(6));
-        (await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync(modelProcessing: ModelProcessingModeType.Manual))).ValueOrThrow();
-
-        SchemaSnapshot.ChangedColumns(changed, await host.SettingsOfAsync(Key)).Should().BeEmpty("a mode the source already has is not written again");
-    }
-
     private static void Loaded(IServiceCollection services)
     {
         Provisioned(services);
@@ -148,11 +118,6 @@ public sealed class OcharoSetupRulesTests
         services.RemoveAll<SourceReaderBinding>();
         SetupHost.AddUnrelatedPackage(services);
     }
-
-    private static Task<string> RestOfSettingsAsync(SetupHost host) => host.ScalarAsync<string>($"""
-        SELECT coalesce(md5(string_agg(t.xmin::text || t::text, E'\n' ORDER BY t::text)), '-') FROM scfd.content_source_settings t
-        JOIN scfd.content_sources s ON s.id = t.content_source_id WHERE s.key <> '{Key}'
-        """);
 
     private static void AssertNotAvailable(Result<OcharoSetup> result)
     {

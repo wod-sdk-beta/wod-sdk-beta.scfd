@@ -6,7 +6,7 @@ The SCFD contracts for reading registered publishers, sources and collection pol
 | Namespace under `WoD.Sdk.Beta.Be.Scfd` | Types |
 |---|---|
 | `ContentPublishers.Models` | `ContentPublisherDto` |
-| `Sources` | `ContentSourceModel`, `ContentSourceStatus`, `ModelProcessingModeType` |
+| `Sources` | `ContentSourceModel`, `ContentSourceStatus` |
 | `Sources` | `CapabilityPolicy`, `StepCapabilityPolicy` |
 
 The registration broker and the HTTP API share `ContentPublisherDto`. Its key is a string and its logo

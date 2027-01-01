@@ -24,7 +24,6 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
@@ -100,37 +99,20 @@ public sealed class SectionImpliedTagsTests
     }
 
     [Fact]
-    public async Task Write_ShouldTagInCodeButQueueNothing_UnderManual_AndLetANamedRunExtract()
+    public async Task Extraction_ShouldRefuseAPostOfATurnedOffSource_WhetherItIsQueuedOrNamed()
     {
         await using var host = await StartAsync();
-        var olx = await OlxAsync(host, ModelProcessingModeType.Manual);
-
-        var saved = await olx.SaveAsync(await olx.PipelineAsync(ApartmentsUrl), "IDmanu", Title, Text);
-
-        saved.Post.Base.Tags.Should().HaveCount(3);
-        (await WorkAsync(host, saved.Post.Id, "post-tags")).Should().Be(0);
-        (await WorkAsync(host, saved.Post.Id, "extract-listing")).Should().Be(0, "manual queues only by a named run");
-        (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(0);
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
-
-        var run = (await PostExtractionTests.Extraction(host).RunAsync(saved.Post.Id)).ValueOrThrow();
-
-        run.Status.Should().Be(ExtractionStatus.Done);
-        run.UseCase.Should().Be("extract-listing");
-        host.Caller.Requests.Should().HaveCount(1, "only the named run reached a model");
-    }
-
-    [Fact]
-    public async Task Write_ShouldTagInCodeButQueueNothing_UnderOff_AndRefuseANamedRun()
-    {
-        await using var host = await StartAsync();
-        var olx = await OlxAsync(host, ModelProcessingModeType.Off);
-
+        var olx = await OlxAsync(host);
         var saved = await olx.SaveAsync(await olx.PipelineAsync(ApartmentsUrl), "IDoff0", Title, Text);
+        (await WorkAsync(host, saved.Post.Id, "extract-listing")).Should().Be(1, "a post of a source that is on queues by itself");
+        (await ContentSourceRunControls.SetAsync(host.Scoped, olx.ContentSourceId, isTurnedOn: false)).ValueOrThrow();
 
-        saved.Post.Base.Tags.Should().HaveCount(3, "a rule sends nothing to a model, so the source mode does not keep it away");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
-        (await PostExtractionTests.Extraction(host).RunAsync(saved.Post.Id)).Should().BeOfType<Result<PostExtractionRunModel>.Failure>();
+        (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
+
+        (await WorkAsync(host, saved.Post.Id, "extract-listing")).Should().Be(0);
+        (await PostExtractionTests.Extraction(host).BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow().Should().Be(0);
+        (await PostExtractionTests.Extraction(host).RunAsync(saved.Post.Id)).Should().BeOfType<Result<PostExtractionRunModel>.Failure>()
+            .Which.Error.Message.Should().Be(ContentSourceCatalogConstants.TurnedOff().Message);
         host.Caller.Requests.Should().BeEmpty();
     }
 
@@ -444,12 +426,11 @@ public sealed class SectionImpliedTagsTests
         return host;
     }
 
-    internal static async Task<Olx> OlxAsync(TagsHost host, ModelProcessingModeType mode = ModelProcessingModeType.Auto)
+    internal static async Task<Olx> OlxAsync(TagsHost host)
     {
         var source = (await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync("olx.uz") },
-            ModelProcessingModeType = mode,
         })).ValueOrThrow();
 
         return new Olx(host, source.Id);

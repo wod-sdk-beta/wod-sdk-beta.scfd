@@ -32,9 +32,6 @@ public static partial class HostConfiguration
         builder.AddSubjects();
         builder.AddAiApiForOperators();
         builder.Services.AddScfdPostReprocessing();
-        builder.Services.AddOptions<ScfdContentSourceOptions>().BindConfiguration(ScfdContentSourceOptions.SectionName)
-            .Validate(options => Enum.IsDefined(options.DefaultModelProcessingMode), "Scfd:ContentSources:DefaultModelProcessingMode must be Off, Manual or Auto.")
-            .ValidateOnStart();
         // An unknown audience composes the public host; `config check` reports it and the boot refuses it.
         if (ScfdSourcesSettings.ReadAudience(builder.Configuration) is not ContentSourceAudienceType.Internal)
             return builder.AddPublicCatalog();

@@ -36,7 +36,7 @@ public sealed class RentalTermsProcessorTests
             ContentPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other,
             Url = new Uri("https://www.olx.uz/"), ReadMethod = ContentSourceReadMethod.Sitemap,
-            IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
+            RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "standard", CapabilityPolicy = new(),
             Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

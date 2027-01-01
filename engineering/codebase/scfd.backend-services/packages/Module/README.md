@@ -60,8 +60,7 @@ A publisher or source the loaded packages do not declare stays exactly as stored
   never writes the post.
 - `IPostReprocessingBroker` — the operators' controls over the AI passes: `AddScfdPostReprocessing()`; re-runs over
   named posts, listed sources or every source through the passes' own queue (dry runs priced from the inference log),
-  their progress, and eval sets sampled from stored posts. Each source's `ModelProcessingModeType` (`off`, `manual`,
-  `auto`) gates what reaches a model.
+  their progress, and eval sets sampled from stored posts. A post of a turned-off source reaches no model.
 - `ISubjectBroker` — the subject layer over the stored extraction answers, no model call: `AddScfdSubjects()` and
   `AddScfdSubjectsWorker()`; a done answer queues resolution only when `SubjectOptions.Enabled` is set. Each post binds
   with a role to one event (occurrences, cadence, a predicted next run) or one listing (offers across authors and

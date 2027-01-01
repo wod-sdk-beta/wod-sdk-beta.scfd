@@ -88,7 +88,7 @@ lanes' pauses and lifts a host's pause, from the deployed host with no operator 
 
 - `pipelines pace --source <id|key> --ms <1000-60000>` sets the least gap between two requests to the source's host, which
   every source on that host shares
-- a source is named as `sources processing` names it
+- a source is its id or `key`, case ignored
 - last line: `{"contentSourceId","host","minDelayMs"}`
 
 ## schedule

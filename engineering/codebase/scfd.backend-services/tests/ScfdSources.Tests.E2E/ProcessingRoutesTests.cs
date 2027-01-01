@@ -214,7 +214,6 @@ public sealed class ProcessingRoutesTests
         var declaration = new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
-            ModelProcessingModeType = ModelProcessingModeType.Manual,
         };
         var source = (await registry.Declarer().DeclareContentSourceAsync(declaration)).ValueOrThrow();
         const string text = "Moda haftaligi dekabrda bo'ladi.";
@@ -231,7 +230,6 @@ public sealed class ProcessingRoutesTests
         };
         var saved = (await scope.ServiceProvider.GetRequiredService<IPostBroker>()
             .SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow();
-        (await ContentSourceRunControls.SetAsync(services, source.Id, mode: ModelProcessingModeType.Auto)).ValueOrThrow();
 
         return saved.Post.Id;
     }
